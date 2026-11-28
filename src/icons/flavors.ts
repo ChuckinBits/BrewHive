@@ -122,7 +122,7 @@ export const FLAVORS: Flavor[] = [
     "style": "Melomel",
     "color": "#EE8C8E",
     "strokeWidth": 2.0,
-    "body": "<ellipse cx=\"24\" cy=\"25\" rx=\"16\" ry=\"15\" fill=\"#8CC04A\"></ellipse><ellipse cx=\"24\" cy=\"25\" rx=\"12\" ry=\"11\" fill=\"#F27C8A\" stroke=\"none\"></ellipse><ellipse cx=\"24\" cy=\"25\" rx=\"5\" ry=\"4.5\" fill=\"#F9B2B8\" stroke=\"none\"></ellipse><g fill=\"#FFE6B0\" stroke=\"none\"><circle cx=\"24\" cy=\"17.5\" r=\"1.1\"></circle><circle cx=\"30.5\" cy=\"21\" r=\"1.1\"></circle><circle cx=\"30.5\" cy=\"29\" r=\"1.1\"></circle><circle cx=\"24\" cy=\"32.5\" r=\"1.1\"></circle><circle cx=\"17.5\" cy=\"29\" r=\"1.1\"></circle><circle cx=\"17.5\" cy=\"21\" r=\"1.1\"></circle></g><path d=\"M24 10V6.5\" fill=\"none\"></path>"
+    "body": "<path d=\"M24 9.5c-6.5 0-10 4.5-12 9-1.6 3.4-4 5.4-4 10.5 0 7.6 7 12.5 16 12.5s16-4.9 16-12.5c0-5.1-2.4-7.1-4-10.5-2-4.5-5.5-9-12-9z\" fill=\"#8CC04A\"></path><path d=\"M24 13.2c-4.8 0-7.6 3.4-9 6.8-1.2 2.6-3 4-3 7.8 0 5.6 5.3 9.4 12 9.4s12-3.8 12-9.4c0-3.8-1.8-5.2-3-7.8-1.4-3.4-4.2-6.8-9-6.8z\" fill=\"#F27C8A\" stroke=\"none\"></path><ellipse cx=\"24\" cy=\"28\" rx=\"5\" ry=\"4.5\" fill=\"#F9B2B8\" stroke=\"none\"></ellipse><g fill=\"#FFE6B0\" stroke=\"none\"><circle cx=\"24.0\" cy=\"21.2\" r=\"1.1\"></circle><circle cx=\"30.2\" cy=\"24.6\" r=\"1.1\"></circle><circle cx=\"30.2\" cy=\"31.4\" r=\"1.1\"></circle><circle cx=\"24.0\" cy=\"34.8\" r=\"1.1\"></circle><circle cx=\"17.8\" cy=\"31.4\" r=\"1.1\"></circle><circle cx=\"17.8\" cy=\"24.6\" r=\"1.1\"></circle></g><path d=\"M24 9.5V6\" fill=\"none\"></path>"
   },
   {
     "id": "hibiscus",

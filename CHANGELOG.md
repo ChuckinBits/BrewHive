@@ -20,8 +20,9 @@ a milestone.
 - **A simpler icon picker.** The picked icons are chips at the top. Tapping
   an icon or a color changes the selected one, "+ Add 2nd icon" adds
   another, and × removes one. Tapping icons no longer adds or removes them.
-- **Pomegranate** is cut open to show its seeds, crown on top, and the
-  **lime**'s leaf grows from its stem.
+- **Pomegranate** is cut open to show its seeds, crown on top, the
+  **lime**'s leaf grows from its stem, and the **guava** has a gently
+  raised top.
 
 ## v0.3.5 – 2026-11-28
 
