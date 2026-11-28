@@ -5,7 +5,7 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 phone apps, 0.5 sync, 0.6 community) and patch versions are releases within
 a milestone.
 
-## Unreleased
+## v0.3.6 – 2026-11-28
 
 ### Icons
 
@@ -13,9 +13,8 @@ a milestone.
   pink), grapes, cherries (red, dark, Rainier), pears, plums, raspberries
   (red, golden, black), kiwis (green, yellow, red), chocolate (dark, milk,
   white, green), chilies (red, green, yellow, orange, black) and roses.
-  Traditional comes in pale, gold,
-  amber and bochet, and its color also sets the mead's color; a bochet
-  suggests the Bochet style. Each icon has its own color, so a cider can
+  Traditional comes in pale, gold, amber and bochet, and its color also sets
+  the mead's color; a bochet suggests the Bochet style. Each icon has its own color, so a cider can
   show a red, a green and a yellow apple.
 - **Up to five icons.** A batch, recipe or bottle can show five icons. With
   four or five, the main stays in the middle at its size and the others go
@@ -27,6 +26,10 @@ a milestone.
 - **Pomegranate** is cut open to show its seeds, crown on top, the
   **lime**'s leaf grows from its stem, and the **guava** has a gently
   raised top.
+
+**Updating from v0.3.5:** nothing to do. Your icons keep their look. An
+icon that now comes in colors shows its color's name in the picker, so an
+apple is a "Green apple".
 
 ## v0.3.5 – 2026-11-28
 
