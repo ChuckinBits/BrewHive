@@ -1,4 +1,4 @@
-// Lets the user pick up to three flavor icons and the liquid color for a
+// Lets the user pick up to five flavor icons and the liquid color for a
 // recipe, batch or bottle. Icon 1 is the main one: it's drawn in front, and
 // its usual color, name and style are the ones suggested. Some flavors come in
 // colors (a red apple, a bochet); each icon has its own.
@@ -82,7 +82,7 @@ export function IconPicker({ icon, extraIcons = [], color, onChange }: Props) {
   };
   const current = slots[selected];
   const currentColors = current ? FLAVOR_COLORS[splitIcon(current).flavorId] : undefined;
-  const ordinal = ['main', '2nd', '3rd'];
+  const ordinal = ['main', '2nd', '3rd', '4th', '5th'];
 
   const pickColor = (next: string) => onChange({ icon, extraIcons, color: next });
 

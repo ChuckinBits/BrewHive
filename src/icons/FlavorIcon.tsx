@@ -33,7 +33,7 @@ export function FlavorIcon({ id, size = 40, x, y }: Props) {
 }
 
 /** How many icons a batch, recipe or bottle can show. The first is the main one. */
-export const MAX_ICONS = 3;
+export const MAX_ICONS = 5;
 
 /** A record's icons, main first. */
 export function iconsOf(record: { icon: string; extraIcons?: string[] }): string[] {
@@ -48,14 +48,34 @@ interface StackProps {
 }
 
 /**
- * The main icon in front, with the 2nd peeking out behind it on the left and
- * the 3rd on the right. With one icon it's just that icon. For use inside an SVG.
+ * The main icon in front, the same size however many there are. With two or three, the 2nd peeks
+ * out behind it on the left and the 3rd on the right. With four or five, the others sit in the
+ * corners instead: 2nd upper left, 3rd upper right, 4th lower left, 5th lower right.
+ * With one icon it's just that icon. For use inside an SVG.
  */
 export function FlavorStack({ icons, size = 40, x = 0, y = 0 }: StackProps) {
   const [main, left, right] = icons;
   if (!left) return <FlavorIcon id={main} size={size} x={x} y={y} />;
   const cx = x + size / 2;
   const cy = y + size / 2;
+  if (icons.length > 3) {
+    const corner = size * 0.52;
+    const off = size * 0.373;
+    const at = [
+      [-off, -off],
+      [off, -off],
+      [-off, off],
+      [off, off],
+    ];
+    return (
+      <g>
+        {icons.slice(1, MAX_ICONS).map((id, i) => (
+          <FlavorIcon key={i} id={id} size={corner} x={cx + at[i][0] - corner / 2} y={cy + at[i][1] - corner / 2} />
+        ))}
+        <FlavorIcon id={main} size={size} x={x} y={y} />
+      </g>
+    );
+  }
   // The main icon keeps its full size and place; the others sit behind it and peek out.
   const small = size * 0.62;
   const side = size * 0.42;

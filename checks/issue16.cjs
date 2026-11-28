@@ -27,10 +27,13 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await d.getByRole('button', { name: '+ Add 2nd icon' }).click(); await tap('Cranberry');
   await d.getByRole('button', { name: '+ Add 3rd icon' }).click(); await tap('Cinnamon');
   ok(await until(async () => (await slotNames()).join('|') === 'Green apple · Main|Cranberry|Cinnamon'), 'Add 2nd and 3rd fill the next slots');
-  ok((await d.getByRole('button', { name: /^\+ Add/ }).count()) === 0, 'three is the most: no Add chip');
+  await d.getByRole('button', { name: '+ Add 4th icon' }).click(); await tap('Orange');
+  await d.getByRole('button', { name: '+ Add 5th icon' }).click(); await tap('Ginger');
+  ok(await until(async () => (await slotNames()).join('|') === 'Green apple · Main|Cranberry|Cinnamon|Orange|Ginger'), 'Add 4th and 5th fill the next slots');
+  ok((await d.getByRole('button', { name: /^\+ Add/ }).count()) === 0, 'five is the most: no Add chip');
   await p.screenshot({ path: process.argv[2] + '/16-sheet.png' });
   await d.getByRole('button', { name: 'Done' }).click();
-  ok(await until(async () => ((await p.locator('.icon-picker-text strong').textContent()) === 'Green apple, Cranberry, Cinnamon')), 'picker shows all three, main first');
+  ok(await until(async () => ((await p.locator('.icon-picker-text strong').textContent()) === 'Green apple, Cranberry, Cinnamon, Orange, Ginger')), 'picker shows all five, main first');
   ok(await until(async () => (await p.getByRole('textbox', { name: 'Name' }).inputValue() === 'Apple Cyser')), 'the name comes from the main icon');
   await p.getByLabel('Custom color').fill('#3366cc');
   ok(await until(async () => (await p.locator('.swatch-custom').getAttribute('style').then((s) => /51, 102, 204|3366cc/i.test(s ?? '')))), 'the custom circle shows the picked color');
@@ -40,21 +43,25 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => (await p.locator('.swatch-custom.swatch-on').count() === 1)), 'tapping the custom circle brings the color back');
   await p.screenshot({ path: process.argv[2] + '/16-form.png' });
   await p.getByRole('button', { name: /Start batch|Save batch|Create batch/ }).click(); await p.waitForSelector('.hero');
-  ok(await until(async () => (await p.locator('.hero svg.vessel svg').count() === 3)), 'the batch page draws all three icons');
+  ok(await until(async () => (await p.locator('.hero svg.vessel svg').count() === 5)), 'the batch page draws all five icons');
+  // Four or more: the main stays in the middle at its size, the others go to the corners in order.
+  const boxes = await p.locator('.hero svg.vessel svg').evaluateAll((els) => els.map((e) => ({ x: +e.getAttribute('x'), y: +e.getAttribute('y'), w: +e.getAttribute('width') })));
+  const [ul, ur, ll, lr, main] = boxes;
+  ok(main.w > ul.w && ul.x < main.x && ul.y < main.y && ur.x > ul.x && ur.y === ul.y && ll.x === ul.x && ll.y > ul.y && lr.x === ur.x && lr.y === ll.y, 'the 2nd to 5th sit upper left, upper right, lower left, lower right');
   ok(await until(async () => (await p.locator('.hero svg.vessel rect[fill="#3366cc"]').count() === 1)), 'the batch uses the custom color');
   await p.screenshot({ path: process.argv[2] + '/16-hero.png', clip: { x: 0, y: 0, width: 390, height: 330 } });
   // Save as recipe carries the icons
   await p.getByRole('button', { name: /Save as recipe/ }).click(); await d.getByRole('button', { name: 'Save recipe' }).click(); await p.waitForURL(/#\/recipes\//); await p.waitForSelector('.hero');
-  ok(await until(async () => (await p.locator('.hero svg.vessel svg').count() === 3)), 'the recipe keeps all three icons');
+  ok(await until(async () => (await p.locator('.hero svg.vessel svg').count() === 5)), 'the recipe keeps all five icons');
   await p.goto(BASE + '/#/batches'); await p.waitForSelector('.chips');
-  ok(await until(async () => (await p.getByRole('link', { name: /Apple Cyser/ }).locator('svg.vessel svg').count() === 3)), 'the shelf shows all three');
+  ok(await until(async () => (await p.getByRole('link', { name: /Apple Cyser/ }).locator('svg.vessel svg').count() === 5)), 'the shelf shows all five');
   await p.getByRole('button', { name: 'List view' }).click().catch(() => p.locator('.view-toggle button').nth(1).click());
   await p.waitForTimeout(200);
-  ok(await until(async () => (await p.getByRole('link', { name: /Apple Cyser/ }).locator('.icon-tile svg svg').count() === 3)), 'list rows show all three');
+  ok(await until(async () => (await p.getByRole('link', { name: /Apple Cyser/ }).locator('.icon-tile svg svg').count() === 5)), 'list rows show all five');
   await p.screenshot({ path: process.argv[2] + '/16-list.png' });
   // Bottling carries them
   await p.getByRole('link', { name: /Apple Cyser/ }).click(); await p.waitForSelector('.hero');
   await p.getByRole('button', { name: 'Bottle this batch' }).click(); await d.getByRole('button', { name: 'Add to cellar' }).click(); await p.waitForURL(/#\/cellar\//); await p.waitForSelector('.hero');
-  ok(await until(async () => (await p.locator('.hero svg.vessel svg').count() === 3)), 'bottles keep all three icons');
+  ok(await until(async () => (await p.locator('.hero svg.vessel svg').count() === 5)), 'bottles keep all five icons');
   console.log(errors.length ? 'ERRORS ' + errors : 'no console errors'); await b.close();
 })().catch(e => { console.error(e.message); process.exit(1); });
