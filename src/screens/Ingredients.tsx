@@ -13,9 +13,16 @@ import { parseNum } from '../lib/format.ts';
 import { Icon } from '../icons/Icon.tsx';
 import { newId, plural } from '../lib/format.ts';
 import { Link, navigate } from '../lib/router.tsx';
+import { useStock } from '../lib/useStock.ts';
+import { fmtAmount, type Ledger, type StockStatus } from '../lib/stock.ts';
+import { StockCard } from '../components/StockCard.tsx';
 
-/** "$2.08 / lb" when it has a cost (per its default unit if that converts), otherwise its default unit. */
-function priceLabel(item: LibraryIngredient, currency: string): string {
+/**
+ * "$2.08 / lb" when it has a cost (per its default unit if that converts), otherwise its default unit.
+ * A tracked ingredient with a priced purchase shows its average instead: "$3.83 / oz avg".
+ */
+function priceLabel(item: LibraryIngredient, currency: string, ledger?: Ledger): string {
+  if (ledger?.average != null) return `${fmtMoney(ledger.average, currency)} / ${ledger.unit || 'each'} avg`;
   if (!item.cost) return item.defaultUnit || 'count';
   const unit = unitsCompatible(item.defaultUnit, item.cost.unit) ? item.defaultUnit : item.cost.unit;
   const per = pricePer(unit, item.cost);
@@ -52,7 +59,18 @@ export function CategoryChips({
 
 // The list's search, category chip and scroll position, kept while the app is open, so opening an
 // ingredient and coming back (or saving it) returns to the same place in the list.
-const listState = { search: '', category: null as string | null, scrollY: 0 };
+const listState = { search: '', category: null as string | null, stock: null as StockStatus | 'tracked' | null, scrollY: 0 };
+
+/** On hand for a tracked ingredient, marked when low or out; "Not tracked" otherwise. */
+function StockAmount({ ledger }: { ledger?: Ledger }) {
+  if (!ledger) return <span className="stock-amount stock-untracked">Not tracked</span>;
+  return (
+    <span className={`stock-amount stock-${ledger.status}`}>
+      {fmtAmount(ledger.onHand, ledger.unit)}
+      {ledger.status !== 'ok' && <span className={`stock-pill stock-pill-${ledger.status}`}>{ledger.status === 'low' ? 'Low' : 'Out'}</span>}
+    </span>
+  );
+}
 
 export function IngredientsScreen() {
   const settings = useSettings();
@@ -65,6 +83,14 @@ export function IngredientsScreen() {
     listState.category && categories.some((c) => c.id === listState.category) ? listState.category : null,
   );
   const [managing, setManaging] = useState(false);
+  const stockView = useStock();
+  const ledgers = stockView?.ledgers ?? new Map<string, Ledger>();
+  const anyTracked = !!stockView?.anyTracked;
+  const [stockFilter, setStockFilterState] = useState(listState.stock);
+  const setStockFilter = (value: typeof listState.stock) => {
+    listState.stock = value;
+    setStockFilterState(value);
+  };
   const setSearch = (value: string) => {
     listState.search = value;
     setSearchState(value);
@@ -92,7 +118,20 @@ export function IngredientsScreen() {
 
   const counts = new Map<string, number>();
   for (const item of all) counts.set(categoryOf(item, categories).id, (counts.get(categoryOf(item, categories).id) ?? 0) + 1);
-  const shown = filterIngredients(all, search, category, categories);
+  // Stock filter: In stock is tracked and not out; Low and Out by their status.
+  const stockMatch = (item: LibraryIngredient) => {
+    const ledger = ledgers.get(item.id);
+    if (!anyTracked || stockFilter == null) return true;
+    if (!ledger) return false;
+    return stockFilter === 'tracked' ? ledger.status !== 'out' : ledger.status === stockFilter;
+  };
+  const stockCounts = { tracked: 0, low: 0, out: 0 };
+  for (const ledger of ledgers.values()) {
+    if (ledger.status !== 'out') stockCounts.tracked++;
+    if (ledger.status === 'low') stockCounts.low++;
+    if (ledger.status === 'out') stockCounts.out++;
+  }
+  const shown = filterIngredients(all, search, category, categories).filter(stockMatch);
 
   return (
     <>
@@ -104,9 +143,26 @@ export function IngredientsScreen() {
       <p className="muted page-intro">The ingredients you use, picked from when you add ingredients to a recipe or batch.</p>
       <input type="search" className="search" placeholder="Search ingredients" aria-label="Search ingredients" value={search} onChange={(e) => setSearch(e.target.value)} />
       <CategoryChips categories={categories} value={category} onChange={setCategory} counts={counts} />
+      {anyTracked && (
+        <div className="chips chips-scroll" role="group" aria-label="Stock">
+          {(
+            [
+              [null, 'Any stock', null],
+              ['tracked', 'In stock', stockCounts.tracked],
+              ['low', 'Low', stockCounts.low],
+              ['out', 'Out', stockCounts.out],
+            ] as const
+          ).map(([value, label, n]) => (
+            <button key={label} type="button" className={stockFilter === value ? 'chip chip-on' : 'chip'} aria-pressed={stockFilter === value} onClick={() => setStockFilter(stockFilter === value ? null : value)}>
+              {label}
+              {n != null && <span className="chip-count">{n}</span>}
+            </button>
+          ))}
+        </div>
+      )}
 
       {shown.length === 0 ? (
-        <p className="muted list-empty">{all.length === 0 ? 'No ingredients yet.' : 'No ingredients match.'}</p>
+        <p className="muted list-empty">{all.length === 0 ? 'No ingredients yet.' : stockFilter ? 'No ingredients with that stock.' : 'No ingredients match.'}</p>
       ) : (
         categories
           .filter((c) => category == null || c.id === category)
@@ -123,8 +179,20 @@ export function IngredientsScreen() {
                   {items.map((item) => (
                     <li key={item.id}>
                       <Link to={`/ingredients/${item.id}`} className="library-row">
-                        <span className="library-name">{item.name}</span>
-                        <span className="muted">{priceLabel(item, currencyOf(settings))}</span>
+                        {anyTracked ? (
+                          <>
+                            <span className="library-text">
+                              <span className="library-name">{item.name}</span>
+                              <span className="muted">{priceLabel(item, currencyOf(settings), ledgers.get(item.id))}</span>
+                            </span>
+                            <StockAmount ledger={ledgers.get(item.id)} />
+                          </>
+                        ) : (
+                          <>
+                            <span className="library-name">{item.name}</span>
+                            <span className="muted">{priceLabel(item, currencyOf(settings))}</span>
+                          </>
+                        )}
                         <Icon name="chevron" size={18} />
                       </Link>
                     </li>
@@ -417,7 +485,8 @@ export function IngredientForm({ item, all, categories, startCategory, startName
 
   return (
     <>
-      {!onDone && <TopBar title={item ? 'Edit ingredient' : 'New ingredient'} back="/ingredients" />}
+      {!onDone && <TopBar title={item ? item.name : 'New ingredient'} back="/ingredients" />}
+      {item && !onDone && <StockCard item={item} />}
       <form
         className="form"
         onSubmit={(e) => {

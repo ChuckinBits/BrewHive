@@ -5,6 +5,30 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 phone apps, 0.5 sync, 0.6 community) and patch versions are releases within
 a milestone.
 
+## Unreleased
+
+### Ingredient stock
+
+- **Track how much you have.** On an ingredient's page, **+ Add purchase**
+  or **Count stock** starts tracking it. Purchases add to what's on hand,
+  a count sets it, and logging the ingredient on a batch's timeline takes
+  off what the batch used. Uses from before tracking started don't count.
+- **Average price.** What you paid is averaged over what's on hand, so a
+  second bag bought at a new price blends with the first. Each use is costed
+  at the average as of its date, and batch costs use it. The sheet shows the
+  new amount and average before you save.
+- **Low and out.** Set **Warn me under** an amount to see Low; nothing left
+  shows Out.
+- **History.** Purchases, counts and the batches that used it, newest first,
+  each with what was left. Tap a purchase or count to change or remove it.
+- **The list.** Once any ingredient is tracked, Ingredients shows how much
+  is on hand, with Low and Out, and filters by In stock, Low and Out.
+  Untracked ones say Not tracked.
+- **Batches.** Ingredients not logged yet show Have, Short (and by how much)
+  or Out, for tracked ingredients.
+- Sample data tracks Clover honey, Fermaid O, Lalvin 71B and Oak cubes.
+- Backups include stock.
+
 ## v0.3.6 – 2026-11-28
 
 ### Icons

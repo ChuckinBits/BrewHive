@@ -17,6 +17,14 @@ function toBase(quantity: number, unit: string): { kind: string; amount: number 
   return null;
 }
 
+/** `quantity` of `from` in `to`, such as 16 oz in lb is 1. Null when the units don't convert. */
+export function convert(quantity: number, from: string, to: string): number | null {
+  const a = toBase(quantity, from);
+  const b = toBase(1, to);
+  if (!a || !b || a.kind !== b.kind || b.amount <= 0) return null;
+  return a.amount / b.amount;
+}
+
 /** Whether an amount in `unit` can be priced from a cost given in `costUnit`. */
 export function unitsCompatible(unit: string, costUnit: string): boolean {
   const a = toBase(1, unit);

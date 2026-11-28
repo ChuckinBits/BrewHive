@@ -321,6 +321,26 @@ export interface LibraryIngredient extends Base {
   notes: string;
   /** Optional. Used for batch and recipe totals. */
   cost?: IngredientCost | null;
+  /** Warn when the amount on hand drops to this or below. Only for ingredients whose stock is tracked. */
+  lowStock?: { quantity: number; unit: string } | null;
+}
+
+/**
+ * A change to how much of a library ingredient you have: a purchase (adds, and what was paid) or a
+ * count (sets it). What batches use comes from their timeline's Ingredient entries, so the amount on
+ * hand is worked out rather than stored. An ingredient's stock is tracked once it has one of these.
+ */
+export interface StockEntry extends Base {
+  ingredientId: string;
+  kind: 'purchase' | 'count';
+  /** Local date and time, like an entry's: YYYY-MM-DDTHH:mm. */
+  date: string;
+  quantity: number;
+  /** One of INGREDIENT_UNITS. */
+  unit: string;
+  /** For a purchase: what was paid for it all. Optional. */
+  price?: number | null;
+  note: string;
 }
 
 export type VolumeUnit = 'gal' | 'L';

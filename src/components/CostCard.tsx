@@ -7,6 +7,8 @@ import type { IngredientCost, IngredientLine, LibraryIngredient } from '../db/ty
 import { costSummary, fmtMoney, type MissingReason } from '../lib/cost.ts';
 import { fmtVolume } from '../lib/format.ts';
 import { L_PER_GAL } from '../lib/calc.ts';
+import { useStock } from '../lib/useStock.ts';
+import { averageCost } from '../lib/stock.ts';
 
 /** The library ingredient a line is: by its link, or (older lines) by name. */
 function libraryItemFor(line: IngredientLine, library: LibraryIngredient[]): LibraryIngredient | undefined {
@@ -53,7 +55,18 @@ interface Props {
 function useCost(lines: IngredientLine[], volumeL: number | null, useSaved: boolean) {
   const settings = useSettings();
   const library = useQuery(() => ingredients.list()) ?? [];
-  const summary = costSummary(lines, lineCostFrom(library, useSaved));
+  const stockView = useStock();
+  const fromLibrary = lineCostFrom(library, useSaved);
+  // A tracked ingredient with a price is costed from stock: on a batch, at the average when it was
+  // logged; on a recipe, at today's average. Otherwise the line's saved price or the library's.
+  const costFor = (line: IngredientLine) => {
+    const fromStock = useSaved ? stockView?.stockCost(line) : (() => {
+      const ledger = stockView?.ledgerForLine(line);
+      return ledger ? averageCost(ledger) : undefined;
+    })();
+    return fromStock ?? fromLibrary(line);
+  };
+  const summary = costSummary(lines, costFor);
   if (summary.counted === 0) return null;
   const currency = currencyOf(settings);
   const money = (n: number) => fmtMoney(n, currency);

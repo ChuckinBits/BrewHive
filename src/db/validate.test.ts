@@ -143,3 +143,25 @@ test('events and cellar: carbonation details are kept only when they make sense'
   assert.equal(cleanRecord('cellar', { ...bottles, carbonation: 'sparkling' })!.carbonation, 'sparkling');
   assert.equal('carbonation' in cleanRecord('cellar', { ...bottles, carbonation: 'flat' })!, false);
 });
+
+test('stock: an entry needs its ingredient, a date, a kind and a sensible amount', () => {
+  const ok = { id: 's1', ingredientId: 'i1', kind: 'purchase', date: '2026-01-01T09:00', quantity: 3, unit: 'oz', price: 10, note: '', ...stamp };
+  assert.deepEqual(cleanRecord('stock', ok), ok);
+  assert.equal(cleanRecord('stock', { ...ok, ingredientId: '' }), null, 'no ingredient');
+  assert.equal(cleanRecord('stock', { ...ok, date: undefined }), null, 'no date');
+  assert.equal(cleanRecord('stock', { ...ok, kind: 'gift' }), null, 'odd kind');
+  assert.equal(cleanRecord('stock', { ...ok, quantity: '3' }), null, 'amount as text');
+  assert.equal(cleanRecord('stock', { ...ok, quantity: 0 }), null, 'buying nothing');
+  assert.equal(cleanRecord('stock', { ...ok, kind: 'count', quantity: 0 })!.quantity, 0, 'counting none is fine');
+  const loose = cleanRecord('stock', { ...ok, price: 'cheap', unit: 4, note: undefined })!;
+  assert.equal(loose.price, null);
+  assert.equal(loose.unit, '');
+  assert.equal(loose.note, '');
+});
+
+test('ingredients: a low-stock level is kept only when it makes sense', () => {
+  const item = { id: 'i1', name: 'Go-Ferm', category: 'nutrient', defaultUnit: 'g', notes: '', ...stamp };
+  assert.deepEqual(cleanRecord('ingredients', { ...item, lowStock: { quantity: 2, unit: 'oz' } })!.lowStock, { quantity: 2, unit: 'oz' });
+  assert.equal(cleanRecord('ingredients', { ...item, lowStock: { quantity: -1, unit: 'oz' } })!.lowStock, null);
+  assert.equal(cleanRecord('ingredients', { ...item, lowStock: 'some' })!.lowStock, null);
+});

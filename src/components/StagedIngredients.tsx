@@ -62,6 +62,18 @@ interface LoggableProps {
   onMoveTo?: (stage: IngredientStage) => void;
   /** False hides the + Add buttons (the Hide Add setting); the list and its ✓ dates stay. */
   canAdd?: boolean;
+  /** Stock against what an unlogged line needs, for tracked ingredients: Have, Short or Out. */
+  stockFor?: (line: IngredientLine) => StockNote | null;
+}
+
+export interface StockNote {
+  kind: 'enough' | 'short' | 'out';
+  text: string;
+}
+
+function StockTag({ note }: { note: StockNote | null | undefined }) {
+  if (!note) return null;
+  return <span className={`stock-tag stock-tag-${note.kind}`}>{note.text}</span>;
 }
 
 /** Read-only, as on a recipe: grouped by stage, nothing to tap. */
@@ -86,7 +98,7 @@ const MOVE_LABEL: Record<IngredientStage, string> = { primary: 'Primary', second
  * On the batch page: ingredients for the current stage, or any earlier one, can be tapped to log
  * them on the timeline. The next stage that has ingredients offers to move the batch on to it.
  */
-export function LoggableIngredients({ lines, current, logUpTo = current, added, onLog, onMoveTo, canAdd = true }: LoggableProps) {
+export function LoggableIngredients({ lines, current, logUpTo = current, added, onLog, onMoveTo, canAdd = true, stockFor }: LoggableProps) {
   const groups = groupByStage(lines);
   const reached = (stage: IngredientStage) => stageReached(stage, current);
   const next = onMoveTo ? groups.find((g) => !reached(g.stage))?.stage : undefined;
@@ -129,6 +141,7 @@ export function LoggableIngredients({ lines, current, logUpTo = current, added, 
                       <button type="button" className="staged-row staged-row-open" onClick={() => onLog(line)} aria-label={`Log ${line.name} as added`}>
                         <span className="staged-name">{line.name}</span>
                         <span className="muted">{line.amount}</span>
+                        <StockTag note={stockFor?.(line)} />
                         <span className="staged-action staged-action-add">
                           <Icon name="plus" size={16} />
                           Add
@@ -142,6 +155,7 @@ export function LoggableIngredients({ lines, current, logUpTo = current, added, 
                     <div className="staged-row">
                       <span className="staged-name">{line.name}</span>
                       <span className="muted">{line.amount}</span>
+                      <StockTag note={stockFor?.(line)} />
                     </div>
                   </li>
                 );
