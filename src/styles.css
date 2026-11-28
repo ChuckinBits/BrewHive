@@ -3030,7 +3030,8 @@ button.library-row {
   margin: 0;
   padding: 10px 12px;
   border-radius: 12px;
-  background: var(--tile);
+  background: var(--accent-soft);
+  color: var(--ink);
   font-size: 14px;
 }
 

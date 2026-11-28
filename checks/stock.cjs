@@ -107,6 +107,20 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => (await text(card.locator('.stock-big'))).replace(/\s/g, '') === '0lbonhandOut'), 'logging 12 lb with 9 on hand leaves 0 lb: Out');
   await p.screenshot({ path: out + '/stock-sample.png', fullPage: true });
 
+  // 10. Dark theme: the sheet's "You'll have" line is dark with light text, not a light box
+  const dark = await (await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-US', colorScheme: 'dark' })).newPage();
+  await dark.goto(BASE + '/#/ingredients'); await dark.waitForTimeout(500);
+  await dark.locator('.library-row', { has: dark.locator('.library-name', { hasText: /^Go-Ferm$/ }) }).click();
+  await dark.getByRole('button', { name: '+ Add purchase' }).click();
+  await dark.getByRole('dialog').getByLabel('Amount bought').fill('2');
+  const preview = dark.locator('.stock-preview'); await preview.waitFor();
+  const [bg, fg] = await preview.evaluate((e) => {
+    const lum = (c) => { const [r, g, bl] = c.match(/\d+/g).map(Number); return (0.2126 * r + 0.7152 * g + 0.0722 * bl) / 255; };
+    const s = getComputedStyle(e); return [lum(s.backgroundColor), lum(s.color)];
+  });
+  ok(bg < 0.3 && fg > 0.7, `dark theme: the preview is light text (${fg.toFixed(2)}) on a dark box (${bg.toFixed(2)})`);
+  await dark.waitForTimeout(600); await dark.screenshot({ path: out + '/stock-dark.png' });
+
   ok(errors.length === 0, 'no page errors: ' + errors.join(' | '));
   await b.close();
 })().catch((e) => { console.error(e.message); process.exit(1); });
