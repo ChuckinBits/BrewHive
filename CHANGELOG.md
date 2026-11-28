@@ -29,6 +29,14 @@ a milestone.
 - Sample data tracks Clover honey, Fermaid O, Lalvin 71B and Oak cubes.
 - Backups include stock.
 
+### Ingredients
+
+- **Remove unused ingredients.** A button beside Restore starter ingredients
+  clears the starter ingredients you've never used or changed: not in a
+  recipe, batch or timeline entry, and with no price, stock, note or other
+  edit. Ingredients you added yourself always stay. It says how many first,
+  and Restore starter ingredients brings them back.
+
 ## v0.3.6 – 2026-11-28
 
 ### Icons

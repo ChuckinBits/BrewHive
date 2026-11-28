@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ConfirmSheet, Fab, Field, Sheet, TopBar, toast } from '../components/ui.tsx';
-import { batches, categoriesOf, currencyOf, ingredients, recipes, restoreStarterIngredients, saveSettings, useQuery, useSettings } from '../db/store.ts';
+import { batches, categoriesOf, currencyOf, findUnusedIngredients, ingredients, recipes, removeUnusedIngredients, restoreStarterIngredients, saveSettings, useQuery, useSettings } from '../db/store.ts';
 import { INGREDIENT_UNITS, unitLabel, type IngredientCategory, type IngredientCost, type LibraryIngredient } from '../db/types.ts';
 import { categoryIcon, categoryOf, filterIngredients, lineIsIngredient, moveItem, sortCategories } from '../lib/library.ts';
 import { CategoryIcon } from '../icons/CategoryIcon.tsx';
@@ -83,6 +83,8 @@ export function IngredientsScreen() {
     listState.category && categories.some((c) => c.id === listState.category) ? listState.category : null,
   );
   const [managing, setManaging] = useState(false);
+  // Remove unused ingredients: how many, while its confirmation is open.
+  const [pruning, setPruning] = useState<number | null>(null);
   const stockView = useStock();
   const ledgers = stockView?.ledgers ?? new Map<string, Ledger>();
   const anyTracked = !!stockView?.anyTracked;
@@ -214,7 +216,31 @@ export function IngredientsScreen() {
         >
           Restore starter ingredients
         </button>
+        <button
+          type="button"
+          className="btn btn-quiet btn-small"
+          onClick={async () => {
+            const unused = await findUnusedIngredients();
+            if (unused.length === 0) toast('No unused ingredients to remove');
+            else setPruning(unused.length);
+          }}
+        >
+          Remove unused ingredients
+        </button>
       </div>
+      {pruning != null && (
+        <ConfirmSheet
+          title={`Remove ${plural(pruning, 'unused ingredient')}?`}
+          message="Removes the starter ingredients you haven't used in a recipe, batch or timeline entry, and haven't given a price, stock, note or other change. Ingredients you added yourself stay. Restore starter ingredients brings them back."
+          confirmLabel="Remove"
+          onClose={() => setPruning(null)}
+          onConfirm={async () => {
+            const count = await removeUnusedIngredients();
+            setPruning(null);
+            toast(`${plural(count, 'ingredient')} removed`);
+          }}
+        />
+      )}
 
       <Fab to={category ? `/ingredients/new?category=${category}` : '/ingredients/new'} label="Add ingredient" />
       {managing && <CategoriesSheet categories={categories} counts={counts} onClose={() => setManaging(false)} />}
