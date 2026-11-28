@@ -11,13 +11,17 @@ a milestone.
 
 - **Icon colors.** Some icons come in colors: apples (green, red, yellow,
   pink), grapes, cherries (red, dark, Rainier), pears, plums, raspberries
-  (red, golden, black), chilies and roses. Traditional comes in pale, gold,
+  (red, golden, black), kiwis (green, yellow, red), chocolate (dark, milk,
+  white, green), chilies (red, green, yellow, orange, black) and roses.
+  Traditional comes in pale, gold,
   amber and bochet, and its color also sets the mead's color; a bochet
   suggests the Bochet style. Each icon has its own color, so a cider can
   show a red, a green and a yellow apple.
 - **A simpler icon picker.** The picked icons are chips at the top. Tapping
   an icon or a color changes the selected one, "+ Add 2nd icon" adds
   another, and × removes one. Tapping icons no longer adds or removes them.
+- **Pomegranate** is cut open to show its seeds, crown on top, and the
+  **lime**'s leaf grows from its stem.
 
 ## v0.3.5 – 2026-11-28
 

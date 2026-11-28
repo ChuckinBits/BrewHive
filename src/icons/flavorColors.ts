@@ -64,6 +64,22 @@ export const FLAVOR_COLORS: Record<string, FlavorColor[]> = {
     own('red', 'Red', '#D7262E'),
     { id: 'green', label: 'Green', swatch: '#4E9A2E', swap: { '#D7262E': '#4E9A2E', '#F7A1A1': '#C8E6A0' } },
     { id: 'yellow', label: 'Yellow', swatch: '#F2C230', swap: { '#D7262E': '#F2C230', '#F7A1A1': '#FFF0A8' } },
+    { id: 'orange', label: 'Orange', swatch: '#EF7A1E', swap: { '#D7262E': '#EF7A1E', '#F7A1A1': '#FFD0A0' } },
+    // A black chili is really a very dark violet.
+    { id: 'black', label: 'Black', swatch: '#3A1F48', swap: { '#D7262E': '#3A1F48', '#F7A1A1': '#9C7AB2' } },
+  ],
+  kiwi: [
+    own('green', 'Green', '#86C440'),
+    { id: 'yellow', label: 'Yellow', swatch: '#F2CF3A', swap: { '#86C440': '#F2CF3A', '#EEF3C8': '#FFF4C2' } },
+    // A red kiwi is yellow-green with a red ring around the core.
+    { id: 'red', label: 'Red', swatch: '#D63A4C', swap: { '#86C440': '#BFD44A', '#EEF3C8': '#D63A4C' } },
+  ],
+  chocolate: [
+    own('dark', 'Dark', '#5C3A21'),
+    { id: 'milk', label: 'Milk', swatch: '#8A5634', swap: { '#5C3A21': '#8A5634', '#3B2416': '#66391D', '#9A6A48': '#C79C78' } },
+    { id: 'white', label: 'White', swatch: '#F3E6C8', swap: { '#5C3A21': '#F3E6C8', '#3B2416': '#D6C096', '#9A6A48': '#FFFFFF' } },
+    // Green is matcha.
+    { id: 'green', label: 'Green', swatch: '#8DB34A', swap: { '#5C3A21': '#8DB34A', '#3B2416': '#678C30', '#9A6A48': '#CFE5A0' } },
   ],
   rose: [
     own('pink', 'Pink', '#E0457B'),
