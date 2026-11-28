@@ -71,8 +71,8 @@ export const FLAVOR_COLORS: Record<string, FlavorColor[]> = {
   kiwi: [
     own('green', 'Green', '#86C440'),
     { id: 'yellow', label: 'Yellow', swatch: '#F2CF3A', swap: { '#86C440': '#F2CF3A', '#EEF3C8': '#FFF4C2' } },
-    // A red kiwi is yellow-green with a red ring around the core.
-    { id: 'red', label: 'Red', swatch: '#D63A4C', swap: { '#86C440': '#BFD44A', '#EEF3C8': '#D63A4C' } },
+    // A red kiwi: raspberry-pink flesh around a white core.
+    { id: 'red', label: 'Red', swatch: '#E2557A', swap: { '#86C440': '#E2557A', '#EEF3C8': '#FFFFFF' } },
   ],
   chocolate: [
     own('dark', 'Dark', '#5C3A21'),
