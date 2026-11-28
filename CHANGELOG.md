@@ -26,6 +26,11 @@ a milestone.
   Untracked ones say Not tracked.
 - **Batches.** Ingredients not logged yet show Have, Short (and by how much)
   or Out, for tracked ingredients.
+- **From a batch.** Picking an ingredient in a batch, recipe or timeline
+  entry shows how much is on hand and an **Edit** button that opens its
+  page on top: add a purchase, count stock, or change its price and details
+  without leaving what you were filling in. A new price fills in Price paid,
+  and a rename follows.
 - Sample data tracks Clover honey, Fermaid O, Lalvin 71B and Oak cubes.
 - Backups include stock.
 
@@ -36,6 +41,11 @@ a milestone.
   recipe, batch or timeline entry, and with no price, stock, note or other
   edit. Ingredients you added yourself always stay. It says how many first,
   and Restore starter ingredients brings them back.
+
+### Fixes
+
+- With one sheet open over another, Escape closes only the top one, and the
+  page behind stays put until the last one closes.
 
 ## v0.3.6 – 2026-11-28
 

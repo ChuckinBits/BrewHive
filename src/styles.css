@@ -3114,3 +3114,25 @@ span.stock-row-main {
   background: var(--danger-soft);
   color: var(--danger);
 }
+
+/* Under a picked ingredient: on hand, and the button to its page. */
+.picked-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: -6px;
+}
+
+.picked-actions .stock-amount {
+  font-size: 14px;
+}
+
+.picked-actions .btn {
+  margin-left: auto;
+}
+
+.stock-buttons .btn {
+  white-space: nowrap;
+}

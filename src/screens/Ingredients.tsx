@@ -457,7 +457,7 @@ interface FormProps {
   /** For a new ingredient: the name and default unit to start with. */
   startName?: string;
   startUnit?: string;
-  /** In a sheet: called when saved (with the saved ingredient) or deleted, instead of going back to the Ingredients screen. */
+  /** In a sheet: called when saved (with the saved ingredient), instead of going back to the Ingredients screen. No Delete there. */
   onDone?: (saved?: LibraryIngredient) => void;
 }
 
@@ -610,7 +610,7 @@ export function IngredientForm({ item, all, categories, startCategory, startName
         </section>
       )}
 
-      {item && (
+      {item && !onDone && (
         <div className="button-row">
           <button type="button" className="btn btn-danger-quiet" onClick={() => setDeleting(true)}>
             <Icon name="trash" size={20} />

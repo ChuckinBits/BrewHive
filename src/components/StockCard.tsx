@@ -15,7 +15,8 @@ import { useStock } from '../lib/useStock.ts';
 
 type Editing = { kind: 'purchase' | 'count'; entry?: StockEntry } | null;
 
-export function StockCard({ item }: { item: LibraryIngredient }) {
+/** `linkBatches` off in a sheet over a form, where opening a batch would leave the form. */
+export function StockCard({ item, linkBatches = true }: { item: LibraryIngredient; linkBatches?: boolean }) {
   const settings = useSettings();
   const currency = currencyOf(settings);
   const money = (n: number) => fmtMoney(n, currency);
@@ -77,7 +78,7 @@ export function StockCard({ item }: { item: LibraryIngredient }) {
       <h3 className="stage-divider">History</h3>
       <ol className="stock-history">
         {rows.map((row) => (
-          <HistoryRow key={row.kind === 'use' ? row.event.id : row.entry.id} row={row} ledger={ledger} money={money} onEdit={(entry) => setEditing({ kind: entry.kind, entry })} />
+          <HistoryRow key={row.kind === 'use' ? row.event.id : row.entry.id} row={row} ledger={ledger} money={money} linkBatches={linkBatches} onEdit={(entry) => setEditing({ kind: entry.kind, entry })} />
         ))}
       </ol>
       {ledger.rows.length > rows.length && (
@@ -90,7 +91,7 @@ export function StockCard({ item }: { item: LibraryIngredient }) {
   );
 }
 
-function HistoryRow({ row, ledger, money, onEdit }: { row: StockRow; ledger: Ledger; money: (n: number) => string; onEdit: (entry: StockEntry) => void }) {
+function HistoryRow({ row, ledger, money, linkBatches, onEdit }: { row: StockRow; ledger: Ledger; money: (n: number) => string; linkBatches: boolean; onEdit: (entry: StockEntry) => void }) {
   const when = fmtDateShort(row.kind === 'use' ? row.event.date : row.entry.date);
   const now = `now ${fmtAmount(row.after, ledger.unit)}`;
   if (row.kind === 'use') {
@@ -100,7 +101,7 @@ function HistoryRow({ row, ledger, money, onEdit }: { row: StockRow; ledger: Led
       : `${when} · not taken off: ${row.unit || 'a count'} doesn't convert to ${ledger.unit || 'a count'}`;
     return (
       <li className="stock-row stock-row-use">
-        {row.batch ? (
+        {row.batch && linkBatches ? (
           <Link to={`/batches/${row.batch.id}`} className="stock-row-main">
             <strong>
               {what} in {row.batch.name}
@@ -109,7 +110,10 @@ function HistoryRow({ row, ledger, money, onEdit }: { row: StockRow; ledger: Led
           </Link>
         ) : (
           <span className="stock-row-main">
-            <strong>{what}</strong>
+            <strong>
+              {what}
+              {row.batch ? ` in ${row.batch.name}` : ''}
+            </strong>
             <span className="muted">{meta}</span>
           </span>
         )}

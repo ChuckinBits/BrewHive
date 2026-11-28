@@ -13,6 +13,9 @@ import { fmtDateShort, fmtDateTime, newId, parseNum } from '../lib/format.ts';
 import { categoryOf, filterIngredients } from '../lib/library.ts';
 import { groupByStage, ingredientStageLabel, joinAmount, splitAmount } from '../lib/stages.ts';
 import { CategoryChips, IngredientForm } from '../screens/Ingredients.tsx';
+import { fmtAmount, type Ledger } from '../lib/stock.ts';
+import { useStock } from '../lib/useStock.ts';
+import { StockCard } from './StockCard.tsx';
 import { Field, Sheet } from './ui.tsx';
 
 interface EditableProps {
@@ -198,6 +201,9 @@ export function useIngredientFields(start: { name: string; amount: string; quant
   const [pickCategory, setPickCategory] = useState<string | null>(null);
   // "Save as new ingredient" opens the full New ingredient form on top, then picks what it saved.
   const [creating, setCreating] = useState(false);
+  // "Edit <ingredient>" opens the picked ingredient's page on top: stock, purchases, price, details.
+  const [editingItem, setEditingItem] = useState(false);
+  const stockView = useStock();
   // The library item this name is: the one picked, or one with exactly this name.
   const match =
     library.find((i) => i.id === linkedId && i.name.trim().toLowerCase() === name.trim().toLowerCase()) ??
@@ -249,6 +255,7 @@ export function useIngredientFields(start: { name: string; amount: string; quant
           <span>{match.notes}</span>
         </p>
       )}
+      {match && !picking && <PickedActions item={match} ledger={stockView?.ledgers.get(match.id)} onEdit={() => setEditingItem(true)} />}
       {picking && (
         <div className="picker">
           <CategoryChips categories={categories} value={pickCategory} onChange={setPickCategory} />
@@ -313,7 +320,45 @@ export function useIngredientFields(start: { name: string; amount: string; quant
       />
     </Sheet>
   ) : null;
-  return { fields, sheet, name, commit, match, quantity, unit, units };
+  const editSheet =
+    editingItem && match ? (
+      <Sheet title={match.name} onClose={() => setEditingItem(false)}>
+        <StockCard item={match} linkBatches={false} />
+        <IngredientForm
+          key={match.id}
+          item={match}
+          all={library}
+          categories={categories}
+          onDone={(saved) => {
+            setEditingItem(false);
+            // Renamed: this line follows it.
+            if (saved) {
+              setName(saved.name);
+              setLinkedId(saved.id);
+            }
+          }}
+        />
+      </Sheet>
+    ) : null;
+  return { fields, sheet: sheet ?? editSheet, name, commit, match, quantity, unit, units };
+}
+
+/** Under a picked ingredient: how much is on hand, when it's tracked, and a way to its page. */
+function PickedActions({ item, ledger, onEdit }: { item: LibraryIngredient; ledger: Ledger | undefined; onEdit: () => void }) {
+  return (
+    <div className="picked-actions">
+      {ledger && (
+        <span className={`stock-amount stock-${ledger.status}`}>
+          {fmtAmount(ledger.onHand, ledger.unit)} on hand
+          {ledger.status !== 'ok' && <span className={`stock-pill stock-pill-${ledger.status}`}>{ledger.status === 'low' ? 'Low' : 'Out'}</span>}
+        </span>
+      )}
+      <button type="button" className="btn btn-quiet btn-small" onClick={onEdit}>
+        <Icon name="edit" size={18} />
+        Edit {item.name}
+      </button>
+    </div>
+  );
 }
 
 /** "Nov 3, 2:15 PM" for one timeline entry, or "the 2 timeline entries". */
@@ -361,7 +406,7 @@ export function IngredientSheet({ line, defaultStage, defaultUnit, logged = [], 
     setCostQty(startCost ? String(startCost.quantity) : '');
     setCostUnit(startCost?.unit ?? ingredient.unit);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [match?.id]);
+  }, [match?.id, match?.cost?.price, match?.cost?.quantity, match?.cost?.unit]);
   const touch = <T,>(setter: (v: T) => void) => (v: T) => {
     setPriceTouched(true);
     setter(v);
