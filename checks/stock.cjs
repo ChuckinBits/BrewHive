@@ -62,7 +62,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await card.getByRole('button', { name: 'Set a low-stock warning' }).click();
   await d.getByLabel('Warn me under').fill('2'); await d.getByRole('button', { name: 'Save' }).click(); await d.waitFor({ state: 'detached' });
   ok(await until(async () => (await text(card.locator('.stock-big'))).replace(/\s/g, '') === '1ozonhandLow'), 'under the warning, it shows Low');
-  ok((await card.getByRole('button', { name: 'Warn me under 2 oz' }).count()) === 1, 'the warning level shows: under 2 oz');
+  ok(await until(async () => (await card.getByRole('button', { name: 'Warn me under 2 oz' }).count()) === 1), 'the warning level shows: under 2 oz');
 
   // 6. The list: a stock column, Low, Not tracked, and the stock filter
   await open('#/ingredients');

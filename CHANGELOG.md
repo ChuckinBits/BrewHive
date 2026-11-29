@@ -19,7 +19,7 @@ a milestone.
   at what's short or what you last bought, and adds the purchase to your
   stock, so it comes off the list. **Tick off without adding** skips the
   purchase. Your own ingredients ask the same when ticked. Gear asks how
-  many and, with **Add it to your equipment** (ticked to start), adds them:
+  many and the price (each or the total, for several) and, with **Add it to your equipment** (ticked to start), adds them:
   more of gear you have adds to its count, vessels are each added as their
   own, numbered on ("5 gal carboy 2"), and new gear is added as new. Other
   just ticks off. **Clear ticked items** removes ticked items.
@@ -33,7 +33,8 @@ a milestone.
 - **Links to it** from a batch that's short ("2 ingredients short"), and on
   an ingredient's page ("On your shopping list", or **+ Add to shopping
   list**).
-- Sample data adds an item of your own. Backups include the list.
+- Sample data adds Campden tablets as an ingredient of your own. Backups
+  include the list.
 - More's Coming next lists photos in place of equipment and inventory,
   which are here.
 

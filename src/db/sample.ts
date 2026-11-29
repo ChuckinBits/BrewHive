@@ -555,6 +555,20 @@ async function addSampleStock(): Promise<void> {
     if (!item.lowStock) await ingredients.save({ ...item, lowStock: planned.low });
   }
   // One item of your own on the shopping list, beside the ones it adds from stock.
-  if ((await shopping.list()).length === 0)
-    await shopping.save({ id: 'sample-shop-campden', kind: 'item', type: 'other', name: 'Campden tablets', ingredientId: null, equipmentId: null, quantity: 1, unit: '', note: 'For the next cider', done: false });
+  // Campden tablets is one of the starter ingredients, so it's an ingredient (other, if it was removed).
+  if ((await shopping.list()).length === 0) {
+    const campden = (await ingredients.list()).find((i) => i.name === 'Campden tablets');
+    await shopping.save({
+      id: 'sample-shop-campden',
+      kind: 'item',
+      type: campden ? 'ingredient' : 'other',
+      name: 'Campden tablets',
+      ingredientId: campden?.id ?? null,
+      equipmentId: null,
+      quantity: 1,
+      unit: campden?.defaultUnit ?? '',
+      note: 'For the next cider',
+      done: false,
+    });
+  }
 }

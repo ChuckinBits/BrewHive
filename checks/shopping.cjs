@@ -90,8 +90,14 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await addItem('Gear', async (d) => { await d.getByRole('combobox', { name: 'Gear' }).click(); await d.getByRole('option', { name: /Airlocks/ }).getByRole('button').click(); await d.getByLabel('How many (optional)').fill('3'); });
   await p.locator('.shop-row:not(.shop-done)').getByRole('checkbox', { name: 'Tick off Airlocks' }).click();
   ok(await until(async () => (await text(sheet().locator('.stock-preview'))) === "Airlocks: you'll have 5."), "more of gear you have: Airlocks: you'll have 5");
+  ok((await sheet().getByRole('group', { name: 'Price for' }).count()) === 1, 'several: the price can be Each or Total');
+  await sheet().getByLabel('Price', { exact: true }).fill('9'); await sheet().getByRole('group', { name: 'Price for' }).getByRole('button', { name: 'Total' }).click();
+  ok(await until(async () => (await sheet().getByLabel('Price', { exact: true }).inputValue()) === '27' && /\$9\.00 each\./.test(await text(sheet()))), 'switching to Total carries it across: $27, $9.00 each');
+  await sheet().getByLabel('Price', { exact: true }).fill('15');
+  ok(await until(async () => /\$5\.00 each\./.test(await text(sheet()))), 'a total of $15 is $5.00 each');
   await sheet().getByRole('button', { name: 'Add to equipment' }).click(); await sheet().waitFor({ state: 'detached' });
   ok(await until(async () => (await gearRecords()).find((g) => g.name === 'Airlocks')?.quantity === 5), 'and it is 5');
+  ok((await p.evaluate(() => new Promise((res) => { const r = indexedDB.open('brewhive'); r.onsuccess = () => { const q = r.result.transaction('equipment').objectStore('equipment').getAll(); q.onsuccess = () => { res(q.result.find((e) => e.name === 'Airlocks')?.price); r.result.close(); }; }; }))) === 5, 'its price is saved each: $5.00');
 
   // Unticking Add it to your equipment just ticks it off
   await addItem('Gear', async (d) => { await d.getByRole('combobox', { name: 'Gear' }).fill('Spare bung'); });
@@ -118,6 +124,9 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok((await text(section('Needed for batches').locator('.shop-why').first())) === '3 lb short for Strawberry Sunrise · you have 9 lb', 'with why: 3 lb short for Strawberry Sunrise');
   ok((await names('Low or out')).join() === 'Lalvin 71BLow', 'low or out: Lalvin 71B, Low');
   ok((await names('Added by you')).join() === 'Campden tablets · 1', 'and the sample item of your own');
+  await p.locator('.shop-text', { hasText: 'Campden tablets' }).click();
+  ok(await until(async () => (await sheet().getByRole('group', { name: 'What it is' }).getByRole('button', { name: 'Ingredient' }).getAttribute('aria-pressed')) === 'true' && (await sheet().getByRole('button', { name: 'Edit Campden tablets' }).count()) === 1), 'the sample Campden tablets is an ingredient, linked to the starter');
+  await sheet().getByRole('button', { name: 'Close' }).click();
   await p.screenshot({ path: out + '/shopping-list.png', fullPage: true });
 
   // 3. Copy and Print
@@ -174,7 +183,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     await d.getByRole('option').first().getByRole('button').click();
     await d.getByLabel('How many (optional)').fill('2');
   });
-  const vesselName = (await names('Added by you')).find((n) => !n.startsWith('Campden'))?.replace(/ · 2$/, '');
+  const vesselName = (await until(async () => (await names('Added by you')).find((n) => n.endsWith(' · 2'))))?.replace(/ · 2$/, '');
   await p.getByRole('checkbox', { name: `Tick off ${vesselName}` }).click();
   ok(await until(async () => /^Adds 2 vessels like .+: .+, .+\.$/.test(await text(sheet().locator('.stock-preview')))), `a vessel (${vesselName}): ${await text(sheet().locator('.stock-preview'))}`);
   await sheet().getByRole('button', { name: 'Add to equipment' }).click(); await sheet().waitFor({ state: 'detached' });

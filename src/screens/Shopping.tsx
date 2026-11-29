@@ -10,6 +10,7 @@ import { currencyOf, equipment, shopping, useQuery, useSettings } from '../db/st
 import { type Equipment, type ShoppingItem } from '../db/types.ts';
 import { Icon } from '../icons/Icon.tsx';
 import { fmtDate, parseNum, plural, today } from '../lib/format.ts';
+import { fmtMoney } from '../lib/cost.ts';
 import { Link } from '../lib/router.tsx';
 import { guessGearIcon, vesselTypeLabel } from '../lib/equipment.ts';
 import { itemType, needReason, nextVesselNames, shoppingText, type ShoppingNeed } from '../lib/shopping.ts';
@@ -459,11 +460,20 @@ function GearBoughtSheet({ item, onClose }: { item: ShoppingItem; onClose: () =>
   const currency = currencyOf(useSettings());
   const [count, setCount] = useState(String(item.quantity ?? 1));
   const [price, setPrice] = useState('');
+  const [priceFor, setPriceFor] = useState<'each' | 'total'>('each');
   const [add, setAdd] = useState(true);
   const [error, setError] = useState('');
+  const n = parseNum(count);
+  const several = n != null && n > 1;
+  const typed = price.trim() ? parseNum(price.replace(/[^0-9.,-]/g, '')) : null;
+  // Several: the price can be each or the total, as on the equipment form.
+  const priceHint = several && typed != null ? (priceFor === 'total' ? `${fmtMoney(typed / n, currency)} each.` : `${fmtMoney(typed * n, currency)} in all.`) : undefined;
+  const switchPriceFor = (next: 'each' | 'total') => {
+    if (next !== priceFor && typed != null && n) setPrice(String(Math.round((next === 'total' ? typed * n : typed / n) * 100) / 100));
+    setPriceFor(next);
+  };
   if (!gear) return null;
   const like = gear.find((g) => g.id === item.equipmentId) ?? null;
-  const n = parseNum(count);
   const what = !add
     ? ''
     : like?.kind === 'vessel'
@@ -474,8 +484,8 @@ function GearBoughtSheet({ item, onClose }: { item: ShoppingItem; onClose: () =>
 
   const save = async () => {
     if (n == null || n <= 0 || !Number.isInteger(n)) return setError('Enter how many you bought, such as 2.');
-    const each = price.trim() ? parseNum(price.replace(/[^0-9.,-]/g, '')) : null;
-    if (price.trim() && (each == null || each < 0)) return setError('Enter the price of each, such as 4.99, or leave it empty.');
+    if (price.trim() && (typed == null || typed < 0)) return setError('Enter the price, such as 4.99, or leave it empty.');
+    const each = typed == null ? null : several && priceFor === 'total' ? Math.round((typed / n) * 100) / 100 : typed;
     if (add) {
       if (like?.kind === 'vessel') {
         const names = nextVesselNames(like.name, gear.filter((g) => g.kind === 'vessel').map((g) => g.name), n);
@@ -501,14 +511,25 @@ function GearBoughtSheet({ item, onClose }: { item: ShoppingItem; onClose: () =>
           void save();
         }}
       >
-        <div className="form-pair">
-          <Field label="How many">
-            <input type="text" inputMode="numeric" value={count} autoFocus onChange={(e) => (setError(''), setCount(e.target.value))} />
-          </Field>
-          <Field label={`Price each (${currency}, optional)`}>
-            <input type="text" inputMode="decimal" value={price} placeholder="4.99" onChange={(e) => (setError(''), setPrice(e.target.value))} />
-          </Field>
-        </div>
+        <Field label="How many">
+          <input type="text" inputMode="numeric" value={count} autoFocus onChange={(e) => (setError(''), setCount(e.target.value))} />
+        </Field>
+        <Field label={`Price (${currency}, optional)`} hint={priceHint}>
+          <div className="price-row">
+            <input type="text" inputMode="decimal" aria-label="Price" value={price} placeholder="4.99" onChange={(e) => (setError(''), setPrice(e.target.value))} />
+            {several && (
+              <Segmented<'each' | 'total'>
+                label="Price for"
+                value={priceFor}
+                options={[
+                  { id: 'each', label: 'Each' },
+                  { id: 'total', label: 'Total' },
+                ]}
+                onChange={switchPriceFor}
+              />
+            )}
+          </div>
+        </Field>
         <label className="check-field">
           <input type="checkbox" checked={add} onChange={(e) => setAdd(e.target.checked)} />
           <span>Add it to your equipment</span>
