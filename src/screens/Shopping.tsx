@@ -5,8 +5,9 @@
 import { useState } from 'react';
 import { ConfirmSheet, Field, Sheet, TopBar, toast } from '../components/ui.tsx';
 import { StockSheet } from '../components/StockCard.tsx';
+import { useIngredientFields } from '../components/StagedIngredients.tsx';
 import { shopping } from '../db/store.ts';
-import { INGREDIENT_UNITS, unitLabel, type ShoppingItem } from '../db/types.ts';
+import { type ShoppingItem } from '../db/types.ts';
 import { Icon } from '../icons/Icon.tsx';
 import { fmtDate, parseNum, plural, today } from '../lib/format.ts';
 import { Link } from '../lib/router.tsx';
@@ -217,31 +218,25 @@ export function ShoppingScreen() {
   );
 }
 
-/** Add or change one of your own items: one of your ingredients, or anything else. */
+/** Add or change one of your own items: one of your ingredients (picked as in a batch), or anything else. */
 function ItemSheet({ item, onClose }: { item: ShoppingItem | null; onClose: () => void }) {
-  const view = useShopping();
-  const library = view?.library ?? [];
-  const [name, setName] = useState(item?.name ?? '');
-  const [quantity, setQuantity] = useState(item?.quantity ? String(item.quantity) : '');
-  const [unit, setUnit] = useState(item?.unit ?? '');
+  const fields = useIngredientFields(
+    item ? { name: item.name, amount: item.quantity ? fmtAmount(item.quantity, item.unit) : '', quantity: item.quantity ? String(item.quantity) : '', unit: item.unit, ingredientId: item.ingredientId ?? undefined } : null,
+    '',
+    false,
+    { label: 'Item', placeholder: 'Campden tablets', anything: true },
+  );
   const [note, setNote] = useState(item?.note ?? '');
   const [error, setError] = useState('');
   const [removing, setRemoving] = useState(false);
-  const match = library.find((i) => i.name.trim().toLowerCase() === name.trim().toLowerCase());
-  const units = INGREDIENT_UNITS.some((u) => u.id === unit) ? INGREDIENT_UNITS : [...INGREDIENT_UNITS, { id: unit, name: unit }];
 
-  const pickName = (value: string) => {
-    setError('');
-    setName(value);
-    const found = library.find((i) => i.name.trim().toLowerCase() === value.trim().toLowerCase());
-    if (found && !quantity.trim()) setUnit(found.defaultUnit);
-  };
   const save = async () => {
-    if (!name.trim()) return setError('Enter what to buy, such as Campden tablets.');
-    const amount = quantity.trim() ? parseNum(quantity) : null;
-    if (quantity.trim() && (amount == null || amount <= 0)) return setError('Enter an amount, such as 2, or leave it empty.');
-    await shopping.save({ ...(item ?? { done: false }), kind: 'item', name: match?.name ?? name.trim(), ingredientId: match?.id ?? null, quantity: amount, unit, note: note.trim() });
-    toast(item ? 'Item updated' : `${match?.name ?? name.trim()} added`);
+    const value = await fields.commit();
+    if (!value.name) return setError('Enter what to buy, such as Campden tablets.');
+    const amount = value.quantity ? parseNum(value.quantity) : null;
+    if (value.quantity && (amount == null || amount <= 0)) return setError('Enter an amount, such as 2, or leave it empty.');
+    await shopping.save({ ...(item ?? { done: false }), kind: 'item', name: value.name, ingredientId: value.ingredientId ?? null, quantity: amount, unit: value.unit, note: note.trim() });
+    toast(item ? 'Item updated' : `${value.name} added`);
     onClose();
   };
 
@@ -254,28 +249,7 @@ function ItemSheet({ item, onClose }: { item: ShoppingItem | null; onClose: () =
           void save();
         }}
       >
-        <Field label="Item" hint="One of your ingredients, or anything else, like bottles or sanitizer.">
-          <input type="text" value={name} list="shop-names" placeholder="Campden tablets" autoFocus={!item} onChange={(e) => pickName(e.target.value)} />
-        </Field>
-        <datalist id="shop-names">
-          {library.map((i) => (
-            <option key={i.id} value={i.name} />
-          ))}
-        </datalist>
-        <div className="form-pair">
-          <Field label="Amount (optional)">
-            <input type="text" inputMode="decimal" value={quantity} placeholder="2" onChange={(e) => (setError(''), setQuantity(e.target.value))} />
-          </Field>
-          <Field label="Unit">
-            <select value={unit} onChange={(e) => setUnit(e.target.value)}>
-              {units.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {unitLabel(u)}
-                </option>
-              ))}
-            </select>
-          </Field>
-        </div>
+        {fields.fields}
         <Field label="Note (optional)">
           <input type="text" value={note} placeholder="For the next cider" onChange={(e) => setNote(e.target.value)} />
         </Field>
@@ -293,6 +267,7 @@ function ItemSheet({ item, onClose }: { item: ShoppingItem | null; onClose: () =
           </button>
         )}
       </form>
+      {fields.sheet}
       {removing && item && (
         <ConfirmSheet
           title={`Remove ${item.name}?`}

@@ -11,8 +11,10 @@ a milestone.
 
 - **A shopping list** in More. It fills itself from your stock: what planned
   and active batches are short of (added up across batches, with how much
-  and for which), then what's low or out. Add anything else yourself, one of
-  your ingredients or bottles and sanitizer, with an amount and a note.
+  and for which), then what's low or out. Add anything else yourself: pick
+  one of your ingredients (the same picker as a batch's, with its category
+  chips) or type anything, like bottles or sanitizer, with an amount and a
+  note.
 - **Buying from it.** Ticking off one it added opens **Bought …?**, starting
   at what's short or what you last bought, and adds the purchase to your
   stock, so it comes off the list. **Tick off without adding** skips the

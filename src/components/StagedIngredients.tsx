@@ -185,7 +185,13 @@ export interface IngredientValue {
  * quantity and unit, and the cost hint. Returns the fields, the "Your ingredients" sheet to render
  * outside the form, and `commit`, which saves a new name to the library if asked and gives the value.
  */
-export function useIngredientFields(start: { name: string; amount: string; quantity?: string; unit?: string; ingredientId?: string } | null, defaultUnit: string, costHint = true) {
+export function useIngredientFields(
+  start: { name: string; amount: string; quantity?: string; unit?: string; ingredientId?: string } | null,
+  defaultUnit: string,
+  costHint = true,
+  /** The shopping list: "Item" in place of "Ingredient", and a typed name that isn't an ingredient is fine as it is. */
+  options: { label?: string; placeholder?: string; anything?: boolean } = {},
+) {
   const initial = start ? splitAmount({ id: '', name: start.name, amount: start.amount, quantity: start.quantity, unit: start.unit }) : { quantity: '', unit: defaultUnit };
   const [name, setName] = useState(start?.name ?? '');
   const [quantity, setQuantity] = useState(initial.quantity);
@@ -233,11 +239,11 @@ export function useIngredientFields(start: { name: string; amount: string; quant
 
   const fields = (
     <>
-      <Field label="Ingredient">
+      <Field label={options.label ?? 'Ingredient'}>
         <input
           type="text"
           value={name}
-          placeholder="Wildflower honey"
+          placeholder={options.placeholder ?? 'Wildflower honey'}
           autoFocus={!start}
           autoComplete="off"
           role="combobox"
@@ -272,7 +278,7 @@ export function useIngredientFields(start: { name: string; amount: string; quant
                 </button>
               </li>
             ))}
-            {suggestions.length === 0 && <li className="muted picker-empty">{name.trim() ? `No ingredient called "${name.trim()}" yet.` : 'No ingredients here yet.'}</li>}
+            {suggestions.length === 0 && <li className="muted picker-empty">{name.trim() ? (options.anything ? `"${name.trim()}" isn't one of your ingredients. It's added as written.` : `No ingredient called "${name.trim()}" yet.`) : 'No ingredients here yet.'}</li>}
           </ul>
           <div className="picker-foot">
             <button type="button" className="btn btn-quiet btn-small" onClick={() => setCreating(true)}>

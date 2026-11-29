@@ -40,13 +40,28 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.getByRole('button', { name: 'Add item' }).click();
   await sheet().getByRole('button', { name: 'Add', exact: true }).click();
   ok(await until(async () => /Enter what to buy/.test(await text(sheet().getByRole('alert')))), 'an item needs a name');
-  await sheet().getByLabel('Item').fill('Bottles'); await sheet().getByLabel('Amount (optional)').fill('12'); await sheet().getByLabel('Note (optional)').fill('Flip-tops');
+  const itemBox = sheet().getByRole('combobox', { name: 'Item' });
+  await itemBox.fill('Bottles');
+  ok(await until(async () => /"Bottles" isn't one of your ingredients\. It's added as written\./.test(await text(sheet().locator('.picker')))), 'the item picker is the ingredient picker; a name that is not an ingredient is fine');
+  ok((await sheet().locator('.picker .chip, .picker [role="radio"], .picker button').count()) > 2, 'with its category chips');
+  ok((await p.locator('datalist').count()) === 0, 'no browser drop-down list');
+  await sheet().getByLabel('Quantity').fill('12'); await sheet().getByLabel('Note (optional)').fill('Flip-tops');
   await sheet().getByRole('button', { name: 'Add', exact: true }).click(); await sheet().waitFor({ state: 'detached' });
   ok(await until(async () => (await names('Added by you')).join() === 'Bottles · 12'), 'an item of your own: Bottles · 12');
   await p.getByRole('checkbox', { name: 'Tick off Bottles' }).click();
   ok(await until(async () => (await p.locator('.shop-done').count()) === 1), 'ticking it crosses it out');
   await p.getByRole('button', { name: 'Clear 1 ticked item' }).click(); await sheet().getByRole('button', { name: 'Clear' }).click();
   ok(await until(async () => (await p.locator('.empty').count()) === 1), 'Clear ticked items takes it off');
+  await p.getByRole('button', { name: 'Add item' }).click();
+  await sheet().getByRole('combobox', { name: 'Item' }).fill('Go-F');
+  await sheet().getByRole('option', { name: /Go-Ferm/ }).getByRole('button').click();
+  ok((await sheet().getByRole('combobox', { name: 'Item' }).inputValue()) === 'Go-Ferm', 'picking from the list fills in the ingredient');
+  await sheet().getByRole('button', { name: 'Add', exact: true }).click(); await sheet().waitFor({ state: 'detached' });
+  ok(await until(async () => (await names('Added by you')).join() === 'Go-Ferm'), 'and adds it');
+  await p.locator('.shop-text', { hasText: 'Go-Ferm' }).click();
+  ok(await until(async () => (await sheet().getByRole('combobox', { name: 'Item' }).inputValue()) === 'Go-Ferm' && (await sheet().getByRole('button', { name: 'Edit Go-Ferm' }).count()) === 1), 'editing it shows the same picker, linked to Go-Ferm');
+  await sheet().getByRole('button', { name: 'Remove from list' }).click(); await p.getByRole('dialog').last().getByRole('button', { name: 'Remove' }).click();
+  ok(await until(async () => (await p.locator('.empty').count()) === 1), 'Remove from list takes it off');
 
   // 2. Sample data: short for batches, and the badges
   await open('#/more'); await p.getByRole('button', { name: 'Add sample data' }).click(); await p.waitForTimeout(900);
