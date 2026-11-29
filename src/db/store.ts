@@ -3,11 +3,12 @@
 
 import { useEffect, useState } from 'react';
 import { getAll, getOne, putMany, subscribe, type StoreName } from './idb.ts';
-import { DEFAULT_CATEGORIES, type Base, type Batch, type BatchEvent, type CellarEntry, type Equipment, type IngredientCategory, type LibraryIngredient, type Pour, type Recipe, type Settings, type ViewMode } from './types.ts';
+import { DEFAULT_CATEGORIES, type Base, type Batch, type BatchEvent, type CellarEntry, type Equipment, type IngredientCategory, type LibraryIngredient, type Pour, type Recipe, type Settings, type StockEntry, type ViewMode } from './types.ts';
 import { starterIngredients } from './starterIngredients.ts';
 import { upgradeSettings } from '../lib/units.ts';
 import { localeCurrency } from '../lib/cost.ts';
 import { newId } from '../lib/format.ts';
+import { unusedIngredients } from '../lib/library.ts';
 
 function collection<T extends Base>(store: StoreName) {
   return {
@@ -49,6 +50,7 @@ export const cellar = collection<CellarEntry>('cellar');
 export const pours = collection<Pour>('pours');
 export const ingredients = collection<LibraryIngredient>('ingredients');
 export const equipment = collection<Equipment>('equipment');
+export const stock = collection<StockEntry>('stock');
 
 /** The currency for costs: the chosen one, or the locale's. */
 export function currencyOf(settings: Settings): string {
@@ -152,6 +154,29 @@ export async function restoreStarterIngredients(): Promise<number> {
   // Saved fresh, so a deleted one comes back as it started, with no price.
   await putMany('ingredients', missing.map(fresh));
   return missing.length;
+}
+
+/** Starter ingredients never used or changed (see unusedIngredients), for the list's clean-up button. */
+export async function findUnusedIngredients(): Promise<LibraryIngredient[]> {
+  const [library, allRecipes, allBatches, allEvents, allStock] = await Promise.all([
+    getAll<LibraryIngredient>('ingredients'),
+    getAll<Recipe>('recipes'),
+    getAll<Batch>('batches'),
+    getAll<BatchEvent>('events'),
+    getAll<StockEntry>('stock'),
+  ]);
+  return unusedIngredients(library, { recipes: allRecipes, batches: allBatches, events: allEvents, stock: allStock });
+}
+
+/**
+ * Removes starter ingredients never used or changed, in one go. Restore starter ingredients brings
+ * them back. Checked again here, so nothing used since the count was shown is removed. Returns how many.
+ */
+export async function removeUnusedIngredients(): Promise<number> {
+  const unused = await findUnusedIngredients();
+  const now = new Date().toISOString();
+  await putMany('ingredients', unused.map((i) => ({ ...i, deletedAt: now, updatedAt: now })));
+  return unused.length;
 }
 
 // --- Settings ---------------------------------------------------------------

@@ -55,6 +55,8 @@ function cleanLines(value: unknown): Rec[] {
     const out = { ...line };
     text(out, 'amount');
     if ('stage' in out && !oneOf(out.stage, STAGE_IDS)) delete out.stage;
+    if ('ownPrice' in out && out.ownPrice !== true) delete out.ownPrice;
+    if ('notFromStock' in out && out.notFromStock !== true) delete out.notFromStock;
     return out;
   });
 }
@@ -130,6 +132,20 @@ const CHECKS: Record<string, (r: Rec) => boolean> = {
       const c = r.cost;
       if (!isObject(c) || !isNumber(c.price) || !isNumber(c.quantity) || !isText(c.unit)) r.cost = null;
     }
+    if ('lowStock' in r && r.lowStock !== null) {
+      const l = r.lowStock;
+      if (!isObject(l) || !isNumber(l.quantity) || l.quantity < 0 || !isText(l.unit)) r.lowStock = null;
+    }
+    return true;
+  },
+  // A purchase or count needs its ingredient, a date and a sensible amount; a price is optional.
+  stock: (r) => {
+    if (!isText(r.ingredientId) || !r.ingredientId || !isText(r.date) || !r.date) return false;
+    if (r.kind !== 'purchase' && r.kind !== 'count') return false;
+    if (!isNumber(r.quantity) || r.quantity < 0 || (r.kind === 'purchase' && r.quantity === 0)) return false;
+    text(r, 'unit');
+    text(r, 'note');
+    if (!(isNumber(r.price) && r.price >= 0)) r.price = null;
     return true;
   },
   equipment: (r) => {

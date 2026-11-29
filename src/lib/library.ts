@@ -1,6 +1,7 @@
 // Ingredient library rules that don't depend on the screen.
 
-import { DEFAULT_CATEGORIES, type IngredientCategory, type IngredientLine, type LibraryIngredient } from '../db/types.ts';
+import { DEFAULT_CATEGORIES, type Batch, type BatchEvent, type IngredientCategory, type IngredientLine, type LibraryIngredient, type Recipe, type StockEntry } from '../db/types.ts';
+import { isUseOf } from './stock.ts';
 
 /** The category an ingredient shows under: its own, or Other when that category is gone. */
 export function categoryOf(item: LibraryIngredient, categories: IngredientCategory[]): IngredientCategory {
@@ -19,6 +20,34 @@ export function filterIngredients(all: LibraryIngredient[], search: string, cate
 /** Whether a recipe or batch line is this library ingredient: linked to it, or (older lines) the same name. */
 export function lineIsIngredient(line: IngredientLine, item: LibraryIngredient): boolean {
   return line.ingredientId ? line.ingredientId === item.id : line.name.trim().toLowerCase() === item.name.trim().toLowerCase();
+}
+
+/**
+ * Starter ingredients you've never used or changed, for "Remove unused ingredients": not in a recipe
+ * or batch (archived ones included), never logged on a timeline, never edited (no price, note or
+ * low-stock level you set) and with no stock. Ingredients you added yourself are always kept.
+ * Deleted recipes, batches and stock don't count.
+ */
+export function unusedIngredients(
+  library: LibraryIngredient[],
+  data: { recipes: Recipe[]; batches: Batch[]; events: BatchEvent[]; stock: StockEntry[] },
+): LibraryIngredient[] {
+  const live = <T extends { deletedAt?: string | null }>(list: T[]) => list.filter((r) => !r.deletedAt);
+  const lines = [...live(data.recipes), ...live(data.batches)].flatMap((r) => r.ingredients);
+  const liveBatches = new Set(live(data.batches).map((b) => b.id));
+  const uses = live(data.events).filter((e) => e.type === 'ingredient' && liveBatches.has(e.batchId));
+  const stocked = new Set(live(data.stock).map((e) => e.ingredientId));
+  return library.filter(
+    (item) =>
+      !item.deletedAt &&
+      item.id.startsWith('starter-') &&
+      item.createdAt === item.updatedAt &&
+      !item.cost &&
+      !item.lowStock &&
+      !stocked.has(item.id) &&
+      !lines.some((l) => lineIsIngredient(l, item)) &&
+      !uses.some((e) => isUseOf(e, item)),
+  );
 }
 
 /** Categories A to Z by name, with Other kept last. */

@@ -253,19 +253,26 @@ interface SheetProps {
   children: ReactNode;
 }
 
+// Open sheets, oldest first. A sheet can open another on top (an ingredient's page over a batch's
+// ingredient): Escape closes only the top one, and the page stays locked until the last one closes.
+const openSheets: object[] = [];
+
 export function Sheet({ title, onClose, children }: SheetProps) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
+    const me = {};
+    openSheets.push(me);
     ref.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && openSheets[openSheets.length - 1] === me) onClose();
     };
     document.addEventListener('keydown', onKey);
     document.body.classList.add('sheet-open');
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.body.classList.remove('sheet-open');
+      openSheets.splice(openSheets.indexOf(me), 1);
+      if (openSheets.length === 0) document.body.classList.remove('sheet-open');
       previous?.focus?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

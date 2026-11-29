@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ConfirmSheet, Fab, Field, Sheet, TopBar, toast } from '../components/ui.tsx';
-import { batches, categoriesOf, currencyOf, ingredients, recipes, restoreStarterIngredients, saveSettings, useQuery, useSettings } from '../db/store.ts';
+import { batches, categoriesOf, currencyOf, findUnusedIngredients, ingredients, recipes, removeUnusedIngredients, restoreStarterIngredients, saveSettings, useQuery, useSettings } from '../db/store.ts';
 import { INGREDIENT_UNITS, unitLabel, type IngredientCategory, type IngredientCost, type LibraryIngredient } from '../db/types.ts';
 import { categoryIcon, categoryOf, filterIngredients, lineIsIngredient, moveItem, sortCategories } from '../lib/library.ts';
 import { CategoryIcon } from '../icons/CategoryIcon.tsx';
@@ -13,9 +13,16 @@ import { parseNum } from '../lib/format.ts';
 import { Icon } from '../icons/Icon.tsx';
 import { newId, plural } from '../lib/format.ts';
 import { Link, navigate } from '../lib/router.tsx';
+import { useStock } from '../lib/useStock.ts';
+import { averageCost, fmtAmount, type Ledger, type StockStatus } from '../lib/stock.ts';
+import { StockCard } from '../components/StockCard.tsx';
 
-/** "$2.08 / lb" when it has a cost (per its default unit if that converts), otherwise its default unit. */
-function priceLabel(item: LibraryIngredient, currency: string): string {
+/**
+ * "$2.08 / lb" when it has a cost (per its default unit if that converts), otherwise its default unit.
+ * A tracked ingredient with a priced purchase shows its average instead: "$3.83 / oz avg".
+ */
+function priceLabel(item: LibraryIngredient, currency: string, ledger?: Ledger): string {
+  if (ledger?.average != null) return `${fmtMoney(ledger.average, currency)} / ${ledger.unit || 'each'} avg`;
   if (!item.cost) return item.defaultUnit || 'count';
   const unit = unitsCompatible(item.defaultUnit, item.cost.unit) ? item.defaultUnit : item.cost.unit;
   const per = pricePer(unit, item.cost);
@@ -52,7 +59,18 @@ export function CategoryChips({
 
 // The list's search, category chip and scroll position, kept while the app is open, so opening an
 // ingredient and coming back (or saving it) returns to the same place in the list.
-const listState = { search: '', category: null as string | null, scrollY: 0 };
+const listState = { search: '', category: null as string | null, stock: null as StockStatus | 'tracked' | null, scrollY: 0 };
+
+/** On hand for a tracked ingredient, marked when low or out; "Not tracked" otherwise. */
+function StockAmount({ ledger }: { ledger?: Ledger }) {
+  if (!ledger) return <span className="stock-amount stock-untracked">Not tracked</span>;
+  return (
+    <span className={`stock-amount stock-${ledger.status}`}>
+      {fmtAmount(ledger.onHand, ledger.unit)}
+      {ledger.status !== 'ok' && <span className={`stock-pill stock-pill-${ledger.status}`}>{ledger.status === 'low' ? 'Low' : 'Out'}</span>}
+    </span>
+  );
+}
 
 export function IngredientsScreen() {
   const settings = useSettings();
@@ -65,6 +83,16 @@ export function IngredientsScreen() {
     listState.category && categories.some((c) => c.id === listState.category) ? listState.category : null,
   );
   const [managing, setManaging] = useState(false);
+  // Remove unused ingredients: how many, while its confirmation is open.
+  const [pruning, setPruning] = useState<number | null>(null);
+  const stockView = useStock();
+  const ledgers = stockView?.ledgers ?? new Map<string, Ledger>();
+  const anyTracked = !!stockView?.anyTracked;
+  const [stockFilter, setStockFilterState] = useState(listState.stock);
+  const setStockFilter = (value: typeof listState.stock) => {
+    listState.stock = value;
+    setStockFilterState(value);
+  };
   const setSearch = (value: string) => {
     listState.search = value;
     setSearchState(value);
@@ -92,7 +120,20 @@ export function IngredientsScreen() {
 
   const counts = new Map<string, number>();
   for (const item of all) counts.set(categoryOf(item, categories).id, (counts.get(categoryOf(item, categories).id) ?? 0) + 1);
-  const shown = filterIngredients(all, search, category, categories);
+  // Stock filter: In stock is tracked and not out; Low and Out by their status.
+  const stockMatch = (item: LibraryIngredient) => {
+    const ledger = ledgers.get(item.id);
+    if (!anyTracked || stockFilter == null) return true;
+    if (!ledger) return false;
+    return stockFilter === 'tracked' ? ledger.status !== 'out' : ledger.status === stockFilter;
+  };
+  const stockCounts = { tracked: 0, low: 0, out: 0 };
+  for (const ledger of ledgers.values()) {
+    if (ledger.status !== 'out') stockCounts.tracked++;
+    if (ledger.status === 'low') stockCounts.low++;
+    if (ledger.status === 'out') stockCounts.out++;
+  }
+  const shown = filterIngredients(all, search, category, categories).filter(stockMatch);
 
   return (
     <>
@@ -104,9 +145,26 @@ export function IngredientsScreen() {
       <p className="muted page-intro">The ingredients you use, picked from when you add ingredients to a recipe or batch.</p>
       <input type="search" className="search" placeholder="Search ingredients" aria-label="Search ingredients" value={search} onChange={(e) => setSearch(e.target.value)} />
       <CategoryChips categories={categories} value={category} onChange={setCategory} counts={counts} />
+      {anyTracked && (
+        <div className="chips chips-scroll" role="group" aria-label="Stock">
+          {(
+            [
+              [null, 'Any stock', null],
+              ['tracked', 'In stock', stockCounts.tracked],
+              ['low', 'Low', stockCounts.low],
+              ['out', 'Out', stockCounts.out],
+            ] as const
+          ).map(([value, label, n]) => (
+            <button key={label} type="button" className={stockFilter === value ? 'chip chip-on' : 'chip'} aria-pressed={stockFilter === value} onClick={() => setStockFilter(stockFilter === value ? null : value)}>
+              {label}
+              {n != null && <span className="chip-count">{n}</span>}
+            </button>
+          ))}
+        </div>
+      )}
 
       {shown.length === 0 ? (
-        <p className="muted list-empty">{all.length === 0 ? 'No ingredients yet.' : 'No ingredients match.'}</p>
+        <p className="muted list-empty">{all.length === 0 ? 'No ingredients yet.' : stockFilter ? 'No ingredients with that stock.' : 'No ingredients match.'}</p>
       ) : (
         categories
           .filter((c) => category == null || c.id === category)
@@ -123,8 +181,20 @@ export function IngredientsScreen() {
                   {items.map((item) => (
                     <li key={item.id}>
                       <Link to={`/ingredients/${item.id}`} className="library-row">
-                        <span className="library-name">{item.name}</span>
-                        <span className="muted">{priceLabel(item, currencyOf(settings))}</span>
+                        {anyTracked ? (
+                          <>
+                            <span className="library-text">
+                              <span className="library-name">{item.name}</span>
+                              <span className="muted">{priceLabel(item, currencyOf(settings), ledgers.get(item.id))}</span>
+                            </span>
+                            <StockAmount ledger={ledgers.get(item.id)} />
+                          </>
+                        ) : (
+                          <>
+                            <span className="library-name">{item.name}</span>
+                            <span className="muted">{priceLabel(item, currencyOf(settings))}</span>
+                          </>
+                        )}
                         <Icon name="chevron" size={18} />
                       </Link>
                     </li>
@@ -146,7 +216,31 @@ export function IngredientsScreen() {
         >
           Restore starter ingredients
         </button>
+        <button
+          type="button"
+          className="btn btn-quiet btn-small"
+          onClick={async () => {
+            const unused = await findUnusedIngredients();
+            if (unused.length === 0) toast('No unused ingredients to remove');
+            else setPruning(unused.length);
+          }}
+        >
+          Remove unused ingredients
+        </button>
       </div>
+      {pruning != null && (
+        <ConfirmSheet
+          title={`Remove ${plural(pruning, 'unused ingredient')}?`}
+          message="Removes the starter ingredients you haven't used in a recipe, batch or timeline entry, and haven't given a price, stock, note or other change. Ingredients you added yourself stay. Restore starter ingredients brings them back."
+          confirmLabel="Remove"
+          onClose={() => setPruning(null)}
+          onConfirm={async () => {
+            const count = await removeUnusedIngredients();
+            setPruning(null);
+            toast(`${plural(count, 'ingredient')} removed`);
+          }}
+        />
+      )}
 
       <Fab to={category ? `/ingredients/new?category=${category}` : '/ingredients/new'} label="Add ingredient" />
       {managing && <CategoriesSheet categories={categories} counts={counts} onClose={() => setManaging(false)} />}
@@ -363,7 +457,7 @@ interface FormProps {
   /** For a new ingredient: the name and default unit to start with. */
   startName?: string;
   startUnit?: string;
-  /** In a sheet: called when saved (with the saved ingredient) or deleted, instead of going back to the Ingredients screen. */
+  /** In a sheet: called when saved (with the saved ingredient), instead of going back to the Ingredients screen. No Delete there. */
   onDone?: (saved?: LibraryIngredient) => void;
 }
 
@@ -381,6 +475,9 @@ export function IngredientForm({ item, all, categories, startCategory, startName
   const currency = currencyOf(settings);
   const [error, setError] = useState('');
   const [deleting, setDeleting] = useState(false);
+  // Tracked with a price: that's its price, shown in place of the Cost fields.
+  const stockLedger = useStock()?.ledgers.get(item?.id ?? '');
+  const stockPrice = stockLedger ? averageCost(stockLedger) : null;
   const units = INGREDIENT_UNITS.some((u) => u.id === defaultUnit) ? INGREDIENT_UNITS : [...INGREDIENT_UNITS, { id: defaultUnit, name: defaultUnit }];
   const duplicate = all.find((other) => other.id !== item?.id && other.name.trim().toLowerCase() === name.trim().toLowerCase());
 
@@ -417,7 +514,8 @@ export function IngredientForm({ item, all, categories, startCategory, startName
 
   return (
     <>
-      {!onDone && <TopBar title={item ? 'Edit ingredient' : 'New ingredient'} back="/ingredients" />}
+      {!onDone && <TopBar title={item ? item.name : 'New ingredient'} back="/ingredients" />}
+      {item && !onDone && <StockCard item={item} />}
       <form
         className="form"
         onSubmit={(e) => {
@@ -448,30 +546,44 @@ export function IngredientForm({ item, all, categories, startCategory, startName
             </select>
           </Field>
         </div>
-        <fieldset className="cost-fields">
-          <legend className="field-label">Cost (optional)</legend>
-          <div className="cost-row">
-            <Field label={`Price (${currency})`}>
-              <input type="text" inputMode="decimal" value={price} placeholder="24.99" onChange={(e) => setPrice(e.target.value)} />
-            </Field>
-            <span className="cost-for">for</span>
-            <Field label="Amount">
-              <input type="text" inputMode="decimal" value={costQty} placeholder="12" onChange={(e) => setCostQty(e.target.value)} />
-            </Field>
-            <Field label="Unit">
-              <select value={costUnit} onChange={(e) => setCostUnit(e.target.value)}>
-                {units.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.id || 'count'}
-                  </option>
-                ))}
-              </select>
-            </Field>
+        {stockPrice ? (
+          // Bought with a price: what it costs comes from its purchases, so there's one price.
+          <div className="cost-fields cost-from-stock">
+            <span className="field-label">Price</span>
+            <p>
+              <strong>
+                {fmtMoney(stockPrice.price, currency)} / {stockPrice.unit || 'each'}
+              </strong>{' '}
+              the average of your purchases
+            </p>
+            <p className="field-hint">Used for batch and recipe costs. It changes with each purchase you add above.</p>
           </div>
-          <p className="field-hint">
-            {per != null ? `= ${fmtMoney(per, currency)} per ${perUnit || 'one'}. Used for batch and recipe costs.` : 'What you paid and how much it was for. Used for batch and recipe costs.'}
-          </p>
-        </fieldset>
+        ) : (
+          <fieldset className="cost-fields">
+            <legend className="field-label">Cost (optional)</legend>
+            <div className="cost-row">
+              <Field label={`Price (${currency})`}>
+                <input type="text" inputMode="decimal" value={price} placeholder="24.99" onChange={(e) => setPrice(e.target.value)} />
+              </Field>
+              <span className="cost-for">for</span>
+              <Field label="Amount">
+                <input type="text" inputMode="decimal" value={costQty} placeholder="12" onChange={(e) => setCostQty(e.target.value)} />
+              </Field>
+              <Field label="Unit">
+                <select value={costUnit} onChange={(e) => setCostUnit(e.target.value)}>
+                  {units.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.id || 'count'}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+            <p className="field-hint">
+              {per != null ? `= ${fmtMoney(per, currency)} per ${perUnit || 'one'}. Used for batch and recipe costs.` : 'What you paid and how much it was for. Used for batch and recipe costs.'}
+            </p>
+          </fieldset>
+        )}
         <Field label="Notes">
           <textarea rows={4} value={notes} placeholder="Where you buy it, how you use it" onChange={(e) => setNotes(e.target.value)} />
         </Field>
@@ -515,7 +627,7 @@ export function IngredientForm({ item, all, categories, startCategory, startName
         </section>
       )}
 
-      {item && (
+      {item && !onDone && (
         <div className="button-row">
           <button type="button" className="btn btn-danger-quiet" onClick={() => setDeleting(true)}>
             <Icon name="trash" size={20} />

@@ -274,6 +274,16 @@ export interface IngredientLine {
    * rewrite an old batch. Recipes always use the current price.
    */
   cost?: IngredientCost;
+  /**
+   * Batches only: `cost` is what was paid for this batch, typed in on purpose, so it's used even when
+   * the ingredient's stock has a price. Otherwise a tracked ingredient is priced from its stock.
+   */
+  ownPrice?: boolean;
+  /**
+   * Batches only: bought for this batch, not taken from stock, so logging it doesn't take it off.
+   * Only with a price of its own (ownPrice), or for an ingredient whose stock has no price.
+   */
+  notFromStock?: boolean;
 }
 
 /** What an ingredient cost when bought: price for an amount, such as 24.99 for 12 lb. */
@@ -321,6 +331,26 @@ export interface LibraryIngredient extends Base {
   notes: string;
   /** Optional. Used for batch and recipe totals. */
   cost?: IngredientCost | null;
+  /** Warn when the amount on hand drops to this or below. Only for ingredients whose stock is tracked. */
+  lowStock?: { quantity: number; unit: string } | null;
+}
+
+/**
+ * A change to how much of a library ingredient you have: a purchase (adds, and what was paid) or a
+ * count (sets it). What batches use comes from their timeline's Ingredient entries, so the amount on
+ * hand is worked out rather than stored. An ingredient's stock is tracked once it has one of these.
+ */
+export interface StockEntry extends Base {
+  ingredientId: string;
+  kind: 'purchase' | 'count';
+  /** Local date and time, like an entry's: YYYY-MM-DDTHH:mm. */
+  date: string;
+  quantity: number;
+  /** One of INGREDIENT_UNITS. */
+  unit: string;
+  /** For a purchase: what was paid for it all. Optional. */
+  price?: number | null;
+  note: string;
 }
 
 export type VolumeUnit = 'gal' | 'L';

@@ -2,9 +2,10 @@
 // Dates are set relative to today, so the samples never look stale.
 
 import { putMany } from './idb.ts';
-import { ensureOgEntries, ensureStarterIngredients, ingredients } from './store.ts';
-import type { Batch, BatchEvent, BatchStatus, CellarEntry, Equipment, EventType, GearIcon, IngredientCost, IngredientLine, IngredientStage, LibraryIngredient, Pour, Recipe, VesselType } from './types.ts';
+import { ensureOgEntries, ensureStarterIngredients, ingredients, stock } from './store.ts';
+import type { Batch, BatchEvent, BatchStatus, CellarEntry, Equipment, EventType, GearIcon, IngredientCost, IngredientLine, IngredientStage, LibraryIngredient, Pour, Recipe, StockEntry, VesselType } from './types.ts';
 import { L_PER_GAL } from '../lib/calc.ts';
+import { costOf } from '../lib/cost.ts';
 import { daysFromToday, newId } from '../lib/format.ts';
 import { entryFromLine, joinAmount } from '../lib/stages.ts';
 import { planSplit } from '../lib/split.ts';
@@ -510,4 +511,47 @@ export async function loadSampleData(): Promise<void> {
   await putMany('pours', samplePours);
   // Each sample batch's OG on its timeline.
   await ensureOgEntries();
+  await addSampleStock();
+}
+
+/**
+ * Stock for a few ingredients, so the samples show tracking: bought at the ingredient's price (so
+ * batch costs come out the same), used by the batches since, with low-stock warnings. Oak cubes were
+ * counted, not bought, and there's less than Bramble #2 needs. Only for ingredients with no stock of
+ * their own yet, and a warning you set is kept.
+ */
+async function addSampleStock(): Promise<void> {
+  const plan: { name: string; low: { quantity: number; unit: string }; entries: Pick<StockEntry, 'kind' | 'date' | 'quantity' | 'unit' | 'price' | 'note'>[] }[] = [
+    {
+      name: 'Clover honey',
+      low: { quantity: 6, unit: 'lb' },
+      entries: [{ kind: 'purchase', date: at(60, 11), quantity: 12, unit: 'lb', price: 19.99, note: 'Farmers market' }],
+    },
+    {
+      name: 'Fermaid O',
+      low: { quantity: 20, unit: 'g' },
+      entries: [{ kind: 'purchase', date: at(230, 12), quantity: 100, unit: 'g', price: 14.99, note: '' }],
+    },
+    {
+      name: 'Lalvin 71B',
+      low: { quantity: 2, unit: 'packet' },
+      entries: [{ kind: 'purchase', date: at(130, 12), quantity: 5, unit: 'packet', price: 7.45, note: '' }],
+    },
+    {
+      name: 'Oak cubes',
+      low: { quantity: 1, unit: 'oz' },
+      entries: [{ kind: 'count', date: at(20, 10), quantity: 0.5, unit: 'oz', price: null, note: 'Left over from the last bag' }],
+    },
+  ];
+  const have = await stock.list();
+  for (const item of await ingredients.list()) {
+    const planned = plan.find((p) => p.name === item.name);
+    if (!planned || have.some((e) => e.ingredientId === item.id)) continue;
+    for (const [n, entry] of planned.entries.entries()) {
+      // Bought at the ingredient's own price, when it has one: a price you set carries through.
+      const paid = entry.kind === 'purchase' && item.cost ? costOf(entry.quantity, entry.unit, item.cost) : null;
+      await stock.save({ id: `sample-stock-${item.id}-${n}`, ingredientId: item.id, ...entry, ...(paid != null ? { price: Math.round(paid * 100) / 100 } : {}) });
+    }
+    if (!item.lowStock) await ingredients.save({ ...item, lowStock: planned.low });
+  }
 }

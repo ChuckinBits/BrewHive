@@ -5,6 +5,62 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 phone apps, 0.5 sync, 0.6 community) and patch versions are releases within
 a milestone.
 
+## Unreleased
+
+### Ingredient stock
+
+- **Track how much you have.** On an ingredient's page, **+ Add purchase**
+  or **Count stock** starts tracking it. Purchases add to what's on hand,
+  a count sets it, and logging the ingredient on a batch's timeline takes
+  off what the batch used. Uses from before tracking started don't count.
+- **Average price.** What you paid is averaged over what's on hand, so a
+  second bag bought at a new price blends with the first. Each use is costed
+  at the average as of its date, and batch costs use it. The sheet shows the
+  new amount and average before you save.
+- **One price.** Once an ingredient is bought with a price, its stock is
+  its price: its page shows the average in place of the Cost fields (an
+  older Cost is kept underneath, for if the purchases are removed). Adding
+  it to a batch offers **Use the price from your stock**, with what it
+  comes to; untick it to type what you paid for that batch, which is then
+  what the batch costs. With your own price, **Take it out of your stock**
+  can be unticked for something bought just for that batch: logging it then
+  leaves your stock alone.
+- **Short of stock.** Adding or logging more than is on hand shows how
+  much you're short. It's a heads-up, not a stop: stock stays at 0 until
+  you add a purchase.
+- **Costs on the timeline.** An ingredient entry, and logging one of a
+  batch's ingredients, say about what it costs, at the stock average when
+  it has one.
+- **Low and out.** Set **Warn me under** an amount to see Low; nothing left
+  shows Out.
+- **History.** Purchases, counts and the batches that used it, newest first,
+  each with what was left. Tap a purchase or count to change or remove it.
+- **The list.** Once any ingredient is tracked, Ingredients shows how much
+  is on hand, with Low and Out, and filters by In stock, Low and Out.
+  Untracked ones say Not tracked.
+- **Batches.** Ingredients not logged yet show Have, Short (and by how much)
+  or Out, for tracked ingredients.
+- **From a batch.** Picking an ingredient in a batch, recipe or timeline
+  entry shows how much is on hand and an **Edit** button that opens its
+  page on top: add a purchase, count stock, or change its price and details
+  without leaving what you were filling in. A rename follows, and so does a
+  new default unit until an amount is typed.
+- Sample data tracks Clover honey, Fermaid O, Lalvin 71B and Oak cubes.
+- Backups include stock.
+
+### Ingredients
+
+- **Remove unused ingredients.** A button beside Restore starter ingredients
+  clears the starter ingredients you've never used or changed: not in a
+  recipe, batch or timeline entry, and with no price, stock, note or other
+  edit. Ingredients you added yourself always stay. It says how many first,
+  and Restore starter ingredients brings them back.
+
+### Fixes
+
+- With one sheet open over another, Escape closes only the top one, and the
+  page behind stays put until the last one closes.
+
 ## v0.3.6 – 2026-11-28
 
 ### Icons

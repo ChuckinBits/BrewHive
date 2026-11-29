@@ -13,6 +13,9 @@ import { fmtDateShort, fmtDateTime, newId, parseNum } from '../lib/format.ts';
 import { categoryOf, filterIngredients } from '../lib/library.ts';
 import { groupByStage, ingredientStageLabel, joinAmount, splitAmount } from '../lib/stages.ts';
 import { CategoryChips, IngredientForm } from '../screens/Ingredients.tsx';
+import { averageCost, fmtAmount, needFor, type Ledger } from '../lib/stock.ts';
+import { useStock } from '../lib/useStock.ts';
+import { StockCard } from './StockCard.tsx';
 import { Field, Sheet } from './ui.tsx';
 
 interface EditableProps {
@@ -62,6 +65,18 @@ interface LoggableProps {
   onMoveTo?: (stage: IngredientStage) => void;
   /** False hides the + Add buttons (the Hide Add setting); the list and its ✓ dates stay. */
   canAdd?: boolean;
+  /** Stock against what an unlogged line needs, for tracked ingredients: Have, Short or Out. */
+  stockFor?: (line: IngredientLine) => StockNote | null;
+}
+
+export interface StockNote {
+  kind: 'enough' | 'short' | 'out';
+  text: string;
+}
+
+function StockTag({ note }: { note: StockNote | null | undefined }) {
+  if (!note) return null;
+  return <span className={`stock-tag stock-tag-${note.kind}`}>{note.text}</span>;
 }
 
 /** Read-only, as on a recipe: grouped by stage, nothing to tap. */
@@ -86,7 +101,7 @@ const MOVE_LABEL: Record<IngredientStage, string> = { primary: 'Primary', second
  * On the batch page: ingredients for the current stage, or any earlier one, can be tapped to log
  * them on the timeline. The next stage that has ingredients offers to move the batch on to it.
  */
-export function LoggableIngredients({ lines, current, logUpTo = current, added, onLog, onMoveTo, canAdd = true }: LoggableProps) {
+export function LoggableIngredients({ lines, current, logUpTo = current, added, onLog, onMoveTo, canAdd = true, stockFor }: LoggableProps) {
   const groups = groupByStage(lines);
   const reached = (stage: IngredientStage) => stageReached(stage, current);
   const next = onMoveTo ? groups.find((g) => !reached(g.stage))?.stage : undefined;
@@ -129,6 +144,7 @@ export function LoggableIngredients({ lines, current, logUpTo = current, added, 
                       <button type="button" className="staged-row staged-row-open" onClick={() => onLog(line)} aria-label={`Log ${line.name} as added`}>
                         <span className="staged-name">{line.name}</span>
                         <span className="muted">{line.amount}</span>
+                        <StockTag note={stockFor?.(line)} />
                         <span className="staged-action staged-action-add">
                           <Icon name="plus" size={16} />
                           Add
@@ -142,6 +158,7 @@ export function LoggableIngredients({ lines, current, logUpTo = current, added, 
                     <div className="staged-row">
                       <span className="staged-name">{line.name}</span>
                       <span className="muted">{line.amount}</span>
+                      <StockTag note={stockFor?.(line)} />
                     </div>
                   </li>
                 );
@@ -184,11 +201,18 @@ export function useIngredientFields(start: { name: string; amount: string; quant
   const [pickCategory, setPickCategory] = useState<string | null>(null);
   // "Save as new ingredient" opens the full New ingredient form on top, then picks what it saved.
   const [creating, setCreating] = useState(false);
+  // "Edit <ingredient>" opens the picked ingredient's page on top: stock, purchases, price, details.
+  const [editingItem, setEditingItem] = useState(false);
+  const stockView = useStock();
   // The library item this name is: the one picked, or one with exactly this name.
   const match =
     library.find((i) => i.id === linkedId && i.name.trim().toLowerCase() === name.trim().toLowerCase()) ??
     library.find((i) => i.name.trim().toLowerCase() === name.trim().toLowerCase());
   const isNew = name.trim() !== '' && !match;
+  // The cost hint's price: the stock average when it has one, otherwise the ingredient's price.
+  const hintLedger = match ? stockView?.ledgers.get(match.id) : undefined;
+  const stockCostHint = hintLedger ? averageCost(hintLedger) : null;
+  const hintCost = stockCostHint ?? match?.cost ?? null;
   // A name already picked from the list shows the whole list again, to switch to another.
   const suggestions = filterIngredients(library, match ? '' : name, pickCategory, categories);
 
@@ -235,6 +259,7 @@ export function useIngredientFields(start: { name: string; amount: string; quant
           <span>{match.notes}</span>
         </p>
       )}
+      {match && !picking && <PickedActions item={match} ledger={stockView?.ledgers.get(match.id)} onEdit={() => setEditingItem(true)} />}
       {picking && (
         <div className="picker">
           <CategoryChips categories={categories} value={pickCategory} onChange={setPickCategory} />
@@ -274,11 +299,11 @@ export function useIngredientFields(start: { name: string; amount: string; quant
           </select>
         </Field>
       </div>
-      {costHint && match?.cost && quantity.trim() !== '' && (
+      {costHint && hintCost && quantity.trim() !== '' && (
         <p className="field-hint">
-          {costOf(parseNum(quantity) ?? 0, unit, match.cost) != null
-            ? `About ${fmtMoney(costOf(parseNum(quantity) ?? 0, unit, match.cost) as number, currencyOf(settings))} at your price for ${match.name}.`
-            : `Its cost is in ${match.cost.unit || 'a count'}, so this amount isn't priced.`}
+          {costOf(parseNum(quantity) ?? 0, unit, hintCost) != null
+            ? `About ${fmtMoney(costOf(parseNum(quantity) ?? 0, unit, hintCost) as number, currencyOf(settings))} at ${stockCostHint ? 'the average price of your stock' : 'your price'} for ${match?.name}.`
+            : `Its ${stockCostHint ? 'stock is' : 'cost is'} in ${hintCost.unit || 'a count'}, so this amount isn't priced.`}
         </p>
       )}
     </>
@@ -299,7 +324,63 @@ export function useIngredientFields(start: { name: string; amount: string; quant
       />
     </Sheet>
   ) : null;
-  return { fields, sheet, name, commit, match, quantity, unit, units };
+  // More than is on hand: a warning, not a stop (stock stops at none until a purchase is added).
+  const pickedLedger = match ? stockView?.ledgers.get(match.id) : undefined;
+  const typed = parseNum(quantity);
+  const need = pickedLedger && typed != null && typed > 0 ? needFor(pickedLedger, typed, unit) : null;
+  const stockWarning =
+    pickedLedger && need && (need.kind === 'short' || need.kind === 'out') ? (
+      <p className="stock-warning" role="status">
+        <Icon name="info" size={16} />
+        <span>
+          {need.kind === 'out'
+            ? `You have no ${match!.name} on hand.`
+            : `You have ${fmtAmount(pickedLedger.onHand, pickedLedger.unit)} on hand, ${fmtAmount(need.short, pickedLedger.unit)} short.`}{' '}
+          Stock stops at 0 until you add a purchase.
+        </span>
+      </p>
+    ) : null;
+  const editSheet =
+    editingItem && match ? (
+      <Sheet title={match.name} onClose={() => setEditingItem(false)}>
+        <StockCard item={match} linkBatches={false} />
+        <IngredientForm
+          key={match.id}
+          item={match}
+          all={library}
+          categories={categories}
+          onDone={(saved) => {
+            setEditingItem(false);
+            // Renamed: this line follows it.
+            if (saved) {
+              setName(saved.name);
+              setLinkedId(saved.id);
+              // A new default unit, while no amount is typed yet.
+              if (saved.defaultUnit !== match.defaultUnit && !quantity.trim()) setUnit(saved.defaultUnit);
+            }
+          }}
+        />
+      </Sheet>
+    ) : null;
+  return { fields, stockWarning, sheet: sheet ?? editSheet, name, commit, match, quantity, unit, units };
+}
+
+/** Under a picked ingredient: how much is on hand, when it's tracked, and a way to its page. */
+function PickedActions({ item, ledger, onEdit }: { item: LibraryIngredient; ledger: Ledger | undefined; onEdit: () => void }) {
+  return (
+    <div className="picked-actions">
+      {ledger && (
+        <span className={`stock-amount stock-${ledger.status}`}>
+          {fmtAmount(ledger.onHand, ledger.unit)} on hand
+          {ledger.status !== 'ok' && <span className={`stock-pill stock-pill-${ledger.status}`}>{ledger.status === 'low' ? 'Low' : 'Out'}</span>}
+        </span>
+      )}
+      <button type="button" className="btn btn-quiet btn-small" onClick={onEdit}>
+        <Icon name="edit" size={18} />
+        Edit {item.name}
+      </button>
+    </div>
+  );
 }
 
 /** "Nov 3, 2:15 PM" for one timeline entry, or "the 2 timeline entries". */
@@ -332,11 +413,20 @@ export function IngredientSheet({ line, defaultStage, defaultUnit, logged = [], 
   const settings = useSettings();
   const currency = currencyOf(settings);
   const match = ingredient.match;
+  // Tracked and bought with a price: the batch is priced from stock unless a price is typed in for it.
+  const stockView = useStock();
+  const stockLedger = match ? stockView?.ledgers.get(match.id) : undefined;
+  const stockPrice = pricePaid && stockLedger ? averageCost(stockLedger) : null;
+  const [fromStock, setFromStock] = useState(!line?.ownPrice);
+  const usingStock = !!stockPrice && fromStock;
+  // Tracked, with its own price (or stock with no price): whether this batch's amount comes out of stock.
+  const offerTakeFromStock = pricePaid && !!stockLedger && !usingStock;
+  const [takeFromStock, setTakeFromStock] = useState(!line?.notFromStock);
 
   // Price paid: starts from the price saved with the line, or else your ingredients' price,
   // and follows the picked ingredient until it's typed in.
   // (Your ingredients load a moment later, so a line's own price doesn't wait for them.)
-  const startCost = (line?.cost && (!match || line.ingredientId === match.id) ? line.cost : null) ?? match?.cost ?? null;
+  const startCost = (line?.cost && (!match || line.ingredientId === match.id) && (line.ownPrice || !stockPrice) ? line.cost : null) ?? stockPrice ?? match?.cost ?? null;
   const [price, setPrice] = useState(startCost ? String(startCost.price) : '');
   const [costQty, setCostQty] = useState(startCost ? String(startCost.quantity) : '');
   const [costUnit, setCostUnit] = useState(startCost?.unit ?? ingredient.unit);
@@ -347,7 +437,7 @@ export function IngredientSheet({ line, defaultStage, defaultUnit, logged = [], 
     setCostQty(startCost ? String(startCost.quantity) : '');
     setCostUnit(startCost?.unit ?? ingredient.unit);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [match?.id]);
+  }, [match?.id, match?.cost?.price, match?.cost?.quantity, match?.cost?.unit, stockPrice?.price, stockPrice?.unit]);
   const touch = <T,>(setter: (v: T) => void) => (v: T) => {
     setPriceTouched(true);
     setter(v);
@@ -361,23 +451,28 @@ export function IngredientSheet({ line, defaultStage, defaultUnit, logged = [], 
   }
   const sameCost = (a: IngredientCost | null | undefined, b: IngredientCost | null) => (a ?? null) === b || (!!a && !!b && a.price === b.price && a.quantity === b.quantity && a.unit === b.unit);
   // "Also update the price in your ingredients": off by default, on when it has no price yet.
-  const offerUpdate = pricePaid && !!match && !!paidCost && !sameCost(match.cost, paidCost);
+  const offerUpdate = pricePaid && !stockPrice && !!match && !!paidCost && !sameCost(match.cost, paidCost);
   const [updateLibrary, setUpdateLibrary] = useState<boolean | null>(null);
   const updating = offerUpdate && (updateLibrary ?? !match?.cost);
   const lineQty = parseNum(ingredient.quantity);
   const lineCost = paidCost && lineQty != null ? costOf(lineQty, ingredient.unit, paidCost) : null;
+  const stockLineCost = stockPrice && lineQty != null ? costOf(lineQty, ingredient.unit, stockPrice) : null;
   const [stage, setStage] = useState<IngredientStage>(line?.stage ?? (line ? 'primary' : defaultStage));
   const [sync, setSync] = useState(syncLogged);
   const [error, setError] = useState('');
 
   const save = async () => {
     if (!ingredient.name.trim()) return setError('Enter the ingredient, such as Wildflower honey.');
-    if (pricePaid && price.trim() && !paidCost) return setError('Enter the price and how much it was for, such as 24.99 for 12 lb.');
+    if (pricePaid && !usingStock && price.trim() && !paidCost) return setError('Enter the price and how much it was for, such as 24.99 for 12 lb.');
+    if (stockPrice && !fromStock && !paidCost) return setError('Enter what you paid for this batch, or use the price from your stock.');
     const value = await ingredient.commit();
     // Batches save the price paid. Recipes keep a line's price unless it's now another ingredient.
-    const cost = pricePaid ? (paidCost ?? undefined) : line?.cost && line.ingredientId === value.ingredientId ? line.cost : undefined;
+    // Priced from stock: no price of its own (the batch saves the usual fallback). Typed in: kept, and marked as this batch's own.
+    const cost = usingStock ? undefined : pricePaid ? (paidCost ?? undefined) : line?.cost && line.ingredientId === value.ingredientId ? line.cost : undefined;
+    const ownPrice = !!stockPrice && !fromStock;
+    const notFromStock = offerTakeFromStock && !takeFromStock;
     if (updating && match && paidCost) await ingredients.save({ ...match, cost: paidCost });
-    onSave({ id: line?.id ?? newId(), ...value, stage, ...(cost ? { cost } : {}) }, logged.length > 0 && sync);
+    onSave({ id: line?.id ?? newId(), ...value, stage, ...(cost ? { cost } : {}), ...(ownPrice ? { ownPrice } : {}), ...(notFromStock ? { notFromStock } : {}) }, logged.length > 0 && sync);
     onClose();
   };
 
@@ -391,6 +486,7 @@ export function IngredientSheet({ line, defaultStage, defaultUnit, logged = [], 
         }}
       >
         {ingredient.fields}
+        {!(offerTakeFromStock && !takeFromStock) && ingredient.stockWarning}
         <Field label="Stage" hint="What stage this ingredient goes in.">
           <select value={stage} onChange={(e) => setStage(e.target.value as IngredientStage)}>
             {INGREDIENT_STAGES.map((s) => (
@@ -400,9 +496,18 @@ export function IngredientSheet({ line, defaultStage, defaultUnit, logged = [], 
             ))}
           </select>
         </Field>
-        {pricePaid && (
+        {stockPrice && (
+          <label className="check-field">
+            <input type="checkbox" checked={fromStock} onChange={(e) => setFromStock(e.target.checked)} />
+            <span>
+              Use the price from your stock ({fmtMoney(stockPrice.price, currency)} / {stockPrice.unit || 'each'}
+              {stockLineCost != null ? ` = ${fmtMoney(stockLineCost, currency)} in this batch` : ''})
+            </span>
+          </label>
+        )}
+        {pricePaid && !usingStock && (
           <fieldset className="cost-fields">
-            <legend className="field-label">Price paid (optional)</legend>
+            <legend className="field-label">{stockPrice ? 'Price paid for this batch' : 'Price paid (optional)'}</legend>
             <div className="cost-row">
               <Field label={`Price (${currency})`}>
                 <input type="text" inputMode="decimal" value={price} placeholder="24.99" onChange={(e) => touch(setPrice)(e.target.value)} />
@@ -435,6 +540,14 @@ export function IngredientSheet({ line, defaultStage, defaultUnit, logged = [], 
               </label>
             )}
           </fieldset>
+        )}
+        {offerTakeFromStock && (
+          <label className="check-field">
+            <input type="checkbox" checked={takeFromStock} onChange={(e) => setTakeFromStock(e.target.checked)} />
+            <span>
+              Take it out of your stock ({fmtAmount(stockLedger.onHand, stockLedger.unit)} on hand). Untick if you bought it just for this batch.
+            </span>
+          </label>
         )}
         {logged.length > 0 && (
           <label className="check-field">

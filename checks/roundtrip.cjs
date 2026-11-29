@@ -20,8 +20,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
 
   await p.goto(BASE + '/'); await p.waitForSelector('.empty');
   await p.getByRole('button', { name: 'Load sample data' }).click(); await p.waitForSelector('.shelf-item');
-  // A starter ingredient priced, another deleted.
-  await p.goto(BASE + '/#/ingredients'); await p.getByRole('link', { name: /^Clover honey/ }).click(); await p.waitForSelector('form');
+  // A starter ingredient priced (one the samples don't track, so it has Cost fields), another deleted.
+  await p.goto(BASE + '/#/ingredients'); await p.getByRole('link', { name: /^Buckwheat honey/ }).click(); await p.waitForSelector('form');
   await p.getByRole('textbox', { name: /^Price/ }).fill('20'); await p.getByRole('textbox', { name: 'Amount' }).fill('10');
   await p.locator('.cost-row').getByRole('combobox', { name: 'Unit' }).selectOption('lb');
   await p.getByRole('button', { name: 'Save ingredient' }).click(); await p.waitForURL(/#\/ingredients$/);
@@ -58,7 +58,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
 
   const strip = (r) => { const { createdAt, updatedAt, ...rest } = r; return JSON.stringify(rest, Object.keys(rest).sort()); };
   ok((first.json.data.equipment || []).length > 0, 'the backup has the sample equipment (v0.3)');
-  for (const store of ['recipes', 'batches', 'events', 'cellar', 'pours', 'ingredients', 'equipment']) {
+  for (const store of ['recipes', 'batches', 'events', 'cellar', 'pours', 'ingredients', 'equipment', 'stock']) {
     const a = new Map((first.json.data[store] || []).map((r) => [r.id, r]));
     const c = new Map((second.json.data[store] || []).map((r) => [r.id, r]));
     const lost = [...a.keys()].filter((id) => !c.has(id));

@@ -11,7 +11,9 @@ import { fillsOf, fmtHeadspace, headspace, listNames, rackedInto, vesselsOf, ves
 import { batches, categoriesOf, equipment, events, ingredients, recipes, saveSettings, useQuery, useSettings } from '../db/store.ts';
 import { BATCH_STATUSES, eventTitle, statusLabel, type Batch, type BatchEvent, type Equipment, type BatchStatus, type IngredientLine, type IngredientStage, type VesselFill, type VolumeUnit } from '../db/types.ts';
 import { GravityChart } from '../components/GravityChart.tsx';
-import { LoggableIngredients, anyToLog } from '../components/StagedIngredients.tsx';
+import { LoggableIngredients, anyToLog, type StockNote } from '../components/StagedIngredients.tsx';
+import { useStock } from '../lib/useStock.ts';
+import { fmtAmount, needFor } from '../lib/stock.ts';
 import { CostFacts } from '../components/CostCard.tsx';
 import { RecipeSheet } from '../components/RecipeSheet.tsx';
 import { ConfirmSheet, RatingBadge, RatingCard, Sheet, Stat, TopBar, toast } from '../components/ui.tsx';
@@ -40,8 +42,8 @@ import {
   projectedAbv,
   targetReached,
 } from '../lib/batch.ts';
-import { addedLines, currentIngredientStage, timelineSections } from '../lib/stages.ts';
-import { fmtDate, fmtDateShort, fmtPercent, fmtSG, fmtVolume, fmtVolumeBoth, nowLocal, today } from '../lib/format.ts';
+import { addedLines, currentIngredientStage, splitAmount, timelineSections } from '../lib/stages.ts';
+import { fmtDate, fmtDateShort, fmtPercent, fmtSG, fmtVolume, fmtVolumeBoth, nowLocal, parseNum, today } from '../lib/format.ts';
 import { Link, navigate } from '../lib/router.tsx';
 import { BatchArt, batchSubtitle } from './Batches.tsx';
 import { EVENT_ICONS, entryCategory, eventValue, isBottledEntry, newestFirst } from './batch/entries.ts';
@@ -125,6 +127,7 @@ export function BatchDetailScreen({ id }: { id: string }) {
   const [splitting, setSplitting] = useState<{ fills: VesselFill[]; date: string } | null>(null);
   const [undoingSplit, setUndoingSplit] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const stockView = useStock();
 
   if (!data) return <TopBar title="Batch" back="/" />;
   const { batch } = data;
@@ -162,6 +165,21 @@ export function BatchDetailScreen({ id }: { id: string }) {
   const added = addedLines(data.events);
   // Hide Add and the "Tap an ingredient" hint only show while something is left to log.
   const toLog = anyToLog(batch.ingredients, logUpTo, added);
+  // For tracked ingredients not logged yet: whether there's enough on hand. Archived batches don't need any.
+  const stockFor = (line: IngredientLine): StockNote | null => {
+    if (batch.status === 'archived' || batch.status === 'split' || !stockView || line.notFromStock) return null;
+    const ledger = stockView.ledgerForLine(line);
+    if (!ledger) return null;
+    if (ledger.onHand <= 0) return { kind: 'out', text: 'Out' };
+    const { quantity, unit } = splitAmount(line);
+    const amount = parseNum(quantity);
+    if (amount == null) return null;
+    const need = needFor(ledger, amount, unit);
+    if (need.kind === 'enough') return { kind: 'enough', text: 'Have' };
+    if (need.kind === 'short') return { kind: 'short', text: `Short ${fmtAmount(need.short, ledger.unit)}` };
+    if (need.kind === 'out') return { kind: 'out', text: 'Out' };
+    return null;
+  };
 
   const hasVessels = data.equipment.some((e) => e.kind === 'vessel');
   const parentBatch = batch.parentId ? data.allBatches.find((b) => b.id === batch.parentId) : undefined;
@@ -396,6 +414,7 @@ export function BatchDetailScreen({ id }: { id: string }) {
             added={added}
             onLog={(line) => setLogging(line)}
             canAdd={!settings.hideIngredientAdd}
+            stockFor={stockFor}
             onMoveTo={batch.status === 'archived' ? undefined : (stage) => void setStatus(STATUS_FOR_STAGE[stage])}
           />
         </section>
