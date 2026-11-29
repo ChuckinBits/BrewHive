@@ -93,7 +93,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
 
   // 4. The ingredient page and the batch say so
   await ingredientPage('Oak cubes');
-  ok((await p.getByRole('link', { name: 'On your shopping list' }).count()) === 1, 'Oak cubes: On your shopping list');
+  ok(await until(async () => (await p.getByRole('link', { name: 'On your shopping list' }).count()) === 1), 'Oak cubes: On your shopping list');
   await open('#/'); await p.getByRole('link', { name: /^Strawberry Sunrise/ }).first().click(); await p.waitForSelector('.hero');
   ok(await until(async () => (await p.locator('.shop-link', { hasText: '1 ingredient short' }).count()) === 1), 'Strawberry Sunrise links to the list: 1 ingredient short');
   await ingredientPage('Wildflower honey');
@@ -103,7 +103,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   // 5. Buying from the list logs the purchase, and it comes off
   await open('#/shopping');
   await p.getByRole('button', { name: 'Bought Clover honey' }).click();
-  ok((await sheet().getByLabel('Amount bought').inputValue()) === '3' && (await sheet().getByLabel('Unit').inputValue()) === 'lb', 'Bought starts at what is short: 3 lb');
+  ok(await until(async () => (await sheet().getByLabel('Amount bought').inputValue()) === '3' && (await sheet().getByLabel('Unit').inputValue()) === 'lb'), 'Bought starts at what is short: 3 lb');
   await sheet().getByLabel('Amount bought').fill('12'); await sheet().getByLabel(/^Price paid/).fill('24');
   await sheet().getByRole('button', { name: 'Add purchase' }).click(); await sheet().waitFor({ state: 'detached' });
   ok(await until(async () => (await names('Needed for batches')).join() === 'Oak cubes · 0.5 oz'), 'bought: Clover honey comes off the list');
@@ -118,11 +118,11 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.getByRole('button', { name: 'Unhide' }).click();
   ok(await until(async () => (await names('Needed for batches')).join() === 'Oak cubes · 0.5 oz'), 'Unhide brings it back');
   await p.getByRole('button', { name: 'Bought Lalvin 71B' }).click();
-  ok((await sheet().getByLabel('Amount bought').inputValue()) === '5', 'a low item starts at the last purchase: 5 packets');
+  ok(await until(async () => (await sheet().getByLabel('Amount bought').inputValue()) === '5'), 'a low item starts at the last purchase: 5 packets');
   await sheet().getByRole('button', { name: 'Tick off without adding' }).click();
   ok(await until(async () => (await section('Low or out').count()) === 0), 'Tick off without adding takes it off without a purchase');
   await ingredientPage('Lalvin 71B');
-  ok((await text(p.locator('.stock-big'))).replace(/\s/g, '') === '1packetonhandLow', 'and its stock is unchanged: 1 packet, Low');
+  ok(await until(async () => (await text(p.locator('.stock-big'))).replace(/\s/g, '') === '1packetonhandLow'), 'and its stock is unchanged: 1 packet, Low');
   await open('#/more');
   ok(await until(async () => JSON.stringify(await badges()) === JSON.stringify({ urgent: '1', low: '' })), 'More now shows a red 1');
 
