@@ -1,11 +1,15 @@
 // Logging one of a batch's ingredients on the timeline from the Ingredients card.
 
 import { useState } from 'react';
-import { events } from '../../db/store.ts';
 import { type Batch, type BatchEvent, type IngredientLine } from '../../db/types.ts';
 import { Field, Sheet, toast } from '../../components/ui.tsx';
-import { entryFromLine, ingredientStageLabel } from '../../lib/stages.ts';
-import { nowLocal, today } from '../../lib/format.ts';
+import { entryFromLine, ingredientStageLabel, splitAmount } from '../../lib/stages.ts';
+import { nowLocal, parseNum, today } from '../../lib/format.ts';
+import { currencyOf, events, useSettings } from '../../db/store.ts';
+import { costOf, fmtMoney } from '../../lib/cost.ts';
+import { fmtAmount, needFor } from '../../lib/stock.ts';
+import { useStock } from '../../lib/useStock.ts';
+import { Icon } from '../../icons/Icon.tsx';
 
 /**
  * When a tapped ingredient went in, to start the Log sheet at: primary ingredients (nutrients too)
@@ -21,6 +25,15 @@ function logDateFor(line: IngredientLine, batch: Batch): string {
 export function LogIngredientSheet({ batch, line, onClose, onLogged }: { batch: Batch; line: IngredientLine; onClose: () => void; onLogged?: (saved: Partial<BatchEvent>, before: null) => void }) {
   const [date, setDate] = useState(() => logDateFor(line, batch));
   const [error, setError] = useState('');
+  const currency = currencyOf(useSettings());
+  // What it costs, from stock or its own price, and whether there's enough on hand.
+  const stockView = useStock();
+  const { quantity, unit } = splitAmount(line);
+  const amount = parseNum(quantity);
+  const ledger = line.notFromStock ? undefined : stockView?.ledgerForLine(line);
+  const price = stockView?.stockCost(line) ?? line.cost ?? null;
+  const cost = price && amount != null ? costOf(amount, unit, price) : null;
+  const need = ledger && amount != null && amount > 0 ? needFor(ledger, amount, unit) : null;
   const save = async () => {
     if (!date) return setError('Enter when it went in.');
     const entry = { batchId: batch.id, type: 'ingredient' as const, date, value: null, note: '', ...entryFromLine(line), ingredientLineId: line.id };
@@ -40,7 +53,17 @@ export function LogIngredientSheet({ batch, line, onClose, onLogged }: { batch: 
       >
         <p>
           {line.amount ? `${line.amount} of ${line.name}` : line.name}, from {ingredientStageLabel(line.stage ?? 'primary')} ingredients.
+          {cost != null && ` About ${fmtMoney(cost, currency)}.`}
         </p>
+        {ledger && need && (need.kind === 'short' || need.kind === 'out') && (
+          <p className="stock-warning" role="status">
+            <Icon name="info" size={16} />
+            <span>
+              {need.kind === 'out' ? `You have no ${line.name} on hand.` : `You have ${fmtAmount(ledger.onHand, ledger.unit)} on hand, ${fmtAmount(need.short, ledger.unit)} short.`} Stock stops at 0
+              until you add a purchase.
+            </span>
+          </p>
+        )}
         <Field label="When" hint={(line.stage ?? 'primary') === 'primary' ? 'Starts at the batch start date.' : undefined}>
           <input type="datetime-local" value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>

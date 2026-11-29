@@ -102,6 +102,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
 
   // 9. Logging a line takes it off: more than is on hand leaves none
   await p.locator('.staged-row', { has: p.locator('.staged-name', { hasText: /^Clover honey$/ }) }).click();
+  ok(await until(async () => (await text(d.locator('.stock-warning'))) === 'You have 9 lb on hand, 3 lb short. Stock stops at 0 until you add a purchase.'), 'logging it warns: 9 lb on hand, 3 lb short');
+  ok(/About \$\d+\.\d\d\./.test(await text(d.locator('p').first())), 'and says about what it costs');
   await d.getByRole('button', { name: 'Add to timeline' }).click(); await d.waitFor({ state: 'detached' });
   await openIngredient('Clover honey');
   ok(await until(async () => (await text(card.locator('.stock-big'))).replace(/\s/g, '') === '0lbonhandOut'), 'logging 12 lb with 9 on hand leaves 0 lb: Out');

@@ -13,7 +13,7 @@ import { fmtDateShort, fmtDateTime, newId, parseNum } from '../lib/format.ts';
 import { categoryOf, filterIngredients } from '../lib/library.ts';
 import { groupByStage, ingredientStageLabel, joinAmount, splitAmount } from '../lib/stages.ts';
 import { CategoryChips, IngredientForm } from '../screens/Ingredients.tsx';
-import { averageCost, fmtAmount, type Ledger } from '../lib/stock.ts';
+import { averageCost, fmtAmount, needFor, type Ledger } from '../lib/stock.ts';
 import { useStock } from '../lib/useStock.ts';
 import { StockCard } from './StockCard.tsx';
 import { Field, Sheet } from './ui.tsx';
@@ -209,6 +209,10 @@ export function useIngredientFields(start: { name: string; amount: string; quant
     library.find((i) => i.id === linkedId && i.name.trim().toLowerCase() === name.trim().toLowerCase()) ??
     library.find((i) => i.name.trim().toLowerCase() === name.trim().toLowerCase());
   const isNew = name.trim() !== '' && !match;
+  // The cost hint's price: the stock average when it has one, otherwise the ingredient's price.
+  const hintLedger = match ? stockView?.ledgers.get(match.id) : undefined;
+  const stockCostHint = hintLedger ? averageCost(hintLedger) : null;
+  const hintCost = stockCostHint ?? match?.cost ?? null;
   // A name already picked from the list shows the whole list again, to switch to another.
   const suggestions = filterIngredients(library, match ? '' : name, pickCategory, categories);
 
@@ -295,11 +299,11 @@ export function useIngredientFields(start: { name: string; amount: string; quant
           </select>
         </Field>
       </div>
-      {costHint && match?.cost && quantity.trim() !== '' && (
+      {costHint && hintCost && quantity.trim() !== '' && (
         <p className="field-hint">
-          {costOf(parseNum(quantity) ?? 0, unit, match.cost) != null
-            ? `About ${fmtMoney(costOf(parseNum(quantity) ?? 0, unit, match.cost) as number, currencyOf(settings))} at your price for ${match.name}.`
-            : `Its cost is in ${match.cost.unit || 'a count'}, so this amount isn't priced.`}
+          {costOf(parseNum(quantity) ?? 0, unit, hintCost) != null
+            ? `About ${fmtMoney(costOf(parseNum(quantity) ?? 0, unit, hintCost) as number, currencyOf(settings))} at ${stockCostHint ? 'the average price of your stock' : 'your price'} for ${match?.name}.`
+            : `Its ${stockCostHint ? 'stock is' : 'cost is'} in ${hintCost.unit || 'a count'}, so this amount isn't priced.`}
         </p>
       )}
     </>
@@ -320,6 +324,22 @@ export function useIngredientFields(start: { name: string; amount: string; quant
       />
     </Sheet>
   ) : null;
+  // More than is on hand: a warning, not a stop (stock stops at none until a purchase is added).
+  const pickedLedger = match ? stockView?.ledgers.get(match.id) : undefined;
+  const typed = parseNum(quantity);
+  const need = pickedLedger && typed != null && typed > 0 ? needFor(pickedLedger, typed, unit) : null;
+  const stockWarning =
+    pickedLedger && need && (need.kind === 'short' || need.kind === 'out') ? (
+      <p className="stock-warning" role="status">
+        <Icon name="info" size={16} />
+        <span>
+          {need.kind === 'out'
+            ? `You have no ${match!.name} on hand.`
+            : `You have ${fmtAmount(pickedLedger.onHand, pickedLedger.unit)} on hand, ${fmtAmount(need.short, pickedLedger.unit)} short.`}{' '}
+          Stock stops at 0 until you add a purchase.
+        </span>
+      </p>
+    ) : null;
   const editSheet =
     editingItem && match ? (
       <Sheet title={match.name} onClose={() => setEditingItem(false)}>
@@ -342,7 +362,7 @@ export function useIngredientFields(start: { name: string; amount: string; quant
         />
       </Sheet>
     ) : null;
-  return { fields, sheet: sheet ?? editSheet, name, commit, match, quantity, unit, units };
+  return { fields, stockWarning, sheet: sheet ?? editSheet, name, commit, match, quantity, unit, units };
 }
 
 /** Under a picked ingredient: how much is on hand, when it's tracked, and a way to its page. */
@@ -466,6 +486,7 @@ export function IngredientSheet({ line, defaultStage, defaultUnit, logged = [], 
         }}
       >
         {ingredient.fields}
+        {!(offerTakeFromStock && !takeFromStock) && ingredient.stockWarning}
         <Field label="Stage" hint="What stage this ingredient goes in.">
           <select value={stage} onChange={(e) => setStage(e.target.value as IngredientStage)}>
             {INGREDIENT_STAGES.map((s) => (

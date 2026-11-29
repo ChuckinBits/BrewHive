@@ -25,6 +25,12 @@ a milestone.
   what the batch costs. With your own price, **Take it out of your stock**
   can be unticked for something bought just for that batch: logging it then
   leaves your stock alone.
+- **Short of stock.** Adding or logging more than is on hand shows how
+  much you're short. It's a heads-up, not a stop: stock stays at 0 until
+  you add a purchase.
+- **Costs on the timeline.** An ingredient entry, and logging one of a
+  batch's ingredients, say about what it costs, at the stock average when
+  it has one.
 - **Low and out.** Set **Warn me under** an amount to see Low; nothing left
   shows Out.
 - **History.** Purchases, counts and the batches that used it, newest first,

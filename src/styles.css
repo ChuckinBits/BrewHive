@@ -3140,3 +3140,22 @@ span.stock-row-main {
 .cost-from-stock p {
   margin: 4px 0 0;
 }
+
+/* More than is on hand: a heads-up beside the amount, not an error. */
+.stock-warning {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: -6px 0 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.stock-warning svg {
+  flex: none;
+  margin-top: 2px;
+}

@@ -107,6 +107,21 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.goto(BASE + '/#/ingredients'); await p.waitForTimeout(500);
   ok(await until(async () => /10 oz/.test(await text(p.locator('.library-row', { has: p.locator('.library-name', { hasText: /^Black tea$/ }) })))), 'logged, Black tea is still at 10 oz');
 
+  // 6b. A timeline ingredient entry: priced from stock, with a heads-up when it's more than on hand
+  await p.goto(BASE + '/'); await p.getByRole('link', { name: /^Tea test/ }).first().click(); await p.waitForSelector('.hero');
+  await p.getByRole('button', { name: 'Add entry' }).click();
+  const entry = sheets.last();
+  await entry.getByRole('radio', { name: 'Ingredient' }).click();
+  await entry.getByRole('combobox', { name: 'Ingredient', exact: true }).fill('Black tea');
+  await entry.getByRole('option', { name: /Black tea/ }).first().getByRole('button').click();
+  await entry.getByLabel('Quantity').fill('3'); await entry.getByLabel('Unit').first().selectOption('oz');
+  ok(await until(async () => (await text(entry)).includes('About $3.00 at the average price of your stock for Black tea.')), 'the entry says what it costs: about $3.00 at the stock average');
+  ok((await entry.locator('.stock-warning').count()) === 0, 'no warning while there is enough (10 oz)');
+  await entry.getByLabel('Quantity').fill('12');
+  ok(await until(async () => (await text(entry.locator('.stock-warning'))) === 'You have 10 oz on hand, 2 oz short. Stock stops at 0 until you add a purchase.'), 'more than on hand: You have 10 oz on hand, 2 oz short');
+  await p.screenshot({ path: out + '/oneprice-entry.png' });
+  await entry.getByRole('button', { name: 'Close' }).click();
+
   // 7. Changing the default unit on its page changes the sheet's unit, until an amount is typed
   await p.goto(BASE + '/#/batches/new'); await p.waitForSelector('form');
   await p.getByRole('button', { name: 'Add ingredient' }).click();

@@ -474,6 +474,7 @@ export function EventSheet({ batch, settings, existing, onClose, onRestart, onLo
           </>
         )}
         {kind === 'ingredient' && ingredient.fields}
+        {kind === 'ingredient' && ingredient.stockWarning}
         {kind === 'ingredient' && whenField}
         {kind === 'ingredient' && linkedLine && (
           <label className="check-field">
