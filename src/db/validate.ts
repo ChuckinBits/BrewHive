@@ -148,6 +148,27 @@ const CHECKS: Record<string, (r: Rec) => boolean> = {
     if (!(isNumber(r.price) && r.price >= 0)) r.price = null;
     return true;
   },
+  shopping: (r) => {
+    if (r.kind !== 'item' && r.kind !== 'hidden') return false;
+    if (r.kind === 'item' ? !isText(r.name) || !r.name.trim() : !isText(r.ingredientId) || !r.ingredientId || !isText(r.key) || !r.key) return false;
+    text(r, 'name');
+    text(r, 'unit');
+    text(r, 'note');
+    if (!isText(r.ingredientId) || !r.ingredientId) r.ingredientId = null;
+    if (!isText(r.equipmentId) || !r.equipmentId) r.equipmentId = null;
+    if (r.type === 'gear') {
+      if (r.gearKind !== 'vessel') r.gearKind = 'gear';
+      if (r.gearKind === 'vessel') {
+        if (!VESSEL_TYPES.some((t) => t.id === r.vesselType)) r.vesselType = 'carboy';
+        if (!(isNumber(r.capacityL) && r.capacityL > 0)) r.capacityL = null;
+        if (r.capacityUnit !== 'gal' && r.capacityUnit !== 'L') delete r.capacityUnit;
+      }
+    }
+    if (r.kind === 'item' && r.type !== 'ingredient' && r.type !== 'gear' && r.type !== 'other') r.type = r.ingredientId ? 'ingredient' : 'other';
+    if (!(isNumber(r.quantity) && r.quantity > 0)) r.quantity = null;
+    r.done = r.done === true;
+    return true;
+  },
   equipment: (r) => {
     if (!hasText(r, 'name')) return false;
     if (r.kind !== 'vessel' && r.kind !== 'gear') r.kind = 'gear';

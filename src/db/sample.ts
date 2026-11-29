@@ -2,7 +2,7 @@
 // Dates are set relative to today, so the samples never look stale.
 
 import { putMany } from './idb.ts';
-import { ensureOgEntries, ensureStarterIngredients, ingredients, stock } from './store.ts';
+import { ensureOgEntries, ensureStarterIngredients, ingredients, shopping, stock } from './store.ts';
 import type { Batch, BatchEvent, BatchStatus, CellarEntry, Equipment, EventType, GearIcon, IngredientCost, IngredientLine, IngredientStage, LibraryIngredient, Pour, Recipe, StockEntry, VesselType } from './types.ts';
 import { L_PER_GAL } from '../lib/calc.ts';
 import { costOf } from '../lib/cost.ts';
@@ -553,5 +553,22 @@ async function addSampleStock(): Promise<void> {
       await stock.save({ id: `sample-stock-${item.id}-${n}`, ingredientId: item.id, ...entry, ...(paid != null ? { price: Math.round(paid * 100) / 100 } : {}) });
     }
     if (!item.lowStock) await ingredients.save({ ...item, lowStock: planned.low });
+  }
+  // One item of your own on the shopping list, beside the ones it adds from stock.
+  // Campden tablets is one of the starter ingredients, so it's an ingredient (other, if it was removed).
+  if ((await shopping.list()).length === 0) {
+    const campden = (await ingredients.list()).find((i) => i.name === 'Campden tablets');
+    await shopping.save({
+      id: 'sample-shop-campden',
+      kind: 'item',
+      type: campden ? 'ingredient' : 'other',
+      name: 'Campden tablets',
+      ingredientId: campden?.id ?? null,
+      equipmentId: null,
+      quantity: 1,
+      unit: campden?.defaultUnit ?? '',
+      note: 'For the next cider',
+      done: false,
+    });
   }
 }

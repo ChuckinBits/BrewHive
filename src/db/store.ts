@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from 'react';
 import { getAll, getOne, putMany, subscribe, type StoreName } from './idb.ts';
-import { DEFAULT_CATEGORIES, type Base, type Batch, type BatchEvent, type CellarEntry, type Equipment, type IngredientCategory, type LibraryIngredient, type Pour, type Recipe, type Settings, type StockEntry, type ViewMode } from './types.ts';
+import { DEFAULT_CATEGORIES, type Base, type Batch, type BatchEvent, type CellarEntry, type Equipment, type IngredientCategory, type LibraryIngredient, type Pour, type Recipe, type Settings, type ShoppingItem, type StockEntry, type ViewMode } from './types.ts';
 import { starterIngredients } from './starterIngredients.ts';
 import { upgradeSettings } from '../lib/units.ts';
 import { localeCurrency } from '../lib/cost.ts';
@@ -51,6 +51,7 @@ export const pours = collection<Pour>('pours');
 export const ingredients = collection<LibraryIngredient>('ingredients');
 export const equipment = collection<Equipment>('equipment');
 export const stock = collection<StockEntry>('stock');
+export const shopping = collection<ShoppingItem>('shopping');
 
 /** The currency for costs: the chosen one, or the locale's. */
 export function currencyOf(settings: Settings): string {

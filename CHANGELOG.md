@@ -5,6 +5,42 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 phone apps, 0.5 sync, 0.6 community) and patch versions are releases within
 a milestone.
 
+## Unreleased
+
+### Shopping list
+
+- **A shopping list** in More. It fills itself from your stock: what planned
+  and active batches are short of (added up across batches, with how much
+  and for which), then what's low or out. Add your own items as an
+  **Ingredient** (the same picker as a batch's, with its category chips),
+  **Gear** (a vessel by its type, capacity and name, offering the names you
+  already use for that type and size to add more under; or other gear,
+  picked from yours or typed, with how many) or
+  **Other**, each with a note.
+- **Buying from it.** Ticking off one it added opens **Bought …?**, starting
+  at what's short or what you last bought, and adds the purchase to your
+  stock, so it comes off the list. **Tick off without adding** skips the
+  purchase. Your own ingredients ask the same when ticked. Gear asks how
+  many and the price (each or the total, for several) and, with **Add it to your equipment** (ticked to start), adds them:
+  more of gear you have adds to its count, vessels are each added as their
+  own with that type and capacity, numbered on from that name ("5 gal carboy
+  2", or just the name for one new one), and new gear is added as new. Other
+  just ticks off. **Clear ticked items** removes ticked items.
+- **Hide** one it added until it changes (a batch needs more, or low turns
+  to out). Hidden items can be shown and unhidden.
+- **Badges** beside Shopping list in More: red for what batches need or
+  what's out, and a smaller yellow one behind it for what's low.
+- **Copy list** puts it on the clipboard as text, and **Print** gives a
+  clean page with boxes to tick in pen and blank lines for extras (or Save
+  as PDF).
+- **Links to it** from a batch that's short ("2 ingredients short"), and on
+  an ingredient's page ("On your shopping list", or **+ Add to shopping
+  list**).
+- Sample data adds Campden tablets as an ingredient of your own. Backups
+  include the list.
+- More's Coming next lists photos in place of equipment and inventory,
+  which are here.
+
 ## v0.3.7 – 2026-11-28
 
 ### Ingredient stock
