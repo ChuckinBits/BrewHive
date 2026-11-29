@@ -5,7 +5,7 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 phone apps, 0.5 sync, 0.6 community) and patch versions are releases within
 a milestone.
 
-## Unreleased
+## v0.3.7 – 2026-11-28
 
 ### Ingredient stock
 
@@ -60,6 +60,11 @@ a milestone.
 
 - With one sheet open over another, Escape closes only the top one, and the
   page behind stays put until the last one closes.
+
+**Updating from v0.3.6:** nothing to do. Stock stays out of sight until you
+add a purchase or a count to an ingredient, and your prices and batch costs
+stay as they were until then. Once an ingredient is bought with a price, the
+average of its purchases becomes its price.
 
 ## v0.3.6 – 2026-11-28
 
