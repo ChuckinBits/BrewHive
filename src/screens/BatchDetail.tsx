@@ -1,5 +1,6 @@
 // One batch: its numbers, gravity chart, rating and timeline.
 
+import { ShoppingLink } from '../components/ShoppingBadges.tsx';
 import { useState } from 'react';
 import { volumeUnitOf } from '../lib/units.ts';
 import { archiveBatch, changeStatus, rackInto, setBatchRating, unarchiveBatch, undoSplit } from '../db/actions.ts';
@@ -43,7 +44,7 @@ import {
   targetReached,
 } from '../lib/batch.ts';
 import { addedLines, currentIngredientStage, splitAmount, timelineSections } from '../lib/stages.ts';
-import { fmtDate, fmtDateShort, fmtPercent, fmtSG, fmtVolume, fmtVolumeBoth, nowLocal, parseNum, today } from '../lib/format.ts';
+import { fmtDate, fmtDateShort, fmtPercent, fmtSG, fmtVolume, fmtVolumeBoth, nowLocal, parseNum, plural, today } from '../lib/format.ts';
 import { Link, navigate } from '../lib/router.tsx';
 import { BatchArt, batchSubtitle } from './Batches.tsx';
 import { EVENT_ICONS, entryCategory, eventValue, isBottledEntry, newestFirst } from './batch/entries.ts';
@@ -166,6 +167,11 @@ export function BatchDetailScreen({ id }: { id: string }) {
   // Hide Add and the "Tap an ingredient" hint only show while something is left to log.
   const toLog = anyToLog(batch.ingredients, logUpTo, added);
   // For tracked ingredients not logged yet: whether there's enough on hand. Archived batches don't need any.
+  // How many ingredients still to add there isn't enough of, for a link to the shopping list.
+  const shortOf = (line: IngredientLine) => {
+    const kind = added.has(line.id) ? null : stockFor(line)?.kind;
+    return kind === 'short' || kind === 'out';
+  };
   const stockFor = (line: IngredientLine): StockNote | null => {
     if (batch.status === 'archived' || batch.status === 'split' || !stockView || line.notFromStock) return null;
     const ledger = stockView.ledgerForLine(line);
@@ -180,6 +186,7 @@ export function BatchDetailScreen({ id }: { id: string }) {
     if (need.kind === 'out') return { kind: 'out', text: 'Out' };
     return null;
   };
+  const shortCount = batch.ingredients.filter(shortOf).length;
 
   const hasVessels = data.equipment.some((e) => e.kind === 'vessel');
   const parentBatch = batch.parentId ? data.allBatches.find((b) => b.id === batch.parentId) : undefined;
@@ -417,6 +424,7 @@ export function BatchDetailScreen({ id }: { id: string }) {
             stockFor={stockFor}
             onMoveTo={batch.status === 'archived' ? undefined : (stage) => void setStatus(STATUS_FOR_STAGE[stage])}
           />
+          {shortCount > 0 && <ShoppingLink label={`${plural(shortCount, 'ingredient')} short`} />}
         </section>
       )}
 

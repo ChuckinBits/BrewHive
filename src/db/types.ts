@@ -340,6 +340,23 @@ export interface LibraryIngredient extends Base {
  * count (sets it). What batches use comes from their timeline's Ingredient entries, so the amount on
  * hand is worked out rather than stored. An ingredient's stock is tracked once it has one of these.
  */
+/**
+ * A shopping list record. An item is one you added (an ingredient or anything else), ticked off
+ * with `done`. A hidden record hides an ingredient the list adds by itself (short for a batch, low or
+ * out) until its `key` (why it's on the list, and how much) changes.
+ */
+export interface ShoppingItem extends Base {
+  kind: 'item' | 'hidden';
+  name: string;
+  ingredientId?: string | null;
+  quantity?: number | null;
+  unit: string;
+  note: string;
+  done: boolean;
+  /** Hidden records: what was hidden, such as "stock:out:0". */
+  key?: string;
+}
+
 export interface StockEntry extends Base {
   ingredientId: string;
   kind: 'purchase' | 'count';

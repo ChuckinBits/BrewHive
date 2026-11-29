@@ -5,6 +5,33 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 phone apps, 0.5 sync, 0.6 community) and patch versions are releases within
 a milestone.
 
+## Unreleased
+
+### Shopping list
+
+- **A shopping list** in More. It fills itself from your stock: what planned
+  and active batches are short of (added up across batches, with how much
+  and for which), then what's low or out. Add anything else yourself, one of
+  your ingredients or bottles and sanitizer, with an amount and a note.
+- **Buying from it.** Ticking off one it added opens **Bought …?**, starting
+  at what's short or what you last bought, and adds the purchase to your
+  stock, so it comes off the list. **Tick off without adding** skips the
+  purchase. Your own items just tick off; **Clear ticked items** removes
+  them.
+- **Hide** one it added until it changes (a batch needs more, or low turns
+  to out). Hidden items can be shown and unhidden.
+- **Badges** beside Shopping list in More: red for what batches need or
+  what's out, and a smaller yellow one behind it for what's low.
+- **Copy list** puts it on the clipboard as text, and **Print** gives a
+  clean page with boxes to tick in pen and blank lines for extras (or Save
+  as PDF).
+- **Links to it** from Ingredients, from a batch that's short ("2
+  ingredients short"), and on an ingredient's page ("On your shopping list",
+  or **+ Add to shopping list**).
+- Sample data adds an item of your own. Backups include the list.
+- More's Coming next lists photos in place of equipment and inventory,
+  which are here.
+
 ## v0.3.7 – 2026-11-28
 
 ### Ingredient stock

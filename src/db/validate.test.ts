@@ -171,3 +171,17 @@ test('batch lines: ownPrice is kept only when true', () => {
   assert.equal((cleanRecord('batches', batch(true)) as { ingredients: { ownPrice?: boolean }[] }).ingredients[0].ownPrice, true);
   assert.equal('ownPrice' in (cleanRecord('batches', batch('yes')) as { ingredients: object[] }).ingredients[0], false);
 });
+
+test('shopping: items need a name; hidden records need their ingredient and key', () => {
+  const item = { id: 'x', kind: 'item', name: 'Campden tablets', quantity: 1, unit: '', note: '', done: false, ingredientId: null, ...stamp };
+  assert.deepEqual(cleanRecord('shopping', item), item);
+  assert.equal(cleanRecord('shopping', { ...item, name: '' }), null, 'no name');
+  assert.equal(cleanRecord('shopping', { ...item, kind: 'wish' }), null, 'odd kind');
+  const loose = cleanRecord('shopping', { ...item, quantity: -2, done: 'yes', ingredientId: 7 })!;
+  assert.equal(loose.quantity, null);
+  assert.equal(loose.done, false);
+  assert.equal(loose.ingredientId, null);
+  const hidden = { id: 'h', kind: 'hidden', name: '', ingredientId: 'honey', key: 'stock:low', unit: '', note: '', done: false, ...stamp };
+  assert.equal(cleanRecord('shopping', hidden)!.key, 'stock:low');
+  assert.equal(cleanRecord('shopping', { ...hidden, key: undefined }), null, 'hidden without a key');
+});

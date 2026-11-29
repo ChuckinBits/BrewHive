@@ -1,5 +1,6 @@
 // Settings, backup and what is coming next.
 
+import { ShoppingBadges } from '../components/ShoppingBadges.tsx';
 import { useRef, useState } from 'react';
 import { createBackup, downloadBackup, restoreBackup } from '../db/backup.ts';
 import { clearAll } from '../db/idb.ts';
@@ -14,7 +15,7 @@ import { APP_VERSION, REPO_URL, SITE_URL } from '../lib/version.ts';
 import { Link } from '../lib/router.tsx';
 
 const ROADMAP: { icon: IconName; title: string; text: string }[] = [
-  { icon: 'rack', title: 'Equipment and inventory', text: 'Vessels and ingredient stock. Planned for v0.3.' },
+  { icon: 'shelf', title: 'Photos', text: 'Photos of your batches, labels and bottles. Planned for v0.3.' },
   { icon: 'sparkle', title: 'Calculators and reminders', text: 'ABV, backsweetening and nutrient schedules. Planned for v0.3.' },
   { icon: 'upload', title: 'Sync between devices', text: 'Through a server you host yourself. Planned for v0.5.' },
   { icon: 'people', title: 'Community recipes', text: 'Share, rate and tip recipes over Nostr. Planned for v0.6.' },
@@ -51,6 +52,18 @@ export function MoreScreen() {
   return (
     <>
       <TopBar title="More" />
+
+      <Link to="/shopping" className="card more-link">
+        <span className="timeline-icon">
+          <Icon name="cart" size={20} />
+        </span>
+        <span className="more-link-text">
+          <strong>Shopping list</strong>
+          <span className="muted">What batches need, what's running low, and anything else to buy.</span>
+        </span>
+        <ShoppingBadges />
+        <Icon name="chevron" size={18} />
+      </Link>
 
       <Link to="/ingredients" className="card more-link">
         <span className="timeline-icon">

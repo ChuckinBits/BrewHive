@@ -2,15 +2,16 @@
 // and its history (purchases, counts and the batches that used it). Adding a purchase or a count is
 // what starts tracking it.
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ConfirmSheet, Field, Sheet, toast } from './ui.tsx';
-import { currencyOf, stock, useSettings } from '../db/store.ts';
+import { currencyOf, shopping, stock, useSettings } from '../db/store.ts';
 import { INGREDIENT_UNITS, type LibraryIngredient, type StockEntry } from '../db/types.ts';
 import { ingredients } from '../db/store.ts';
 import { convert, fmtMoney } from '../lib/cost.ts';
 import { fmtDateShort, nowLocal, parseNum } from '../lib/format.ts';
 import { Link } from '../lib/router.tsx';
 import { fmtAmount, type Ledger, type StockRow } from '../lib/stock.ts';
+import { useShopping } from '../lib/useShopping.ts';
 import { useStock } from '../lib/useStock.ts';
 
 type Editing = { kind: 'purchase' | 'count'; entry?: StockEntry } | null;
@@ -51,6 +52,7 @@ export function StockCard({ item, linkBatches = true }: { item: LibraryIngredien
         <h2>Stock</h2>
         <p className="muted">Not tracked. Add a purchase, or count what you have, to keep track of how much is on hand. Batches take off what they use as you log it.</p>
         {buttons}
+        <OnShoppingList item={item} canLeave={linkBatches} />
         {sheets}
       </section>
     );
@@ -75,6 +77,7 @@ export function StockCard({ item, linkBatches = true }: { item: LibraryIngredien
         {low ? `Warn me under ${fmtAmount(low.quantity, low.unit)}` : 'Set a low-stock warning'}
       </button>
       {buttons}
+      <OnShoppingList item={item} canLeave={linkBatches} />
       <h3 className="stage-divider">History</h3>
       <ol className="stock-history">
         {rows.map((row) => (
@@ -88,6 +91,33 @@ export function StockCard({ item, linkBatches = true }: { item: LibraryIngredien
       )}
       {sheets}
     </section>
+  );
+}
+
+/** Whether it's on the shopping list (by itself, or added), with a way to add it when it isn't. */
+function OnShoppingList({ item, canLeave }: { item: LibraryIngredient; canLeave: boolean }) {
+  const view = useShopping();
+  if (!view) return null;
+  const listed = view.shown.some((n) => n.ingredientId === item.id) || view.items.some((i) => !i.done && i.ingredientId === item.id);
+  if (listed)
+    return canLeave ? (
+      <Link to="/shopping" className="link-button stock-on-list">
+        On your shopping list
+      </Link>
+    ) : (
+      <p className="muted stock-on-list">On your shopping list</p>
+    );
+  return (
+    <button
+      type="button"
+      className="link-button stock-on-list"
+      onClick={async () => {
+        await shopping.save({ kind: 'item', name: item.name, ingredientId: item.id, quantity: null, unit: item.defaultUnit, note: '', done: false });
+        toast(`${item.name} added to your shopping list`);
+      }}
+    >
+      + Add to shopping list
+    </button>
   );
 }
 
@@ -139,11 +169,33 @@ function HistoryRow({ row, ledger, money, linkBatches, onEdit }: { row: StockRow
 }
 
 /** Add or change a purchase or a count. A purchase can have what was paid; both have a date and a note. */
-function StockSheet({ item, ledger, kind, entry, onClose }: { item: LibraryIngredient; ledger?: Ledger; kind: 'purchase' | 'count'; entry?: StockEntry; onClose: () => void }) {
+export function StockSheet({
+  item,
+  ledger,
+  kind,
+  entry,
+  start,
+  title,
+  extra,
+  onClose,
+  onSaved,
+}: {
+  item: LibraryIngredient;
+  ledger?: Ledger;
+  kind: 'purchase' | 'count';
+  entry?: StockEntry;
+  /** A new entry's amount to start at, such as what the shopping list says is short. */
+  start?: { quantity: number; unit: string };
+  title?: string;
+  /** More under the save button, such as the shopping list's "Tick off without adding". */
+  extra?: ReactNode;
+  onClose: () => void;
+  onSaved?: () => void;
+}) {
   const settings = useSettings();
   const currency = currencyOf(settings);
-  const startUnit = entry?.unit ?? ledger?.unit ?? item.cost?.unit ?? item.defaultUnit;
-  const [quantity, setQuantity] = useState(entry ? String(entry.quantity) : '');
+  const startUnit = entry?.unit ?? start?.unit ?? ledger?.unit ?? item.cost?.unit ?? item.defaultUnit;
+  const [quantity, setQuantity] = useState(entry ? String(entry.quantity) : start ? String(Math.round(start.quantity * 100) / 100) : '');
   const [unit, setUnit] = useState(startUnit);
   const [price, setPrice] = useState(entry?.price != null ? String(entry.price) : '');
   const [date, setDate] = useState(entry?.date ?? nowLocal());
@@ -180,11 +232,12 @@ function StockSheet({ item, ledger, kind, entry, onClose }: { item: LibraryIngre
     if (!date) return setError('Enter the date.');
     await stock.save({ ...(entry ?? {}), ingredientId: item.id, kind, date, quantity: amount, unit, price: kind === 'purchase' ? paid : null, note: note.trim() });
     toast(entry ? 'Stock updated' : kind === 'purchase' ? 'Purchase added' : 'Stock counted');
+    onSaved?.();
     onClose();
   };
 
   return (
-    <Sheet title={entry ? (kind === 'purchase' ? 'Purchase' : 'Count') : kind === 'purchase' ? `Add ${item.name}` : `Count ${item.name}`} onClose={onClose}>
+    <Sheet title={title ?? (entry ? (kind === 'purchase' ? 'Purchase' : 'Count') : kind === 'purchase' ? `Add ${item.name}` : `Count ${item.name}`)} onClose={onClose}>
       <form
         className="form"
         onSubmit={(e) => {
@@ -228,6 +281,7 @@ function StockSheet({ item, ledger, kind, entry, onClose }: { item: LibraryIngre
         <button type="submit" className="btn btn-primary btn-block">
           {entry ? 'Save' : kind === 'purchase' ? 'Add purchase' : 'Save count'}
         </button>
+        {extra}
         {entry && (
           <button type="button" className="btn btn-danger-quiet btn-block" onClick={() => setRemoving(true)}>
             Remove {kind === 'purchase' ? 'purchase' : 'count'}

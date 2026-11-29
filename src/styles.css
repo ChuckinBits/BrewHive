@@ -3159,3 +3159,253 @@ span.stock-row-main {
   flex: none;
   margin-top: 2px;
 }
+
+/* Shopping list */
+.shop-section h2 {
+  margin-bottom: 2px;
+}
+
+.shop-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shop-row {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.shop-row:last-child {
+  border-bottom: 0;
+}
+
+.shop-box {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 1px 0 0;
+  padding: 0;
+  border: 2px solid var(--muted);
+  border-radius: 6px;
+  background: var(--surface);
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+button.shop-box:hover {
+  border-color: var(--accent-ink);
+  background: var(--accent-soft);
+}
+
+.shop-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+span.shop-text {
+  cursor: default;
+}
+
+.shop-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 4px;
+  font-weight: 600;
+}
+
+.shop-amount {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.shop-why {
+  font-size: 13px;
+}
+
+.shop-done .shop-name,
+.shop-done .shop-why {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.shop-row .icon-btn {
+  flex: none;
+  margin: -6px -6px -6px 0;
+}
+
+.shop-hidden {
+  margin-top: 8px;
+  text-align: center;
+}
+
+.shop-hidden .shop-list {
+  text-align: left;
+}
+
+/* Badges beside Shopping list in More: needed for batches or out (red), low (smaller, yellow, behind). */
+.shop-badges {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+.shop-badge {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--surface);
+  position: relative;
+  z-index: 1;
+}
+
+.shop-badge-low {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: #ef9f27;
+  color: #412402;
+  font-size: 10px;
+  line-height: 16px;
+  box-shadow: none;
+  z-index: 0;
+}
+
+.shop-badge + .shop-badge-low {
+  margin: -14px 0 0 -5px;
+}
+
+.print-only {
+  display: none;
+}
+
+.print-title {
+  justify-content: space-between;
+  align-items: baseline;
+  padding-bottom: 4px;
+  border-bottom: 1px solid #000;
+}
+
+@media print {
+  .tabbar,
+  .topbar,
+  .no-print,
+  .toaster,
+  .demo-note,
+  .shop-row .icon-btn {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block;
+  }
+
+  .print-title {
+    display: flex;
+  }
+
+  body,
+  .card {
+    background: #fff !important;
+    color: #000 !important;
+    box-shadow: none !important;
+  }
+
+  .card {
+    border: 0 !important;
+    padding: 8px 0 !important;
+  }
+
+  .shop-done,
+  .stock-pill {
+    display: none !important;
+  }
+
+  .shop-box {
+    border: 1.5px solid #000;
+    background: none;
+    appearance: none;
+  }
+
+  .shop-row {
+    border-bottom: 0;
+    padding: 4px 0;
+    break-inside: avoid;
+  }
+
+  .shop-name,
+  .shop-why,
+  .shop-amount,
+  .muted {
+    color: #000 !important;
+    text-decoration: none !important;
+  }
+
+  .print-blanks .shop-row {
+    padding-top: 14px;
+  }
+
+  .print-line {
+    flex: 1;
+    border-bottom: 1px solid #999;
+  }
+}
+
+.shop-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.shop-link > span:first-of-type {
+  flex: 1;
+}
+
+.shop-link > svg:last-child {
+  color: var(--muted);
+}
+
+.card .shop-link {
+  margin: 12px 0 0;
+}
+
+.stock-on-list {
+  margin: 0 0 4px;
+  text-decoration: none;
+}
+
+p.stock-on-list {
+  font-size: 14px;
+}

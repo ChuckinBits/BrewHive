@@ -1,6 +1,7 @@
 // The app shell: picks the screen for the current address and draws the
 // tab bar.
 
+import { ShoppingScreen } from './screens/Shopping.tsx';
 import { useEffect, useState, type ReactNode } from 'react';
 import { batches, cellar, loadSettings, recipes, saveSettings, useSettings, ensureOgEntries, ensureStarterIngredients, renameJugsToJars } from './db/store.ts';
 import { loadSampleData } from './db/sample.ts';
@@ -31,7 +32,7 @@ const TABS: { to: string; label: string; icon: IconName }[] = [
 function activeTab(path: string): string {
   if (path.startsWith('/recipes')) return '/recipes';
   if (path.startsWith('/cellar')) return '/cellar';
-  if (path.startsWith('/more') || path.startsWith('/ingredients') || path.startsWith('/equipment')) return '/more';
+  if (path.startsWith('/more') || path.startsWith('/ingredients') || path.startsWith('/equipment') || path.startsWith('/shopping')) return '/more';
   return '/';
 }
 
@@ -51,6 +52,7 @@ function pickScreen(path: string, query: URLSearchParams): ReactNode {
   if ((m = matchPath('/cellar/:id', path))) return <CellarDetailScreen id={m.id} />;
   if (path === '/more') return <MoreScreen />;
   if (path === '/equipment') return <EquipmentScreen />;
+  if (path === '/shopping') return <ShoppingScreen />;
   if (path === '/ingredients') return <IngredientsScreen />;
   if (path === '/ingredients/new') return <IngredientFormScreen category={query.get('category') ?? undefined} />;
   if ((m = matchPath('/ingredients/:id', path))) return <IngredientFormScreen id={m.id} />;
