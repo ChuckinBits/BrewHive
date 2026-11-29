@@ -167,7 +167,7 @@ export function BatchDetailScreen({ id }: { id: string }) {
   const toLog = anyToLog(batch.ingredients, logUpTo, added);
   // For tracked ingredients not logged yet: whether there's enough on hand. Archived batches don't need any.
   const stockFor = (line: IngredientLine): StockNote | null => {
-    if (batch.status === 'archived' || batch.status === 'split' || !stockView) return null;
+    if (batch.status === 'archived' || batch.status === 'split' || !stockView || line.notFromStock) return null;
     const ledger = stockView.ledgerForLine(line);
     if (!ledger) return null;
     if (ledger.onHand <= 0) return { kind: 'out', text: 'Out' };

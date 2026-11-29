@@ -279,6 +279,11 @@ export interface IngredientLine {
    * the ingredient's stock has a price. Otherwise a tracked ingredient is priced from its stock.
    */
   ownPrice?: boolean;
+  /**
+   * Batches only: bought for this batch, not taken from stock, so logging it doesn't take it off.
+   * Only with a price of its own (ownPrice), or for an ingredient whose stock has no price.
+   */
+  notFromStock?: boolean;
 }
 
 /** What an ingredient cost when bought: price for an amount, such as 24.99 for 12 lb. */

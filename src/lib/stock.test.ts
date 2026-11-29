@@ -104,3 +104,13 @@ test('after running out, stock still has a price; with only counts, none', () =>
   const counted = ledgerFor(item, [count('2026-10-02T09:00', 3, 'oz')], [], [batch]);
   assert.equal(averageCost(counted), null);
 });
+
+test('a batch line bought for that batch is not taken off stock', () => {
+  const own = { ...batch, id: 'b2', ingredients: [{ id: 'l1', name: 'Go-Ferm', amount: '2 oz', notFromStock: true }] } as Batch;
+  const entries = [buy('2026-10-02T09:00', 3, 'oz', 12)];
+  const bought = use('2026-10-03T10:00', '2', 'oz', { batchId: 'b2', ingredientLineId: 'l1' });
+  const fromStock = use('2026-10-04T10:00', '1', 'oz');
+  const l = ledgerFor(item, entries, [bought, fromStock], [batch, own]);
+  assert.equal(l.onHand, 2);
+  assert.equal(l.rows.filter((r) => r.kind === 'use').length, 1);
+});

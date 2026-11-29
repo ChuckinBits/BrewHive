@@ -56,6 +56,7 @@ function cleanLines(value: unknown): Rec[] {
     text(out, 'amount');
     if ('stage' in out && !oneOf(out.stage, STAGE_IDS)) delete out.stage;
     if ('ownPrice' in out && out.ownPrice !== true) delete out.ownPrice;
+    if ('notFromStock' in out && out.notFromStock !== true) delete out.notFromStock;
     return out;
   });
 }

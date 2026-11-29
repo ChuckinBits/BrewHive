@@ -335,6 +335,8 @@ export function useIngredientFields(start: { name: string; amount: string; quant
             if (saved) {
               setName(saved.name);
               setLinkedId(saved.id);
+              // A new default unit, while no amount is typed yet.
+              if (saved.defaultUnit !== match.defaultUnit && !quantity.trim()) setUnit(saved.defaultUnit);
             }
           }}
         />
@@ -397,6 +399,9 @@ export function IngredientSheet({ line, defaultStage, defaultUnit, logged = [], 
   const stockPrice = pricePaid && stockLedger ? averageCost(stockLedger) : null;
   const [fromStock, setFromStock] = useState(!line?.ownPrice);
   const usingStock = !!stockPrice && fromStock;
+  // Tracked, with its own price (or stock with no price): whether this batch's amount comes out of stock.
+  const offerTakeFromStock = pricePaid && !!stockLedger && !usingStock;
+  const [takeFromStock, setTakeFromStock] = useState(!line?.notFromStock);
 
   // Price paid: starts from the price saved with the line, or else your ingredients' price,
   // and follows the picked ingredient until it's typed in.
@@ -445,8 +450,9 @@ export function IngredientSheet({ line, defaultStage, defaultUnit, logged = [], 
     // Priced from stock: no price of its own (the batch saves the usual fallback). Typed in: kept, and marked as this batch's own.
     const cost = usingStock ? undefined : pricePaid ? (paidCost ?? undefined) : line?.cost && line.ingredientId === value.ingredientId ? line.cost : undefined;
     const ownPrice = !!stockPrice && !fromStock;
+    const notFromStock = offerTakeFromStock && !takeFromStock;
     if (updating && match && paidCost) await ingredients.save({ ...match, cost: paidCost });
-    onSave({ id: line?.id ?? newId(), ...value, stage, ...(cost ? { cost } : {}), ...(ownPrice ? { ownPrice } : {}) }, logged.length > 0 && sync);
+    onSave({ id: line?.id ?? newId(), ...value, stage, ...(cost ? { cost } : {}), ...(ownPrice ? { ownPrice } : {}), ...(notFromStock ? { notFromStock } : {}) }, logged.length > 0 && sync);
     onClose();
   };
 
@@ -513,6 +519,14 @@ export function IngredientSheet({ line, defaultStage, defaultUnit, logged = [], 
               </label>
             )}
           </fieldset>
+        )}
+        {offerTakeFromStock && (
+          <label className="check-field">
+            <input type="checkbox" checked={takeFromStock} onChange={(e) => setTakeFromStock(e.target.checked)} />
+            <span>
+              Take it out of your stock ({fmtAmount(stockLedger.onHand, stockLedger.unit)} on hand). Untick if you bought it just for this batch.
+            </span>
+          </label>
         )}
         {logged.length > 0 && (
           <label className="check-field">

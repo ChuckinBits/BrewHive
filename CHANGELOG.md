@@ -22,7 +22,9 @@ a milestone.
   older Cost is kept underneath, for if the purchases are removed). Adding
   it to a batch offers **Use the price from your stock**, with what it
   comes to; untick it to type what you paid for that batch, which is then
-  what the batch costs.
+  what the batch costs. With your own price, **Take it out of your stock**
+  can be unticked for something bought just for that batch: logging it then
+  leaves your stock alone.
 - **Low and out.** Set **Warn me under** an amount to see Low; nothing left
   shows Out.
 - **History.** Purchases, counts and the batches that used it, newest first,
@@ -35,8 +37,8 @@ a milestone.
 - **From a batch.** Picking an ingredient in a batch, recipe or timeline
   entry shows how much is on hand and an **Edit** button that opens its
   page on top: add a purchase, count stock, or change its price and details
-  without leaving what you were filling in. A new price fills in Price paid,
-  and a rename follows.
+  without leaving what you were filling in. A rename follows, and so does a
+  new default unit until an amount is typed.
 - Sample data tracks Clover honey, Fermaid O, Lalvin 71B and Oak cubes.
 - Backups include stock.
 

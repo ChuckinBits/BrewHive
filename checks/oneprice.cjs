@@ -82,6 +82,47 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.goto(BASE + '/#/ingredients'); await p.waitForTimeout(500);
   ok(await until(async () => /10 oz/.test(await text(p.locator('.library-row', { has: p.locator('.library-name', { hasText: /^Black tea$/ }) })))), 'and 10 oz of Black tea are left');
 
+  // 6. Bought just for a batch: with its own price, unticking "Take it out of your stock" leaves stock alone
+  await p.goto(BASE + '/#/batches/new'); await p.waitForSelector('form');
+  await p.getByLabel('Name').fill('Tea bought for it'); await p.getByRole('textbox', { name: 'Volume' }).fill('1');
+  await p.getByRole('button', { name: 'Add ingredient' }).click();
+  const two = sheets.first();
+  await two.getByRole('combobox', { name: 'Ingredient', exact: true }).fill('Black tea');
+  await two.getByRole('option', { name: /Black tea/ }).first().getByRole('button').click();
+  await two.getByLabel('Quantity').fill('4'); await two.getByLabel('Unit').first().selectOption('oz');
+  const take = two.getByRole('checkbox', { name: /Take it out of your stock/ });
+  ok((await take.count()) === 0, 'priced from stock, there is nothing to ask: it comes out of stock');
+  await two.getByRole('checkbox', { name: /Use the price from your stock/ }).uncheck();
+  ok(await until(async () => (await take.count()) === 1 && (await take.isChecked())), 'with its own price, "Take it out of your stock" appears, ticked');
+  ok(/\(10 oz on hand\)/.test(await text(two.locator('label.check-field', { hasText: 'Take it out of your stock' }))), 'it says how much is on hand: 10 oz');
+  await take.uncheck();
+  await two.getByLabel(/^Price \(/).fill('5'); await two.getByLabel('Amount').fill('4'); await two.getByLabel('Unit').last().selectOption('oz');
+  await p.screenshot({ path: out + '/oneprice-take.png' });
+  await two.getByRole('button', { name: 'Add ingredient' }).click(); await two.waitFor({ state: 'detached' });
+  await p.getByRole('button', { name: 'Start batch' }).click(); await p.waitForSelector('.hero');
+  const teaRow = p.locator('.staged-row', { has: p.locator('.staged-name', { hasText: /^Black tea$/ }) });
+  ok(await until(async () => (await teaRow.count()) === 1 && (await teaRow.locator('.stock-tag').count()) === 0), 'its batch line shows no Have / Short: it is not from stock');
+  await teaRow.click(); await sheets.last().getByRole('button', { name: 'Add to timeline' }).click(); await p.waitForTimeout(600);
+  ok(await until(async () => (await batchCost()) === '$5.00'), 'the batch costs what was paid: $5.00');
+  await p.goto(BASE + '/#/ingredients'); await p.waitForTimeout(500);
+  ok(await until(async () => /10 oz/.test(await text(p.locator('.library-row', { has: p.locator('.library-name', { hasText: /^Black tea$/ }) })))), 'logged, Black tea is still at 10 oz');
+
+  // 7. Changing the default unit on its page changes the sheet's unit, until an amount is typed
+  await p.goto(BASE + '/#/batches/new'); await p.waitForSelector('form');
+  await p.getByRole('button', { name: 'Add ingredient' }).click();
+  const three = sheets.first();
+  await three.getByRole('combobox', { name: 'Ingredient', exact: true }).fill('Hibiscus');
+  await three.getByRole('option', { name: /Hibiscus/ }).first().getByRole('button').click();
+  const before = await three.getByLabel('Unit').first().inputValue();
+  const other = before === 'g' ? 'oz' : 'g';
+  await three.getByRole('button', { name: 'Edit Hibiscus' }).click();
+  await sheets.last().getByLabel('Default unit').selectOption(other); await sheets.last().getByRole('button', { name: 'Save ingredient' }).click();
+  ok(await until(async () => (await sheets.count()) === 1 && (await three.getByLabel('Unit').first().inputValue()) === other), `a new default unit (${before} to ${other}) changes the unit while no amount is typed`);
+  await three.getByLabel('Quantity').fill('5');
+  await three.getByRole('button', { name: 'Edit Hibiscus' }).click();
+  await sheets.last().getByLabel('Default unit').selectOption(before); await sheets.last().getByRole('button', { name: 'Save ingredient' }).click();
+  ok(await until(async () => (await sheets.count()) === 1 && (await three.getByLabel('Unit').first().inputValue()) === other), 'with an amount typed, the unit stays as it is');
+
   ok(errors.length === 0, 'no page errors: ' + errors.join(' | '));
   await b.close();
 })().catch((e) => { console.error(e.message); process.exit(1); });
