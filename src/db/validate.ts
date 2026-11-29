@@ -155,6 +155,8 @@ const CHECKS: Record<string, (r: Rec) => boolean> = {
     text(r, 'unit');
     text(r, 'note');
     if (!isText(r.ingredientId) || !r.ingredientId) r.ingredientId = null;
+    if (!isText(r.equipmentId) || !r.equipmentId) r.equipmentId = null;
+    if (r.kind === 'item' && r.type !== 'ingredient' && r.type !== 'gear' && r.type !== 'other') r.type = r.ingredientId ? 'ingredient' : 'other';
     if (!(isNumber(r.quantity) && r.quantity > 0)) r.quantity = null;
     r.done = r.done === true;
     return true;

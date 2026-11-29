@@ -556,5 +556,5 @@ async function addSampleStock(): Promise<void> {
   }
   // One item of your own on the shopping list, beside the ones it adds from stock.
   if ((await shopping.list()).length === 0)
-    await shopping.save({ id: 'sample-shop-campden', kind: 'item', name: 'Campden tablets', ingredientId: null, quantity: 1, unit: '', note: 'For the next cider', done: false });
+    await shopping.save({ id: 'sample-shop-campden', kind: 'item', type: 'other', name: 'Campden tablets', ingredientId: null, equipmentId: null, quantity: 1, unit: '', note: 'For the next cider', done: false });
 }

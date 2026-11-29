@@ -11,15 +11,18 @@ a milestone.
 
 - **A shopping list** in More. It fills itself from your stock: what planned
   and active batches are short of (added up across batches, with how much
-  and for which), then what's low or out. Add anything else yourself: pick
-  one of your ingredients (the same picker as a batch's, with its category
-  chips) or type anything, like bottles or sanitizer, with an amount and a
-  note.
+  and for which), then what's low or out. Add your own items as an
+  **Ingredient** (the same picker as a batch's, with its category chips),
+  **Gear** (picked from your equipment or typed, with how many) or
+  **Other**, each with a note.
 - **Buying from it.** Ticking off one it added opens **Bought …?**, starting
   at what's short or what you last bought, and adds the purchase to your
   stock, so it comes off the list. **Tick off without adding** skips the
-  purchase. Your own items just tick off; **Clear ticked items** removes
-  them.
+  purchase. Your own ingredients ask the same when ticked. Gear asks how
+  many and, with **Add it to your equipment** (ticked to start), adds them:
+  more of gear you have adds to its count, vessels are each added as their
+  own, numbered on ("5 gal carboy 2"), and new gear is added as new. Other
+  just ticks off. **Clear ticked items** removes ticked items.
 - **Hide** one it added until it changes (a batch needs more, or low turns
   to out). Hidden items can be shown and unhidden.
 - **Badges** beside Shopping list in More: red for what batches need or
@@ -27,9 +30,9 @@ a milestone.
 - **Copy list** puts it on the clipboard as text, and **Print** gives a
   clean page with boxes to tick in pen and blank lines for extras (or Save
   as PDF).
-- **Links to it** from Ingredients, from a batch that's short ("2
-  ingredients short"), and on an ingredient's page ("On your shopping list",
-  or **+ Add to shopping list**).
+- **Links to it** from a batch that's short ("2 ingredients short"), and on
+  an ingredient's page ("On your shopping list", or **+ Add to shopping
+  list**).
 - Sample data adds an item of your own. Backups include the list.
 - More's Coming next lists photos in place of equipment and inventory,
   which are here.

@@ -173,8 +173,10 @@ test('batch lines: ownPrice is kept only when true', () => {
 });
 
 test('shopping: items need a name; hidden records need their ingredient and key', () => {
-  const item = { id: 'x', kind: 'item', name: 'Campden tablets', quantity: 1, unit: '', note: '', done: false, ingredientId: null, ...stamp };
+  const item = { id: 'x', kind: 'item', type: 'other', name: 'Campden tablets', quantity: 1, unit: '', note: '', done: false, ingredientId: null, equipmentId: null, ...stamp };
   assert.deepEqual(cleanRecord('shopping', item), item);
+  assert.equal(cleanRecord('shopping', { ...item, type: undefined, ingredientId: 'i1' })!.type, 'ingredient', 'older items: an ingredient when linked');
+  assert.equal(cleanRecord('shopping', { ...item, type: 'toy' })!.type, 'other');
   assert.equal(cleanRecord('shopping', { ...item, name: '' }), null, 'no name');
   assert.equal(cleanRecord('shopping', { ...item, kind: 'wish' }), null, 'odd kind');
   const loose = cleanRecord('shopping', { ...item, quantity: -2, done: 'yes', ingredientId: 7 })!;

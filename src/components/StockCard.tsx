@@ -112,7 +112,7 @@ function OnShoppingList({ item, canLeave }: { item: LibraryIngredient; canLeave:
       type="button"
       className="link-button stock-on-list"
       onClick={async () => {
-        await shopping.save({ kind: 'item', name: item.name, ingredientId: item.id, quantity: null, unit: item.defaultUnit, note: '', done: false });
+        await shopping.save({ kind: 'item', type: 'ingredient', name: item.name, ingredientId: item.id, equipmentId: null, quantity: null, unit: item.defaultUnit, note: '', done: false });
         toast(`${item.name} added to your shopping list`);
       }}
     >

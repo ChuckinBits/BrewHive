@@ -37,31 +37,70 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok((await p.locator('.tabbar .shop-badge').count()) === 0, 'never a badge on the More tab');
   await open('#/shopping');
   ok(/Your shopping list/.test(await text(p.locator('.empty'))), 'an empty list says what it is for');
+  const gearRecords = () => p.evaluate(() => new Promise((res) => { const r = indexedDB.open('brewhive'); r.onsuccess = () => { const q = r.result.transaction('equipment').objectStore('equipment').getAll(); q.onsuccess = () => { res(q.result.filter((e) => !e.deletedAt).map((e) => ({ name: e.name, kind: e.kind, quantity: e.quantity ?? 1 }))); r.result.close(); }; }; }));
+  const addItem = async (type, fill) => {
+    await p.getByRole('button', { name: 'Add item' }).click();
+    if (type !== 'Ingredient') await sheet().getByRole('group', { name: 'What it is' }).getByRole('button', { name: type }).click();
+    await fill(sheet());
+    await sheet().getByRole('button', { name: 'Add', exact: true }).click(); await sheet().waitFor({ state: 'detached' });
+  };
+
+  // Other: a name and how many; ticking just crosses it out
   await p.getByRole('button', { name: 'Add item' }).click();
+  ok((await sheet().getByRole('group', { name: 'What it is' }).getByRole('button', { name: 'Ingredient' }).getAttribute('aria-pressed')) === 'true', 'Add item starts at Ingredient, with Gear and Other beside it');
+  await sheet().getByRole('group', { name: 'What it is' }).getByRole('button', { name: 'Other' }).click();
   await sheet().getByRole('button', { name: 'Add', exact: true }).click();
   ok(await until(async () => /Enter what to buy/.test(await text(sheet().getByRole('alert')))), 'an item needs a name');
-  const itemBox = sheet().getByRole('combobox', { name: 'Item' });
-  await itemBox.fill('Bottles');
-  ok(await until(async () => /"Bottles" isn't one of your ingredients\. It's added as written\./.test(await text(sheet().locator('.picker')))), 'the item picker is the ingredient picker; a name that is not an ingredient is fine');
-  ok((await sheet().locator('.picker .chip, .picker [role="radio"], .picker button').count()) > 2, 'with its category chips');
+  await sheet().getByLabel('Item').fill('Sanitizer'); await sheet().getByLabel('How many (optional)').fill('2'); await sheet().getByLabel('Note (optional)').fill('Star San');
   ok((await p.locator('datalist').count()) === 0, 'no browser drop-down list');
-  await sheet().getByLabel('Quantity').fill('12'); await sheet().getByLabel('Note (optional)').fill('Flip-tops');
   await sheet().getByRole('button', { name: 'Add', exact: true }).click(); await sheet().waitFor({ state: 'detached' });
-  ok(await until(async () => (await names('Added by you')).join() === 'Bottles · 12'), 'an item of your own: Bottles · 12');
-  await p.getByRole('checkbox', { name: 'Tick off Bottles' }).click();
-  ok(await until(async () => (await p.locator('.shop-done').count()) === 1), 'ticking it crosses it out');
+  ok(await until(async () => (await names('Added by you')).join() === 'Sanitizer · 2'), 'other: Sanitizer · 2');
+  await p.getByRole('checkbox', { name: 'Tick off Sanitizer' }).click();
+  ok(await until(async () => (await p.locator('.shop-done').count()) === 1) && (await p.getByRole('dialog').count()) === 0, 'ticking other crosses it out, with nothing to ask');
   await p.getByRole('button', { name: 'Clear 1 ticked item' }).click(); await sheet().getByRole('button', { name: 'Clear' }).click();
   ok(await until(async () => (await p.locator('.empty').count()) === 1), 'Clear ticked items takes it off');
+
+  // Ingredient: the ingredient picker with chips; ticking asks what you bought and adds it to stock
   await p.getByRole('button', { name: 'Add item' }).click();
-  await sheet().getByRole('combobox', { name: 'Item' }).fill('Go-F');
+  await sheet().getByRole('combobox', { name: 'Ingredient' }).fill('Go-F');
+  ok((await sheet().locator('.picker .chip').count()) > 2, 'the ingredient picker, with its category chips');
   await sheet().getByRole('option', { name: /Go-Ferm/ }).getByRole('button').click();
-  ok((await sheet().getByRole('combobox', { name: 'Item' }).inputValue()) === 'Go-Ferm', 'picking from the list fills in the ingredient');
+  await sheet().getByLabel('Quantity').fill('3'); await sheet().getByLabel('Unit').first().selectOption('oz');
   await sheet().getByRole('button', { name: 'Add', exact: true }).click(); await sheet().waitFor({ state: 'detached' });
-  ok(await until(async () => (await names('Added by you')).join() === 'Go-Ferm'), 'and adds it');
-  await p.locator('.shop-text', { hasText: 'Go-Ferm' }).click();
-  ok(await until(async () => (await sheet().getByRole('combobox', { name: 'Item' }).inputValue()) === 'Go-Ferm' && (await sheet().getByRole('button', { name: 'Edit Go-Ferm' }).count()) === 1), 'editing it shows the same picker, linked to Go-Ferm');
-  await sheet().getByRole('button', { name: 'Remove from list' }).click(); await p.getByRole('dialog').last().getByRole('button', { name: 'Remove' }).click();
-  ok(await until(async () => (await p.locator('.empty').count()) === 1), 'Remove from list takes it off');
+  ok(await until(async () => (await names('Added by you')).join() === 'Go-Ferm · 3 oz'), 'ingredient: Go-Ferm · 3 oz');
+  await p.getByRole('checkbox', { name: 'Tick off Go-Ferm' }).click();
+  ok(await until(async () => (await sheet().locator('h2').first().textContent()) === 'Bought Go-Ferm?'), 'ticking an ingredient asks: Bought Go-Ferm?');
+  ok((await sheet().getByLabel('Amount bought').inputValue()) === '3' && (await sheet().getByLabel('Unit').inputValue()) === 'oz', 'starting at 3 oz');
+  await sheet().getByLabel(/^Price paid/).fill('12'); await sheet().getByRole('button', { name: 'Add purchase' }).click();
+  ok(await until(async () => (await p.locator('.shop-done', { hasText: 'Go-Ferm' }).count()) === 1), 'then it is ticked off');
+  await ingredientPage('Go-Ferm');
+  ok(await until(async () => (await text(p.locator('.stock-big'))) === '3 oz on hand'), 'and Go-Ferm has 3 oz on hand');
+  await open('#/shopping');
+
+  // Gear, new: ticking asks how many, and adds it to your equipment
+  await addItem('Gear', async (d) => { await d.getByRole('combobox', { name: 'Gear' }).fill('Airlocks'); await d.getByLabel('How many (optional)').fill('2'); });
+  await p.getByRole('checkbox', { name: 'Tick off Airlocks' }).click();
+  ok(await until(async () => (await sheet().locator('h2').first().textContent()) === 'Bought Airlocks?'), 'ticking gear asks: Bought Airlocks?');
+  ok((await sheet().getByLabel('How many').inputValue()) === '2' && (await sheet().getByRole('checkbox', { name: 'Add it to your equipment' }).isChecked()), 'how many (2), and Add it to your equipment, ticked');
+  ok((await text(sheet().locator('.stock-preview'))) === 'Adds Airlocks to your equipment.', 'new gear: Adds Airlocks to your equipment');
+  await sheet().getByRole('button', { name: 'Add to equipment' }).click(); await sheet().waitFor({ state: 'detached' });
+  ok(await until(async () => JSON.stringify(await gearRecords()) === JSON.stringify([{ name: 'Airlocks', kind: 'gear', quantity: 2 }])), 'your equipment now has 2 airlocks');
+
+  // Gear you have: picked from your equipment, its count goes up
+  await addItem('Gear', async (d) => { await d.getByRole('combobox', { name: 'Gear' }).click(); await d.getByRole('option', { name: /Airlocks/ }).getByRole('button').click(); await d.getByLabel('How many (optional)').fill('3'); });
+  await p.locator('.shop-row:not(.shop-done)').getByRole('checkbox', { name: 'Tick off Airlocks' }).click();
+  ok(await until(async () => (await text(sheet().locator('.stock-preview'))) === "Airlocks: you'll have 5."), "more of gear you have: Airlocks: you'll have 5");
+  await sheet().getByRole('button', { name: 'Add to equipment' }).click(); await sheet().waitFor({ state: 'detached' });
+  ok(await until(async () => (await gearRecords()).find((g) => g.name === 'Airlocks')?.quantity === 5), 'and it is 5');
+
+  // Unticking Add it to your equipment just ticks it off
+  await addItem('Gear', async (d) => { await d.getByRole('combobox', { name: 'Gear' }).fill('Spare bung'); });
+  await p.getByRole('checkbox', { name: 'Tick off Spare bung' }).click();
+  await sheet().getByRole('checkbox', { name: 'Add it to your equipment' }).uncheck();
+  await sheet().getByRole('button', { name: 'Tick off' }).click(); await sheet().waitFor({ state: 'detached' });
+  ok(await until(async () => (await p.locator('.shop-done', { hasText: 'Spare bung' }).count()) === 1) && (await gearRecords()).length === 1, 'unticked: it is ticked off, and your equipment is unchanged');
+  await p.getByRole('button', { name: /^Clear \d ticked items?$/ }).click(); await sheet().getByRole('button', { name: 'Clear' }).click();
+  ok(await until(async () => (await p.locator('.empty').count()) === 1), 'all cleared');
 
   // 2. Sample data: short for batches, and the badges
   await open('#/more'); await p.getByRole('button', { name: 'Add sample data' }).click(); await p.waitForTimeout(900);
@@ -125,6 +164,22 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => (await text(p.locator('.stock-big'))).replace(/\s/g, '') === '1packetonhandLow'), 'and its stock is unchanged: 1 packet, Low');
   await open('#/more');
   ok(await until(async () => JSON.stringify(await badges()) === JSON.stringify({ urgent: '1', low: '' })), 'More now shows a red 1');
+
+  // 7. Vessels: each is its own, numbered on from the ones you have
+  await open('#/shopping');
+  const vesselsBefore = (await gearRecords()).filter((g) => g.kind === 'vessel');
+  await addItem('Gear', async (d) => {
+    await d.getByRole('combobox', { name: 'Gear' }).click();
+    await d.getByRole('button', { name: 'Vessels', exact: true }).click();
+    await d.getByRole('option').first().getByRole('button').click();
+    await d.getByLabel('How many (optional)').fill('2');
+  });
+  const vesselName = (await names('Added by you')).find((n) => !n.startsWith('Campden'))?.replace(/ · 2$/, '');
+  await p.getByRole('checkbox', { name: `Tick off ${vesselName}` }).click();
+  ok(await until(async () => /^Adds 2 vessels like .+: .+, .+\.$/.test(await text(sheet().locator('.stock-preview')))), `a vessel (${vesselName}): ${await text(sheet().locator('.stock-preview'))}`);
+  await sheet().getByRole('button', { name: 'Add to equipment' }).click(); await sheet().waitFor({ state: 'detached' });
+  ok(await until(async () => (await gearRecords()).filter((g) => g.kind === 'vessel').length === vesselsBefore.length + 2), 'two more vessels');
+  await p.screenshot({ path: out + '/shopping-mine.png', fullPage: true });
 
   ok(errors.length === 0, 'no page errors: ' + errors.join(' | '));
   await b.close();

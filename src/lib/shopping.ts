@@ -93,6 +93,26 @@ export function shoppingCounts(shown: ShoppingNeed[]): { urgent: number; low: nu
   };
 }
 
+/** What one of your own items is: older ones without a type are an ingredient when linked to one. */
+export function itemType(item: Pick<ShoppingItem, 'type' | 'ingredientId'>): 'ingredient' | 'gear' | 'other' {
+  return item.type ?? (item.ingredientId ? 'ingredient' : 'other');
+}
+
+/**
+ * Names for new vessels bought like one you have: numbered on from the highest of that name, so with
+ * "Carboy 1" and "Carboy 2", two more are "Carboy 3" and "Carboy 4". A name without a number counts as 1.
+ */
+export function nextVesselNames(like: string, existing: string[], count: number): string[] {
+  const base = like.replace(/\s+\d+$/, '').trim();
+  const pattern = new RegExp(`^${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\s+(\\d+))?$`, 'i');
+  let top = 0;
+  for (const name of existing) {
+    const m = pattern.exec(name.trim());
+    if (m) top = Math.max(top, m[1] ? Number(m[1]) : 1);
+  }
+  return Array.from({ length: count }, (_, i) => `${base} ${top + i + 1}`);
+}
+
 /** One line for an item the list added: "3 lb short for Strawberry Sunrise", "Low, 1 packet left". */
 export function needReason(n: ShoppingNeed): string {
   if (n.section === 'batches') {

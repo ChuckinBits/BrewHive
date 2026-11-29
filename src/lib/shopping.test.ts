@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { needReason, shoppingCounts, shoppingNeeds, shoppingText } from './shopping.ts';
+import { itemType, needReason, nextVesselNames, shoppingCounts, shoppingNeeds, shoppingText } from './shopping.ts';
 import { ledgerFor } from './stock.ts';
 import type { Batch, IngredientLine, LibraryIngredient, ShoppingItem, StockEntry } from '../db/types.ts';
 
@@ -82,4 +82,16 @@ test('copy as text: sections, amounts and reasons; ticked items left out', () =>
       '- Campden tablets, 1 pack (for the cider)',
     ].join('\n'),
   );
+});
+
+test('new vessels are numbered on from the ones you have', () => {
+  assert.deepEqual(nextVesselNames('Carboy 2', ['Carboy 1', 'Carboy 2', 'Bucket'], 2), ['Carboy 3', 'Carboy 4']);
+  assert.deepEqual(nextVesselNames('Big carboy', ['Big carboy'], 1), ['Big carboy 2']);
+  assert.deepEqual(nextVesselNames('1 gal jug (3)', ['1 gal jug (3)'], 1), ['1 gal jug (3) 2'], 'brackets in a name are matched as written');
+});
+
+test('older items without a type: an ingredient when linked to one', () => {
+  assert.equal(itemType({ ingredientId: 'x' }), 'ingredient');
+  assert.equal(itemType({ ingredientId: null }), 'other');
+  assert.equal(itemType({ type: 'gear', ingredientId: null }), 'gear');
 });

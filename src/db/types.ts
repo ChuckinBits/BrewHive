@@ -347,8 +347,12 @@ export interface LibraryIngredient extends Base {
  */
 export interface ShoppingItem extends Base {
   kind: 'item' | 'hidden';
+  /** Items: what it is. Buying an ingredient adds it to stock and gear to your equipment; other just ticks off. Missing on older items: ingredient when linked to one, otherwise other. */
+  type?: 'ingredient' | 'gear' | 'other';
   name: string;
   ingredientId?: string | null;
+  /** Gear: the piece of your equipment it's more of, if picked from there. */
+  equipmentId?: string | null;
   quantity?: number | null;
   unit: string;
   note: string;

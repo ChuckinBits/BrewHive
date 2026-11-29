@@ -1,7 +1,6 @@
 // The ingredient library (More → Ingredients): what you use, by category, with
 // a default unit for each. Picked from when adding ingredients to a recipe or batch.
 
-import { ShoppingLink } from '../components/ShoppingBadges.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { ConfirmSheet, Fab, Field, Sheet, TopBar, toast } from '../components/ui.tsx';
 import { batches, categoriesOf, currencyOf, findUnusedIngredients, ingredients, recipes, removeUnusedIngredients, restoreStarterIngredients, saveSettings, useQuery, useSettings } from '../db/store.ts';
@@ -144,7 +143,6 @@ export function IngredientsScreen() {
         </button>
       </TopBar>
       <p className="muted page-intro">The ingredients you use, picked from when you add ingredients to a recipe or batch.</p>
-      <ShoppingLink />
       <input type="search" className="search" placeholder="Search ingredients" aria-label="Search ingredients" value={search} onChange={(e) => setSearch(e.target.value)} />
       <CategoryChips categories={categories} value={category} onChange={setCategory} counts={counts} />
       {anyTracked && (
