@@ -13,7 +13,7 @@ import { fmtDateShort, fmtDateTime, newId, parseNum } from '../lib/format.ts';
 import { categoryOf, filterIngredients } from '../lib/library.ts';
 import { groupByStage, ingredientStageLabel, joinAmount, splitAmount } from '../lib/stages.ts';
 import { CategoryChips, IngredientForm } from '../screens/Ingredients.tsx';
-import { fmtAmount, type Ledger } from '../lib/stock.ts';
+import { averageCost, fmtAmount, type Ledger } from '../lib/stock.ts';
 import { useStock } from '../lib/useStock.ts';
 import { StockCard } from './StockCard.tsx';
 import { Field, Sheet } from './ui.tsx';
@@ -391,11 +391,17 @@ export function IngredientSheet({ line, defaultStage, defaultUnit, logged = [], 
   const settings = useSettings();
   const currency = currencyOf(settings);
   const match = ingredient.match;
+  // Tracked and bought with a price: the batch is priced from stock unless a price is typed in for it.
+  const stockView = useStock();
+  const stockLedger = match ? stockView?.ledgers.get(match.id) : undefined;
+  const stockPrice = pricePaid && stockLedger ? averageCost(stockLedger) : null;
+  const [fromStock, setFromStock] = useState(!line?.ownPrice);
+  const usingStock = !!stockPrice && fromStock;
 
   // Price paid: starts from the price saved with the line, or else your ingredients' price,
   // and follows the picked ingredient until it's typed in.
   // (Your ingredients load a moment later, so a line's own price doesn't wait for them.)
-  const startCost = (line?.cost && (!match || line.ingredientId === match.id) ? line.cost : null) ?? match?.cost ?? null;
+  const startCost = (line?.cost && (!match || line.ingredientId === match.id) && (line.ownPrice || !stockPrice) ? line.cost : null) ?? stockPrice ?? match?.cost ?? null;
   const [price, setPrice] = useState(startCost ? String(startCost.price) : '');
   const [costQty, setCostQty] = useState(startCost ? String(startCost.quantity) : '');
   const [costUnit, setCostUnit] = useState(startCost?.unit ?? ingredient.unit);
@@ -406,7 +412,7 @@ export function IngredientSheet({ line, defaultStage, defaultUnit, logged = [], 
     setCostQty(startCost ? String(startCost.quantity) : '');
     setCostUnit(startCost?.unit ?? ingredient.unit);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [match?.id, match?.cost?.price, match?.cost?.quantity, match?.cost?.unit]);
+  }, [match?.id, match?.cost?.price, match?.cost?.quantity, match?.cost?.unit, stockPrice?.price, stockPrice?.unit]);
   const touch = <T,>(setter: (v: T) => void) => (v: T) => {
     setPriceTouched(true);
     setter(v);
@@ -420,23 +426,27 @@ export function IngredientSheet({ line, defaultStage, defaultUnit, logged = [], 
   }
   const sameCost = (a: IngredientCost | null | undefined, b: IngredientCost | null) => (a ?? null) === b || (!!a && !!b && a.price === b.price && a.quantity === b.quantity && a.unit === b.unit);
   // "Also update the price in your ingredients": off by default, on when it has no price yet.
-  const offerUpdate = pricePaid && !!match && !!paidCost && !sameCost(match.cost, paidCost);
+  const offerUpdate = pricePaid && !stockPrice && !!match && !!paidCost && !sameCost(match.cost, paidCost);
   const [updateLibrary, setUpdateLibrary] = useState<boolean | null>(null);
   const updating = offerUpdate && (updateLibrary ?? !match?.cost);
   const lineQty = parseNum(ingredient.quantity);
   const lineCost = paidCost && lineQty != null ? costOf(lineQty, ingredient.unit, paidCost) : null;
+  const stockLineCost = stockPrice && lineQty != null ? costOf(lineQty, ingredient.unit, stockPrice) : null;
   const [stage, setStage] = useState<IngredientStage>(line?.stage ?? (line ? 'primary' : defaultStage));
   const [sync, setSync] = useState(syncLogged);
   const [error, setError] = useState('');
 
   const save = async () => {
     if (!ingredient.name.trim()) return setError('Enter the ingredient, such as Wildflower honey.');
-    if (pricePaid && price.trim() && !paidCost) return setError('Enter the price and how much it was for, such as 24.99 for 12 lb.');
+    if (pricePaid && !usingStock && price.trim() && !paidCost) return setError('Enter the price and how much it was for, such as 24.99 for 12 lb.');
+    if (stockPrice && !fromStock && !paidCost) return setError('Enter what you paid for this batch, or use the price from your stock.');
     const value = await ingredient.commit();
     // Batches save the price paid. Recipes keep a line's price unless it's now another ingredient.
-    const cost = pricePaid ? (paidCost ?? undefined) : line?.cost && line.ingredientId === value.ingredientId ? line.cost : undefined;
+    // Priced from stock: no price of its own (the batch saves the usual fallback). Typed in: kept, and marked as this batch's own.
+    const cost = usingStock ? undefined : pricePaid ? (paidCost ?? undefined) : line?.cost && line.ingredientId === value.ingredientId ? line.cost : undefined;
+    const ownPrice = !!stockPrice && !fromStock;
     if (updating && match && paidCost) await ingredients.save({ ...match, cost: paidCost });
-    onSave({ id: line?.id ?? newId(), ...value, stage, ...(cost ? { cost } : {}) }, logged.length > 0 && sync);
+    onSave({ id: line?.id ?? newId(), ...value, stage, ...(cost ? { cost } : {}), ...(ownPrice ? { ownPrice } : {}) }, logged.length > 0 && sync);
     onClose();
   };
 
@@ -459,9 +469,18 @@ export function IngredientSheet({ line, defaultStage, defaultUnit, logged = [], 
             ))}
           </select>
         </Field>
-        {pricePaid && (
+        {stockPrice && (
+          <label className="check-field">
+            <input type="checkbox" checked={fromStock} onChange={(e) => setFromStock(e.target.checked)} />
+            <span>
+              Use the price from your stock ({fmtMoney(stockPrice.price, currency)} / {stockPrice.unit || 'each'}
+              {stockLineCost != null ? ` = ${fmtMoney(stockLineCost, currency)} in this batch` : ''})
+            </span>
+          </label>
+        )}
+        {pricePaid && !usingStock && (
           <fieldset className="cost-fields">
-            <legend className="field-label">Price paid (optional)</legend>
+            <legend className="field-label">{stockPrice ? 'Price paid for this batch' : 'Price paid (optional)'}</legend>
             <div className="cost-row">
               <Field label={`Price (${currency})`}>
                 <input type="text" inputMode="decimal" value={price} placeholder="24.99" onChange={(e) => touch(setPrice)(e.target.value)} />

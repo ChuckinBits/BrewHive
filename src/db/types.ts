@@ -274,6 +274,11 @@ export interface IngredientLine {
    * rewrite an old batch. Recipes always use the current price.
    */
   cost?: IngredientCost;
+  /**
+   * Batches only: `cost` is what was paid for this batch, typed in on purpose, so it's used even when
+   * the ingredient's stock has a price. Otherwise a tracked ingredient is priced from its stock.
+   */
+  ownPrice?: boolean;
 }
 
 /** What an ingredient cost when bought: price for an amount, such as 24.99 for 12 lb. */

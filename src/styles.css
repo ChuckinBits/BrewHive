@@ -3136,3 +3136,7 @@ span.stock-row-main {
 .stock-buttons .btn {
   white-space: nowrap;
 }
+
+.cost-from-stock p {
+  margin: 4px 0 0;
+}

@@ -165,3 +165,9 @@ test('ingredients: a low-stock level is kept only when it makes sense', () => {
   assert.equal(cleanRecord('ingredients', { ...item, lowStock: { quantity: -1, unit: 'oz' } })!.lowStock, null);
   assert.equal(cleanRecord('ingredients', { ...item, lowStock: 'some' })!.lowStock, null);
 });
+
+test('batch lines: ownPrice is kept only when true', () => {
+  const batch = (ownPrice: unknown) => ({ id: 'b', name: 'B', status: 'primary', startDate: '2026-01-01', ingredients: [{ id: 'l', name: 'Black tea', amount: '2 oz', ownPrice }], ...stamp });
+  assert.equal((cleanRecord('batches', batch(true)) as { ingredients: { ownPrice?: boolean }[] }).ingredients[0].ownPrice, true);
+  assert.equal('ownPrice' in (cleanRecord('batches', batch('yes')) as { ingredients: object[] }).ingredients[0], false);
+});

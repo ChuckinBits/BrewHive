@@ -14,7 +14,7 @@ import { Icon } from '../icons/Icon.tsx';
 import { newId, plural } from '../lib/format.ts';
 import { Link, navigate } from '../lib/router.tsx';
 import { useStock } from '../lib/useStock.ts';
-import { fmtAmount, type Ledger, type StockStatus } from '../lib/stock.ts';
+import { averageCost, fmtAmount, type Ledger, type StockStatus } from '../lib/stock.ts';
 import { StockCard } from '../components/StockCard.tsx';
 
 /**
@@ -475,6 +475,9 @@ export function IngredientForm({ item, all, categories, startCategory, startName
   const currency = currencyOf(settings);
   const [error, setError] = useState('');
   const [deleting, setDeleting] = useState(false);
+  // Tracked with a price: that's its price, shown in place of the Cost fields.
+  const stockLedger = useStock()?.ledgers.get(item?.id ?? '');
+  const stockPrice = stockLedger ? averageCost(stockLedger) : null;
   const units = INGREDIENT_UNITS.some((u) => u.id === defaultUnit) ? INGREDIENT_UNITS : [...INGREDIENT_UNITS, { id: defaultUnit, name: defaultUnit }];
   const duplicate = all.find((other) => other.id !== item?.id && other.name.trim().toLowerCase() === name.trim().toLowerCase());
 
@@ -543,30 +546,44 @@ export function IngredientForm({ item, all, categories, startCategory, startName
             </select>
           </Field>
         </div>
-        <fieldset className="cost-fields">
-          <legend className="field-label">Cost (optional)</legend>
-          <div className="cost-row">
-            <Field label={`Price (${currency})`}>
-              <input type="text" inputMode="decimal" value={price} placeholder="24.99" onChange={(e) => setPrice(e.target.value)} />
-            </Field>
-            <span className="cost-for">for</span>
-            <Field label="Amount">
-              <input type="text" inputMode="decimal" value={costQty} placeholder="12" onChange={(e) => setCostQty(e.target.value)} />
-            </Field>
-            <Field label="Unit">
-              <select value={costUnit} onChange={(e) => setCostUnit(e.target.value)}>
-                {units.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.id || 'count'}
-                  </option>
-                ))}
-              </select>
-            </Field>
+        {stockPrice ? (
+          // Bought with a price: what it costs comes from its purchases, so there's one price.
+          <div className="cost-fields cost-from-stock">
+            <span className="field-label">Price</span>
+            <p>
+              <strong>
+                {fmtMoney(stockPrice.price, currency)} / {stockPrice.unit || 'each'}
+              </strong>{' '}
+              the average of your purchases
+            </p>
+            <p className="field-hint">Used for batch and recipe costs. It changes with each purchase you add above.</p>
           </div>
-          <p className="field-hint">
-            {per != null ? `= ${fmtMoney(per, currency)} per ${perUnit || 'one'}. Used for batch and recipe costs.` : 'What you paid and how much it was for. Used for batch and recipe costs.'}
-          </p>
-        </fieldset>
+        ) : (
+          <fieldset className="cost-fields">
+            <legend className="field-label">Cost (optional)</legend>
+            <div className="cost-row">
+              <Field label={`Price (${currency})`}>
+                <input type="text" inputMode="decimal" value={price} placeholder="24.99" onChange={(e) => setPrice(e.target.value)} />
+              </Field>
+              <span className="cost-for">for</span>
+              <Field label="Amount">
+                <input type="text" inputMode="decimal" value={costQty} placeholder="12" onChange={(e) => setCostQty(e.target.value)} />
+              </Field>
+              <Field label="Unit">
+                <select value={costUnit} onChange={(e) => setCostUnit(e.target.value)}>
+                  {units.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.id || 'count'}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+            <p className="field-hint">
+              {per != null ? `= ${fmtMoney(per, currency)} per ${perUnit || 'one'}. Used for batch and recipe costs.` : 'What you paid and how much it was for. Used for batch and recipe costs.'}
+            </p>
+          </fieldset>
+        )}
         <Field label="Notes">
           <textarea rows={4} value={notes} placeholder="Where you buy it, how you use it" onChange={(e) => setNotes(e.target.value)} />
         </Field>

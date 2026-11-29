@@ -107,7 +107,7 @@ export function ledgerFor(item: LibraryIngredient, entries: StockEntry[], events
 
 const byDate = (a: StockEntry, b: StockEntry) => (a.date !== b.date ? (a.date < b.date ? -1 : 1) : a.createdAt < b.createdAt ? -1 : 1);
 
-/** The current average as a cost (per one unit), for what a batch hasn't logged yet. Null when untracked or unpriced. */
+/** The price from stock, per one unit: the average of what's on hand (kept after running out). Null when untracked or never bought with a price. */
 export function averageCost(ledger: Ledger): IngredientCost | null {
   return ledger.tracked && ledger.average != null ? { price: ledger.average, quantity: 1, unit: ledger.unit } : null;
 }

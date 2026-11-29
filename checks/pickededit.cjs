@@ -12,7 +12,7 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 5000)) => {
 };
 const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok  ' + m); };
 // Editing a picked ingredient from a batch: "Edit <name>" opens its page on top (stock, purchases,
-// price, details) without leaving the batch form, and what's changed there shows right away.
+// details) without leaving the batch form, and what's changed there shows right away.
 (async () => {
   const b = await chromium.launch();
   const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-US' })).newPage();
@@ -54,15 +54,14 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => (await text(add.locator('.picked-actions .stock-amount'))) === '12 lb on hand'), 'back in the batch, it shows 12 lb on hand');
   ok((await add.getByLabel('Quantity').inputValue()) === '3', 'what was typed in the sheet is still there');
 
-  // 5. A price set on its page fills in Price paid; a rename follows
+  // 5. The purchase's price is now its price, offered in the batch; a rename follows
+  ok(await until(async () => /\(\$2\.00 \/ lb = \$6\.00 in this batch\)/.test(await text(add.locator('label.check-field', { hasText: 'Use the price from your stock' })))), 'the batch offers the purchase price: $2.00 / lb = $6.00');
   await add.getByRole('button', { name: 'Edit Clover honey' }).click();
   const again = sheets.last();
   await again.getByLabel('Name').fill('Clover honey (local)');
-  await again.getByLabel(/^Price/).fill('22'); await again.getByLabel('Amount').fill('12'); await again.getByLabel('Unit').last().selectOption('lb');
   await again.getByRole('button', { name: 'Save ingredient' }).click();
   ok(await until(async () => (await sheets.count()) === 1), 'Save ingredient closes its page');
   ok(await until(async () => (await add.getByRole('combobox', { name: 'Ingredient', exact: true }).inputValue()) === 'Clover honey (local)'), 'the renamed ingredient follows in the batch');
-  ok(await until(async () => (await add.getByLabel(/^Price \(/).inputValue()) === '22'), 'Price paid picks up the new price');
   await p.screenshot({ path: out + '/picked-edit.png' });
 
   // 6. Adding it, then saving the batch, keeps the batch form intact

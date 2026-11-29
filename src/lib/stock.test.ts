@@ -96,3 +96,11 @@ test('fmtAmount', () => {
   assert.equal(fmtAmount(3, 'packet'), '3 packets');
   assert.equal(fmtAmount(1.234, 'oz'), '1.23 oz');
 });
+
+test('after running out, stock still has a price; with only counts, none', () => {
+  const out = ledgerFor(item, [buy('2026-10-02T09:00', 3, 'oz', 12)], [use('2026-10-03T10:00', '3', 'oz')], [batch]);
+  assert.equal(out.onHand, 0);
+  assert.deepEqual(averageCost(out), { price: 4, quantity: 1, unit: 'oz' });
+  const counted = ledgerFor(item, [count('2026-10-02T09:00', 3, 'oz')], [], [batch]);
+  assert.equal(averageCost(counted), null);
+});

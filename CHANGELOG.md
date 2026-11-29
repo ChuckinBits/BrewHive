@@ -17,6 +17,12 @@ a milestone.
   second bag bought at a new price blends with the first. Each use is costed
   at the average as of its date, and batch costs use it. The sheet shows the
   new amount and average before you save.
+- **One price.** Once an ingredient is bought with a price, its stock is
+  its price: its page shows the average in place of the Cost fields (an
+  older Cost is kept underneath, for if the purchases are removed). Adding
+  it to a batch offers **Use the price from your stock**, with what it
+  comes to; untick it to type what you paid for that batch, which is then
+  what the batch costs.
 - **Low and out.** Set **Warn me under** an amount to see Low; nothing left
   shows Out.
 - **History.** Purchases, counts and the batches that used it, newest first,

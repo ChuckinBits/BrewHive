@@ -40,7 +40,8 @@ export function useStock(): StockView | undefined {
     };
     const stockCost = (line: IngredientLine) => {
       const ledger = ledgerForLine(line);
-      if (!ledger) return undefined;
+      // A price typed in for this batch on purpose wins.
+      if (!ledger || (line.ownPrice && line.cost)) return undefined;
       const logged = loggedBy.get(line.id);
       // Logged before tracking started: its own price. No price from stock: its own price too.
       if (logged) return ledger.useCost.get(logged) ?? undefined;
