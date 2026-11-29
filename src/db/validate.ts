@@ -156,6 +156,14 @@ const CHECKS: Record<string, (r: Rec) => boolean> = {
     text(r, 'note');
     if (!isText(r.ingredientId) || !r.ingredientId) r.ingredientId = null;
     if (!isText(r.equipmentId) || !r.equipmentId) r.equipmentId = null;
+    if (r.type === 'gear') {
+      if (r.gearKind !== 'vessel') r.gearKind = 'gear';
+      if (r.gearKind === 'vessel') {
+        if (!VESSEL_TYPES.some((t) => t.id === r.vesselType)) r.vesselType = 'carboy';
+        if (!(isNumber(r.capacityL) && r.capacityL > 0)) r.capacityL = null;
+        if (r.capacityUnit !== 'gal' && r.capacityUnit !== 'L') delete r.capacityUnit;
+      }
+    }
     if (r.kind === 'item' && r.type !== 'ingredient' && r.type !== 'gear' && r.type !== 'other') r.type = r.ingredientId ? 'ingredient' : 'other';
     if (!(isNumber(r.quantity) && r.quantity > 0)) r.quantity = null;
     r.done = r.done === true;

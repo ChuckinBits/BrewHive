@@ -3409,3 +3409,11 @@ span.shop-text {
 p.stock-on-list {
   font-size: 14px;
 }
+
+.shop-names-like {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: -6px;
+  font-size: 14px;
+}

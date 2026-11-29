@@ -3,17 +3,18 @@
 // Print take it to the store.
 
 import { useId, useState } from 'react';
-import { ConfirmSheet, Field, Segmented, Sheet, TopBar, toast } from '../components/ui.tsx';
+import { ConfirmSheet, Field, Segmented, Sheet, TopBar, UnitField, VOLUME_UNITS, toast } from '../components/ui.tsx';
 import { StockSheet } from '../components/StockCard.tsx';
 import { useIngredientFields } from '../components/StagedIngredients.tsx';
 import { currencyOf, equipment, shopping, useQuery, useSettings } from '../db/store.ts';
-import { type Equipment, type ShoppingItem } from '../db/types.ts';
+import { VESSEL_TYPES, type Equipment, type ShoppingItem, type VesselType, type VolumeUnit } from '../db/types.ts';
 import { Icon } from '../icons/Icon.tsx';
-import { fmtDate, parseNum, plural, today } from '../lib/format.ts';
+import { fmtDate, fmtVolume, parseNum, plural, today, volumeFromInput, volumeToInput } from '../lib/format.ts';
 import { fmtMoney } from '../lib/cost.ts';
 import { Link } from '../lib/router.tsx';
-import { guessGearIcon, vesselTypeLabel } from '../lib/equipment.ts';
-import { itemType, needReason, nextVesselNames, shoppingText, type ShoppingNeed } from '../lib/shopping.ts';
+import { guessGearIcon, suggestVesselName, vesselTypeLabel } from '../lib/equipment.ts';
+import { volumeUnitOf } from '../lib/units.ts';
+import { itemType, needReason, nextVesselNames, shoppingText, vesselNamesLike, type ShoppingNeed } from '../lib/shopping.ts';
 import { fmtAmount } from '../lib/stock.ts';
 import { useShopping } from '../lib/useShopping.ts';
 
@@ -130,7 +131,11 @@ export function ShoppingScreen() {
                         {i.name}
                         {i.quantity ? <span className="shop-amount"> · {fmtAmount(i.quantity, i.unit)}</span> : null}
                       </span>
-                      {i.note && <span className="muted shop-why">{i.note}</span>}
+                      {(i.note || i.gearKind === 'vessel') && (
+                        <span className="muted shop-why">
+                          {[i.gearKind === 'vessel' ? [vesselTypeLabel(i), i.capacityL ? fmtVolume(i.capacityL, i.capacityUnit ?? 'gal') : null].filter(Boolean).join(', ') : null, i.note || null].filter(Boolean).join(' · ')}
+                        </span>
+                      )}
                     </button>
                   </li>
                 ))}
@@ -269,7 +274,17 @@ function ItemSheet({ item, onClose }: { item: ShoppingItem | null; onClose: () =
     { label: 'Ingredient', placeholder: 'Go-Ferm', anything: true },
   );
   const gear = useEquipment();
+  const settings = useSettings();
   const [name, setName] = useState(item && itemType(item) !== 'ingredient' ? item.name : '');
+  // Gear: a vessel (type and size; each bought one is its own) or other gear (picked from yours, or new).
+  const [gearKind, setGearKind] = useState<'vessel' | 'gear'>(item?.gearKind ?? 'gear');
+  const [vesselType, setVesselType] = useState<VesselType>(item?.vesselType ?? 'carboy');
+  const [capacityUnit, setCapacityUnit] = useState<VolumeUnit>(item?.capacityUnit ?? volumeUnitOf(settings));
+  const [capacity, setCapacity] = useState(volumeToInput(item?.capacityL ?? null, item?.capacityUnit ?? volumeUnitOf(settings)));
+  const capacityL = volumeFromInput(capacity, capacityUnit);
+  const suggested = suggestVesselName(vesselType, capacityL, capacityUnit);
+  const isVessel = type === 'gear' && gearKind === 'vessel';
+  const namesLike = vesselNamesLike(gear ?? [], vesselType, capacity.trim() ? capacityL : null);
   const [equipmentId, setEquipmentId] = useState<string | null>(item?.equipmentId ?? null);
   const [count, setCount] = useState(item && itemType(item) !== 'ingredient' && item.quantity ? String(item.quantity) : '');
   const [note, setNote] = useState(item?.note ?? '');
@@ -285,13 +300,22 @@ function ItemSheet({ item, onClose }: { item: ShoppingItem | null; onClose: () =
       const amount = v.quantity ? parseNum(v.quantity) : null;
       if (v.quantity && (amount == null || amount <= 0)) return setError('Enter an amount, such as 2, or leave it empty.');
       value = { name: v.name, ingredientId: v.ingredientId ?? null, equipmentId: null, quantity: amount, unit: v.unit };
+    } else if (isVessel) {
+      if (capacity.trim() && !(capacityL != null && capacityL > 0)) return setError('Capacity should be a number, such as 5 or 19.');
+      const amount = count.trim() ? parseNum(count) : null;
+      if (count.trim() && (amount == null || amount <= 0 || !Number.isInteger(amount))) return setError('Enter how many, such as 2, or leave it empty.');
+      const vessel = { gearKind: 'vessel' as const, vesselType, capacityL: capacity.trim() ? capacityL : null, capacityUnit };
+      await shopping.save({ ...(item ?? { done: false }), kind: 'item', type, name: name.trim() || suggested, ingredientId: null, equipmentId: null, quantity: amount, unit: '', ...vessel, note: note.trim() });
+      toast(item ? 'Item updated' : `${name.trim() || suggested} added`);
+      return onClose();
     } else {
       if (!name.trim()) return setError(type === 'gear' ? 'Pick your gear, or type what it is, such as Airlocks.' : 'Enter what to buy, such as Sanitizer.');
       const amount = count.trim() ? parseNum(count) : null;
       if (count.trim() && (amount == null || amount <= 0 || !Number.isInteger(amount))) return setError('Enter how many, such as 2, or leave it empty.');
       value = { name: linked?.name ?? name.trim(), ingredientId: null, equipmentId: type === 'gear' ? (linked?.id ?? null) : null, quantity: amount, unit: '' };
     }
-    await shopping.save({ ...(item ?? { done: false }), kind: 'item', type, ...value, note: note.trim() });
+    const { gearKind: _g, vesselType: _t, capacityL: _c, capacityUnit: _u, ...rest } = item ?? ({ done: false } as Partial<ShoppingItem>);
+    await shopping.save({ ...rest, done: rest.done ?? false, kind: 'item', type, ...value, ...(type === 'gear' ? { gearKind: 'gear' as const } : {}), note: note.trim() });
     toast(item ? 'Item updated' : `${value.name} added`);
     onClose();
   };
@@ -317,6 +341,48 @@ function ItemSheet({ item, onClose }: { item: ShoppingItem | null; onClose: () =
         />
         {type === 'ingredient' && ingredient.fields}
         {type === 'gear' && (
+          <Segmented<'vessel' | 'gear'>
+            label="Kind of gear"
+            value={gearKind}
+            options={[
+              { id: 'vessel', label: 'Vessel' },
+              { id: 'gear', label: 'Other gear' },
+            ]}
+            onChange={(k) => (setError(''), setGearKind(k), setName(''), setEquipmentId(null))}
+          />
+        )}
+        {isVessel && (
+          <>
+            <div className="form-pair">
+              <Field label="Type">
+                <select value={vesselType} onChange={(e) => setVesselType(e.target.value as VesselType)}>
+                  {VESSEL_TYPES.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <UnitField label="Capacity" value={capacity} onChange={setCapacity} unit={capacityUnit} units={VOLUME_UNITS} onUnit={setCapacityUnit} placeholder={capacityUnit === 'gal' ? '5' : '19'} />
+            </div>
+            <Field label="Name" hint={name.trim() ? 'Each one bought is numbered after this name.' : `Left empty, it's called ${suggested}.`}>
+              <input type="text" value={name} placeholder={suggested} onChange={(e) => (setError(''), setName(e.target.value))} />
+            </Field>
+            {namesLike.length > 0 && (
+              <div className="shop-names-like">
+                <span className="muted">Add more to:</span>
+                <div className="chips" role="group" aria-label="Add more to">
+                  {namesLike.map((n) => (
+                    <button key={n} type="button" className={n === name.trim() ? 'chip chip-on' : 'chip'} aria-pressed={n === name.trim()} onClick={() => setName(n)}>
+                      {n}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+        {type === 'gear' && !isVessel && (
           <GearPicker
             gear={gear ?? []}
             name={name}
@@ -336,14 +402,16 @@ function ItemSheet({ item, onClose }: { item: ShoppingItem | null; onClose: () =
           </Field>
         )}
         <Field label="Note (optional)">
-          <input type="text" value={note} placeholder={type === 'gear' ? 'The 6 gal size' : 'For the next cider'} onChange={(e) => setNote(e.target.value)} />
+          <input type="text" value={note} placeholder={isVessel ? 'Glass, with a handle' : type === 'gear' ? 'Three-piece' : 'For the next cider'} onChange={(e) => setNote(e.target.value)} />
         </Field>
         <p className="field-hint">
           {type === 'ingredient'
             ? 'Ticking it off asks what you bought and adds it to your stock.'
-            : type === 'gear'
-              ? 'Ticking it off asks how many you bought and can add them to your equipment.'
-              : 'Ticking it off just crosses it out.'}
+            : isVessel
+              ? 'Ticking it off asks how many you bought and can add each to your vessels, numbered.'
+              : type === 'gear'
+                ? 'Ticking it off asks how many you bought and can add them to your equipment.'
+                : 'Ticking it off just crosses it out.'}
         </p>
         {error && (
           <p className="form-error" role="alert">
@@ -382,11 +450,11 @@ const useEquipment = () => useQuery(() => equipment.list());
 /** Pick a piece of your equipment (vessels or gear) or type something new: like the ingredient picker. */
 function GearPicker({ gear, name, pickedId, onName, onPick }: { gear: Equipment[]; name: string; pickedId: string | null; onName: (v: string) => void; onPick: (g: Equipment) => void }) {
   const [open, setOpen] = useState(false);
-  const [kind, setKind] = useState<'all' | 'vessel' | 'gear'>('all');
   const id = useId();
   const typed = name.trim().toLowerCase();
+  // Your gear (vessels are bought by type and size instead).
   const list = gear
-    .filter((g) => (kind === 'all' || g.kind === kind) && (!typed || pickedId || g.name.toLowerCase().includes(typed)))
+    .filter((g) => g.kind === 'gear' && (!typed || pickedId || g.name.toLowerCase().includes(typed)))
     .sort((a, b) => a.name.localeCompare(b.name));
   return (
     <>
@@ -406,20 +474,7 @@ function GearPicker({ gear, name, pickedId, onName, onPick }: { gear: Equipment[
       </Field>
       {open && (
         <div className="picker">
-          <div className="chips" role="group" aria-label="Kind">
-            {(
-              [
-                ['all', 'All'],
-                ['vessel', 'Vessels'],
-                ['gear', 'Gear'],
-              ] as const
-            ).map(([k, label]) => (
-              <button key={k} type="button" className={k === kind ? 'chip chip-on' : 'chip'} aria-pressed={k === kind} onClick={() => setKind(k)}>
-                {label}
-              </button>
-            ))}
-          </div>
-          <ul className="picker-list" id={`${id}-list`} role="listbox" aria-label="Your equipment">
+          <ul className="picker-list" id={`${id}-list`} role="listbox" aria-label="Your gear">
             {list.map((g) => (
               <li key={g.id} role="option" aria-selected={g.id === pickedId}>
                 <button
@@ -431,12 +486,12 @@ function GearPicker({ gear, name, pickedId, onName, onPick }: { gear: Equipment[
                   }}
                 >
                   <span className="library-name">{g.name}</span>
-                  <span className="muted">{g.kind === 'vessel' ? vesselTypeLabel(g) : g.quantity && g.quantity > 1 ? `You have ${g.quantity}` : 'Gear'}</span>
+                  <span className="muted">{`You have ${g.quantity ?? 1}`}</span>
                 </button>
               </li>
             ))}
             {list.length === 0 && (
-              <li className="muted picker-empty">{name.trim() ? `"${name.trim()}" isn't in your equipment. It's added as new gear when you buy it.` : 'No equipment here yet.'}</li>
+              <li className="muted picker-empty">{name.trim() ? `"${name.trim()}" isn't in your gear. It's added as new gear when you buy it.` : 'No gear here yet.'}</li>
             )}
           </ul>
           <div className="picker-foot">
@@ -473,11 +528,12 @@ function GearBoughtSheet({ item, onClose }: { item: ShoppingItem; onClose: () =>
     setPriceFor(next);
   };
   if (!gear) return null;
-  const like = gear.find((g) => g.id === item.equipmentId) ?? null;
+  const like = item.gearKind === 'vessel' ? null : (gear.find((g) => g.id === item.equipmentId && g.kind === 'gear') ?? null);
+  const vesselNames = gear.filter((g) => g.kind === 'vessel').map((g) => g.name);
   const what = !add
     ? ''
-    : like?.kind === 'vessel'
-      ? `Adds ${n && n > 1 ? `${n} vessels` : 'a vessel'} like ${like.name}: ${nextVesselNames(like.name, gear.filter((g) => g.kind === 'vessel').map((g) => g.name), n && n > 0 ? n : 1).join(', ')}.`
+    : item.gearKind === 'vessel'
+      ? `Adds ${n && n > 1 ? `${n} vessels` : 'a vessel'}: ${nextVesselNames(item.name, vesselNames, n && n > 0 ? n : 1).join(', ')}.`
       : like
         ? `${like.name}: you'll have ${(like.quantity ?? 1) + (n && n > 0 ? n : 0)}.`
         : `Adds ${item.name} to your equipment.`;
@@ -487,10 +543,9 @@ function GearBoughtSheet({ item, onClose }: { item: ShoppingItem; onClose: () =>
     if (price.trim() && (typed == null || typed < 0)) return setError('Enter the price, such as 4.99, or leave it empty.');
     const each = typed == null ? null : several && priceFor === 'total' ? Math.round((typed / n) * 100) / 100 : typed;
     if (add) {
-      if (like?.kind === 'vessel') {
-        const names = nextVesselNames(like.name, gear.filter((g) => g.kind === 'vessel').map((g) => g.name), n);
-        const { id: _id, createdAt: _c, updatedAt: _u, deletedAt: _d, ...copy } = like;
-        for (const vesselName of names) await equipment.save({ ...copy, name: vesselName, notes: '', ...(each != null ? { price: each } : {}) });
+      if (item.gearKind === 'vessel') {
+        for (const vesselName of nextVesselNames(item.name, vesselNames, n))
+          await equipment.save({ name: vesselName, kind: 'vessel', vesselType: item.vesselType ?? 'carboy', capacityL: item.capacityL ?? null, capacityUnit: item.capacityUnit, price: each, notes: '' });
       } else if (like) {
         await equipment.save({ ...like, quantity: (like.quantity ?? 1) + n, ...(each != null ? { price: each } : {}) });
       } else {
@@ -498,7 +553,7 @@ function GearBoughtSheet({ item, onClose }: { item: ShoppingItem; onClose: () =>
       }
     }
     await shopping.save({ ...item, done: true });
-    toast(add ? `Added to your equipment` : `${item.name} ticked off`);
+    toast(add ? (item.gearKind === 'vessel' ? (n > 1 ? `${n} vessels added` : 'Vessel added') : 'Added to your equipment') : `${item.name} ticked off`);
     onClose();
   };
 

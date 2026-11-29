@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { itemType, needReason, nextVesselNames, shoppingCounts, shoppingNeeds, shoppingText } from './shopping.ts';
+import { itemType, needReason, nextVesselNames, vesselNamesLike, shoppingCounts, shoppingNeeds, shoppingText } from './shopping.ts';
 import { ledgerFor } from './stock.ts';
 import type { Batch, IngredientLine, LibraryIngredient, ShoppingItem, StockEntry } from '../db/types.ts';
 
@@ -88,10 +88,20 @@ test('new vessels are numbered on from the ones you have', () => {
   assert.deepEqual(nextVesselNames('Carboy 2', ['Carboy 1', 'Carboy 2', 'Bucket'], 2), ['Carboy 3', 'Carboy 4']);
   assert.deepEqual(nextVesselNames('Big carboy', ['Big carboy'], 1), ['Big carboy 2']);
   assert.deepEqual(nextVesselNames('1 gal jug (3)', ['1 gal jug (3)'], 1), ['1 gal jug (3) 2'], 'brackets in a name are matched as written');
+  assert.deepEqual(nextVesselNames('Fermonster', ['Carboy 1'], 1), ['Fermonster'], 'a new name, one of it: as it is');
+  assert.deepEqual(nextVesselNames('Fermonster', ['Carboy 1'], 2), ['Fermonster 1', 'Fermonster 2'], 'a new name, several: numbered from 1');
 });
 
 test('older items without a type: an ingredient when linked to one', () => {
   assert.equal(itemType({ ingredientId: 'x' }), 'ingredient');
   assert.equal(itemType({ ingredientId: null }), 'other');
   assert.equal(itemType({ type: 'gear', ingredientId: null }), 'gear');
+});
+
+test('names to add more under: the same type and size, without their numbers', () => {
+  const v = (name: string, vesselType: string, capacityL: number | null) => ({ name, kind: 'vessel', vesselType, capacityL, deletedAt: null });
+  const all = [v('Carboy 1', 'carboy', 18.927), v('Carboy 2', 'carboy', 18.93), v('Big carboy', 'carboy', 18.927), v('Jar A', 'jar', 3.785), v('Carboy 3', 'carboy', 22.7), { ...v('Old', 'carboy', 18.927), deletedAt: 'x' }];
+  assert.deepEqual(vesselNamesLike(all, 'carboy', 18.927), ['Big carboy', 'Carboy']);
+  assert.deepEqual(vesselNamesLike(all, 'jar', 3.785), ['Jar A']);
+  assert.deepEqual(vesselNamesLike(all, 'bucket', 18.927), []);
 });

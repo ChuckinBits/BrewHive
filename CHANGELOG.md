@@ -13,7 +13,9 @@ a milestone.
   and active batches are short of (added up across batches, with how much
   and for which), then what's low or out. Add your own items as an
   **Ingredient** (the same picker as a batch's, with its category chips),
-  **Gear** (picked from your equipment or typed, with how many) or
+  **Gear** (a vessel by its type, capacity and name, offering the names you
+  already use for that type and size to add more under; or other gear,
+  picked from yours or typed, with how many) or
   **Other**, each with a note.
 - **Buying from it.** Ticking off one it added opens **Bought …?**, starting
   at what's short or what you last bought, and adds the purchase to your
@@ -21,7 +23,8 @@ a milestone.
   purchase. Your own ingredients ask the same when ticked. Gear asks how
   many and the price (each or the total, for several) and, with **Add it to your equipment** (ticked to start), adds them:
   more of gear you have adds to its count, vessels are each added as their
-  own, numbered on ("5 gal carboy 2"), and new gear is added as new. Other
+  own with that type and capacity, numbered on from that name ("5 gal carboy
+  2", or just the name for one new one), and new gear is added as new. Other
   just ticks off. **Clear ticked items** removes ticked items.
 - **Hide** one it added until it changes (a batch needs more, or low turns
   to out). Hidden items can be shown and unhidden.

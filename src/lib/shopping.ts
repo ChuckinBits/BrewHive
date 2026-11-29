@@ -100,7 +100,8 @@ export function itemType(item: Pick<ShoppingItem, 'type' | 'ingredientId'>): 'in
 
 /**
  * Names for new vessels bought like one you have: numbered on from the highest of that name, so with
- * "Carboy 1" and "Carboy 2", two more are "Carboy 3" and "Carboy 4". A name without a number counts as 1.
+ * "Carboy 1" and "Carboy 2", two more are "Carboy 3" and "Carboy 4". A name without a number counts as 1,
+ * and a name not used yet stays as it is for one.
  */
 export function nextVesselNames(like: string, existing: string[], count: number): string[] {
   const base = like.replace(/\s+\d+$/, '').trim();
@@ -110,7 +111,21 @@ export function nextVesselNames(like: string, existing: string[], count: number)
     const m = pattern.exec(name.trim());
     if (m) top = Math.max(top, m[1] ? Number(m[1]) : 1);
   }
+  // A name not used yet: one stays as it is, several are numbered from 1.
+  if (top === 0 && count === 1) return [base];
   return Array.from({ length: count }, (_, i) => `${base} ${top + i + 1}`);
+}
+
+/**
+ * The names your vessels of one type and size go by, without their numbers, to add more under: with
+ * "Carboy 1", "Carboy 2" and "Big carboy", that's Big carboy and Carboy. Sizes within a hundredth
+ * of a liter count as the same.
+ */
+export function vesselNamesLike(vessels: { name: string; kind: string; vesselType?: string; capacityL?: number | null; deletedAt?: string | null }[], vesselType: string, capacityL: number | null): string[] {
+  const same = vessels.filter(
+    (v) => v.kind === 'vessel' && !v.deletedAt && (v.vesselType ?? 'other') === vesselType && (capacityL == null ? v.capacityL == null : v.capacityL != null && Math.abs(v.capacityL - capacityL) < 0.01),
+  );
+  return [...new Set(same.map((v) => v.name.replace(/\s+\d+$/, '').trim()))].sort((a, b) => a.localeCompare(b));
 }
 
 /** One line for an item the list added: "3 lb short for Strawberry Sunrise", "Low, 1 packet left". */

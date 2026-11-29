@@ -174,20 +174,34 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await open('#/more');
   ok(await until(async () => JSON.stringify(await badges()) === JSON.stringify({ urgent: '1', low: '' })), 'More now shows a red 1');
 
-  // 7. Vessels: each is its own, numbered on from the ones you have
+  // 7. Vessels: by type and size, named; more under a name you use, each its own and numbered
   await open('#/shopping');
   const vesselsBefore = (await gearRecords()).filter((g) => g.kind === 'vessel');
-  await addItem('Gear', async (d) => {
-    await d.getByRole('combobox', { name: 'Gear' }).click();
-    await d.getByRole('button', { name: 'Vessels', exact: true }).click();
-    await d.getByRole('option').first().getByRole('button').click();
-    await d.getByLabel('How many (optional)').fill('2');
-  });
-  const vesselName = (await until(async () => (await names('Added by you')).find((n) => n.endsWith(' · 2'))))?.replace(/ · 2$/, '');
-  await p.getByRole('checkbox', { name: `Tick off ${vesselName}` }).click();
-  ok(await until(async () => /^Adds 2 vessels like .+: .+, .+\.$/.test(await text(sheet().locator('.stock-preview')))), `a vessel (${vesselName}): ${await text(sheet().locator('.stock-preview'))}`);
+  await p.getByRole('button', { name: 'Add item' }).click();
+  await sheet().getByRole('group', { name: 'What it is' }).getByRole('button', { name: 'Gear' }).click();
+  await sheet().getByRole('group', { name: 'Kind of gear' }).getByRole('button', { name: 'Vessel' }).click();
+  ok((await sheet().getByRole('combobox', { name: 'Gear' }).count()) === 0 && (await sheet().getByLabel('Type').count()) === 1, 'a vessel asks for its type and capacity, not your vessels');
+  await sheet().getByLabel('Type').selectOption('carboy'); await sheet().getByRole('textbox', { name: 'Capacity' }).fill('5');
+  ok(await until(async () => (await sheet().getByRole('group', { name: 'Add more to' }).getByRole('button').allTextContents()).join() === '5 gal carboy'), 'names you use for 5 gal carboys are offered: 5 gal carboy');
+  await sheet().getByRole('group', { name: 'Add more to' }).getByRole('button', { name: '5 gal carboy' }).click();
+  ok((await sheet().getByLabel('Name').inputValue()) === '5 gal carboy', 'picking one fills in the name');
+  await sheet().getByLabel('How many (optional)').fill('2');
+  await p.screenshot({ path: out + '/shopping-vessel.png' });
+  await sheet().getByRole('button', { name: 'Add', exact: true }).click(); await sheet().waitFor({ state: 'detached' });
+  ok(await until(async () => (await text(p.locator('.shop-row', { hasText: '5 gal carboy · 2' }).locator('.shop-why'))) === 'Carboy, 5 gal'), 'on the list: 5 gal carboy · 2, with Carboy, 5 gal');
+  await p.getByRole('checkbox', { name: 'Tick off 5 gal carboy' }).click();
+  ok(await until(async () => (await text(sheet().locator('.stock-preview'))) === 'Adds 2 vessels: 5 gal carboy 2, 5 gal carboy 3.'), 'bought: Adds 2 vessels: 5 gal carboy 2, 5 gal carboy 3');
   await sheet().getByRole('button', { name: 'Add to equipment' }).click(); await sheet().waitFor({ state: 'detached' });
   ok(await until(async () => (await gearRecords()).filter((g) => g.kind === 'vessel').length === vesselsBefore.length + 2), 'two more vessels');
+  await p.getByRole('button', { name: 'Add item' }).click();
+  await sheet().getByRole('group', { name: 'What it is' }).getByRole('button', { name: 'Gear' }).click();
+  await sheet().getByRole('group', { name: 'Kind of gear' }).getByRole('button', { name: 'Vessel' }).click();
+  await sheet().getByLabel('Type').selectOption('bucket'); await sheet().getByRole('textbox', { name: 'Capacity' }).fill('7.9'); await sheet().getByLabel('Name').fill('Fermonster');
+  await sheet().getByRole('button', { name: 'Add', exact: true }).click(); await sheet().waitFor({ state: 'detached' });
+  await p.getByRole('checkbox', { name: 'Tick off Fermonster' }).click();
+  ok(await until(async () => (await text(sheet().locator('.stock-preview'))) === 'Adds a vessel: Fermonster.'), 'a new name, one of it: Adds a vessel: Fermonster');
+  await sheet().getByRole('button', { name: 'Add to equipment' }).click(); await sheet().waitFor({ state: 'detached' });
+  ok(await until(async () => (await gearRecords()).some((g) => g.name === 'Fermonster' && g.kind === 'vessel')), 'Fermonster is one of your vessels');
   await p.screenshot({ path: out + '/shopping-mine.png', fullPage: true });
 
   ok(errors.length === 0, 'no page errors: ' + errors.join(' | '));

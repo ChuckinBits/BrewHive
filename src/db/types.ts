@@ -353,6 +353,11 @@ export interface ShoppingItem extends Base {
   ingredientId?: string | null;
   /** Gear: the piece of your equipment it's more of, if picked from there. */
   equipmentId?: string | null;
+  /** Gear: a vessel (its type and size, each bought one added as its own) or other gear. */
+  gearKind?: 'vessel' | 'gear';
+  vesselType?: VesselType;
+  capacityL?: number | null;
+  capacityUnit?: VolumeUnit;
   quantity?: number | null;
   unit: string;
   note: string;
