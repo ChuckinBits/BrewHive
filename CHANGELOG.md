@@ -42,6 +42,9 @@ a milestone.
 - Back from the shopping list goes to the batch or ingredient you opened it
   from, not to More, and Back from an ingredient or bottle opened from the
   list goes to the list.
+- Adding a Stage change entry to an archived batch (filling in its history)
+  no longer brings it out of the archive, and the entry is titled with the
+  stage it moved from ("Moved to Aging"), not "Unarchived".
 - Sample data adds bottles and supplies when you have none. Backups include
   their history.
 
