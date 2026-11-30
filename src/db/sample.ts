@@ -2,8 +2,8 @@
 // Dates are set relative to today, so the samples never look stale.
 
 import { putMany } from './idb.ts';
-import { ensureOgEntries, ensureStarterIngredients, ingredients, shopping, stock } from './store.ts';
-import type { Batch, BatchEvent, BatchStatus, CellarEntry, Equipment, EventType, GearIcon, IngredientCost, IngredientLine, IngredientStage, LibraryIngredient, Pour, Recipe, StockEntry, VesselType } from './types.ts';
+import { ensureOgEntries, ensureStarterIngredients, equipment, ingredients, packaging, shopping, stock } from './store.ts';
+import type { Batch, BatchEvent, BatchStatus, CellarEntry, Equipment, EventType, GearIcon, IngredientCost, IngredientLine, IngredientStage, LibraryIngredient, PackagingEntry, Pour, Recipe, StockEntry, VesselType } from './types.ts';
 import { L_PER_GAL } from '../lib/calc.ts';
 import { costOf } from '../lib/cost.ts';
 import { daysFromToday, newId } from '../lib/format.ts';
@@ -555,6 +555,7 @@ async function addSampleStock(): Promise<void> {
     if (!item.lowStock) await ingredients.save({ ...item, lowStock: planned.low });
   }
   // One item of your own on the shopping list, beside the ones it adds from stock.
+  await addSamplePackaging();
   // Campden tablets is one of the starter ingredients, so it's an ingredient (other, if it was removed).
   if ((await shopping.list()).length === 0) {
     const campden = (await ingredients.list()).find((i) => i.name === 'Campden tablets');
@@ -571,4 +572,26 @@ async function addSampleStock(): Promise<void> {
       done: false,
     });
   }
+}
+
+/**
+ * Bottles and supplies, so the samples show them: bought, some saved from store-bought wine, and
+ * flip-tops counted. Only when you have none of your own.
+ */
+async function addSamplePackaging(): Promise<void> {
+  if ((await equipment.list()).some((e) => e.kind === 'packaging')) return;
+  const item = (id: string, fields: Partial<Equipment>) => equipment.save({ id, kind: 'packaging', notes: '', name: '', ...fields });
+  const entry = (equipmentId: string, n: number, kind: PackagingEntry['kind'], quantity: number, price: number | null, days: number, note = '') =>
+    packaging.save({ id: `${equipmentId}-${n}`, equipmentId, kind, date: at(days, 10).slice(0, 16), quantity, ...(kind === 'bought' ? { price } : {}), note, cellarEntryId: null, pourId: null });
+  await item('sample-pack-750', { name: '750 ml wine bottles', packaging: 'bottle', bottleSizeMl: 750, needsClosure: true, lowAt: 11, notes: 'Clear, punted' });
+  await entry('sample-pack-750', 0, 'bought', 24, 30, 90, 'Homebrew shop');
+  await entry('sample-pack-750', 1, 'added', 6, null, 30, 'Saved from store-bought wine');
+  await item('sample-pack-375', { name: '375 ml wine bottles', packaging: 'bottle', bottleSizeMl: 375, needsClosure: true });
+  await entry('sample-pack-375', 0, 'bought', 12, 18, 90);
+  await item('sample-pack-flip', { name: '16 oz flip-tops', packaging: 'bottle', bottleSizeMl: 473, needsClosure: false });
+  await entry('sample-pack-flip', 0, 'counted', 18, null, 60);
+  await item('sample-pack-cork', { name: '#9 corks', packaging: 'closure', closureKind: 'cork' });
+  await entry('sample-pack-cork', 0, 'bought', 100, 15, 90);
+  await item('sample-pack-capsule', { name: 'Shrink capsules', packaging: 'closure', closureKind: 'capsule' });
+  await entry('sample-pack-capsule', 0, 'bought', 30, 6, 90);
 }

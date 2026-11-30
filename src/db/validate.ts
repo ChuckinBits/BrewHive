@@ -3,7 +3,7 @@
 // skipped, and loose ends (a missing note, a number saved as text) are tidied up, rather than
 // letting one bad record break a page.
 
-import { BATCH_STATUSES, BEVERAGE_TYPES, CARB_LEVELS, CARB_METHODS, EVENT_TYPES, INGREDIENT_STAGES, GEAR_ICONS, POUR_TYPES, VESSEL_TYPES, type Settings } from './types.ts';
+import { BATCH_STATUSES, BEVERAGE_TYPES, CARB_LEVELS, CLOSURE_KINDS, CARB_METHODS, EVENT_TYPES, INGREDIENT_STAGES, GEAR_ICONS, POUR_TYPES, VESSEL_TYPES, type Settings } from './types.ts';
 import type { StoreName } from './idb.ts';
 
 type Rec = Record<string, unknown>;
@@ -103,6 +103,10 @@ const CHECKS: Record<string, (r: Rec) => boolean> = {
     if ('carbLevel' in r && !oneOf(r.carbLevel, CARB_LEVEL_IDS)) delete r.carbLevel;
     for (const key of ['primer', 'primerAmount']) if (key in r && !isText(r[key])) delete r[key];
     if ('psi' in r && !(isNumber(r.psi) && r.psi > 0)) delete r.psi;
+    if ('cellarEntryIds' in r) {
+      if (Array.isArray(r.cellarEntryIds)) r.cellarEntryIds = r.cellarEntryIds.filter((id): id is string => isText(id) && id !== '');
+      else delete r.cellarEntryIds;
+    }
     return true;
   },
   cellar: (r) => {
@@ -113,6 +117,17 @@ const CHECKS: Record<string, (r: Rec) => boolean> = {
     numberOrNull(r, 'abv');
     if (!isText(r.bestAfter)) r.bestAfter = null;
     if ('carbonation' in r && !oneOf(r.carbonation, CARB_LEVEL_IDS)) delete r.carbonation;
+    if ('packaging' in r) {
+      const p = r.packaging;
+      if (!isObject(p)) r.packaging = null;
+      else
+        r.packaging = {
+          bottleId: isText(p.bottleId) && p.bottleId ? p.bottleId : null,
+          closureIds: Array.isArray(p.closureIds) ? p.closureIds.filter((c): c is string => isText(c) && c !== '') : [],
+          each: isNumber(p.each) && p.each >= 0 ? p.each : null,
+          parts: Array.isArray(p.parts) ? p.parts.filter(isObject).filter((x) => isText(x.name)).map((x) => ({ name: x.name as string, each: isNumber(x.each) ? x.each : null })) : [],
+        };
+    }
     return true;
   },
   pours: (r) => {
@@ -171,7 +186,16 @@ const CHECKS: Record<string, (r: Rec) => boolean> = {
   },
   equipment: (r) => {
     if (!hasText(r, 'name')) return false;
-    if (r.kind !== 'vessel' && r.kind !== 'gear') r.kind = 'gear';
+    if (r.kind !== 'vessel' && r.kind !== 'gear' && r.kind !== 'packaging') r.kind = 'gear';
+    if (r.kind === 'packaging') {
+      if (r.packaging !== 'bottle' && r.packaging !== 'closure') r.packaging = 'bottle';
+      numberOrNull(r, 'bottleSizeMl');
+      if (isNumber(r.bottleSizeMl) && r.bottleSizeMl <= 0) r.bottleSizeMl = null;
+      if ('needsClosure' in r && typeof r.needsClosure !== 'boolean') delete r.needsClosure;
+      if ('closureKind' in r && !CLOSURE_KINDS.some((k) => k.id === r.closureKind)) delete r.closureKind;
+      numberOrNull(r, 'lowAt');
+      if (isNumber(r.lowAt) && r.lowAt < 0) r.lowAt = null;
+    }
     text(r, 'notes');
     // v0.3.2 renamed Jug to Jar.
     if (r.vesselType === 'jug') r.vesselType = 'jar';
@@ -182,6 +206,19 @@ const CHECKS: Record<string, (r: Rec) => boolean> = {
     numberOrNull(r, 'price');
     if ('quantity' in r && !(isNumber(r.quantity) && Number.isInteger(r.quantity) && r.quantity >= 1)) delete r.quantity;
     if ('icon' in r && !oneOf(r.icon, GEAR_ICON_IDS)) delete r.icon;
+    return true;
+  },
+  packaging: (r) => {
+    if (!isText(r.equipmentId) || !r.equipmentId || !isText(r.date) || !r.date) return false;
+    if (!['bought', 'added', 'removed', 'counted', 'bottled', 'returned'].includes(r.kind as string)) return false;
+    if (!isNumber(r.quantity) || r.quantity < 0 || (r.kind !== 'counted' && r.quantity === 0)) return false;
+    text(r, 'note');
+    if (r.kind === 'bought') {
+      if (!(isNumber(r.price) && r.price >= 0)) r.price = null;
+    } else delete r.price;
+    if (r.kind === 'removed' && r.reason !== 'broken' && r.reason !== 'gave' && r.reason !== 'other') r.reason = 'other';
+    if (!isText(r.cellarEntryId) || !r.cellarEntryId) r.cellarEntryId = null;
+    if (!isText(r.pourId) || !r.pourId) r.pourId = null;
     return true;
   },
 };

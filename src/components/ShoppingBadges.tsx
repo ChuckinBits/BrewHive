@@ -2,7 +2,7 @@
 // smaller yellow badge tucked behind. Nothing when the list has neither.
 
 import { Icon } from '../icons/Icon.tsx';
-import { Link } from '../lib/router.tsx';
+import { Link, useHere, withFrom } from '../lib/router.tsx';
 import { useShopping } from '../lib/useShopping.ts';
 
 export function ShoppingBadges() {
@@ -19,8 +19,10 @@ export function ShoppingBadges() {
 
 /** A link to the shopping list with its badges, for the Ingredients screen and a batch that's short. */
 export function ShoppingLink({ label = 'Shopping list' }: { label?: string }) {
+  // Back from the list returns here.
+  const here = useHere();
   return (
-    <Link to="/shopping" className="shop-link">
+    <Link to={withFrom('/shopping', here)} className="shop-link">
       <Icon name="cart" size={18} />
       <span>{label}</span>
       <ShoppingBadges />

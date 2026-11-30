@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import { Icon, type IconName } from '../icons/Icon.tsx';
-import { Link } from '../lib/router.tsx';
+import { Link, useFrom } from '../lib/router.tsx';
 import { fmtRating } from '../lib/format.ts';
 
 // --- Rating -----------------------------------------------------------------
@@ -111,10 +111,12 @@ interface TopBarProps {
 }
 
 export function TopBar({ title, back, children }: TopBarProps) {
+  // Opened from somewhere else in the app (withFrom): Back goes there.
+  const from = useFrom();
   return (
     <header className="topbar">
       {back && (
-        <Link to={back} className="icon-btn" aria-label="Back">
+        <Link to={from ?? back} className="icon-btn" aria-label="Back">
           <Icon name="back" />
         </Link>
       )}

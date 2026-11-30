@@ -73,6 +73,13 @@ const PATHS = {
     </>
   ),
   list: <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />,
+  // Corks, caps and capsules: a cork.
+  cork: (
+    <>
+      <path d="M8 5h8l-1.2 14H9.2z" />
+      <path d="M9.5 9h5M9.8 13h4.4" />
+    </>
+  ),
   // Shopping list: a basket.
   cart: (
     <>

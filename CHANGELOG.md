@@ -5,6 +5,58 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 phone apps, 0.5 sync, 0.6 community) and patch versions are releases within
 a milestone.
 
+## Unreleased
+
+### Bottles and supplies
+
+- **Empty bottles, corks, caps and capsules** in Equipment, under Bottles
+  and supplies. Bottles have a size (and can need no closure, like flip-tops);
+  closures have a kind. **Add common bottles and supplies** adds 750 and
+  375 ml wine bottles, 12 and 16 oz flip-tops, #8 and #9 corks, crown caps
+  and shrink capsules.
+- **Each one's page** shows how many you have, the average price and the
+  last price paid, a low warning, and its history. **+ Add** them bought
+  (the average updates) or free or saved (they join at the average);
+  **− Remove** broken, given away or other; **Count** what you have.
+  Tap an entry to change or remove it.
+- **Bottling takes them.** Each size you bottle picks **From your
+  bottles** and **Closed with**, starting at the matching bottles and the
+  cork you used last, plus any number of extras (such as capsules; never
+  what it's closed with). Short of any shows how many, counting what the
+  sizes above take, without stopping you.
+- **Packaging in costs.** What bottles and closures cost when bottled (at
+  their average, kept with the bottles) shows on the batch as Packaging, a
+  bottle, with each part, and goes into the cost per bottle.
+- **Keep the empties.** A pour of bottles that were bottled from yours
+  offers **Keep the empty bottle**: ticked for Drank, unticked for Gifted and
+  Competition. Kept bottles go back with your empties.
+- **Shopping list.** Bottles and supplies that are low or out show on it by
+  themselves, and buying them adds them back. **Plan bottling**, on a batch
+  at any stage before it's bottled, works out what it would take in one or
+  more sizes against what you have, with the same volume guide as bottling
+  ("Total: 3.75 L of 3.79 L"), and adds what's short to the list.
+- A planned batch no longer offers **Bottle this batch**.
+- **Log bottling** on an archived batch that has no bottling on its
+  timeline: the same sheet, on the day it was bottled. The batch stays
+  archived (and comes back out as bottled), bottles can go into the cellar
+  or not, and nothing comes out of your bottles unless you pick them.
+- **Edit a bottling** by tapping its Bottled entry: it opens filled in with
+  the sizes, counts, date, storage, and the bottles and closures it took, not
+  today's defaults. Changes go to its bottles in the cellar (bottles already
+  poured stay poured), what it took from your bottles and closures, and the
+  entry.
+
+### Fixes
+
+- Back from the shopping list goes to the batch or ingredient you opened it
+  from, not to More, and Back from an ingredient or bottle opened from the
+  list goes to the list.
+- Adding a Stage change entry to an archived batch (filling in its history)
+  no longer brings it out of the archive, and the entry is titled with the
+  stage it moved from ("Moved to Aging"), not "Unarchived".
+- Sample data adds bottles and supplies when you have none. Backups include
+  their history.
+
 ## v0.3.8 – 2026-11-29
 
 ### Shopping list

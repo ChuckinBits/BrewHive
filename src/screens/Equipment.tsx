@@ -1,13 +1,15 @@
 // Equipment (More → Equipment): your vessels, with how much each holds and which batch is in it,
 // and the rest of your gear. Batches pick a vessel when they start or when they're racked.
 
+import { PackStatusPill, PackagingForm, addCommonPackaging, packDetail } from './Packaging.tsx';
+import { usePackaging } from '../lib/usePackaging.ts';
 import { useState } from 'react';
 import { ConfirmSheet, Field, Segmented, Sheet, TopBar, UnitField, VOLUME_UNITS, toast } from '../components/ui.tsx';
 import { batches, currencyOf, equipment, saveSettings, useQuery, useSettings } from '../db/store.ts';
 import { GEAR_ICONS, VESSEL_TYPES, type Batch, type Equipment, type GearIcon, type VesselSort, type VesselType, type VolumeUnit } from '../db/types.ts';
 import { MAX_AT_ONCE, batchesIn, gearIcon, groupVessels, guessGearIcon, numberedNames, priceTotal, sortGroups, suggestVesselName, vesselIcon, vesselTypeLabel } from '../lib/equipment.ts';
 import { fmtMoney } from '../lib/cost.ts';
-import { fmtVolume, parseNum, volumeFromInput, volumeToInput } from '../lib/format.ts';
+import { fmtVolume, parseNum, plural, volumeFromInput, volumeToInput } from '../lib/format.ts';
 import { volumeUnitOf } from '../lib/units.ts';
 import { Icon } from '../icons/Icon.tsx';
 import { Link } from '../lib/router.tsx';
@@ -23,6 +25,8 @@ export function EquipmentScreen() {
   const sort = settings.vesselSort ?? 'type';
   const data = useQuery(async () => ({ items: await equipment.list(), batches: await batches.list() }));
   const [editing, setEditing] = useState<Editing>(null);
+  const [addingPack, setAddingPack] = useState(false);
+  const packs = usePackaging();
   // Which groups of alike vessels are open.
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   if (!data) return <TopBar title="Equipment" back="/more" />;
@@ -70,6 +74,10 @@ export function EquipmentScreen() {
         <button type="button" className="btn" onClick={() => setEditing({ item: null, kind: 'gear' })}>
           <Icon name="plus" size={20} />
           Add gear
+        </button>
+        <button type="button" className="btn" onClick={() => setAddingPack(true)}>
+          <Icon name="plus" size={20} />
+          Add bottles or supplies
         </button>
       </div>
 
@@ -129,6 +137,48 @@ export function EquipmentScreen() {
         )}
       </section>
 
+      <section className="card" aria-label="Bottles and supplies">
+        <h2>Bottles and supplies</h2>
+        {!packs || packs.items.length === 0 ? (
+          <>
+            <p className="muted">Empty bottles, corks, caps and capsules. Bottling takes them out, the empties you keep from a pour come back, and their price goes into what a bottle costs.</p>
+            <button
+              type="button"
+              className="btn btn-small"
+              onClick={async () => {
+                const added = await addCommonPackaging(packs?.items ?? []);
+                toast(`${plural(added, 'kind')} of bottles and supplies added`);
+              }}
+            >
+              Add common bottles and supplies
+            </button>
+          </>
+        ) : (
+          <ul className="library-list">
+            {packs.items.map((p) => {
+              const ledger = packs.ledgers.get(p.id);
+              return (
+                <li key={p.id}>
+                  <Link to={`/equipment/${p.id}`} className="library-row equipment-row">
+                    <span className="timeline-icon">
+                      <Icon name={p.packaging === 'bottle' ? 'cellar' : 'cork'} size={20} />
+                    </span>
+                    <span className="equipment-text">
+                      <span className="library-name">{p.name}</span>
+                      <span className="muted">{packDetail(p)}</span>
+                    </span>
+                    <span className="vessel-status pack-count">
+                      {ledger?.count ?? 0}
+                      <PackStatusPill ledger={ledger} />
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
       <section className="card">
         <h2>Other gear</h2>
         {gear.length === 0 ? (
@@ -171,6 +221,7 @@ export function EquipmentScreen() {
         </section>
       )}
 
+      {addingPack && <PackagingForm item={null} onClose={() => setAddingPack(false)} />}
       {editing && <EquipmentSheet item={editing.item} kind={editing.kind} unit={unit} currency={currency} batches={data.batches} items={data.items} onClose={() => setEditing(null)} />}
     </>
   );

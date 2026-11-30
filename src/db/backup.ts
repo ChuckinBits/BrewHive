@@ -7,7 +7,7 @@ import { today } from '../lib/format.ts';
 import { ensureOgEntries, loadSettings, rememberTheme } from './store.ts';
 import { backupWins, cleanRecord, cleanSettings } from './validate.ts';
 
-const DATA_STORES: StoreName[] = ['recipes', 'batches', 'events', 'cellar', 'pours', 'ingredients', 'equipment', 'stock', 'shopping'];
+const DATA_STORES: StoreName[] = ['recipes', 'batches', 'events', 'cellar', 'pours', 'ingredients', 'equipment', 'stock', 'shopping', 'packaging'];
 
 export interface BackupFile {
   app: 'brewhive';

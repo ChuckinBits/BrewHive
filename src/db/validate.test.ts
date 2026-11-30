@@ -187,3 +187,25 @@ test('shopping: items need a name; hidden records need their ingredient and key'
   assert.equal(cleanRecord('shopping', hidden)!.key, 'stock:low');
   assert.equal(cleanRecord('shopping', { ...hidden, key: undefined }), null, 'hidden without a key');
 });
+
+test('packaging: entries need their item, a date, a kind and a count; bottles and closures keep their fields', () => {
+  const e = { id: 'p', equipmentId: 'b', kind: 'bought', date: '2026-01-01T09:00', quantity: 12, price: 24, note: '', cellarEntryId: null, pourId: null, ...stamp };
+  assert.deepEqual(cleanRecord('packaging', e), e);
+  assert.equal(cleanRecord('packaging', { ...e, equipmentId: '' }), null);
+  assert.equal(cleanRecord('packaging', { ...e, kind: 'stolen' }), null);
+  assert.equal(cleanRecord('packaging', { ...e, quantity: 0 }), null, 'buying none');
+  assert.equal(cleanRecord('packaging', { ...e, kind: 'counted', quantity: 0 })!.quantity, 0, 'counting none is fine');
+  assert.equal('price' in cleanRecord('packaging', { ...e, kind: 'added' })!, false, 'only purchases have a price');
+  assert.equal(cleanRecord('packaging', { ...e, kind: 'removed', reason: 'lost' })!.reason, 'other');
+  const bottle = { id: 'b', name: '750 ml wine bottles', kind: 'packaging', packaging: 'bottle', bottleSizeMl: 750, needsClosure: true, lowAt: 11, notes: '', ...stamp };
+  assert.deepEqual(cleanRecord('equipment', bottle), bottle);
+  assert.equal(cleanRecord('equipment', { ...bottle, packaging: 'box', bottleSizeMl: -1 })!.packaging, 'bottle');
+  assert.equal(cleanRecord('equipment', { ...bottle, closureKind: 'cork', packaging: 'closure' })!.closureKind, 'cork');
+});
+
+test('cellar: packaging is kept in shape', () => {
+  const entry = { id: 'c', name: 'Bramble', bottledDate: '2026-01-01', count: 10, bottleSizeMl: 750, batchId: null, style: '', location: '', abv: null, bestAfter: null, ...stamp };
+  const kept = cleanRecord('cellar', { ...entry, packaging: { bottleId: 'b', closureIds: ['c', 3], each: 1.35, parts: [{ name: 'Bottle', each: 1.2 }, { name: 'Cork', each: 'x' }, 7] } })!;
+  assert.deepEqual(kept.packaging, { bottleId: 'b', closureIds: ['c'], each: 1.35, parts: [{ name: 'Bottle', each: 1.2 }, { name: 'Cork', each: null }] });
+  assert.equal(cleanRecord('cellar', { ...entry, packaging: 'yes' })!.packaging, null);
+});

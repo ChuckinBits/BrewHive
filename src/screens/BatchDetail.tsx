@@ -1,5 +1,7 @@
 // One batch: its numbers, gravity chart, rating and timeline.
 
+import { PlanBottlingSheet } from './batch/PlanBottlingSheet.tsx';
+import { usePackaging } from '../lib/usePackaging.ts';
 import { ShoppingLink } from '../components/ShoppingBadges.tsx';
 import { useState } from 'react';
 import { volumeUnitOf } from '../lib/units.ts';
@@ -111,6 +113,8 @@ export function BatchDetailScreen({ id }: { id: string }) {
   const [entry, setEntry] = useState<BatchEvent | 'new' | null>(null);
   // Bottling: false when closed; otherwise the Bottled timeline entry it was opened from, if any.
   const [bottling, setBottling] = useState<{ entry: BatchEvent | null } | false>(false);
+  const [planning, setPlanning] = useState(false);
+  const packs = usePackaging();
   const [savingRecipe, setSavingRecipe] = useState(false);
   const [archiving, setArchiving] = useState(false);
   // Moving from fermenting to Aging asks for the final reading.
@@ -386,7 +390,7 @@ export function BatchDetailScreen({ id }: { id: string }) {
               <dd>{toTarget.days < 1 ? 'Less than a day' : `About ${Math.ceil(toTarget.days)} ${Math.ceil(toTarget.days) === 1 ? 'day' : 'days'}`}</dd>
             </>
           )}
-          <CostFacts lines={batch.ingredients} volumeL={batch.volumeL} />
+          <CostFacts lines={batch.ingredients} volumeL={batch.volumeL} batchId={batch.id} />
         </dl>
       </section>
 
@@ -512,10 +516,22 @@ export function BatchDetailScreen({ id }: { id: string }) {
       </section>
 
       <div className="button-row">
-        {isActive(batch.status) && (
+        {isActive(batch.status) && batch.status !== 'planned' && (
           <button type="button" className="btn" onClick={() => setBottling({ entry: null })}>
             <Icon name="cellar" size={20} />
             Bottle this batch
+          </button>
+        )}
+        {batch.status === 'archived' && !data.events.some((e) => e.type === 'status' && e.toStatus === 'bottled' && !e.deletedAt) && (
+          <button type="button" className="btn" onClick={() => setBottling({ entry: null })}>
+            <Icon name="cellar" size={20} />
+            Log bottling
+          </button>
+        )}
+        {isActive(batch.status) && (packs?.items.length ?? 0) > 0 && (
+          <button type="button" className="btn" onClick={() => setPlanning(true)}>
+            <Icon name="list" size={20} />
+            Plan bottling
           </button>
         )}
         <button type="button" className="btn" onClick={() => setSavingRecipe(true)}>
@@ -604,6 +620,7 @@ export function BatchDetailScreen({ id }: { id: string }) {
           }}
         />
       )}
+      {planning && <PlanBottlingSheet batch={batch} onClose={() => setPlanning(false)} />}
       {bottling && (
         <BottleSheet
           batch={batch}

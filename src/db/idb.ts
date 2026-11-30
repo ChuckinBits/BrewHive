@@ -4,10 +4,11 @@
 
 const DB_NAME = 'brewhive';
 // 2: adds the ingredient library (v0.2). 3: adds equipment (v0.3). Opening creates any store that's missing.
-const DB_VERSION = 5;
+const DB_VERSION = 6;
 
 export const STORES = ['recipes', 'batches', 'events', 'cellar', 'pours', 'ingredients', 'equipment', 'stock',
-  'shopping', 'settings'] as const;
+  'shopping',
+  'packaging', 'settings'] as const;
 export type StoreName = (typeof STORES)[number];
 
 let dbPromise: Promise<IDBDatabase> | null = null;

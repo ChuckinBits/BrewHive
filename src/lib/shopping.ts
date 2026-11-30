@@ -2,7 +2,8 @@
 // or out. Worked out from stock and batches every time, never stored; what's stored is the items you
 // add and the ones you hide.
 
-import type { Batch, LibraryIngredient, ShoppingItem, StockEntry } from '../db/types.ts';
+import type { Batch, Equipment, LibraryIngredient, ShoppingItem, StockEntry } from '../db/types.ts';
+import type { PackLedger } from './packaging.ts';
 import { convert } from './cost.ts';
 import { parseNum } from './format.ts';
 import { splitAmount } from './stages.ts';
@@ -12,7 +13,10 @@ import { fmtAmount, type Ledger, type StockStatus } from './stock.ts';
 const STILL_ADDING: Batch['status'][] = ['planned', 'primary', 'secondary', 'aging'];
 
 export interface ShoppingNeed {
+  /** The ingredient's id, or for packaging (equipment: true) the bottle's or closure's. */
   ingredientId: string;
+  /** Bottles and closures that are low or out, from Equipment. */
+  equipment?: boolean;
   name: string;
   /** Short for batches, or low / out. Short for batches wins when both. */
   section: 'batches' | 'stock';
@@ -42,6 +46,8 @@ export function shoppingNeeds(
   batches: Batch[],
   loggedLineIds: Set<string>,
   records: ShoppingItem[],
+  /** More needs to show and hide the same way: bottles and closures, from packagingNeeds. */
+  extra: ShoppingNeed[] = [],
 ): { shown: ShoppingNeed[]; hidden: ShoppingNeed[] } {
   const byId = new Map(library.map((i) => [i.id, i]));
   const byName = new Map(library.map((i) => [i.name.trim().toLowerCase(), i]));
@@ -78,11 +84,23 @@ export function shoppingNeeds(
     if (needs.length > 0 && short > 0) out.push({ ...base, section: 'batches', short, key: `batches:${short}` });
     else if (ledger.status !== 'ok') out.push({ ...base, section: 'stock', short: null, key: `stock:${ledger.status}` });
   }
+  out.push(...extra);
   out.sort((a, b) => (a.section !== b.section ? (a.section === 'batches' ? -1 : 1) : a.name.localeCompare(b.name)));
 
   const hiddenKeys = new Set(records.filter((r) => r.kind === 'hidden' && !r.deletedAt).map((r) => `${r.ingredientId}|${r.key}`));
   const isHidden = (n: ShoppingNeed) => hiddenKeys.has(`${n.ingredientId}|${n.key}`);
   return { shown: out.filter((n) => !isHidden(n)), hidden: out.filter(isHidden) };
+}
+
+/** Bottles and closures that are low or out. Ones with no history yet aren't: nothing to warn about. */
+export function packagingNeeds(items: Equipment[], ledgers: Map<string, PackLedger>): ShoppingNeed[] {
+  const out: ShoppingNeed[] = [];
+  for (const item of items) {
+    const ledger = ledgers.get(item.id);
+    if (!ledger || (ledger.status !== 'low' && ledger.status !== 'out')) continue;
+    out.push({ ingredientId: item.id, equipment: true, name: item.name, section: 'stock', status: ledger.status, unit: '', onHand: ledger.count, short: null, needs: [], lastBuy: null, key: `stock:${ledger.status}` });
+  }
+  return out;
 }
 
 /** The badge counts: needed for batches or out (red), and low (yellow). */

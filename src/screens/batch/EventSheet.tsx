@@ -59,6 +59,9 @@ function nextStage(status: BatchStatus): BatchStatus {
 
 /** Whether `to` comes after `from` (Archived never does: it's set from the stage buttons). */
 function isLaterStage(to: BatchStatus, from: BatchStatus): boolean {
+  // An archived or split batch isn't on the way through the stages: a stage entry only records history
+  // there, and never brings the batch back out.
+  if (from === 'archived' || from === 'split') return false;
   return to !== 'archived' && STAGE_ORDER.indexOf(to) > STAGE_ORDER.indexOf(from);
 }
 
@@ -142,7 +145,11 @@ export function EventSheet({ batch, settings, existing, onClose, onRestart, onLo
   const stageEntries = batchEntries.filter((e) => e.type === 'status' && e.toStatus && e.id !== existing?.id);
   // The timeline's latest stage: its newest stage change, or Primary (where its first entries are)
   // when it has none. A new stage change starts on the one after it.
-  const latestOnTimeline = [...stageEntries].sort((a, b) => a.date.localeCompare(b.date)).pop()?.toStatus ?? (batch.status === 'planned' ? 'planned' : 'primary');
+  const latestOnTimeline =
+    [...stageEntries]
+      .filter((e) => e.toStatus !== 'archived' && e.toStatus !== 'split')
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .pop()?.toStatus ?? (batch.status === 'planned' ? 'planned' : 'primary');
   const stage = pickedStage ?? nextStage(latestOnTimeline);
   // The newest stage entry decides the batch's stage; an older one only records history.
   const stageIsNewest = !stageEntries.some((e) => e.date.slice(0, 16) > (date || nowLocal()));
@@ -240,8 +247,12 @@ export function EventSheet({ batch, settings, existing, onClose, onRestart, onLo
         if (problem) return setError(problem);
       }
       // Where the batch was before this change: the stage entry just before it, or the batch's stage now.
-      const before = [...stageEntries].filter((e) => e.date.slice(0, 16) <= fields.date).sort((a, b) => a.date.localeCompare(b.date)).pop();
-      const fromStatus = stageMovesBatch ? batch.status : (before?.toStatus ?? 'primary');
+      // Archiving and splitting aren't stages a batch moves on from, so they're skipped.
+      const before = [...stageEntries]
+        .filter((e) => e.date.slice(0, 16) <= fields.date && e.toStatus !== 'archived' && e.toStatus !== 'split')
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .pop();
+      const fromStatus = stageMovesBatch ? batch.status : (before?.toStatus ?? (batch.status === 'planned' ? 'planned' : 'primary'));
       if (stageAsksFinal) await saveFinalReading(batch.id, { ...final, date: final.date || fields.date }, fields.date);
       await events.save({ ...fields, type: 'status', value: null, toStatus: stage, fromStatus, auto: false });
       if (stageMovesBatch) await batches.save({ ...batch, status: stage });

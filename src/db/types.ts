@@ -434,7 +434,8 @@ export const GEAR_ICONS: { id: GearIcon; label: string }[] = [
  */
 export interface Equipment extends Base {
   name: string;
-  kind: 'vessel' | 'gear';
+  /** Packaging: bottles and the corks, caps and capsules that close them, counted through their history. */
+  kind: 'vessel' | 'gear' | 'packaging';
   /** For vessels. */
   vesselType?: VesselType;
   /** For vessels: how much it holds, in liters. */
@@ -447,7 +448,46 @@ export interface Equipment extends Base {
   quantity?: number;
   /** For gear: the picture beside its name. Missing means the plain one. */
   icon?: GearIcon;
+  /** For packaging: a bottle, or a closure (cork, cap, capsule) used when bottling. */
+  packaging?: 'bottle' | 'closure';
+  /** For bottles: how much one holds, in mL. */
+  bottleSizeMl?: number | null;
+  /** For bottles: false for swing tops and others that need nothing to close them. Missing means true. */
+  needsClosure?: boolean;
+  /** For closures. */
+  closureKind?: ClosureKind;
+  /** For packaging: shows as Low at this many or fewer. */
+  lowAt?: number | null;
   notes: string;
+}
+
+export type ClosureKind = 'cork' | 'cap' | 'capsule' | 'other';
+
+export const CLOSURE_KINDS: { id: ClosureKind; label: string }[] = [
+  { id: 'cork', label: 'Cork' },
+  { id: 'cap', label: 'Cap' },
+  { id: 'capsule', label: 'Capsule' },
+  { id: 'other', label: 'Other' },
+];
+
+/**
+ * A change to how many bottles or closures you have. Bought adds and updates the average price; added
+ * (free or saved) joins at the average; removed, counted, bottled and returned change only the count.
+ * Bottled and returned belong to a cellar entry and a pour, and stop counting when those are deleted.
+ */
+export interface PackagingEntry extends Base {
+  equipmentId: string;
+  kind: 'bought' | 'added' | 'removed' | 'counted' | 'bottled' | 'returned';
+  /** YYYY-MM-DDTHH:mm */
+  date: string;
+  quantity: number;
+  /** Bought: what was paid for all of them. */
+  price?: number | null;
+  /** Removed: why. */
+  reason?: 'broken' | 'gave' | 'other';
+  note: string;
+  cellarEntryId?: string | null;
+  pourId?: string | null;
 }
 /** What a batch or recipe aims for: a final gravity (the ABV follows), or an ABV (the final gravity follows). */
 export type TargetMode = 'fg' | 'abv';
@@ -582,6 +622,8 @@ export interface BatchEvent extends Base {
   ingredientId?: string;
   /** For "ingredient" entries: the line in the batch's ingredient list this entry ticks off. */
   ingredientLineId?: string;
+  /** For Bottled entries: the cellar entries the bottling filled, one per size, to edit it later. */
+  cellarEntryIds?: string[];
   /** For "stabilize" entries: how it was stabilized, one of STABILIZE_METHODS. */
   method?: string;
   /** For pasteurization: how long it was held, in minutes. Its temperature is `value` (°C, typed in `tempUnit`). */
@@ -631,6 +673,20 @@ export interface CellarEntry extends Base {
   color: string;
   rating: number | null;
   notes: string;
+  /**
+   * The bottles and closures these came from, and what they add to a bottle at their average price
+   * when bottled (kept, so later purchases don't change it). Missing or null: none tracked.
+   */
+  packaging?: CellarPackaging | null;
+}
+
+export interface CellarPackaging {
+  bottleId: string | null;
+  closureIds: string[];
+  /** Each bottle's packaging, summed; null when none of it had a price. */
+  each: number | null;
+  /** What each part adds, for the cost breakdown. */
+  parts: { name: string; each: number | null }[];
 }
 
 export type PourType = 'drank' | 'gifted' | 'competition';
