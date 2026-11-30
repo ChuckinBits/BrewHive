@@ -124,6 +124,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => (await countOf('750 ml wine bottles')) === '13' && (await countOf('#9 corks')) === '18'), 'filled 12 instead of 10: 13 bottles and 18 corks left');
   await p.goto(batchUrl); await p.waitForSelector('.hero');
   await p.locator('.timeline button, .timeline-item', { hasText: /^Bottled/ }).first().click();
+  ok(await until(async () => (await sheet().getByLabel('Bottles filled').inputValue().catch(() => '')) === '12'), 'it opens at 12');
   await sheet().getByLabel('Bottles filled').fill('10'); await sheet().getByRole('button', { name: 'Save changes' }).click(); await sheet().waitFor({ state: 'detached' });
   await open('#/equipment');
   ok(await until(async () => (await countOf('750 ml wine bottles')) === '15' && (await countOf('#9 corks')) === '20'), 'and back to 10: 15 and 20 again');
