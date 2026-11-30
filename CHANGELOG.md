@@ -5,7 +5,7 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 phone apps, 0.5 sync, 0.6 community) and patch versions are releases within
 a milestone.
 
-## Unreleased
+## v0.3.8 – 2026-11-29
 
 ### Shopping list
 
@@ -40,6 +40,10 @@ a milestone.
   include the list.
 - More's Coming next lists photos in place of equipment and inventory,
   which are here.
+
+**Updating from v0.3.7:** nothing to do. The shopping list starts empty
+apart from what your tracked ingredients need. Ingredients you don't track
+never show up on it by themselves.
 
 ## v0.3.7 – 2026-11-28
 
