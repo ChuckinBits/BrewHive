@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { batches, cellar, events, packaging } from '../../db/store.ts';
-import { CARB_LEVELS, PRIMING_SUGARS, type Batch, type BatchEvent, type CarbLevel } from '../../db/types.ts';
+import { CARB_LEVELS, PRIMING_SUGARS, type Batch, type BatchEvent, type BatchStatus, type CarbLevel } from '../../db/types.ts';
 import { Field, Segmented, Sheet, toast } from '../../components/ui.tsx';
 import { carbonationOf, carbonationSummary } from '../../lib/carbonation.ts';
 import { Icon } from '../../icons/Icon.tsx';
@@ -39,6 +39,9 @@ interface BottleSheetProps {
 
 export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: BottleSheetProps) {
   const alreadyBottled = batch.status === 'bottled';
+  // An archived batch: logging a bottling from its past. It stays archived, the entry goes on the
+  // bottling date, and nothing comes out of your bottles unless picked.
+  const archived = batch.status === 'archived';
   // A Bottled entry with no bottles on it yet (marked bottled without the cellar) gets the bottles added now.
   const emptyEntry = entry && !entry.note ? entry : !entry ? [...timeline].reverse().find((e) => isBottledEntry(e) && !e.note && !e.deletedAt) ?? null : null;
   // Bottled straight from fermenting: ask for the final reading too.
@@ -49,7 +52,7 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
   // Bottles and closures each size line takes from what you have: picked, or matched to the size.
   const packs = usePackaging();
   const [picks, setPicks] = useState<Record<string, PackPick>>({});
-  const pickFor = (line: BottleLine): PackPick => picks[line.id] ?? defaultPick(packs, lineBottleMl(line));
+  const pickFor = (line: BottleLine): PackPick => picks[line.id] ?? (archived ? NO_PICK : defaultPick(packs, lineBottleMl(line)));
   const setPick = (line: BottleLine, next: PackPick) => setPicks((all) => ({ ...all, [line.id]: next }));
   const [bottledDate, setBottledDate] = useState(today());
   const [bestAfter, setBestAfter] = useState('');
@@ -96,10 +99,21 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
     );
   };
 
+  /** When it all goes on the timeline: now, or for an archived batch, the day it was bottled. */
+  const when = () => (archived ? `${bottledDate || today()}T${nowLocal().slice(11, 16)}` : nowLocal());
+  /** The stage the bottling moved from: the batch's own, or for an archived batch, its last stage before archiving. */
+  const fromStage = (): BatchStatus => (archived ? (batch.statusBeforeArchive && batch.statusBeforeArchive !== 'bottled' ? batch.statusBeforeArchive : 'aging') : batch.status);
+  /** An archived batch stays archived; it comes back out as bottled. */
+  const markStatus = async () => {
+    if (archived) {
+      if (batch.statusBeforeArchive !== 'bottled') await batches.save({ ...batch, statusBeforeArchive: 'bottled' });
+    } else await batches.save({ ...batch, status: 'bottled' });
+  };
+
   const save = async () => {
     const problem = bottlingError(lines) ?? (asksFinal ? finalReadingError(final) : null);
     if (problem) return setError(problem);
-    const now = nowLocal();
+    const now = when();
     // The final reading goes on the timeline first, so the bottles get the ABV it gives.
     if (asksFinal) await saveFinalReading(batch.id, final, now);
     const latest = (await events.list()).filter((e) => e.batchId === batch.id);
@@ -143,7 +157,7 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
       for (const id of used)
         await packaging.save({ equipmentId: id, kind: 'bottled', date: now, quantity: parseNum(line.count)!, note: batch.name, cellarEntryId: bottlesSaved.id, pourId: null });
     }
-    if (!alreadyBottled) await batches.save({ ...batch, status: 'bottled' });
+    if (!alreadyBottled) await markStatus();
     await saveCarbonation(now);
     // A bottling entry records real bottles, so it is never replaced by a later stage tap.
     if (emptyEntry) await events.save({ ...emptyEntry, note: bottlingNote(lines), auto: false });
@@ -155,7 +169,7 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
         value: null,
         note: bottlingNote(lines),
         toStatus: 'bottled',
-        fromStatus: batch.status,
+        fromStatus: fromStage(),
         auto: false,
       });
     toast('Bottles added to your cellar');
@@ -167,19 +181,19 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
   const markBottled = async () => {
     const problem = asksFinal ? finalReadingError(final) : null;
     if (problem) return setError(problem);
-    const now = nowLocal();
+    const now = when();
     if (asksFinal) await saveFinalReading(batch.id, final, now);
-    await batches.save({ ...batch, status: 'bottled' });
+    await markStatus();
     await saveCarbonation(now);
-    await events.save({ batchId: batch.id, type: 'status', date: now, value: null, note: '', toStatus: 'bottled', fromStatus: batch.status, auto: false });
-    toast('Marked as bottled');
+    await events.save({ batchId: batch.id, type: 'status', date: now, value: null, note: '', toStatus: 'bottled', fromStatus: fromStage(), auto: false });
+    toast(archived ? 'Bottling logged' : 'Marked as bottled');
     onClose();
   };
 
   const total = totalMl(lines);
 
   return (
-    <Sheet title={alreadyBottled ? 'Add bottles' : 'Bottle this batch'} onClose={onClose}>
+    <Sheet title={alreadyBottled ? 'Add bottles' : archived ? 'Log bottling' : 'Bottle this batch'} onClose={onClose}>
       <form
         className="form"
         onSubmit={(e) => {
@@ -312,9 +326,10 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
         <button type="submit" className="btn btn-primary btn-block">
           Add to cellar
         </button>
+        {archived && <p className="field-hint">{batch.name} stays archived. The bottling goes on its timeline on the day bottled.</p>}
         {!alreadyBottled && (
           <button type="button" className="btn btn-quiet btn-block" onClick={() => void markBottled()}>
-            Mark as bottled without adding to the cellar
+            {archived ? 'Log it without adding to the cellar' : 'Mark as bottled without adding to the cellar'}
           </button>
         )}
         {entry && (

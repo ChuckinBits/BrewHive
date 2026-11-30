@@ -522,6 +522,12 @@ export function BatchDetailScreen({ id }: { id: string }) {
             Bottle this batch
           </button>
         )}
+        {batch.status === 'archived' && !data.events.some((e) => e.type === 'status' && e.toStatus === 'bottled' && !e.deletedAt) && (
+          <button type="button" className="btn" onClick={() => setBottling({ entry: null })}>
+            <Icon name="cellar" size={20} />
+            Log bottling
+          </button>
+        )}
         {isActive(batch.status) && (packs?.items.length ?? 0) > 0 && (
           <button type="button" className="btn" onClick={() => setPlanning(true)}>
             <Icon name="list" size={20} />

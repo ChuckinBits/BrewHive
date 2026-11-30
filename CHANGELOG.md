@@ -36,6 +36,10 @@ a milestone.
   more sizes against what you have, with the same volume guide as bottling
   ("Total: 3.75 L of 3.79 L"), and adds what's short to the list.
 - A planned batch no longer offers **Bottle this batch**.
+- **Log bottling** on an archived batch that has no bottling on its
+  timeline: the same sheet, on the day it was bottled. The batch stays
+  archived (and comes back out as bottled), bottles can go into the cellar
+  or not, and nothing comes out of your bottles unless you pick them.
 
 ### Fixes
 
