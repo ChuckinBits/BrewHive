@@ -17,7 +17,7 @@ import { DEFAULT_FLAVOR, getFlavor, iconsOf } from '../icons/FlavorIcon.tsx';
 import { Icon } from '../icons/Icon.tsx';
 import { L_PER_GAL, abv } from '../lib/calc.ts';
 import { fmtDateShort, fmtPercent, fmtSG, fmtVolumeBoth, parseNum, plural, volumeFromInput, volumeToInput, toLocalMinute } from '../lib/format.ts';
-import { Link, navigate } from '../lib/router.tsx';
+import { goBack, Link, navigate } from '../lib/router.tsx';
 import { batchSubtitle } from './Batches.tsx';
 
 const SORTS = [
@@ -343,7 +343,9 @@ function RecipeForm({ loaded, settings, back, title }: { loaded: Loaded; setting
       notes: draft.notes.trim(),
     });
     toast(isNew ? 'Recipe saved' : 'Changes saved');
-    navigate(`/recipes/${saved.id}`, { replace: true });
+    // Edited: back to the recipe it was opened from. New: the recipe takes the form's place.
+    if (isNew) navigate(`/recipes/${saved.id}`, { replace: true });
+    else goBack(`/recipes/${saved.id}`);
   };
 
   return (

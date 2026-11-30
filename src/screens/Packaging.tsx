@@ -480,7 +480,7 @@ export function PackagingForm({ item, onClose }: { item: Equipment | null; onClo
             await equipment.remove(item.id);
             toast(`${item.name} deleted`);
             onClose();
-            navigate('/equipment');
+            navigate('/equipment', { replace: true });
           }}
         />
       )}

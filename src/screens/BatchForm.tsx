@@ -18,7 +18,7 @@ import { TargetField, targetError, targetValues } from '../components/TargetFiel
 import { DEFAULT_TARGET_FG, analyzeGravity, batchAbv, finalReading, isFermentationComplete, projectedAbv, targetFinalGravity } from '../lib/batch.ts';
 import { fmtPercent, fmtSG, newId, nowLocal, parseNum, today, volumeFromInput, volumeToInput } from '../lib/format.ts';
 import { FinalReadingFields, NO_FINAL_READING, finalReadingEntry, finalReadingError, saveFinalReading, type FinalReading } from '../components/FinalReading.tsx';
-import { navigate } from '../lib/router.tsx';
+import { goBack, navigate } from '../lib/router.tsx';
 import { VesselField } from '../components/VesselField.tsx';
 import { fillsOf, normalizeFills } from '../lib/equipment.ts';
 
@@ -246,7 +246,9 @@ function BatchForm({ loaded, settings, back, title, section }: { loaded: Loaded;
       else if (syncLines.has(line.id)) await events.save({ ...entry, ...entryFromLine(line) });
     }
     toast(isNew ? 'Batch started' : 'Batch saved');
-    navigate(`/batches/${saved.id}`, { replace: true });
+    // Edited: back to the batch it was opened from. New: the batch takes the form's place.
+    if (isNew) navigate(`/batches/${saved.id}`, { replace: true });
+    else goBack(`/batches/${saved.id}`);
   };
 
   return (

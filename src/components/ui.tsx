@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import { Icon, type IconName } from '../icons/Icon.tsx';
-import { Link, useFrom } from '../lib/router.tsx';
+import { Link, goBack, useFrom } from '../lib/router.tsx';
 import { fmtRating } from '../lib/format.ts';
 
 // --- Rating -----------------------------------------------------------------
@@ -111,14 +111,25 @@ interface TopBarProps {
 }
 
 export function TopBar({ title, back, children }: TopBarProps) {
-  // Opened from somewhere else in the app (withFrom): Back goes there.
+  // Back goes to the page you came from. Opened first (from a bookmark or a link outside the app), it
+  // goes to where withFrom says it was opened from, or else to the page's usual parent.
   const from = useFrom();
+  const fallback = from ?? back;
   return (
     <header className="topbar">
       {back && (
-        <Link to={from ?? back} className="icon-btn" aria-label="Back">
+        <a
+          href={'#' + fallback}
+          className="icon-btn"
+          aria-label="Back"
+          onClick={(e) => {
+            if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            e.preventDefault();
+            goBack(fallback as string);
+          }}
+        >
           <Icon name="back" />
-        </Link>
+        </a>
       )}
       <h1 className={back ? 'topbar-title topbar-title-small' : 'topbar-title'}>{title}</h1>
       <div className="topbar-actions">{children}</div>
