@@ -6,7 +6,7 @@ BrewHive is an open source, private-by-default brew log that makes tracking brew
 
 **Use it at [brewhive.app](https://brewhive.app).** It runs in any modern browser and can be installed to your home screen or desktop from there.
 
-The latest release is **v0.3.9**: a complete local brew log that installs as an app from the browser, with an ingredient library and stock, a shopping list, bottles and supplies, batch costs, your equipment, and batches you can rack into several vessels or split into sub-batches. The rest of **v0.3** adds calculators, photos and more. See the [roadmap](#roadmap) and the [changelog](CHANGELOG.md).
+The latest release is **v0.3.10**: a complete local brew log that installs as an app from the browser, with an ingredient library and stock, a shopping list, bottles and supplies, batch costs, your equipment, and batches you can rack into several vessels or split into sub-batches. The rest of **v0.3** adds calculators, photos and more. See the [roadmap](#roadmap) and the [changelog](CHANGELOG.md).
 
 ## What it does today
 
@@ -18,7 +18,7 @@ The latest release is **v0.3.9**: a complete local brew log that installs as an 
 - **Costs** *(v0.2)*. Enter what you paid for an ingredient and see what each batch and recipe costs: the total, per 750 mL bottle and per gallon or liter.
 - **Ingredient stock** *(v0.3.7)*. Log purchases and counts, and batches take off what they use as you log it on the timeline. See how much is on hand with Low and Out, a low-stock warning per ingredient, the average price of what you have (which batch costs use), and each ingredient's history. Batches show Have, Short or Out for what's still to add.
 - **Shopping list** *(v0.3.8)*. Fills itself with what batches are short of and what's low or out, plus anything you add: ingredients, vessels, gear or anything else. Ticking off an ingredient adds the purchase to your stock, and gear or vessels go into your equipment. Copy it or print it for the store.
-- **Bottles and supplies** *(v0.3.9)*. Empty bottles, corks, caps and capsules in Equipment, with their counts, average price and history. Bottling takes them, the empties you keep from a pour come back, and their price goes into what a bottle costs. Plan bottling shows what a batch would take and adds what's short to the shopping list.
+- **Bottles and supplies** *(v0.3.9)*. Empty bottles, corks, caps and capsules in Equipment, with their counts, average price and history. Bottling takes them, the empties you keep from a pour come back, and their price goes into what a bottle costs. Bottling in several sizes works out the counts that fill the batch *(v0.3.10)*. Plan bottling shows what a batch would take and adds what's short to the shopping list.
 - **Splitting batches** *(v0.3)*. Rack a batch into several vessels and keep it one batch, or split it into sub-batches that share its history and go their own way from there.
 - **Equipment** *(v0.3)*. Your vessels (carboys, buckets, jugs, kegs, barrels) with their capacity, and the rest of your gear with notes and prices. Pick a vessel when you start a batch; moving to Secondary asks which vessel it was racked into, and the timeline records each move. See which vessels are free, and how much headspace a batch has.
 - **Cellar.** Bottling a batch adds it to the cellar, in as many bottle sizes as you filled. Log each bottle you drink, gift or enter in a competition, and edit or remove pours.
@@ -109,7 +109,7 @@ The app has only two runtime dependencies, React and React DOM. Volumes are stor
 | --- | --- |
 | **v0.1** (released) | Local PWA: recipes, batches, timeline, cellar, shelf views, icons, ratings, backup |
 | **v0.2** (released, latest v0.2.9) | Ingredient library: categories, icons, 100 starter ingredients, costs and batch totals |
-| **v0.3** (in progress, latest v0.3.9) | Equipment screen (vessels and gear, in v0.3.0), splitting batches across vessels (v0.3.1), ingredient inventory (v0.3.7), shopping list (v0.3.8), bottles and supplies (v0.3.9), calculators, photos, reminders, Simple / Advanced mode |
+| **v0.3** (in progress, latest v0.3.10) | Equipment screen (vessels and gear, in v0.3.0), splitting batches across vessels (v0.3.1), ingredient inventory (v0.3.7), shopping list (v0.3.8), bottles and supplies (v0.3.9), calculators, photos, reminders, Simple / Advanced mode |
 | v0.4 | iOS and Android apps with Capacitor |
 | v0.5 | Optional sync through a self-hosted server |
 | v0.6 | Community recipes on Nostr, with zaps |
