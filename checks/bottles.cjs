@@ -79,15 +79,29 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const batchUrl = p.url();
   await p.getByRole('button', { name: 'Plan bottling' }).click();
   ok(await until(async () => (await sheet().getByLabel('Bottles').inputValue()) !== '' && (await sheet().getByLabel('How many').inputValue()) === '5'), 'Plan bottling: 750 ml bottles, about 5 from 1 gal');
-  await sheet().getByLabel('How many').fill('10'); await sheet().getByLabel('Closed with').selectOption({ label: '#9 corks' }); await sheet().getByLabel('Extras (optional)').selectOption({ label: 'Shrink capsules' });
-  ok(await until(async () => (await text(sheet().locator('.plan-short'))) === 'Shrink capsulesYou have 8, 2 short'), 'it shows what is short: capsules, 2');
-  await sheet().getByRole('button', { name: 'Add 2 × Shrink capsules to your shopping list' }).click(); await sheet().waitFor({ state: 'detached' });
+  await sheet().getByLabel('How many').fill('10'); await sheet().getByLabel('Closed with').selectOption({ label: '#9 corks · 30 on hand' });
+  await sheet().getByRole('button', { name: 'Add an extra, like a capsule' }).click();
+  ok(!(await sheet().getByRole('combobox', { name: 'Extra', exact: true }).locator('option').allTextContents()).some((t) => t.startsWith('#9 corks')), 'an extra can be anything but what it is closed with');
+  await sheet().getByRole('combobox', { name: 'Extra', exact: true }).selectOption({ label: 'Shrink capsules · 8 on hand' });
+  ok((await sheet().getByRole('button', { name: 'Add another extra' }).count()) === 1, 'and there can be more extras');
+  await sheet().getByRole('button', { name: 'Add another size' }).click();
+  const second = sheet().getByRole('group', { name: 'Bottle size 2' });
+  await second.getByLabel('Bottles').selectOption({ label: '375 ml wine bottles · 0 empty' }); await second.getByLabel('How many').fill('4');
+  ok(await until(async () => /4 × 375 ml wine bottlesYou have 0, 4 short/.test(await text(sheet().getByRole('list', { name: 'What it takes' })))), 'another size: 4 × 375 ml bottles, 4 short');
+  await second.getByRole('button', { name: 'Remove this size' }).click();
+  ok(await until(async () => (await text(sheet().locator('.plan-short'))) === '10 × Shrink capsulesYou have 8, 2 short'), 'what is short: capsules, 2');
+  await sheet().getByRole('button', { name: "Add what's short to your shopping list" }).click(); await sheet().waitFor({ state: 'detached' });
 
   await p.getByRole('button', { name: 'Bottle this batch' }).click();
   const d = sheet();
   await d.getByLabel('Bottles filled').fill('10');
   ok((await d.getByLabel('From your bottles').locator('option:checked').textContent()) === '750 ml wine bottles · 25 empty', 'bottling starts at the matching bottles');
-  await d.getByLabel('Closed with').selectOption({ label: '#9 corks · 30 on hand' }); await d.getByLabel('Extras (optional)').selectOption({ label: 'Shrink capsules · 8 on hand' });
+  await d.getByLabel('Closed with').selectOption({ label: '#9 corks · 30 on hand' });
+  await d.getByRole('button', { name: 'Add an extra, like a capsule' }).click(); await d.getByRole('combobox', { name: 'Extra', exact: true }).selectOption({ label: 'Shrink capsules · 8 on hand' });
+  await d.getByLabel('Closed with').selectOption({ label: 'Shrink capsules · 8 on hand' });
+  ok((await d.getByRole('combobox', { name: 'Extra', exact: true }).count()) === 0, 'closing with what was an extra takes it out of the extras');
+  await d.getByLabel('Closed with').selectOption({ label: '#9 corks · 30 on hand' });
+  await d.getByRole('button', { name: 'Add an extra, like a capsule' }).click(); await d.getByRole('combobox', { name: 'Extra', exact: true }).selectOption({ label: 'Shrink capsules · 8 on hand' });
   ok(await until(async () => /You have 8, 2 short\. The rest won't come off what you have\./.test(await text(d))), 'short of capsules: a warning, not a stop');
   await d.getByRole('button', { name: 'Add to cellar' }).click(); await d.waitFor({ state: 'detached' });
   await p.waitForURL(/#\/cellar\//);
@@ -100,6 +114,14 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => /Packaging\$1\.80 a bottle/.test(await text(p.locator('dl.facts').first())) || /Packaging \$1\.80 a bottle/.test(await text(p.locator('dl').first()))), 'the batch shows packaging: $1.80 a bottle ($1.50 + $0.20 + $0.10)');
   ok(/750 ml wine bottles \$1\.50, #9 corks \$0\.20, Shrink capsules \$0\.10\./.test(await text(p.locator('.facts-note').first().locator('xpath=..'))), 'with what each part adds');
   ok(/with packaging/.test(await text(p.locator('dl').first())), 'and the cost per bottle includes it');
+
+  // Stages: Plan bottling until bottled; Bottle this batch not while planned
+  await open('#/'); await p.getByRole('link', { name: /Strawberry Sunrise/ }).first().click(); await p.waitForSelector('.hero');
+  ok((await p.getByRole('button', { name: 'Bottle this batch' }).count()) === 0 && (await p.getByRole('button', { name: 'Plan bottling' }).count()) === 1, 'a planned batch: Plan bottling, but no Bottle this batch');
+  await open('#/'); await p.getByRole('link', { name: /Bramble Melomel #2/ }).first().click(); await p.waitForSelector('.hero');
+  ok(await until(async () => /Primary/.test(await text(p.locator('.hero')))) && (await p.getByRole('button', { name: 'Plan bottling' }).count()) === 1 && (await p.getByRole('button', { name: 'Bottle this batch' }).count()) === 1, 'a batch in primary: both');
+  await p.goto(batchUrl); await p.waitForSelector('.hero');
+  ok(await until(async () => /Bottled/.test(await text(p.locator('.hero'))) && (await p.getByRole('button', { name: 'Plan bottling' }).count()) === 0), 'once bottled: no Plan bottling');
 
   // 5. Keeping the empties from a pour
   await p.goto(cellarUrl); await p.waitForTimeout(500);

@@ -516,13 +516,13 @@ export function BatchDetailScreen({ id }: { id: string }) {
       </section>
 
       <div className="button-row">
-        {isActive(batch.status) && (
+        {isActive(batch.status) && batch.status !== 'planned' && (
           <button type="button" className="btn" onClick={() => setBottling({ entry: null })}>
             <Icon name="cellar" size={20} />
             Bottle this batch
           </button>
         )}
-        {batch.status === 'aging' && (packs?.items.length ?? 0) > 0 && (
+        {isActive(batch.status) && (packs?.items.length ?? 0) > 0 && (
           <button type="button" className="btn" onClick={() => setPlanning(true)}>
             <Icon name="list" size={20} />
             Plan bottling

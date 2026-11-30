@@ -3453,3 +3453,24 @@ p.stock-on-list {
   color: var(--warn);
   font-weight: 600;
 }
+
+.pack-extra {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pack-extra-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.pack-extra-row .field {
+  flex: 1;
+  min-width: 0;
+}
+
+.pack-add-extra {
+  align-self: flex-start;
+}

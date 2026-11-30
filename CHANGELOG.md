@@ -20,9 +20,10 @@ a milestone.
   **− Remove** broken, given away or other; **Count** what you have.
   Tap an entry to change or remove it.
 - **Bottling takes them.** Each size you bottle picks **From your
-  bottles**, **Closed with** and **Extras** (such as capsules), starting at
-  the matching bottles and the cork you used last. Short of any shows how
-  many, without stopping you.
+  bottles** and **Closed with**, starting at the matching bottles and the
+  cork you used last, plus any number of extras (such as capsules; never
+  what it's closed with). Short of any shows how many, counting what the
+  sizes above take, without stopping you.
 - **Packaging in costs.** What bottles and closures cost when bottled (at
   their average, kept with the bottles) shows on the batch as Packaging, a
   bottle, with each part, and goes into the cost per bottle.
@@ -30,9 +31,10 @@ a milestone.
   offers **Keep the empty bottle**: ticked for Drank, unticked for Gifted and
   Competition. Kept bottles go back with your empties.
 - **Shopping list.** Bottles and supplies that are low or out show on it by
-  themselves, and buying them adds them back. **Plan bottling** on a batch
-  in aging works out what it would take against what you have, and adds
-  what's short to the list.
+  themselves, and buying them adds them back. **Plan bottling**, on a batch
+  at any stage before it's bottled, works out what it would take in one or
+  more sizes against what you have, and adds what's short to the list.
+- A planned batch no longer offers **Bottle this batch**.
 - Sample data adds bottles and supplies when you have none. Backups include
   their history.
 

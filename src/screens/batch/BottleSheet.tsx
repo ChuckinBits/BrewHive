@@ -12,67 +12,9 @@ import { BOTTLE_UNITS, bottlingError, bottlingNote, lineBottleMl, newLine, sugge
 import { navigate } from '../../lib/router.tsx';
 import { FinalReadingFields, NO_FINAL_READING, finalReadingError, saveFinalReading, type FinalReading } from '../../components/FinalReading.tsx';
 import { isBottledEntry } from './entries.ts';
-import { usePackaging, type PackagingView } from '../../lib/usePackaging.ts';
+import { usePackaging } from '../../lib/usePackaging.ts';
+import { NO_PICK, PackFields, defaultPick, pickIds, takenBy, type PackPick } from '../../components/PackFields.tsx';
 
-/** What one size line takes: a bottle, a closure and an extra (such as a capsule), or none ('') of each. */
-interface PackPick {
-  bottleId: string;
-  closureId: string;
-  extraId: string;
-}
-const NO_PICK: PackPick = { bottleId: '', closureId: '', extraId: '' };
-
-/**
- * To start: the bottles of this size (within 5 mL), and for those needing one, the closure used most
- * recently, or else the first cork. Capsules and others start at none.
- */
-function defaultPick(packs: PackagingView | undefined, ml: number | null): PackPick {
-  if (!packs) return NO_PICK;
-  const bottle = ml == null ? undefined : packs.items.find((i) => i.packaging === 'bottle' && i.bottleSizeMl != null && Math.abs(i.bottleSizeMl - ml) <= 5);
-  if (!bottle || bottle.needsClosure === false) return { ...NO_PICK, bottleId: bottle?.id ?? '' };
-  const closures = packs.items.filter((i) => i.packaging === 'closure' && i.closureKind !== 'capsule');
-  const lastUsed = [...packs.entries].filter((e) => e.kind === 'bottled' && closures.some((c) => c.id === e.equipmentId)).sort((a, b) => b.date.localeCompare(a.date))[0];
-  const closure = closures.find((c) => c.id === lastUsed?.equipmentId) ?? closures.find((c) => c.closureKind === 'cork') ?? closures[0];
-  return { bottleId: bottle.id, closureId: closure?.id ?? '', extraId: '' };
-}
-
-/** A line's "From your bottles", "Closed with" and "Extras", each warning when there aren't enough. */
-function PackFields({ line, packs, pick, onPick }: { line: BottleLine; packs: PackagingView; pick: PackPick; onPick: (patch: Partial<PackPick>) => void }) {
-  const n = parseNum(line.count) ?? 0;
-  const bottles = packs.items.filter((i) => i.packaging === 'bottle');
-  const closures = packs.items.filter((i) => i.packaging === 'closure');
-  const short = (id: string) => {
-    const have = packs.ledgers.get(id)?.count ?? 0;
-    return id && n > have ? `You have ${have}, ${n - have} short. The rest won't come off what you have.` : '';
-  };
-  const select = (label: string, value: string, list: typeof bottles, key: keyof PackPick) => (
-    <>
-      <Field label={label}>
-        <select value={value} onChange={(e) => onPick({ [key]: e.target.value })}>
-          <option value="">None</option>
-          {list.map((i) => (
-            <option key={i.id} value={i.id}>
-              {i.name} · {packs.ledgers.get(i.id)?.count ?? 0} {i.packaging === 'bottle' ? 'empty' : 'on hand'}
-            </option>
-          ))}
-        </select>
-      </Field>
-      {short(value) && (
-        <p className="stock-warning" role="status">
-          <Icon name="info" size={16} />
-          <span>{short(value)}</span>
-        </p>
-      )}
-    </>
-  );
-  return (
-    <div className="bottle-pack">
-      {bottles.length > 0 && select('From your bottles', pick.bottleId, bottles, 'bottleId')}
-      {closures.length > 0 && select('Closed with', pick.closureId, closures, 'closureId')}
-      {closures.length > 1 && select('Extras (optional)', pick.extraId, closures, 'extraId')}
-    </div>
-  );
-}
 
 /** How the bottles are carbonated, for a batch not carbonated yet. */
 type BottleCarb = 'still' | 'natural' | 'forced';
@@ -108,7 +50,7 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
   const packs = usePackaging();
   const [picks, setPicks] = useState<Record<string, PackPick>>({});
   const pickFor = (line: BottleLine): PackPick => picks[line.id] ?? defaultPick(packs, lineBottleMl(line));
-  const setPick = (line: BottleLine, patch: Partial<PackPick>) => setPicks((all) => ({ ...all, [line.id]: { ...pickFor(line), ...patch } }));
+  const setPick = (line: BottleLine, next: PackPick) => setPicks((all) => ({ ...all, [line.id]: next }));
   const [bottledDate, setBottledDate] = useState(today());
   const [bestAfter, setBestAfter] = useState('');
   const [location, setLocation] = useState('');
@@ -165,14 +107,14 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
     const saved = [];
     for (const line of lines) {
       const pick = packs ? pickFor(line) : NO_PICK;
-      const used = [pick.bottleId, pick.closureId, pick.extraId].filter((id): id is string => !!id);
+      const used = pickIds(pick);
       const parts = used.map((id) => ({ name: packs!.items.find((i) => i.id === id)?.name ?? '', each: packs!.ledgers.get(id)?.average ?? null }));
       const priced = parts.filter((p) => p.each != null);
       const cellarPackaging =
         used.length > 0
           ? {
               bottleId: pick.bottleId || null,
-              closureIds: [pick.closureId, pick.extraId].filter((id): id is string => !!id),
+              closureIds: [pick.closureId, ...pick.extraIds].filter((id) => id !== ''),
               each: priced.length ? Math.round(priced.reduce((sum, p) => sum + (p.each as number), 0) * 10000) / 10000 : null,
               parts,
             }
@@ -279,7 +221,15 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
                 </select>
               </Field>
             </div>
-            {packs && packs.items.length > 0 && <PackFields line={line} packs={packs} pick={pickFor(line)} onPick={(patch) => setPick(line, patch)} />}
+            {packs && packs.items.length > 0 && (
+              <PackFields
+                count={parseNum(line.count) ?? 0}
+                packs={packs}
+                pick={pickFor(line)}
+                onPick={(next) => setPick(line, next)}
+                takenBefore={takenBy(lines.slice(0, i).map((l) => ({ pick: pickFor(l), count: parseNum(l.count) ?? 0 })))}
+              />
+            )}
             {line.unit === 'other' && (
               <Field label="Container">
                 <input type="text" value={line.container} placeholder="Growler" onChange={(e) => update(line.id, { container: e.target.value })} />
