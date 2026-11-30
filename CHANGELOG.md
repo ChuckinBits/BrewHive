@@ -15,6 +15,8 @@ a milestone.
   an edit goes back to the page it was opened from, so Back afterwards
   doesn't land on the same page or the form again. A page opened first,
   from a bookmark or a link, goes back to its usual place.
+- Edit bottling waits until it's filled in before showing its fields, so a
+  count typed straight away isn't overwritten.
 
 ## v0.3.9 – 2026-11-29
 
