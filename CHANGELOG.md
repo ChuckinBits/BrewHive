@@ -5,7 +5,7 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 phone apps, 0.5 sync, 0.6 community) and patch versions are releases within
 a milestone.
 
-## Unreleased
+## v0.3.10 – 2026-11-30
 
 ### Bottling
 
@@ -46,6 +46,10 @@ a milestone.
   from a bookmark or a link, goes back to its usual place.
 - Edit bottling waits until it's filled in before showing its fields, so a
   count typed straight away isn't overwritten.
+
+**Updating from v0.3.9:** nothing to do. Bottlings you've already logged
+open with Auto-calculate bottles unticked, so their counts stay as they
+are.
 
 ## v0.3.9 – 2026-11-29
 
