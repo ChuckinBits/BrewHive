@@ -12,7 +12,7 @@ import { fmtMoney, pricePer, unitsCompatible } from '../lib/cost.ts';
 import { parseNum } from '../lib/format.ts';
 import { Icon } from '../icons/Icon.tsx';
 import { newId, plural } from '../lib/format.ts';
-import { Link, navigate } from '../lib/router.tsx';
+import { Link, goBack } from '../lib/router.tsx';
 import { useStock } from '../lib/useStock.ts';
 import { averageCost, fmtAmount, type Ledger, type StockStatus } from '../lib/stock.ts';
 import { StockCard } from '../components/StockCard.tsx';
@@ -462,7 +462,8 @@ interface FormProps {
 }
 
 export function IngredientForm({ item, all, categories, startCategory, startName, startUnit, onDone }: FormProps) {
-  const done = (saved?: LibraryIngredient) => (onDone ? onDone(saved) : navigate('/ingredients'));
+  // Saved or deleted on its own page: back to where it was opened from (the list, a batch, the shopping list).
+  const done = (saved?: LibraryIngredient) => (onDone ? onDone(saved) : goBack('/ingredients'));
   const [name, setName] = useState(item?.name ?? startName ?? '');
   const [category, setCategory] = useState(item?.category ?? (startCategory && categories.some((c) => c.id === startCategory) ? startCategory : 'other'));
   const [defaultUnit, setDefaultUnit] = useState(item?.defaultUnit ?? startUnit ?? '');

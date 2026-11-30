@@ -5,6 +5,19 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 phone apps, 0.5 sync, 0.6 community) and patch versions are releases within
 a milestone.
 
+## Unreleased
+
+### Fixes
+
+- **Back goes where you came from**, everywhere: from a batch opened on a
+  bottle back to the bottle, from a batch's recipe or vessel back to the
+  batch, and so on, the way your phone's back gesture already did. Saving
+  an edit goes back to the page it was opened from, so Back afterwards
+  doesn't land on the same page or the form again. A page opened first,
+  from a bookmark or a link, goes back to its usual place.
+- Edit bottling waits until it's filled in before showing its fields, so a
+  count typed straight away isn't overwritten.
+
 ## v0.3.9 – 2026-11-29
 
 ### Bottles and supplies

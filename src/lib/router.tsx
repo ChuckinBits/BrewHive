@@ -15,11 +15,27 @@ function readHash(): string {
 let current = readHash();
 const listeners = new Set<() => void>();
 
+// How far into the app's own history this page is, so Back can go to the page you came from: 0 on
+// the first page opened (or one opened from a link outside the app). Kept in each history entry, so
+// it survives a reload. Where the address can't be changed, the trail keeps the pages instead.
+let depth = 0;
+let historyWorks = true;
+const trail: string[] = [current];
+try {
+  const saved = (window.history.state as { depth?: unknown } | null)?.depth;
+  if (typeof saved === 'number') depth = saved;
+  else window.history.replaceState({ depth: 0 }, '', window.location.href);
+} catch {
+  historyWorks = false;
+}
+
 function emit(): void {
   for (const listener of listeners) listener();
 }
 
 function onAddressChange(): void {
+  const saved = (window.history.state as { depth?: unknown } | null)?.depth;
+  depth = typeof saved === 'number' ? saved : 0;
   const next = readHash();
   if (next !== current) {
     current = next;
@@ -52,13 +68,33 @@ export function useRoute(): Route {
 export function navigate(to: string, options: { replace?: boolean } = {}): void {
   if (to === current) return;
   current = to;
+  if (options.replace) trail[trail.length - 1] = to;
+  else trail.push(to);
   try {
-    if (options.replace) window.history.replaceState(null, '', '#' + to);
-    else window.history.pushState(null, '', '#' + to);
+    if (options.replace) window.history.replaceState({ depth }, '', '#' + to);
+    else {
+      window.history.pushState({ depth: depth + 1 }, '', '#' + to);
+      depth++;
+    }
   } catch {
     // The address bar could not be updated; the in-memory path still drives the app.
+    historyWorks = false;
   }
   emit();
+}
+
+/**
+ * Back to the page you came from, as the browser's back would: from a bottle to the cellar entry it was
+ * opened from, from a recipe to the batch. On the first page opened, `fallback` (the page's usual
+ * parent) takes its place.
+ */
+export function goBack(fallback: string): void {
+  if (historyWorks && depth > 0) window.history.back();
+  else if (!historyWorks && trail.length > 1) {
+    trail.pop();
+    current = trail[trail.length - 1];
+    emit();
+  } else navigate(fallback, { replace: true });
 }
 
 /**

@@ -20,7 +20,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const errors = []; p.on('pageerror', e => errors.push(e.message)); p.on('console', m => m.type() === 'error' && errors.push(m.text()));
   const text = async (loc) => ((await loc.textContent().catch(() => '')) ?? '').replace(/\s+/g, ' ').trim();
   await p.goto(BASE + '/#/more'); await p.getByRole('button', { name: 'Add sample data' }).click(); await p.waitForTimeout(900);
-  const id = await p.evaluate(() => new Promise((res) => { const r = indexedDB.open('brewhive'); r.onsuccess = () => { const q = r.result.transaction('batches').objectStore('batches').getAll(); q.onsuccess = () => { res(q.result.find((x) => x.status === 'archived' && !x.deletedAt)?.id); r.result.close(); }; }; }));
+  // The samples are saved a moment after the button; wait for them.
+  const id = await until(() => p.evaluate(() => new Promise((res) => { const r = indexedDB.open('brewhive'); r.onsuccess = () => { const q = r.result.transaction('batches').objectStore('batches').getAll(); q.onsuccess = () => { res(q.result.find((x) => x.status === 'archived' && !x.deletedAt)?.id); r.result.close(); }; }; })));
   ok(!!id, 'the samples have an archived batch');
   await p.goto(`${BASE}/#/batches/${id}`); await p.waitForSelector('.hero');
   ok(/Archived/.test(await text(p.locator('.hero'))), 'it shows as Archived');

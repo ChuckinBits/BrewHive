@@ -268,6 +268,14 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
 
   const total = totalMl(lines);
 
+  // Editing: the fields wait until they're filled in, so nothing typed is overwritten as they load.
+  if (editing && (!stored || (linked.length > 0 && !filledIn)))
+    return (
+      <Sheet title="Edit bottling" onClose={onClose}>
+        <p className="muted">Loading…</p>
+      </Sheet>
+    );
+
   return (
     <Sheet title={editing ? 'Edit bottling' : alreadyBottled ? 'Add bottles' : archived ? 'Log bottling' : 'Bottle this batch'} onClose={onClose}>
       <form

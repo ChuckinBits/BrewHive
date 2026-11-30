@@ -15,7 +15,7 @@ import { ConfirmSheet, EmptyState, Fab, Field, RatingBadge, RatingCard, RatingIn
 import { DEFAULT_FLAVOR, getFlavor, iconsOf } from '../icons/FlavorIcon.tsx';
 import { Icon } from '../icons/Icon.tsx';
 import { fmtBottle, fmtDate, fmtDateShort, fmtPercent, parseNum, plural, today } from '../lib/format.ts';
-import { Link, navigate } from '../lib/router.tsx';
+import { goBack, Link, navigate } from '../lib/router.tsx';
 
 const SORTS = [
   { id: 'newest', label: 'Newest' },
@@ -536,7 +536,9 @@ function CellarForm({ draft: initial, existing, back, title }: { draft: Draft; e
       notes: draft.notes.trim(),
     });
     toast(existing ? 'Changes saved' : 'Added to the cellar');
-    navigate(`/cellar/${saved.id}`, { replace: true });
+    // Edited: back to the bottles it was opened from. Added: they take the form's place.
+    if (!existing) navigate(`/cellar/${saved.id}`, { replace: true });
+    else goBack(`/cellar/${saved.id}`);
   };
 
   return (
