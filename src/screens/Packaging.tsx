@@ -11,6 +11,7 @@ import { fmtDateShort, nowLocal, parseNum, plural } from '../lib/format.ts';
 import { navigate } from '../lib/router.tsx';
 import { COMMON_PACKAGING, fmtBottleSize, type PackLedger, type PackRow } from '../lib/packaging.ts';
 import { usePackaging } from '../lib/usePackaging.ts';
+import { BOTTLE_UNITS, UNIT_START_SIZE, lineFromCellar, type BottleUnit } from '../lib/bottling.ts';
 
 /** "18 empty" for bottles, "40" for closures. */
 export function packCount(item: Equipment, count: number): string {
@@ -364,8 +365,10 @@ function PackLowSheet({ item, onClose }: { item: Equipment; onClose: () => void 
 /** Add a bottle or closure, or change one: what it is, its size or kind, and how many you have now. */
 export function PackagingForm({ item, onClose }: { item: Equipment | null; onClose: () => void }) {
   const [what, setWhat] = useState<'bottle' | 'closure'>(item?.packaging ?? 'bottle');
-  const [size, setSize] = useState(item?.bottleSizeMl ? String(item.bottleSizeMl) : '750');
-  const [sizeUnit, setSizeUnit] = useState<'ml' | 'oz'>('ml');
+  // The size in the units bottling offers: ml, or whole fluid ounces for the likes of 12 oz flip-tops.
+  const start = item?.bottleSizeMl ? lineFromCellar({ id: '', bottleSizeMl: item.bottleSizeMl, notes: '' }, 0) : null;
+  const [size, setSize] = useState(start?.size ?? '750');
+  const [sizeUnit, setSizeUnit] = useState<BottleUnit>(start?.unit ?? 'ml');
   const [needsClosure, setNeedsClosure] = useState(item?.needsClosure !== false);
   const [closureKind, setClosureKind] = useState<ClosureKind>(item?.closureKind ?? 'cork');
   const [name, setName] = useState(item?.name ?? '');
@@ -375,7 +378,7 @@ export function PackagingForm({ item, onClose }: { item: Equipment | null; onClo
   const [deleting, setDeleting] = useState(false);
   const sizeMl = (() => {
     const v = parseNum(size);
-    return v != null && v > 0 ? Math.round(sizeUnit === 'oz' ? v * 29.5735 : v) : null;
+    return v != null && v > 0 ? Math.round(v * (BOTTLE_UNITS.find((u) => u.id === sizeUnit)?.ml ?? 1)) : null;
   })();
   const suggested = what === 'bottle' ? `${fmtBottleSize(sizeMl) || 'Wine'} bottles` : `${CLOSURE_KINDS.find((k) => k.id === closureKind)?.label ?? 'Closure'}s`;
 
@@ -422,9 +425,19 @@ export function PackagingForm({ item, onClose }: { item: Equipment | null; onClo
                 <input type="text" inputMode="decimal" value={size} placeholder="750" onChange={(e) => (setError(''), setSize(e.target.value))} />
               </Field>
               <Field label="Unit">
-                <select value={sizeUnit} onChange={(e) => setSizeUnit(e.target.value as 'ml' | 'oz')}>
-                  <option value="ml">mL</option>
-                  <option value="oz">fl oz</option>
+                <select
+                  value={sizeUnit}
+                  onChange={(e) => {
+                    const unit = e.target.value as BottleUnit;
+                    setSizeUnit(unit);
+                    setSize(UNIT_START_SIZE[unit]);
+                  }}
+                >
+                  {BOTTLE_UNITS.filter((u) => u.id !== 'other').map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.label}
+                    </option>
+                  ))}
                 </select>
               </Field>
             </div>

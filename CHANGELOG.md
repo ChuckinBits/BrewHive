@@ -13,10 +13,15 @@ a milestone.
   from the timeline and it offers to remove its bottles from the cellar
   too (ticked), which puts back the bottles, corks and capsules they took.
   Untick it to keep them in the cellar.
-- **Bottles from your bottles set the size.** Picking bottles under From
-  your bottles, on an active or an archived batch, sets the size and unit
-  to theirs and locks them; pick None to type your own. Bottles filled
-  fills in with what the batch's volume fills, and you can always change it.
+- **Bottle sizes and your bottles follow each other.** Picking bottles
+  under From your bottles, on an active or an archived batch, fills in
+  their size and unit, and Bottles filled fills in with what the batch's
+  volume fills (you can always change it). Change the size or unit
+  yourself and it picks your bottles of that size, or None if you have
+  none, and asks whether to track them. Ticked, they're added to your
+  bottles and supplies, so the empties can come back after a pour.
+- **Every bottle unit in Equipment.** Adding bottles offers the same units
+  as bottling: mL, fluid ounce, cup, pint, quart and liter.
 
 ### Fixes
 

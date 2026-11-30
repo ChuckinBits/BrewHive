@@ -97,14 +97,17 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.getByRole('button', { name: 'Bottle this batch' }).click();
   const d = sheet();
   ok(await until(async () => (await d.getByLabel('From your bottles').locator('option:checked').textContent()) === '750 ml wine bottles · 25 empty'), 'bottling starts at the matching bottles');
-  ok((await d.getByRole('textbox', { name: 'Size' }).inputValue()) === '750' && (await d.getByRole('combobox', { name: 'Unit' }).inputValue()) === 'ml' && (await d.getByRole('textbox', { name: 'Size' }).isDisabled()) && (await d.getByRole('combobox', { name: 'Unit' }).isDisabled()), 'picked bottles set the size, 750 ml, and lock it');
-  ok((await d.getByLabel('Bottles filled').inputValue()) === '5' && (await d.getByLabel('Bottles filled').isEditable()), 'Bottles filled: 5, what 1 gal fills, and still editable');
-  await d.getByLabel('From your bottles').selectOption({ label: 'None' });
-  ok(await until(async () => (await d.getByRole('textbox', { name: 'Size' }).isEditable()) && (await d.getByRole('combobox', { name: 'Unit' }).isEditable())), 'None unlocks the size');
-  await d.getByRole('textbox', { name: 'Size' }).fill('375');
-  ok(await until(async () => (await d.getByLabel('Bottles filled').inputValue()) === '10'), 'a 375 ml size fills 10');
-  await d.getByLabel('From your bottles').selectOption({ label: '750 ml wine bottles · 25 empty' });
-  ok(await until(async () => (await d.getByRole('textbox', { name: 'Size' }).inputValue()) === '750' && (await d.getByLabel('Bottles filled').inputValue()) === '5' && (await d.getByRole('textbox', { name: 'Size' }).isDisabled())), 'picking the 750s again: 750 ml, 5 bottles, locked');
+  const size = d.getByRole('textbox', { name: 'Size' }); const from = d.getByLabel('From your bottles');
+  const trackBox = d.getByRole('checkbox', { name: /Track these bottles/ });
+  ok((await size.inputValue()) === '750' && (await size.isEditable()) && (await d.getByRole('combobox', { name: 'Unit' }).isEditable()), 'size and unit stay editable');
+  ok((await d.getByLabel('Bottles filled').inputValue()) === '5', 'Bottles filled: 5, what 1 gal fills');
+  await size.fill('500');
+  ok(await until(async () => (await from.locator('option:checked').textContent()) === 'None' && (await d.getByLabel('Bottles filled').inputValue()) === '7'), 'a size none of yours match: From your bottles goes to None, 7 bottles');
+  ok((await trackBox.count()) === 1 && !(await trackBox.isChecked()), 'and it asks whether to track them, unticked');
+  await size.fill('375');
+  ok(await until(async () => (await from.locator('option:checked').textContent()).startsWith('375 ml wine bottles') && (await trackBox.count()) === 0), 'a size that matches picks those bottles, and stops asking');
+  await from.selectOption({ label: '750 ml wine bottles · 25 empty' });
+  ok(await until(async () => (await size.inputValue()) === '750' && (await d.getByLabel('Bottles filled').inputValue()) === '5'), 'picking the 750s sets 750 ml and 5 bottles');
   await d.getByLabel('Bottles filled').fill('10');
   await d.getByLabel('Closed with').selectOption({ label: '#9 corks · 30 on hand' });
   await d.getByRole('button', { name: 'Add an extra, like a capsule' }).click(); await d.getByRole('combobox', { name: 'Extra', exact: true }).selectOption({ label: 'Shrink capsules · 8 on hand' });
@@ -193,6 +196,24 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => !/Winter Spice/.test(await text(p.locator('main')))), 'its bottles left the cellar');
   await open('#/equipment');
   ok(await until(async () => (await countOf('750 ml wine bottles')) === '25' && (await countOf('#9 corks')) === '30'), 'and what they took came back: 25 bottles, 30 corks');
+
+  // 8. Tracking bottles none of yours match
+  await open('#/'); await p.getByRole('link', { name: /Bramble Melomel #2/ }).first().click(); await p.waitForSelector('.hero');
+  await p.getByRole('button', { name: 'Bottle this batch' }).click();
+  await sheet().getByRole('textbox', { name: 'Size' }).fill('500');
+  await sheet().getByRole('checkbox', { name: /Track these bottles/ }).check();
+  await sheet().getByRole('button', { name: 'Add to cellar' }).click(); await sheet().waitFor({ state: 'detached' });
+  await open('#/equipment');
+  ok(await until(async () => (await countOf('500 ml bottles')) === '0'), 'ticked: 500 ml bottles are added to your bottles, all filled: 0 empty');
+  await page('500 ml bottles');
+  ok(/Bottled \d+ bottles for Bramble Melomel #2/.test(await text(p.locator('.stock-history'))), 'with the bottling in their history');
+
+  // 9. Equipment offers the same units as bottling
+  await open('#/equipment');
+  await p.getByRole('button', { name: 'Add bottles or supplies', exact: true }).click();
+  ok((await sheet().getByLabel('Unit').locator('option').allTextContents()).join('|') === 'mL|Fluid ounce|Cup (237 mL)|Pint (473 mL)|Quart (946 mL)|Liter', 'adding bottles offers mL, fluid ounce, cup, pint, quart and liter');
+  await sheet().getByLabel('Unit').selectOption('pint');
+  ok(await until(async () => (await sheet().getByLabel('Size').inputValue()) === '1' && /16 oz bottles/.test(await text(sheet()))), 'a pint: 1, called 16 oz bottles');
 
   ok(errors.length === 0, 'no page errors: ' + errors.join(' | '));
   await b.close();

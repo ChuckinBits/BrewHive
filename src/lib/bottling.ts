@@ -4,6 +4,9 @@ import { fmtBottle, newId, parseNum } from './format.ts';
 
 export type BottleUnit = 'ml' | 'floz' | 'cup' | 'pint' | 'quart' | 'l' | 'other';
 
+/** The size a unit starts at when picked. */
+export const UNIT_START_SIZE: Record<BottleUnit, string> = { ml: '750', floz: '12', cup: '1', pint: '1', quart: '1', l: '1', other: '' };
+
 /** Milliliters per unit. Cup, pint and quart are US measures. "Other" is entered in mL. */
 export const BOTTLE_UNITS: { id: BottleUnit; label: string; ml: number }[] = [
   { id: 'ml', label: 'mL', ml: 1 },

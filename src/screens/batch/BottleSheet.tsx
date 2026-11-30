@@ -1,14 +1,15 @@
 // Bottling a batch: how many bottles of which sizes, into the cellar.
 
 import { useEffect, useState } from 'react';
-import { batches, cellar, events, packaging, pours, useQuery } from '../../db/store.ts';
-import { CARB_LEVELS, PRIMING_SUGARS, type Batch, type BatchEvent, type BatchStatus, type CarbLevel } from '../../db/types.ts';
+import { batches, cellar, equipment, events, packaging, pours, useQuery } from '../../db/store.ts';
+import { CARB_LEVELS, PRIMING_SUGARS, type Batch, type BatchEvent, type BatchStatus, type CarbLevel, type Equipment } from '../../db/types.ts';
+import { fmtBottleSize } from '../../lib/packaging.ts';
 import { Field, Segmented, Sheet, toast } from '../../components/ui.tsx';
 import { carbonationOf, carbonationSummary } from '../../lib/carbonation.ts';
 import { Icon } from '../../icons/Icon.tsx';
 import { abvEstimate, batchAbv, finalReading, finalGravity, isFermentationComplete } from '../../lib/batch.ts';
 import { fmtBottle, nowLocal, parseNum, today } from '../../lib/format.ts';
-import { BOTTLE_UNITS, bottlingCellarEntries, bottlingError, bottlingNote, lineBottleMl, lineFromCellar, newLine, suggestCount, totalMl, type BottleLine, type BottleUnit } from '../../lib/bottling.ts';
+import { BOTTLE_UNITS, bottlingCellarEntries, bottlingError, bottlingNote, lineBottleMl, lineFromCellar, newLine, suggestCount, UNIT_START_SIZE, totalMl, type BottleLine, type BottleUnit } from '../../lib/bottling.ts';
 import { navigate } from '../../lib/router.tsx';
 import { FinalReadingFields, NO_FINAL_READING, finalReadingError, saveFinalReading, type FinalReading } from '../../components/FinalReading.tsx';
 import { isBottledEntry } from './entries.ts';
@@ -25,7 +26,6 @@ const BOTTLE_CARBS: { id: BottleCarb; label: string }[] = [
 ];
 
 /** The size a unit starts at when picked. */
-const UNIT_START_SIZE: Record<BottleUnit, string> = { ml: '750', floz: '12', cup: '1', pint: '1', quart: '1', l: '1', other: '' };
 
 interface BottleSheetProps {
   batch: Batch;
@@ -100,8 +100,10 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
     });
   };
 
-  const update = (id: string, patch: Partial<BottleLine>) => {
+  /** Changes a line. A size or unit typed in drops the bottles picked, so they follow the new size: yours that match, or None. */
+  const update = (id: string, patch: Partial<BottleLine>, fromPick = false) => {
     setError('');
+    if (!fromPick && ('size' in patch || 'unit' in patch)) setPicks((all) => Object.fromEntries(Object.entries(all).filter(([key]) => key !== id)));
     setLines((all) =>
       all.map((line, i) => {
         if (line.id !== id) return line;
@@ -116,11 +118,29 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
     );
   };
 
-  /** The bottles a line is filled from, when picked and they have a size: the line's size is theirs. */
-  const bottleFor = (line: BottleLine) => {
-    const id = pickFor(line).bottleId;
-    const item = id ? packs?.items.find((i) => i.id === id) : undefined;
-    return item?.bottleSizeMl ? item : undefined;
+  /** A size none of your bottles match: it can be tracked, adding those bottles to your bottles and supplies. */
+  const untracked = (line: BottleLine) => {
+    const ml = lineBottleMl(line);
+    return !!packs && ml != null && !pickFor(line).bottleId && !packs.items.some((i) => i.packaging === 'bottle' && i.bottleSizeMl != null && Math.abs(i.bottleSizeMl - ml) <= 5);
+  };
+  const [track, setTrack] = useState<Record<string, boolean>>({});
+  const created: Equipment[] = [];
+  /** A line's pick when saving: for a size ticked to track, new bottles in your supplies, as many as it fills, which it then takes. */
+  const pickToSave = async (line: BottleLine, date: string): Promise<PackPick> => {
+    const pick = pickFor(line);
+    if (!track[line.id] || !untracked(line)) return pick;
+    const ml = Math.round(lineBottleMl(line)!);
+    const item = await equipment.save({
+      name: line.unit === 'other' && line.container.trim() ? line.container.trim() : `${fmtBottleSize(ml)} bottles`,
+      kind: 'packaging',
+      packaging: 'bottle',
+      bottleSizeMl: ml,
+      needsClosure: true,
+      notes: '',
+    } as Equipment);
+    created.push(item);
+    await packaging.save({ equipmentId: item.id, kind: 'added', date, quantity: parseNum(line.count) ?? 0, note: '', cellarEntryId: null, pourId: null });
+    return { ...pick, bottleId: item.id };
   };
   /** Picking bottles sets the line's size to theirs, and its count to what the volume left fills. */
   const pickBottles = (line: BottleLine, next: PackPick) => {
@@ -129,7 +149,7 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
     const item = next.bottleId && next.bottleId !== was ? packs?.items.find((i) => i.id === next.bottleId) : undefined;
     if (item?.bottleSizeMl) {
       const { size, unit } = lineFromCellar({ id: '', bottleSizeMl: item.bottleSizeMl, notes: '' }, 0);
-      update(line.id, { size, unit, container: '', countTyped: false });
+      update(line.id, { size, unit, container: '', countTyped: false }, true);
     }
   };
 
@@ -145,10 +165,10 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
   };
 
   /** What a line takes of your bottles and closures, and what that adds to a bottle. */
-  const packagingFor = (line: BottleLine) => {
-    const pick = packs ? pickFor(line) : NO_PICK;
+  const packagingFor = (line: BottleLine, picked?: PackPick) => {
+    const pick = picked ?? (packs ? pickFor(line) : NO_PICK);
     const used = pickIds(pick);
-    const parts = used.map((id) => ({ name: packs!.items.find((i) => i.id === id)?.name ?? '', each: packs!.ledgers.get(id)?.average ?? null }));
+    const parts = used.map((id) => ({ name: [...(packs?.items ?? []), ...created].find((i) => i.id === id)?.name ?? '', each: packs?.ledgers.get(id)?.average ?? null }));
     const priced = parts.filter((p) => p.each != null);
     const cellarPackaging =
       used.length > 0
@@ -172,7 +192,7 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
     for (const line of lines) {
       const was = linked.find((c) => c.id === line.id);
       const filled = parseNum(line.count)!;
-      const { used, cellarPackaging } = packagingFor(line);
+      const { used, cellarPackaging } = packagingFor(line, await pickToSave(line, date));
       const fields = {
         bottleSizeMl: Math.round(lineBottleMl(line)!),
         bottledDate,
@@ -221,7 +241,7 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
     const abv = batchAbv(batch, latest);
     const saved = [];
     for (const line of lines) {
-      const { used, cellarPackaging } = packagingFor(line);
+      const { used, cellarPackaging } = packagingFor(line, await pickToSave(line, now));
       const bottlesSaved = await cellar.save({
           batchId: batch.id,
           name: batch.name,
@@ -316,12 +336,11 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
                 <input type="text" inputMode="numeric" value={line.count} onChange={(e) => update(line.id, { count: e.target.value, countTyped: true })} />
               </Field>
               <Field label={line.unit === 'other' ? 'Size (mL)' : 'Size'}>
-                <input type="text" inputMode="decimal" value={line.size} disabled={!!bottleFor(line)} onChange={(e) => update(line.id, { size: e.target.value })} />
+                <input type="text" inputMode="decimal" value={line.size} onChange={(e) => update(line.id, { size: e.target.value })} />
               </Field>
               <Field label="Unit">
                 <select
                   value={line.unit}
-                  disabled={!!bottleFor(line)}
                   onChange={(e) => {
                     const unit = e.target.value as BottleUnit;
                     // "Other" is measured in mL, so carry the current size over.
@@ -346,7 +365,15 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
                 takenBefore={takenBy(lines.slice(0, i).map((l) => ({ pick: pickFor(l), count: parseNum(l.count) ?? 0 })))}
               />
             )}
-            {bottleFor(line) && <p className="field-hint bottle-size-locked">Size set by {bottleFor(line)!.name}. Pick None under From your bottles to change it.</p>}
+            {untracked(line) && (
+              <label className="check-field">
+                <input type="checkbox" checked={!!track[line.id]} onChange={(e) => setTrack((all) => ({ ...all, [line.id]: e.target.checked }))} />
+                <span>
+                  Track these bottles in your bottles and supplies
+                  <span className="field-hint"> None of yours are this size. Ticked, it adds them, so the empties can come back after a pour.</span>
+                </span>
+              </label>
+            )}
             {line.unit === 'other' && (
               <Field label="Container">
                 <input type="text" value={line.container} placeholder="Growler" onChange={(e) => update(line.id, { container: e.target.value })} />
