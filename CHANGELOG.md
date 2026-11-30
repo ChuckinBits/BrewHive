@@ -7,6 +7,17 @@ a milestone.
 
 ## Unreleased
 
+### Bottling
+
+- **Removing a bottling asks about its bottles.** Remove a Bottled entry
+  from the timeline and it offers to remove its bottles from the cellar
+  too (ticked), which puts back the bottles, corks and capsules they took.
+  Untick it to keep them in the cellar.
+- **Bottles from your bottles set the size.** Picking bottles under From
+  your bottles, on an active or an archived batch, sets the size and unit
+  to theirs and locks them; pick None to type your own. Bottles filled
+  fills in with what the batch's volume fills, and you can always change it.
+
 ### Fixes
 
 - **Back goes where you came from**, everywhere: from a batch opened on a

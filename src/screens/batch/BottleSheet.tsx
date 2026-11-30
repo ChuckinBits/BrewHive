@@ -116,6 +116,23 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
     );
   };
 
+  /** The bottles a line is filled from, when picked and they have a size: the line's size is theirs. */
+  const bottleFor = (line: BottleLine) => {
+    const id = pickFor(line).bottleId;
+    const item = id ? packs?.items.find((i) => i.id === id) : undefined;
+    return item?.bottleSizeMl ? item : undefined;
+  };
+  /** Picking bottles sets the line's size to theirs, and its count to what the volume left fills. */
+  const pickBottles = (line: BottleLine, next: PackPick) => {
+    const was = pickFor(line).bottleId;
+    setPick(line, next);
+    const item = next.bottleId && next.bottleId !== was ? packs?.items.find((i) => i.id === next.bottleId) : undefined;
+    if (item?.bottleSizeMl) {
+      const { size, unit } = lineFromCellar({ id: '', bottleSizeMl: item.bottleSizeMl, notes: '' }, 0);
+      update(line.id, { size, unit, container: '', countTyped: false });
+    }
+  };
+
   /** When it all goes on the timeline: now, or for an archived batch, the day it was bottled. */
   const when = () => (archived ? `${bottledDate || today()}T${nowLocal().slice(11, 16)}` : nowLocal());
   /** The stage the bottling moved from: the batch's own, or for an archived batch, its last stage before archiving. */
@@ -299,11 +316,12 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
                 <input type="text" inputMode="numeric" value={line.count} onChange={(e) => update(line.id, { count: e.target.value, countTyped: true })} />
               </Field>
               <Field label={line.unit === 'other' ? 'Size (mL)' : 'Size'}>
-                <input type="text" inputMode="decimal" value={line.size} onChange={(e) => update(line.id, { size: e.target.value })} />
+                <input type="text" inputMode="decimal" value={line.size} disabled={!!bottleFor(line)} onChange={(e) => update(line.id, { size: e.target.value })} />
               </Field>
               <Field label="Unit">
                 <select
                   value={line.unit}
+                  disabled={!!bottleFor(line)}
                   onChange={(e) => {
                     const unit = e.target.value as BottleUnit;
                     // "Other" is measured in mL, so carry the current size over.
@@ -324,10 +342,11 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
                 count={parseNum(line.count) ?? 0}
                 packs={packs}
                 pick={pickFor(line)}
-                onPick={(next) => setPick(line, next)}
+                onPick={(next) => pickBottles(line, next)}
                 takenBefore={takenBy(lines.slice(0, i).map((l) => ({ pick: pickFor(l), count: parseNum(l.count) ?? 0 })))}
               />
             )}
+            {bottleFor(line) && <p className="field-hint bottle-size-locked">Size set by {bottleFor(line)!.name}. Pick None under From your bottles to change it.</p>}
             {line.unit === 'other' && (
               <Field label="Container">
                 <input type="text" value={line.container} placeholder="Growler" onChange={(e) => update(line.id, { container: e.target.value })} />

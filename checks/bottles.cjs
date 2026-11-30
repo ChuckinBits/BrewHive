@@ -96,8 +96,16 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
 
   await p.getByRole('button', { name: 'Bottle this batch' }).click();
   const d = sheet();
+  ok(await until(async () => (await d.getByLabel('From your bottles').locator('option:checked').textContent()) === '750 ml wine bottles · 25 empty'), 'bottling starts at the matching bottles');
+  ok((await d.getByRole('textbox', { name: 'Size' }).inputValue()) === '750' && (await d.getByRole('combobox', { name: 'Unit' }).inputValue()) === 'ml' && (await d.getByRole('textbox', { name: 'Size' }).isDisabled()) && (await d.getByRole('combobox', { name: 'Unit' }).isDisabled()), 'picked bottles set the size, 750 ml, and lock it');
+  ok((await d.getByLabel('Bottles filled').inputValue()) === '5' && (await d.getByLabel('Bottles filled').isEditable()), 'Bottles filled: 5, what 1 gal fills, and still editable');
+  await d.getByLabel('From your bottles').selectOption({ label: 'None' });
+  ok(await until(async () => (await d.getByRole('textbox', { name: 'Size' }).isEditable()) && (await d.getByRole('combobox', { name: 'Unit' }).isEditable())), 'None unlocks the size');
+  await d.getByRole('textbox', { name: 'Size' }).fill('375');
+  ok(await until(async () => (await d.getByLabel('Bottles filled').inputValue()) === '10'), 'a 375 ml size fills 10');
+  await d.getByLabel('From your bottles').selectOption({ label: '750 ml wine bottles · 25 empty' });
+  ok(await until(async () => (await d.getByRole('textbox', { name: 'Size' }).inputValue()) === '750' && (await d.getByLabel('Bottles filled').inputValue()) === '5' && (await d.getByRole('textbox', { name: 'Size' }).isDisabled())), 'picking the 750s again: 750 ml, 5 bottles, locked');
   await d.getByLabel('Bottles filled').fill('10');
-  ok((await d.getByLabel('From your bottles').locator('option:checked').textContent()) === '750 ml wine bottles · 25 empty', 'bottling starts at the matching bottles');
   await d.getByLabel('Closed with').selectOption({ label: '#9 corks · 30 on hand' });
   await d.getByRole('button', { name: 'Add an extra, like a capsule' }).click(); await d.getByRole('combobox', { name: 'Extra', exact: true }).selectOption({ label: 'Shrink capsules · 8 on hand' });
   await d.getByLabel('Closed with').selectOption({ label: 'Shrink capsules · 8 on hand' });
@@ -170,6 +178,21 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await sheet().getByRole('button', { name: 'Add to equipment' }).click(); await sheet().waitFor({ state: 'detached' });
   await open('#/equipment');
   ok(await until(async () => (await countOf('Shrink capsules')) === '32'), '32 capsules');
+
+  // 7. Removing the bottling asks about its bottles in the cellar
+  await p.goto(batchUrl); await p.waitForSelector('.hero');
+  await p.locator('.timeline button, .timeline-item', { hasText: /^Bottled/ }).first().click();
+  await until(async () => (await sheet().getByLabel('Bottles filled').inputValue().catch(() => '')) === '10');
+  await sheet().getByRole('button', { name: 'Edit timeline entry' }).click();
+  await sheet().getByRole('button', { name: 'Remove entry' }).click();
+  const also = sheet().getByRole('checkbox', { name: /Also remove its \d+ bottles? from the cellar/ });
+  ok(await until(async () => (await also.count()) === 1 && (await also.isChecked())), 'Remove asks: Also remove its bottles from the cellar, ticked');
+  await sheet().getByRole('group', { name: 'Confirm removal' }).getByRole('button', { name: 'Remove', exact: true }).click();
+  await p.waitForTimeout(600);
+  await open('#/cellar');
+  ok(await until(async () => !/Winter Spice/.test(await text(p.locator('main')))), 'its bottles left the cellar');
+  await open('#/equipment');
+  ok(await until(async () => (await countOf('750 ml wine bottles')) === '25' && (await countOf('#9 corks')) === '30'), 'and what they took came back: 25 bottles, 30 corks');
 
   ok(errors.length === 0, 'no page errors: ' + errors.join(' | '));
   await b.close();
