@@ -60,8 +60,10 @@ export function useBottleLines({
   first?: number | null;
   onChange?: () => void;
 }): BottleLinesState {
+  // The first line is made once: its id keys what's picked for it, so it can't change between renders.
+  const [start] = useState(() => newLine(volumeMl));
   const [stored, setStored] = useState<BottleLine[] | null>(null);
-  const raw = stored ?? [first ? sized(newLine(volumeMl), first) : newLine(volumeMl)];
+  const raw = stored ?? [first ? sized(start, first) : start];
   const [picks, setPicks] = useState<Record<string, PackPick>>({});
   const [track, setTrack] = useState<Record<string, boolean>>({});
   const [auto, setAutoOn] = useState(startAuto);

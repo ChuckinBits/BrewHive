@@ -110,6 +110,9 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const trackBox = d.getByRole('checkbox', { name: /Track these bottles/ });
   ok((await size.inputValue()) === '750' && (await size.isEditable()) && (await d.getByRole('combobox', { name: 'Unit' }).isEditable()), 'size and unit stay editable');
   ok((await d.getByLabel('Bottles filled').inputValue()) === '5', 'Bottles filled: 5, what 1 gal fills');
+  await from.selectOption({ label: 'None' });
+  ok(await until(async () => (await from.inputValue()) === ''), 'None can be picked as soon as it opens');
+  await from.selectOption({ label: '750 ml wine bottles · 25 empty' });
   await size.fill('500');
   ok(await until(async () => (await from.locator('option:checked').textContent()) === 'None' && (await d.getByLabel('Bottles filled').inputValue()) === '7'), 'a size none of yours match: From your bottles goes to None, 7 bottles');
   ok((await trackBox.count()) === 1 && !(await trackBox.isChecked()), 'and it asks whether to track them, unticked');
