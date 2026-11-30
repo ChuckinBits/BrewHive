@@ -5,6 +5,37 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 phone apps, 0.5 sync, 0.6 community) and patch versions are releases within
 a milestone.
 
+## Unreleased
+
+### Bottles and supplies
+
+- **Empty bottles, corks, caps and capsules** in Equipment, under Bottles
+  and supplies. Bottles have a size (and can need no closure, like flip-tops);
+  closures have a kind. **Add common bottles and supplies** adds 750 and
+  375 ml wine bottles, 12 and 16 oz flip-tops, #8 and #9 corks, crown caps
+  and shrink capsules.
+- **Each one's page** shows how many you have, the average price and the
+  last price paid, a low warning, and its history. **+ Add** them bought
+  (the average updates) or free or saved (they join at the average);
+  **− Remove** broken, given away or other; **Count** what you have.
+  Tap an entry to change or remove it.
+- **Bottling takes them.** Each size you bottle picks **From your
+  bottles**, **Closed with** and **Extras** (such as capsules), starting at
+  the matching bottles and the cork you used last. Short of any shows how
+  many, without stopping you.
+- **Packaging in costs.** What bottles and closures cost when bottled (at
+  their average, kept with the bottles) shows on the batch as Packaging, a
+  bottle, with each part, and goes into the cost per bottle.
+- **Keep the empties.** A pour of bottles that were bottled from yours
+  offers **Keep the empty bottle**: ticked for Drank, unticked for Gifted and
+  Competition. Kept bottles go back with your empties.
+- **Shopping list.** Bottles and supplies that are low or out show on it by
+  themselves, and buying them adds them back. **Plan bottling** on a batch
+  in aging works out what it would take against what you have, and adds
+  what's short to the list.
+- Sample data adds bottles and supplies when you have none. Backups include
+  their history.
+
 ## v0.3.8 – 2026-11-29
 
 ### Shopping list

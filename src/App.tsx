@@ -1,6 +1,7 @@
 // The app shell: picks the screen for the current address and draws the
 // tab bar.
 
+import { PackagingScreen } from './screens/Packaging.tsx';
 import { ShoppingScreen } from './screens/Shopping.tsx';
 import { useEffect, useState, type ReactNode } from 'react';
 import { batches, cellar, loadSettings, recipes, saveSettings, useSettings, ensureOgEntries, ensureStarterIngredients, renameJugsToJars } from './db/store.ts';
@@ -52,6 +53,7 @@ function pickScreen(path: string, query: URLSearchParams): ReactNode {
   if ((m = matchPath('/cellar/:id', path))) return <CellarDetailScreen id={m.id} />;
   if (path === '/more') return <MoreScreen />;
   if (path === '/equipment') return <EquipmentScreen />;
+  if ((m = matchPath('/equipment/:id', path))) return <PackagingScreen id={m.id} />;
   if (path === '/shopping') return <ShoppingScreen />;
   if (path === '/ingredients') return <IngredientsScreen />;
   if (path === '/ingredients/new') return <IngredientFormScreen category={query.get('category') ?? undefined} />;

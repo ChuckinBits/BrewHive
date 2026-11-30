@@ -3417,3 +3417,39 @@ p.stock-on-list {
   margin-top: -6px;
   font-size: 14px;
 }
+
+.pack-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 600;
+}
+
+.bottle-pack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.plan-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  list-style: none;
+  font-size: 14px;
+}
+
+.plan-rows li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.plan-rows .plan-short span {
+  color: var(--warn);
+  font-weight: 600;
+}

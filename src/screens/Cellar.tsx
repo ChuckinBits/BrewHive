@@ -1,7 +1,8 @@
 // The cellar: bottled brews waiting to be enjoyed, with a pour log.
 
 import { useState } from 'react';
-import { batches, cellar, pours, usePrefs, useQuery } from '../db/store.ts';
+import { batches, cellar, packaging, pours, usePrefs, useQuery } from '../db/store.ts';
+import { usePackaging } from '../lib/usePackaging.ts';
 import { CARB_LEVELS, POUR_TYPES, type Batch, type CarbLevel, type CellarEntry, type Pour, type PourType } from '../db/types.ts';
 import { carbLevelLabel } from '../lib/carbonation.ts';
 import { archiveBatch } from '../db/actions.ts';
@@ -306,6 +307,13 @@ function PourSheet({
   const [rating, setRating] = useState<number | null>(existing?.rating ?? null);
   const [error, setError] = useState('');
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // Finishing bottles can put the empties back with your bottles: ticked for Drank, unticked for
+  // Gifted and Competition (they leave), until you change it.
+  const packs = usePackaging();
+  const bottle = entry.packaging?.bottleId ? packs?.items.find((i) => i.id === entry.packaging!.bottleId) : undefined;
+  const kept = existing ? packs?.entries.find((e) => e.kind === 'returned' && e.pourId === existing.id) : undefined;
+  const [keepTouched, setKeepTouched] = useState<boolean | null>(null);
+  const keep = keepTouched ?? (existing ? !!kept : type === 'drank');
 
   // The most this pour can be: what is left, plus what it already took.
   const available = entry.count + (existing?.count ?? 0);
@@ -315,7 +323,14 @@ function PourSheet({
     if (bottles == null || bottles < 1 || !Number.isInteger(bottles)) return setError('Enter how many bottles.');
     if (bottles > available) return setError(`Only ${plural(available, 'bottle')} ${existing ? 'available for this pour' : 'left'}.`);
     const fields = { cellarEntryId: entry.id, date: date || today(), count: bottles, type, note: note.trim(), rating };
-    await pours.save(existing ? { ...existing, ...fields } : fields);
+    const pour = await pours.save(existing ? { ...existing, ...fields } : fields);
+    // The empties kept from it: one entry per pour, following its count and date.
+    if (bottle) {
+      const keptNow = packs?.entries.find((e) => e.kind === 'returned' && e.pourId === pour.id);
+      if (keep)
+        await packaging.save({ ...(keptNow ?? {}), equipmentId: bottle.id, kind: 'returned', date: `${fields.date}T23:59`, quantity: bottles, note: entry.name, cellarEntryId: entry.id, pourId: pour.id });
+      else if (keptNow) await packaging.remove(keptNow.id);
+    }
     const left = available - bottles;
     await cellar.save({ ...entry, count: left });
     onClose();
@@ -363,6 +378,19 @@ function PourSheet({
             <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </Field>
         </div>
+        {bottle && (
+          <label className="check-field">
+            <input type="checkbox" checked={keep} onChange={(e) => setKeepTouched(e.target.checked)} />
+            <span>
+              Keep the empty {(parseNum(count) ?? 1) === 1 ? 'bottle' : 'bottles'}
+              <span className="field-hint">
+                {' '}
+                Back to {bottle.name}
+                {packs?.ledgers.get(bottle.id) ? ` (${packs.ledgers.get(bottle.id)!.count} → ${packs.ledgers.get(bottle.id)!.count + (keep ? (parseNum(count) ?? 0) - (kept?.quantity ?? 0) : -(kept?.quantity ?? 0))})` : ''}
+              </span>
+            </span>
+          </label>
+        )}
         <Field label="Tasting note (optional)">
           <textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>

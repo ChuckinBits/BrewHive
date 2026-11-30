@@ -1,9 +1,9 @@
 // The ingredient cost of a batch or recipe: the total, per 750 mL bottle and per gallon or liter,
 // and which ingredients aren't counted. Shown once at least one ingredient has a cost.
 
-import { currencyOf, ingredients, useQuery, useSettings } from '../db/store.ts';
+import { cellar, currencyOf, ingredients, useQuery, useSettings } from '../db/store.ts';
 import { volumeUnitOf } from '../lib/units.ts';
-import type { IngredientCost, IngredientLine, LibraryIngredient } from '../db/types.ts';
+import type { CellarEntry, IngredientCost, IngredientLine, LibraryIngredient } from '../db/types.ts';
 import { costSummary, fmtMoney, type MissingReason } from '../lib/cost.ts';
 import { fmtVolume } from '../lib/format.ts';
 import { L_PER_GAL } from '../lib/calc.ts';
@@ -76,6 +76,7 @@ function useCost(lines: IngredientLine[], volumeL: number | null, useSaved: bool
   return {
     total: money(summary.total),
     perBottle: hasVolume ? money(summary.total / ((volumeL as number) / 0.75)) : null,
+    perBottleValue: hasVolume ? summary.total / ((volumeL as number) / 0.75) : null,
     // Divided by the volume in the display unit (rounded past any float noise), so 1 gal gives exactly the total.
     perVolume: hasVolume ? money(summary.total / (Math.round(((volumeL as number) / perVolume) * 1e6) / 1e6)) : null,
     perVolumeName: gallons ? 'gallon' : 'liter',
@@ -105,23 +106,68 @@ export function CostCard({ lines, volumeL, useSaved }: Props) {
   );
 }
 
-/** The cost as rows of a batch's Details list, followed by what isn't counted. */
-export function CostFacts({ lines, volumeL }: { lines: IngredientLine[]; volumeL: number | null }) {
+/**
+ * The cost as rows of a batch's Details list, followed by what isn't counted. Bottled with bottles and
+ * closures you track, their price per bottle (as it was at bottling) shows too, and goes into the cost
+ * per bottle.
+ */
+export function CostFacts({ lines, volumeL, batchId }: { lines: IngredientLine[]; volumeL: number | null; batchId?: string }) {
   const cost = useCost(lines, volumeL, true);
-  if (!cost) return null;
+  const settings = useSettings();
+  const bottled = useQuery(() => (batchId ? cellar.list().then((all) => all.filter((c) => c.batchId === batchId)) : Promise.resolve([])), [batchId]);
+  const pack = packagingPerBottle(bottled ?? []);
+  if (!cost && !pack) return null;
+  const money = (n: number) => fmtMoney(n, currencyOf(settings));
+  const perBottle = cost?.perBottleValue != null ? cost.perBottleValue + (pack?.each ?? 0) : null;
   return (
     <>
-      <dt>Ingredient cost</dt>
-      <dd>{cost.total}</dd>
-      {cost.perBottle && (
+      {cost && (
+        <>
+          <dt>Ingredient cost</dt>
+          <dd>{cost.total}</dd>
+        </>
+      )}
+      {pack && (
+        <>
+          <dt>Packaging</dt>
+          <dd>{money(pack.each)} a bottle</dd>
+          {pack.parts.length > 1 && <dd className="facts-note">{pack.parts.map((p) => `${p.name} ${money(p.each)}`).join(', ')}.</dd>}
+        </>
+      )}
+      {cost?.perBottle && perBottle != null && (
         <>
           <dt>Per bottle</dt>
-          <dd>{cost.perBottle} (750 mL)</dd>
+          <dd>
+            {money(perBottle)} (750 mL{pack ? ', with packaging' : ''})
+          </dd>
           <dt>Per {cost.perVolumeName}</dt>
           <dd>{cost.perVolume}</dd>
         </>
       )}
-      {cost.notCounted && <dd className="facts-note">{cost.notCounted}</dd>}
+      {cost?.notCounted && <dd className="facts-note">{cost.notCounted}</dd>}
     </>
   );
+}
+
+/** A batch's packaging per bottle, averaged over its bottles in the cellar, with what each part adds. */
+export function packagingPerBottle(entries: CellarEntry[]): { each: number; parts: { name: string; each: number }[] } | null {
+  let bottles = 0;
+  let total = 0;
+  const parts = new Map<string, { sum: number; n: number }>();
+  for (const e of entries) {
+    if (e.deletedAt || !e.packaging || e.packaging.each == null) continue;
+    // Weighted by the bottles left, at least one each, so a size mostly poured still counts.
+    const n = Math.max(1, e.count);
+    bottles += n;
+    total += e.packaging.each * n;
+    for (const p of e.packaging.parts) {
+      if (p.each == null) continue;
+      const part = parts.get(p.name) ?? { sum: 0, n: 0 };
+      part.sum += p.each * n;
+      part.n += n;
+      parts.set(p.name, part);
+    }
+  }
+  if (bottles === 0) return null;
+  return { each: total / bottles, parts: [...parts].map(([name, p]) => ({ name, each: p.sum / p.n })) };
 }
