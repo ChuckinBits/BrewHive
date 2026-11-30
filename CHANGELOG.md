@@ -5,7 +5,7 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 phone apps, 0.5 sync, 0.6 community) and patch versions are releases within
 a milestone.
 
-## Unreleased
+## v0.3.9 – 2026-11-29
 
 ### Bottles and supplies
 
@@ -56,6 +56,10 @@ a milestone.
   stage it moved from ("Moved to Aging"), not "Unarchived".
 - Sample data adds bottles and supplies when you have none. Backups include
   their history.
+
+**Updating from v0.3.8:** nothing to do. Bottles and supplies stay out of
+the way until you add some in Equipment. Bottlings you've already made can
+be opened and edited from their Bottled entry.
 
 ## v0.3.8 – 2026-11-29
 
