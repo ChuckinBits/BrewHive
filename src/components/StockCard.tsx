@@ -9,7 +9,7 @@ import { INGREDIENT_UNITS, type LibraryIngredient, type StockEntry } from '../db
 import { ingredients } from '../db/store.ts';
 import { convert, fmtMoney } from '../lib/cost.ts';
 import { fmtDateShort, nowLocal, parseNum } from '../lib/format.ts';
-import { Link } from '../lib/router.tsx';
+import { Link, useHere, withFrom } from '../lib/router.tsx';
 import { fmtAmount, type Ledger, type StockRow } from '../lib/stock.ts';
 import { useShopping } from '../lib/useShopping.ts';
 import { useStock } from '../lib/useStock.ts';
@@ -97,11 +97,12 @@ export function StockCard({ item, linkBatches = true }: { item: LibraryIngredien
 /** Whether it's on the shopping list (by itself, or added), with a way to add it when it isn't. */
 function OnShoppingList({ item, canLeave }: { item: LibraryIngredient; canLeave: boolean }) {
   const view = useShopping();
+  const here = useHere();
   if (!view) return null;
   const listed = view.shown.some((n) => n.ingredientId === item.id) || view.items.some((i) => !i.done && i.ingredientId === item.id);
   if (listed)
     return canLeave ? (
-      <Link to="/shopping" className="link-button stock-on-list">
+      <Link to={withFrom('/shopping', here)} className="link-button stock-on-list">
         On your shopping list
       </Link>
     ) : (

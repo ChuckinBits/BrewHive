@@ -13,7 +13,7 @@ import { VESSEL_TYPES, type Equipment, type ShoppingItem, type VesselType, type 
 import { Icon } from '../icons/Icon.tsx';
 import { fmtDate, fmtVolume, nowLocal, parseNum, plural, today, volumeFromInput, volumeToInput } from '../lib/format.ts';
 import { fmtMoney } from '../lib/cost.ts';
-import { Link } from '../lib/router.tsx';
+import { Link, useHere, withFrom } from '../lib/router.tsx';
 import { guessGearIcon, suggestVesselName, vesselTypeLabel } from '../lib/equipment.ts';
 import { volumeUnitOf } from '../lib/units.ts';
 import { itemType, needReason, nextVesselNames, shoppingText, vesselNamesLike, type ShoppingNeed } from '../lib/shopping.ts';
@@ -23,6 +23,8 @@ import { useShopping } from '../lib/useShopping.ts';
 export function ShoppingScreen() {
   const view = useShopping();
   const packs = usePackaging();
+  // Pages opened from the list come back to it, and from there to wherever the list was opened from.
+  const here = useHere();
   const [buying, setBuying] = useState<ShoppingNeed | null>(null);
   // One of your own ingredients or gear, ticked: asks what you bought.
   const [buyingMine, setBuyingMine] = useState<ShoppingItem | null>(null);
@@ -57,7 +59,7 @@ export function ShoppingScreen() {
   const needRow = (n: ShoppingNeed) => (
     <li key={n.ingredientId} className="shop-row">
       <button type="button" className="shop-box" aria-label={`Bought ${n.name}`} onClick={() => setBuying(n)} />
-      <Link to={n.equipment ? `/equipment/${n.ingredientId}` : `/ingredients/${n.ingredientId}`} className="shop-text">
+      <Link to={withFrom(n.equipment ? `/equipment/${n.ingredientId}` : `/ingredients/${n.ingredientId}`, here)} className="shop-text">
         <span className="shop-name">
           {n.name}
           {n.section === 'batches' && <span className="shop-amount"> · {fmtAmount(n.short ?? 0, n.unit)}</span>}

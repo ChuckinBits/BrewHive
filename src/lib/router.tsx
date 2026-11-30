@@ -61,6 +61,27 @@ export function navigate(to: string, options: { replace?: boolean } = {}): void 
   emit();
 }
 
+/**
+ * A link to `to` that remembers where it was followed from, so that page's Back returns there instead
+ * of its usual parent (the shopping list opened from a batch goes back to the batch).
+ */
+export function withFrom(to: string, from: string): string {
+  return `${to}${to.includes('?') ? '&' : '?'}from=${encodeURIComponent(from)}`;
+}
+
+/** The current address, query included, for withFrom: so the page opened goes back here, and on from here. */
+export function useHere(): string {
+  const { path, query } = useRoute();
+  const search = query.toString();
+  return search ? `${path}?${search}` : path;
+}
+
+/** Where a page was opened from, if it was opened with withFrom: an address inside the app. */
+export function useFrom(): string | null {
+  const from = useRoute().query.get('from');
+  return from && from.startsWith('/') && !from.startsWith('//') ? from : null;
+}
+
 /** Matches "/batches/:id" against a path. Returns the named parts, or null when it does not match. */
 export function matchPath(pattern: string, path: string): Record<string, string> | null {
   const want = pattern.split('/').filter(Boolean);

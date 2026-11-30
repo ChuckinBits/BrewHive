@@ -144,6 +144,13 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => (await p.getByRole('link', { name: 'On your shopping list' }).count()) === 1), 'Oak cubes: On your shopping list');
   await open('#/'); await p.getByRole('link', { name: /^Strawberry Sunrise/ }).first().click(); await p.waitForSelector('.hero');
   ok(await until(async () => (await p.locator('.shop-link', { hasText: '1 ingredient short' }).count()) === 1), 'Strawberry Sunrise links to the list: 1 ingredient short');
+  const batchUrl = p.url();
+  await p.locator('.shop-link', { hasText: '1 ingredient short' }).click(); await p.waitForSelector('.shop-list');
+  await p.locator('.shop-row', { hasText: 'Clover honey' }).locator('.shop-text').click(); await p.waitForSelector('.stock-big');
+  await p.getByRole('link', { name: 'Back' }).click();
+  ok(await until(async () => /#\/shopping/.test(p.url()) && (await p.locator('.shop-list').count()) > 0), 'Back from an ingredient opened from the list goes to the list');
+  await p.getByRole('link', { name: 'Back' }).click();
+  ok(await until(async () => p.url() === batchUrl), 'and Back from the list goes to the batch it was opened from');
   await ingredientPage('Wildflower honey');
   await p.getByRole('button', { name: '+ Add to shopping list' }).click();
   ok(await until(async () => (await p.getByRole('link', { name: 'On your shopping list' }).count()) === 1), 'an untracked ingredient can be added, then says it is on the list');

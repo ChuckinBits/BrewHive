@@ -35,6 +35,12 @@ a milestone.
   at any stage before it's bottled, works out what it would take in one or
   more sizes against what you have, and adds what's short to the list.
 - A planned batch no longer offers **Bottle this batch**.
+
+### Fixes
+
+- Back from the shopping list goes to the batch or ingredient you opened it
+  from, not to More, and Back from an ingredient or bottle opened from the
+  list goes to the list.
 - Sample data adds bottles and supplies when you have none. Backups include
   their history.
 
