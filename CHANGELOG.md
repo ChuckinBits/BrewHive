@@ -20,6 +20,14 @@ a milestone.
   yourself and it picks your bottles of that size, or None if you have
   none, and asks whether to track them. Ticked, they're added to your
   bottles and supplies, so the empties can come back after a pour.
+- **Plan bottling works like bottling.** Its sizes are the same as Bottle
+  this batch, custom sizes included: From your bottles first, then Bottles
+  filled, Size and Unit, with the same total. A size you have none of can
+  be tracked, and goes on the shopping list as new bottles.
+- **Mixing sizes fills the batch.** Another size starts at 0 bottles, and
+  the first size makes up the rest of the batch: add 2 × 375 mL to a 1 gal
+  batch of 750s and they go from 5 to 4. Untick Auto-fill the first size,
+  or type its count, to set every count yourself.
 - **Every bottle unit in Equipment.** Adding bottles offers the same units
   as bottling: mL, fluid ounce, cup, pint, quart and liter.
 

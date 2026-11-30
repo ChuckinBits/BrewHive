@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bottlingError, bottlingNote, lineBottleMl, newLine, suggestCount, totalMl, type BottleLine } from './bottling.ts';
+import { autoFill, bottlingError, bottlingNote, lineBottleMl, newLine, suggestCount, totalMl, type BottleLine } from './bottling.ts';
 
 const GAL = 3785.41;
 const line = (count: string, size: string, unit: BottleLine['unit'] = 'ml', container = ''): BottleLine => ({ id: count + size, count, size, unit, container, countTyped: true });
@@ -35,4 +35,13 @@ test('validation', () => {
   assert.match(bottlingError([line('0', '750')])!, /how many/);
   assert.match(bottlingError([line('2', '')])!, /size/);
   assert.match(bottlingError([line('2', '1000', 'other')])!, /container/);
+});
+
+test('auto-fill: the first size makes up what the other sizes leave', () => {
+  const gal = 3785.41;
+  assert.equal(autoFill([line('0', '750')], gal)[0].count, '5');
+  assert.equal(autoFill([line('0', '750'), line('2', '375')], gal)[0].count, '4');
+  assert.equal(autoFill([line('0', '750'), line('0', '375')], gal)[0].count, '5');
+  assert.equal(autoFill([line('9', '750'), line('20', '375')], gal)[0].count, '0');
+  assert.equal(autoFill([line('3', '750')], null)[0].count, '3');
 });

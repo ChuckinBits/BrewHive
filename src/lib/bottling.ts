@@ -1,6 +1,7 @@
 // Bottling a batch in one or more bottle sizes.
 
 import { fmtBottle, newId, parseNum } from './format.ts';
+import { fmtBottleSize } from './packaging.ts';
 
 export type BottleUnit = 'ml' | 'floz' | 'cup' | 'pint' | 'quart' | 'l' | 'other';
 
@@ -112,9 +113,24 @@ export function bottlingNote(lines: BottleLine[]): string {
 export function bottlingError(lines: BottleLine[]): string | null {
   for (const line of lines) {
     const count = parseNum(line.count);
+    if (count === 0 && lines.length > 1) return 'A size has 0 bottles. Enter how many, or remove that size.';
     if (count == null || count < 1 || !Number.isInteger(count)) return 'Enter how many bottles you filled.';
     if (lineBottleMl(line) == null) return 'Enter the bottle size.';
     if (line.unit === 'other' && !line.container.trim()) return 'Name the container, such as Growler.';
   }
   return null;
+}
+
+/** What bottles of a size not tracked yet are called when added: the container, or "500 ml bottles". */
+export function newBottleName(line: Pick<BottleLine, 'unit' | 'container'>, ml: number): string {
+  return line.unit === 'other' && line.container.trim() ? line.container.trim() : `${fmtBottleSize(ml)} bottles`;
+}
+
+/** The first size's count, when auto-filling: what the volume holds after the other sizes. */
+export function autoFill(lines: BottleLine[], volumeMl: number | null): BottleLine[] {
+  const [first, ...rest] = lines;
+  const ml = first ? lineBottleMl(first) : null;
+  if (!first || ml == null || volumeMl == null) return lines;
+  const count = Math.max(0, Math.floor((volumeMl - totalMl(rest)) / ml + 1e-9));
+  return [{ ...first, count: String(count) }, ...rest];
 }

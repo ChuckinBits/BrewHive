@@ -75,6 +75,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await editSheet.getByLabel('Bottles filled').fill('6');
   await editSheet.getByRole('button', { name: 'Add another size' }).click();
   await editSheet.getByRole('group', { name: 'Bottle size 2' }).getByLabel('Bottles filled').fill('2');
+  await editSheet.getByRole('group', { name: 'Bottle size 2' }).getByRole('combobox', { name: 'Unit' }).selectOption('ml');
   await editSheet.getByRole('group', { name: 'Bottle size 2' }).getByRole('textbox', { name: 'Size', exact: true }).fill('375');
   await editSheet.getByRole('button', { name: 'Save changes' }).click(); await editSheet.waitFor({ state: 'detached' });
   const after = await until(async () => { const c = await cellarOf(); return c.bottles.length === 2 ? c : null; });
