@@ -1,7 +1,7 @@
 // Adding or editing a timeline entry: the Add entry grid and every kind of entry's fields.
 
 import { useState } from 'react';
-import { batches, events, ingredients, useQuery } from '../../db/store.ts';
+import { batches, cellar, events, ingredients, useQuery } from '../../db/store.ts';
 import { BATCH_STATUSES, CARB_LEVELS, CARB_METHODS, EVENT_TYPES, PRIMING_SUGARS, type CarbLevel, type CarbMethod, eventLabel, INGREDIENT_STAGES, STABILIZE_METHODS, statusLabel, type Batch, type BatchEvent, type BatchStatus, type EventType, type IngredientLine, type IngredientStage, type Settings, type TempUnit, type VesselFill } from '../../db/types.ts';
 import { useIngredientFields } from '../../components/StagedIngredients.tsx';
 import { currentCost } from '../../components/CostCard.tsx';
@@ -9,9 +9,10 @@ import { Field, RatingInput, Segmented, Sheet, TEMP_UNITS, UnitField, toast } fr
 import { Icon } from '../../icons/Icon.tsx';
 import { batchAbv, finalReading, markedFinals, sweetnessOf, isFermentationComplete } from '../../lib/batch.ts';
 import { ingredientStageAt, lineFromEntry, stageAfterRemoving } from '../../lib/stages.ts';
-import { fmtDateShort, fmtRating, fmtSG, fmtTemp, newId, nowLocal, parseNum, tempFromInput, tempToInput } from '../../lib/format.ts';
+import { fmtDateShort, fmtRating, fmtSG, fmtTemp, newId, nowLocal, parseNum, plural, tempFromInput, tempToInput } from '../../lib/format.ts';
 import { FinalReadingFields, NO_FINAL_READING, finalReadingError, saveFinalReading, type FinalReading } from '../../components/FinalReading.tsx';
-import { EVENT_ICONS } from './entries.ts';
+import { EVENT_ICONS, isBottledEntry } from './entries.ts';
+import { bottlingCellarEntries } from '../../lib/bottling.ts';
 import { VesselField } from '../../components/VesselField.tsx';
 import { fillsAfterRemovingRack, fillsOf, isLatestRack, normalizeFills, rackedFrom, rackedInto, sameFills } from '../../lib/equipment.ts';
 import { withVessels } from '../../db/actions.ts';
@@ -99,6 +100,10 @@ export function EventSheet({ batch, settings, existing, onClose, onRestart, onLo
   const [note, setNote] = useState(isStage && !existing?.toStatus ? '' : (existing?.note ?? ''));
   const [error, setError] = useState('');
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // Removing a bottling: its bottles in the cellar can go with it (ticked to start).
+  const cellarNow = useQuery(() => (existing && isBottledEntry(existing) ? cellar.list() : Promise.resolve([])), [existing?.id]);
+  const bottlesOf = existing && isBottledEntry(existing) && existing.note ? bottlingCellarEntries(existing, cellarNow ?? []) : [];
+  const [removeBottles, setRemoveBottles] = useState(true);
   // Sugar added: ticking "This will ferment" makes it a step feeding, unticked a backsweetening.
   // An older backsweetening marked to ferment stays one, with the box ticked.
   const [ferments, setFerments] = useState(existing?.ferments === true);
@@ -662,6 +667,15 @@ export function EventSheet({ batch, settings, existing, onClose, onRestart, onLo
                     ? `Remove this entry? It's the latest stage change, so the batch goes back to ${statusLabel(removalGoesBackTo)}.`
                     : 'Remove this entry from the timeline?'}
               </p>
+              {bottlesOf.length > 0 && (
+                <label className="check-field">
+                  <input type="checkbox" checked={removeBottles} onChange={(e) => setRemoveBottles(e.target.checked)} />
+                  <span>
+                    Also remove its {plural(bottlesOf.reduce((sum, c) => sum + c.count, 0), 'bottle')} from the cellar
+                    <span className="field-hint"> Untick to keep them there, without this bottling on the timeline.</span>
+                  </span>
+                </label>
+              )}
               <div className="button-row">
                 <button type="button" className="btn" onClick={() => setConfirmingDelete(false)}>
                   Keep it
@@ -671,12 +685,14 @@ export function EventSheet({ batch, settings, existing, onClose, onRestart, onLo
                   className="btn btn-danger"
                   onClick={async () => {
                     await events.remove(existing.id);
+                    // Its bottles, if asked: the bottles and closures they took come back with them.
+                    if (removeBottles) for (const c of bottlesOf) await cellar.remove(c.id);
                     if (isOg) await batches.save({ ...batch, og: null });
                     if (removalGoesBackTo) await batches.save({ ...batch, status: removalGoesBackTo, ...(batch.status === 'archived' ? { statusBeforeArchive: null } : {}) });
                     // Removing the racking that moved it puts it back in the vessel it came from.
                     const back = fillsAfterRemovingRack(existing, batch, batchEntries);
                     if (!sameFills(back, fillsOf(batch))) await batches.save({ ...withVessels(batch, back), volumeL: existing.fromVolumeL ?? batch.volumeL });
-                    toast(isOg ? 'OG removed' : removalGoesBackTo ? `Entry removed; back to ${statusLabel(removalGoesBackTo)}` : 'Entry removed');
+                    toast(removeBottles && bottlesOf.length ? 'Bottling and its bottles removed' : isOg ? 'OG removed' : removalGoesBackTo ? `Entry removed; back to ${statusLabel(removalGoesBackTo)}` : 'Entry removed');
                     onClose();
                   }}
                 >
