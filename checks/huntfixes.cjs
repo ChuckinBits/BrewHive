@@ -49,7 +49,9 @@ const until = async (read, ms = 5000) => { const end = Date.now() + ms; for (;;)
   const note = () => d.getByText(/more than this batch holds/);
   ok(await note().count() === 0, 'the usual count gets no note');
   await d.getByRole('textbox', { name: /Bottles|How many/ }).first().fill('40');
-  ok(await until(async () => (await note().count()) === 1), '40 bottles from 1 gallon: "more than this batch holds"');
+  ok(await until(async () => (await d.getByRole('alert').filter({ hasText: /more than this batch holds/ }).count()) === 1), '40 bottles from 1 gallon, auto-calculating: an error, "more than this batch holds"');
+  await d.getByRole('checkbox', { name: /Auto-calculate bottles/ }).uncheck();
+  ok(await until(async () => (await d.locator('.warning').filter({ hasText: /more than this batch holds/ }).count()) === 1), 'unticked: just a note, "more than this batch holds"');
   ok(await d.getByRole('button', { name: 'Add to cellar' }).isEnabled(), 'and it can still be bottled');
   await p.screenshot({ path: out + '/huntfixes-bottle.png' });
 

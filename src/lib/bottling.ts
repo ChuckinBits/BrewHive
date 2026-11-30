@@ -126,11 +126,71 @@ export function newBottleName(line: Pick<BottleLine, 'unit' | 'container'>, ml: 
   return line.unit === 'other' && line.container.trim() ? line.container.trim() : `${fmtBottleSize(ml)} bottles`;
 }
 
-/** The first size's count, when auto-filling: what the volume holds after the other sizes. */
-export function autoFill(lines: BottleLine[], volumeMl: number | null): BottleLine[] {
-  const [first, ...rest] = lines;
-  const ml = first ? lineBottleMl(first) : null;
-  if (!first || ml == null || volumeMl == null) return lines;
-  const count = Math.max(0, Math.floor((volumeMl - totalMl(rest)) / ml + 1e-9));
-  return [{ ...first, count: String(count) }, ...rest];
+/**
+ * Auto-calculate: the counts that fill the batch, never past its volume. The size just edited (the
+ * anchor) keeps its count; the others change, and only their counts, never their sizes:
+ *   1. as close to the volume as they get without going over;
+ *   2. of those, changing the counts as little as possible.
+ * `over` when the anchor alone is more than the batch holds: then nothing else changes.
+ */
+export function autoCalc(lines: BottleLine[], volumeMl: number, anchorId: string | null, slack = 0): { lines: BottleLine[]; leftover: number; over: boolean } {
+  const ml = lines.map((l) => lineBottleMl(l));
+  const counts = lines.map((l) => Math.max(0, Math.floor(parseNum(l.count) ?? 0)));
+  const free = lines.map((l, i) => l.id !== anchorId && ml[i] != null).map((f, i) => (f ? i : -1)).filter((i) => i >= 0);
+  const fixed = lines.reduce((sum, l, i) => (free.includes(i) ? sum : sum + (ml[i] ?? 0) * (parseNum(l.count) ?? 0)), 0);
+  const room = volumeMl - fixed;
+  if (room < -0.5) return { lines, leftover: room, over: true };
+  if (free.length === 0) return { lines, leftover: room, over: false };
+
+  // Every count for the free sizes but the last; the last takes all that's left of what fits.
+  // With slack, leftovers that close count as a tie, so the least change among them wins.
+  const found: { counts: number[]; leftover: number; change: number }[] = [];
+  let tries = 0;
+  const pick = (k: number, left: number, chosen: number[]) => {
+    const i = free[k];
+    const size = ml[i]!;
+    if (k === free.length - 1) {
+      const c = Math.floor(left / size + 1e-9);
+      const all = [...chosen, c];
+      const leftover = Math.round(left - c * size);
+      const change = all.reduce((sum, n, j) => sum + Math.abs(n - counts[free[j]]), 0);
+      found.push({ counts: all, leftover, change });
+      return;
+    }
+    for (let c = Math.floor(left / size + 1e-9); c >= 0 && tries < 300_000; c--, tries++) pick(k + 1, left - c * size, [...chosen, c]);
+  };
+  pick(0, room, []);
+  const least = Math.min(...found.map((f) => f.leftover));
+  const result = found.filter((f) => f.leftover <= least + slack).sort((a, b) => a.change - b.change || a.leftover - b.leftover)[0];
+  if (!result) return { lines, leftover: room, over: false };
+  const next = lines.map((l, i) => {
+    const at = free.indexOf(i);
+    return at < 0 ? l : { ...l, count: String(result.counts[at]) };
+  });
+  return { lines: next, leftover: result.leftover, over: false };
+}
+
+/** Sizes worth suggesting when none of yours would get closer: the usual wine and beer bottles. */
+export const COMMON_BOTTLE_ML = [375, 500, 750, 1000, 355, 473];
+
+/**
+ * A tip, when a size not in the bottling would leave clearly less behind (100 mL or more): the size
+ * and the counts it would take. Your own bottle sizes come first; the usual ones if none of yours do.
+ */
+export function betterSize(lines: BottleLine[], volumeMl: number, anchorId: string | null, yours: number[]): { ml: number; lines: BottleLine[]; leftover: number; was: number } | null {
+  const now = autoCalc(lines, volumeMl, anchorId);
+  if (now.over || now.leftover < 100) return null;
+  const used = lines.map((l) => lineBottleMl(l));
+  const tryAll = (sizes: number[]) => {
+    let found: { ml: number; lines: BottleLine[]; leftover: number; was: number } | null = null;
+    for (const size of sizes) {
+      if (used.some((u) => u != null && Math.abs(u - size) <= 5)) continue;
+      const added: BottleLine = { id: newId(), count: '0', size: String(size), unit: 'other', container: '', countTyped: false };
+      // A tip changes what you have as little as it can: within 50 mL of the closest, the least change.
+      const r = autoCalc([...lines, added], volumeMl, anchorId, 50);
+      if (now.leftover - r.leftover >= 100 && (!found || r.leftover < found.leftover)) found = { ml: size, lines: r.lines, leftover: r.leftover, was: now.leftover };
+    }
+    return found;
+  };
+  return tryAll(yours) ?? tryAll(COMMON_BOTTLE_ML);
 }

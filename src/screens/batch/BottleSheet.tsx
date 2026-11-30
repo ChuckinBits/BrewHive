@@ -147,7 +147,7 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
   /** Saves changes to a bottling: each size's bottles in the cellar, what they took, and its entry. */
   const saveEdit = async () => {
     if (!editing) return;
-    const problem = bottlingError(lines);
+    const problem = sizes.autoError ?? bottlingError(lines);
     if (problem) return setError(problem);
     const date = archived ? `${bottledDate || today()}T${editing.date.slice(11, 16) || '12:00'}` : editing.date;
     const ids: string[] = [];
@@ -194,7 +194,7 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
 
   const save = async () => {
     if (editing && linked.length > 0) return saveEdit();
-    const problem = bottlingError(lines) ?? (asksFinal ? finalReadingError(final) : null);
+    const problem = sizes.autoError ?? bottlingError(lines) ?? (asksFinal ? finalReadingError(final) : null);
     if (problem) return setError(problem);
     const now = when();
     // The final reading goes on the timeline first, so the bottles get the ABV it gives.

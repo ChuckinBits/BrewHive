@@ -1,16 +1,17 @@
 // The bottle sizes of a bottling, shared by Bottle this batch and Plan bottling: for each size, the
 // bottles it's filled from (yours, or None), how many, and the size; then the total against the batch.
 //
-// Auto-fill (on unless editing a bottling): the first size's count is what the batch's volume holds
-// after the other sizes, so adding 2 × 375 mL to a 1 gal batch of 750s takes the 750s from 5 to 4.
-// Typing the first size's count turns it off; then every count stays as typed.
+// Auto-calculate bottles (on unless editing a bottling, and until unticked): the size just edited
+// keeps its count, and the others' counts fill the batch as closely as they can without going over
+// (see autoCalc). So adding 2 × 375 mL to a 1 gal batch of 750s takes the 750s from 5 to 4.
 
 import { useState } from 'react';
 import { Field } from '../../components/ui.tsx';
 import { NO_PICK, PackFields, defaultPick, takenBy, type PackPick } from '../../components/PackFields.tsx';
 import { Icon } from '../../icons/Icon.tsx';
 import { fmtBottle, newId, parseNum } from '../../lib/format.ts';
-import { BOTTLE_UNITS, UNIT_START_SIZE, autoFill, lineBottleMl, lineFromCellar, newLine, totalMl, type BottleLine, type BottleUnit } from '../../lib/bottling.ts';
+import { fmtBottleSize } from '../../lib/packaging.ts';
+import { BOTTLE_UNITS, UNIT_START_SIZE, autoCalc, betterSize, lineBottleMl, lineFromCellar, newLine, totalMl, type BottleLine, type BottleUnit } from '../../lib/bottling.ts';
 import type { PackagingView } from '../../lib/usePackaging.ts';
 
 /** A line set to a bottle's size: mL, or whole fluid ounces for the likes of 12 oz flip-tops. */
@@ -20,8 +21,16 @@ function sized(line: BottleLine, ml: number): BottleLine {
 }
 
 export interface BottleLinesState {
-  /** The lines as shown and saved: with the first count filled in when auto-filling. */
+  /** The lines as shown and saved. */
   lines: BottleLine[];
+  /** The size just edited, which auto-calculate keeps as entered. */
+  anchor: string | null;
+  /** With auto-calculate on: the size whose count alone is more than the batch holds. */
+  overId: string | null;
+  /** What saving would say about that, or null. */
+  autoError: string | null;
+  /** Puts in the counts of a tip's better size. */
+  useTip: (lines: BottleLine[], ml: number) => void;
   packs: PackagingView | undefined;
   volumeMl: number | null;
   auto: boolean;
@@ -60,18 +69,29 @@ export function useBottleLines({
   first?: number | null;
   onChange?: () => void;
 }): BottleLinesState {
-  // The first line is made once: its id keys what's picked for it, so it can't change between renders.
-  const [start] = useState(() => newLine(volumeMl));
-  const [stored, setStored] = useState<BottleLine[] | null>(null);
-  const raw = stored ?? [first ? sized(start, first) : start];
+  const [auto, setAutoOn] = useState(startAuto);
+  const [anchor, setAnchor] = useState<string | null>(null);
+  const calc = (next: BottleLine[], anchorId: string | null, on = auto) => {
+    if (!on || volumeMl == null) return next;
+    const r = autoCalc(next, volumeMl, anchorId);
+    return r.over ? next : r.lines;
+  };
+  // The first line is made once, filled in to the batch when auto-calculating.
+  const [lines, setStored] = useState<BottleLine[]>(() => {
+    const start = newLine(volumeMl);
+    return calc([first ? sized(start, first) : start], null);
+  });
   const [picks, setPicks] = useState<Record<string, PackPick>>({});
   const [track, setTrack] = useState<Record<string, boolean>>({});
-  const [auto, setAutoOn] = useState(startAuto);
-  const lines = auto ? autoFill(raw, volumeMl) : raw;
-  const setLines = (next: BottleLine[]) => {
+  /** Changes the lines, keeping a size's count as entered and working out the rest. */
+  const commit = (next: BottleLine[], anchorId: string | null) => {
     onChange?.();
-    setStored(next);
+    setAnchor(anchorId);
+    setStored(calc(next, anchorId));
   };
+  const anchorLine = auto && volumeMl != null ? lines.find((l) => l.id === anchor) : undefined;
+  const anchorMl = anchorLine ? lineBottleMl(anchorLine) : null;
+  const overId = anchorLine && anchorMl != null && anchorMl * (parseNum(anchorLine.count) ?? 0) > volumeMl! + 0.5 ? anchorLine.id : null;
 
   const pickFor = (line: BottleLine): PackPick => picks[line.id] ?? (noDefaultPick ? NO_PICK : defaultPick(packs, lineBottleMl(line)));
   const untracked = (line: BottleLine) => {
@@ -82,25 +102,35 @@ export function useBottleLines({
 
   return {
     lines,
+    anchor,
+    overId,
+    autoError: overId ? `That's more than this batch holds (${fmtBottle(volumeMl!)}). To bottle it anyway, untick Auto-calculate bottles.` : null,
+    useTip: (next, ml) => {
+      const added = next[next.length - 1];
+      commit([...next.slice(0, -1), sized(added, ml)], anchor);
+    },
     packs,
     volumeMl,
     auto,
-    // Turning it off keeps the counts as they are, to change from there.
+    // Ticked again, it works out the counts around the size last edited; unticked, they stay as they are.
     setAuto: (on) => {
-      if (!on) setLines(lines);
       setAutoOn(on);
+      if (on) setStored(calc(lines, anchor, true));
     },
     pickFor,
     untracked,
     tracked: (line) => !!track[line.id] && untracked(line),
     setTracked: (line, on) => setTrack((all) => ({ ...all, [line.id]: on })),
     update: (id, patch) => {
-      // Typing the first size's count: that's the count now, not what the volume fills.
-      const typedFirst = 'count' in patch && lines[0]?.id === id && auto;
-      if (typedFirst) setAutoOn(false);
+      const sizeChanged = 'size' in patch || 'unit' in patch;
       // A size or unit typed in: the bottles follow it, yours that match, or None.
-      if ('size' in patch || 'unit' in patch) dropPick(id);
-      setLines(lines.map((l) => (l.id === id ? { ...l, ...patch } : l)));
+      if (sizeChanged) dropPick(id);
+      // A count entered: that size keeps it, and the others work around it. A new size or unit alone
+      // keeps the count only if it was entered; otherwise it's worked out again, as the others are.
+      commit(
+        lines.map((l) => (l.id === id ? { ...l, ...patch } : l)),
+        'count' in patch ? id : anchor,
+      );
     },
     pickBottles: (line, next) => {
       onChange?.();
@@ -108,18 +138,19 @@ export function useBottleLines({
       setPicks((all) => ({ ...all, [line.id]: next }));
       // Picking bottles sets the size to theirs.
       const item = next.bottleId && next.bottleId !== was ? packs?.items.find((i) => i.id === next.bottleId) : undefined;
-      if (item?.bottleSizeMl) setLines(lines.map((l) => (l.id === line.id ? sized(l, item.bottleSizeMl!) : l)));
+      if (item?.bottleSizeMl) commit(lines.map((l) => (l.id === line.id ? sized(l, item.bottleSizeMl!) : l)), anchor);
     },
     // Another size starts at 0, in bottles of yours not used yet if there are any.
     addSize: () => {
       const sizes = lines.map((l) => lineBottleMl(l));
       const unused = packs?.items.find((i) => i.packaging === 'bottle' && i.bottleSizeMl && !sizes.some((ml) => ml != null && Math.abs(ml - i.bottleSizeMl!) <= 5));
       const line: BottleLine = { ...newLine(null), id: newId(), count: '0' };
-      setLines([...lines, unused?.bottleSizeMl ? sized(line, unused.bottleSizeMl) : line]);
+      commit([...lines, unused?.bottleSizeMl ? sized(line, unused.bottleSizeMl) : line], line.id);
     },
-    removeSize: (id) => setLines(lines.filter((l) => l.id !== id)),
+    removeSize: (id) => commit(lines.filter((l) => l.id !== id), anchor === id ? null : anchor),
     load: (next, nextPicks) => {
       setStored(next);
+      setAnchor(null);
       setPicks(nextPicks);
       setAutoOn(false);
     },
@@ -131,35 +162,45 @@ export function useBottleLines({
 /** The sizes, Add another size, Auto-fill and the total against the batch's volume. */
 export function BottleLinesFields({ state, trackHint }: { state: BottleLinesState; trackHint: string }) {
   const { lines, packs, volumeMl, auto, pickFor, update, total } = state;
+  // A size not used yet that leaves clearly less behind: yours first, then the usual ones.
+  const yours = (packs?.items ?? []).filter((i) => i.packaging === 'bottle' && i.bottleSizeMl).map((i) => i.bottleSizeMl!);
+  const tip = auto && volumeMl != null && !state.overId ? betterSize(lines, volumeMl, state.anchor, yours) : null;
   return (
     <>
       {lines.map((line, i) => {
         const count = (
-          <div className="bottle-line-fields">
-            <Field label="Bottles filled">
-              <input type="text" inputMode="numeric" value={line.count} onChange={(e) => update(line.id, { count: e.target.value })} />
-            </Field>
-            <Field label={line.unit === 'other' ? 'Size (mL)' : 'Size'}>
-              <input type="text" inputMode="decimal" value={line.size} onChange={(e) => update(line.id, { size: e.target.value })} />
-            </Field>
-            <Field label="Unit">
-              <select
-                value={line.unit}
-                onChange={(e) => {
-                  const unit = e.target.value as BottleUnit;
-                  // "Other" is measured in mL, so carry the current size over.
-                  const ml = lineBottleMl(line);
-                  update(line.id, { unit, size: unit === 'other' ? (ml ? String(Math.round(ml)) : '') : UNIT_START_SIZE[unit] });
-                }}
-              >
-                {BOTTLE_UNITS.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.label}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          </div>
+          <>
+            <div className="bottle-line-fields">
+              <Field label="Bottles filled">
+                <input type="text" inputMode="numeric" value={line.count} aria-invalid={state.overId === line.id || undefined} onChange={(e) => update(line.id, { count: e.target.value })} />
+              </Field>
+              <Field label={line.unit === 'other' ? 'Size (mL)' : 'Size'}>
+                <input type="text" inputMode="decimal" value={line.size} onChange={(e) => update(line.id, { size: e.target.value })} />
+              </Field>
+              <Field label="Unit">
+                <select
+                  value={line.unit}
+                  onChange={(e) => {
+                    const unit = e.target.value as BottleUnit;
+                    // "Other" is measured in mL, so carry the current size over.
+                    const ml = lineBottleMl(line);
+                    update(line.id, { unit, size: unit === 'other' ? (ml ? String(Math.round(ml)) : '') : UNIT_START_SIZE[unit] });
+                  }}
+                >
+                  {BOTTLE_UNITS.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.label}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+            {state.overId === line.id && (
+              <p className="field-error" role="alert">
+                {state.autoError}
+              </p>
+            )}
+          </>
         );
         return (
           <fieldset key={line.id} className="bottle-line" aria-label={`Bottle size ${i + 1}`}>
@@ -206,10 +247,25 @@ export function BottleLinesFields({ state, trackHint }: { state: BottleLinesStat
         <label className="check-field">
           <input type="checkbox" checked={auto} onChange={(e) => state.setAuto(e.target.checked)} />
           <span>
-            Auto-fill the first size
-            <span className="field-hint"> Its count makes up what the other sizes leave of the batch. Untick to set every count yourself.</span>
+            Auto-calculate bottles
+            <span className="field-hint"> The count you enter stays, and the others fill the batch without going over. Untick to set every count yourself.</span>
           </span>
         </label>
+      )}
+      {tip && (
+        <div className="bottle-tip" role="note">
+          <p>
+            <strong>Tip:</strong> {fmtBottleSize(tip.ml)} bottles get closer to the batch:{' '}
+            {tip.lines
+              .filter((l) => (parseNum(l.count) ?? 0) > 0)
+              .map((l, n, all) => `${l.count} × ${fmtBottleSize(Math.round(lineBottleMl(l)!))}${n < all.length - 1 ? ', ' : ''}`)
+              .join('')}{' '}
+            leaves {tip.leftover} mL, instead of {tip.was} mL.
+          </p>
+          <button type="button" className="btn btn-small" onClick={() => state.useTip(tip.lines, tip.ml)}>
+            Use {fmtBottleSize(tip.ml)} bottles
+          </button>
+        </div>
       )}
       <p className="bottle-total" aria-live="polite">
         Total: {fmtBottle(total)}

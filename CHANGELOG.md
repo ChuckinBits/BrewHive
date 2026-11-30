@@ -24,10 +24,15 @@ a milestone.
   this batch, custom sizes included: From your bottles first, then Bottles
   filled, Size and Unit, with the same total. A size you have none of can
   be tracked, and goes on the shopping list as new bottles.
-- **Mixing sizes fills the batch.** Another size starts at 0 bottles, and
-  the first size makes up the rest of the batch: add 2 × 375 mL to a 1 gal
-  batch of 750s and they go from 5 to 4. Untick Auto-fill the first size,
-  or type its count, to set every count yourself.
+- **Auto-calculate bottles.** With it ticked, the count you enter stays and
+  the other sizes' counts fill the batch as closely as they can without
+  going over, changing as little as they can. Add 2 × 375 mL to a 1 gal
+  batch of 750s and they go from 5 to 4. Another size starts at 0. A
+  count that's more than the batch holds is an error until you untick
+  Auto-calculate. When another size would get clearly closer, a tip says
+  so, with a button to use it.
+- **None can be picked straight away.** From your bottles let you pick
+  None only after picking something else first.
 - **Every bottle unit in Equipment.** Adding bottles offers the same units
   as bottling: mL, fluid ounce, cup, pint, quart and liter.
 

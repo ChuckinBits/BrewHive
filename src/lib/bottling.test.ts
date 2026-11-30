@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { autoFill, bottlingError, bottlingNote, lineBottleMl, newLine, suggestCount, totalMl, type BottleLine } from './bottling.ts';
+import { autoCalc, betterSize, bottlingError, bottlingNote, lineBottleMl, newLine, suggestCount, totalMl, type BottleLine } from './bottling.ts';
 
 const GAL = 3785.41;
 const line = (count: string, size: string, unit: BottleLine['unit'] = 'ml', container = ''): BottleLine => ({ id: count + size, count, size, unit, container, countTyped: true });
@@ -37,11 +37,28 @@ test('validation', () => {
   assert.match(bottlingError([line('2', '1000', 'other')])!, /container/);
 });
 
-test('auto-fill: the first size makes up what the other sizes leave', () => {
+test('auto-calculate: closest to the volume without going over, the edited size kept', () => {
   const gal = 3785.41;
-  assert.equal(autoFill([line('0', '750')], gal)[0].count, '5');
-  assert.equal(autoFill([line('0', '750'), line('2', '375')], gal)[0].count, '4');
-  assert.equal(autoFill([line('0', '750'), line('0', '375')], gal)[0].count, '5');
-  assert.equal(autoFill([line('9', '750'), line('20', '375')], gal)[0].count, '0');
-  assert.equal(autoFill([line('3', '750')], null)[0].count, '3');
+  const counts = (ls: BottleLine[]) => ls.map((l) => l.count).join(',');
+  const a = line('0', '750'), b = line('2', '375');
+  assert.equal(counts(autoCalc([a], gal, null).lines), '5');
+  // 2 × 375 mL entered: the 750s go from 5 to 4
+  assert.equal(counts(autoCalc([{ ...a, count: '5' }, b], gal, b.id).lines), '4,2');
+  // a tie (4 × 750 + 2 × 375 or 5 × 750 + 0): the counts change least
+  const c = line('0', '500');
+  assert.equal(counts(autoCalc([{ ...a, count: '4' }, b, c], gal, c.id).lines), '4,2,0');
+  // more than the batch holds: over, and nothing else changes
+  const r = autoCalc([{ ...a, count: '12' }, b], gal, a.id);
+  assert.equal(r.over, true);
+  assert.equal(counts(r.lines), '12,2');
+  assert.equal(autoCalc([a], gal, null).leftover, 35);
+});
+
+test('a tip when another size would leave clearly less behind', () => {
+  const five = 4732; // 1.25 gal: 6 × 750 leaves 232 mL
+  const tip = betterSize([line('6', '750')], five, null, [375, 473]);
+  assert.equal(tip?.ml, 473);
+  assert.equal(tip!.lines.map((l) => l.count).join(','), '5,2'); // 10 × 16 oz leaves 2 mL, but 5 × 750 and 2 × 16 oz (36 mL) changes less
+  assert.ok(tip!.leftover < 100);
+  assert.equal(betterSize([line('5', '750')], 3785.41, null, [375]), null);
 });

@@ -82,7 +82,10 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => (await sheet().getByLabel('From your bottles').inputValue()) !== '' && (await planCount(1).inputValue()) === '5'), 'Plan bottling: 750 ml bottles, about 5 from 1 gal');
   ok((await sheet().getByRole('group', { name: 'Bottle size 1' }).getByRole('textbox', { name: 'Size' }).inputValue()) === '750', 'with the same fields as bottling: From your bottles, then Bottles filled, Size and Unit');
   ok(/^Total: 3\.75 L of 3\.79 L/.test(await text(sheet().locator('.bottle-total'))), 'and the same guide: Total: 3.75 L of 3.79 L');
-  await planCount(1).fill('10'); await sheet().getByLabel('Closed with').selectOption({ label: '#9 corks · 30 on hand' });
+  await planCount(1).fill('10');
+  ok(await until(async () => /untick Auto-calculate bottles/.test(await text(sheet().getByRole('alert')).catch(() => ''))), '10 × 750 mL is more than 1 gal holds: untick Auto-calculate to plan it');
+  await sheet().getByRole('checkbox', { name: /Auto-calculate bottles/ }).uncheck();
+  await sheet().getByLabel('Closed with').selectOption({ label: '#9 corks · 30 on hand' });
   await sheet().getByRole('button', { name: 'Add an extra, like a capsule' }).click();
   ok(!(await sheet().getByRole('combobox', { name: 'Extra', exact: true }).locator('option').allTextContents()).some((t) => t.startsWith('#9 corks')), 'an extra can be anything but what it is closed with');
   await sheet().getByRole('combobox', { name: 'Extra', exact: true }).selectOption({ label: 'Shrink capsules · 8 on hand' });
@@ -120,6 +123,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => (await from.locator('option:checked').textContent()).startsWith('375 ml wine bottles') && (await trackBox.count()) === 0), 'a size that matches picks those bottles, and stops asking');
   await from.selectOption({ label: '750 ml wine bottles · 25 empty' });
   ok(await until(async () => (await size.inputValue()) === '750' && (await d.getByLabel('Bottles filled').inputValue()) === '5'), 'picking the 750s sets 750 ml and 5 bottles');
+  await d.getByRole('checkbox', { name: /Auto-calculate bottles/ }).uncheck(); // 10 × 750 mL is more than 1 gal
   await d.getByLabel('Bottles filled').fill('10');
   await d.getByLabel('Closed with').selectOption({ label: '#9 corks · 30 on hand' });
   await d.getByRole('button', { name: 'Add an extra, like a capsule' }).click(); await d.getByRole('combobox', { name: 'Extra', exact: true }).selectOption({ label: 'Shrink capsules · 8 on hand' });
