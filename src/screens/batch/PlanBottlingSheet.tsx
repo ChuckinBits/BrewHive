@@ -8,7 +8,7 @@ import { NO_PICK, PackFields, defaultPick, takenBy, type PackPick } from '../../
 import { shopping } from '../../db/store.ts';
 import type { Batch, Equipment } from '../../db/types.ts';
 import { Icon } from '../../icons/Icon.tsx';
-import { newId, parseNum, plural } from '../../lib/format.ts';
+import { fmtBottle, newId, parseNum, plural } from '../../lib/format.ts';
 import { usePackaging, type PackagingView } from '../../lib/usePackaging.ts';
 
 interface PlanLine {
@@ -35,6 +35,8 @@ export function PlanBottlingSheet({ batch, onClose }: { batch: Batch; onClose: (
     counts.push(n);
     if (left != null && size) left -= n * size;
   }
+  // What the sizes hold, in mL.
+  const total = all.reduce((sum, line, i) => sum + counts[i] * (bottles.find((b) => b.id === line.pick.bottleId)?.bottleSizeMl ?? 0), 0);
   const update = (id: string, patch: Partial<PlanLine>) => setLines(all.map((l) => (l.id === id ? { ...l, ...patch } : l)));
   const addSize = () => {
     const used = new Set(all.map((l) => l.pick.bottleId));
@@ -93,6 +95,17 @@ export function PlanBottlingSheet({ batch, onClose }: { batch: Batch; onClose: (
             <Icon name="plus" size={20} />
             Add another size
           </button>
+        )}
+        {/* The same guide as Bottle this batch: what the sizes hold against the batch's volume. */}
+        <p className="bottle-total" aria-live="polite">
+          Total: {fmtBottle(total)}
+          {volumeMl != null && ` of ${fmtBottle(volumeMl)}`}
+          <span className="field-hint">A guide only; some loss when bottling is normal.</span>
+        </p>
+        {volumeMl != null && total > volumeMl * 1.02 && (
+          <p className="warning" role="note">
+            That's more than this batch holds ({fmtBottle(volumeMl)}). Check the bottle count, or the batch's volume in Batch Edit.
+          </p>
         )}
         {rows.length > 0 && (
           <ul className="plan-rows" aria-label="What it takes">

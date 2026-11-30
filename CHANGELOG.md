@@ -33,7 +33,8 @@ a milestone.
 - **Shopping list.** Bottles and supplies that are low or out show on it by
   themselves, and buying them adds them back. **Plan bottling**, on a batch
   at any stage before it's bottled, works out what it would take in one or
-  more sizes against what you have, and adds what's short to the list.
+  more sizes against what you have, with the same volume guide as bottling
+  ("Total: 3.75 L of 3.79 L"), and adds what's short to the list.
 - A planned batch no longer offers **Bottle this batch**.
 
 ### Fixes
