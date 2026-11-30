@@ -40,6 +40,11 @@ a milestone.
   timeline: the same sheet, on the day it was bottled. The batch stays
   archived (and comes back out as bottled), bottles can go into the cellar
   or not, and nothing comes out of your bottles unless you pick them.
+- **Edit a bottling** by tapping its Bottled entry: it opens filled in with
+  the sizes, counts, date, storage, and the bottles and closures it took, not
+  today's defaults. Changes go to its bottles in the cellar (bottles already
+  poured stay poured), what it took from your bottles and closures, and the
+  entry.
 
 ### Fixes
 

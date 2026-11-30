@@ -1,14 +1,14 @@
 // Bottling a batch: how many bottles of which sizes, into the cellar.
 
-import { useState } from 'react';
-import { batches, cellar, events, packaging } from '../../db/store.ts';
+import { useEffect, useState } from 'react';
+import { batches, cellar, events, packaging, pours, useQuery } from '../../db/store.ts';
 import { CARB_LEVELS, PRIMING_SUGARS, type Batch, type BatchEvent, type BatchStatus, type CarbLevel } from '../../db/types.ts';
 import { Field, Segmented, Sheet, toast } from '../../components/ui.tsx';
 import { carbonationOf, carbonationSummary } from '../../lib/carbonation.ts';
 import { Icon } from '../../icons/Icon.tsx';
 import { abvEstimate, batchAbv, finalReading, finalGravity, isFermentationComplete } from '../../lib/batch.ts';
 import { fmtBottle, nowLocal, parseNum, today } from '../../lib/format.ts';
-import { BOTTLE_UNITS, bottlingError, bottlingNote, lineBottleMl, newLine, suggestCount, totalMl, type BottleLine, type BottleUnit } from '../../lib/bottling.ts';
+import { BOTTLE_UNITS, bottlingCellarEntries, bottlingError, bottlingNote, lineBottleMl, lineFromCellar, newLine, suggestCount, totalMl, type BottleLine, type BottleUnit } from '../../lib/bottling.ts';
 import { navigate } from '../../lib/router.tsx';
 import { FinalReadingFields, NO_FINAL_READING, finalReadingError, saveFinalReading, type FinalReading } from '../../components/FinalReading.tsx';
 import { isBottledEntry } from './entries.ts';
@@ -44,8 +44,15 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
   const archived = batch.status === 'archived';
   // A Bottled entry with no bottles on it yet (marked bottled without the cellar) gets the bottles added now.
   const emptyEntry = entry && !entry.note ? entry : !entry ? [...timeline].reverse().find((e) => isBottledEntry(e) && !e.note && !e.deletedAt) ?? null : null;
+  // A Bottled entry with bottles on it: editing that bottling, filled in from the bottles it put in
+  // the cellar (and the empties and closures they took).
+  const editing = entry && entry.note ? entry : null;
+  const stored = useQuery(async () => (editing ? { cellar: await cellar.list(), pours: await pours.list(), packs: await packaging.list() } : null), [editing?.id]);
+  const linked = editing && stored ? bottlingCellarEntries(editing, stored.cellar) : [];
+  const poured = (cellarId: string) => (stored?.pours ?? []).filter((p) => p.cellarEntryId === cellarId && !p.deletedAt).reduce((sum, p) => sum + p.count, 0);
+  const [filledIn, setFilledIn] = useState(false);
   // Bottled straight from fermenting: ask for the final reading too.
-  const asksFinal = !isFermentationComplete(batch) && !finalReading(timeline);
+  const asksFinal = !editing && !isFermentationComplete(batch) && !finalReading(timeline);
   const [final, setFinal] = useState<FinalReading>(NO_FINAL_READING);
   const volumeMl = batch.volumeL != null ? batch.volumeL * 1000 : null;
   const [lines, setLines] = useState<BottleLine[]>(() => [newLine(volumeMl)]);
@@ -65,6 +72,16 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
   const [carbLevel, setCarbLevel] = useState<CarbLevel>('sparkling');
   const [primer, setPrimer] = useState(PRIMING_SUGARS[0]);
   const [primerAmount, setPrimerAmount] = useState('');
+  useEffect(() => {
+    if (!editing || !stored || filledIn || linked.length === 0) return;
+    setLines(linked.map((c) => lineFromCellar(c, c.count + poured(c.id))));
+    setPicks(Object.fromEntries(linked.map((c) => [c.id, c.packaging ? { bottleId: c.packaging.bottleId ?? '', closureId: c.packaging.closureIds[0] ?? '', extraIds: c.packaging.closureIds.slice(1) } : NO_PICK])));
+    setBottledDate(linked[0].bottledDate);
+    setBestAfter(linked[0].bestAfter ?? '');
+    setLocation(linked[0].location);
+    setFilledIn(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stored, editing?.id]);
   // What the bottles are: the batch's carbonation, or the one picked here.
   const bottleCarbonation: CarbLevel | undefined = carbonated ? (carbonated.carbLevel ?? 'sparkling') : carb === 'still' ? undefined : carbLevel;
 
@@ -110,7 +127,74 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
     } else await batches.save({ ...batch, status: 'bottled' });
   };
 
+  /** What a line takes of your bottles and closures, and what that adds to a bottle. */
+  const packagingFor = (line: BottleLine) => {
+    const pick = packs ? pickFor(line) : NO_PICK;
+    const used = pickIds(pick);
+    const parts = used.map((id) => ({ name: packs!.items.find((i) => i.id === id)?.name ?? '', each: packs!.ledgers.get(id)?.average ?? null }));
+    const priced = parts.filter((p) => p.each != null);
+    const cellarPackaging =
+      used.length > 0
+        ? {
+            bottleId: pick.bottleId || null,
+            closureIds: [pick.closureId, ...pick.extraIds].filter((id) => id !== ''),
+            each: priced.length ? Math.round(priced.reduce((sum, p) => sum + (p.each as number), 0) * 10000) / 10000 : null,
+            parts,
+          }
+        : null;
+    return { used, cellarPackaging };
+  };
+
+  /** Saves changes to a bottling: each size's bottles in the cellar, what they took, and its entry. */
+  const saveEdit = async () => {
+    if (!editing) return;
+    const problem = bottlingError(lines);
+    if (problem) return setError(problem);
+    const date = archived ? `${bottledDate || today()}T${editing.date.slice(11, 16) || '12:00'}` : editing.date;
+    const ids: string[] = [];
+    for (const line of lines) {
+      const was = linked.find((c) => c.id === line.id);
+      const filled = parseNum(line.count)!;
+      const { used, cellarPackaging } = packagingFor(line);
+      const fields = {
+        bottleSizeMl: Math.round(lineBottleMl(line)!),
+        bottledDate,
+        bestAfter: bestAfter || null,
+        location: location.trim(),
+        notes: line.unit === 'other' ? line.container.trim() : '',
+        packaging: cellarPackaging,
+      };
+      // Bottles already poured stay poured: what's left is what was filled less those.
+      const kept = was
+        ? await cellar.save({ ...was, ...fields, count: Math.max(0, filled - poured(was.id)) })
+        : await cellar.save({
+            batchId: batch.id,
+            name: batch.name,
+            style: batch.style,
+            count: filled,
+            abv: linked[0]?.abv ?? null,
+            ...(linked[0]?.abvEstimated ? { abvEstimated: true } : {}),
+            ...(linked[0]?.carbonation ? { carbonation: linked[0].carbonation } : {}),
+            icon: batch.icon,
+            extraIcons: batch.extraIcons ?? [],
+            color: batch.color,
+            rating: batch.rating,
+            ...fields,
+          });
+      ids.push(kept.id);
+      // What it takes of your bottles and closures, as it is now.
+      for (const old of (stored?.packs ?? []).filter((e) => e.kind === 'bottled' && e.cellarEntryId === kept.id && !e.deletedAt)) await packaging.remove(old.id);
+      for (const id of used) await packaging.save({ equipmentId: id, kind: 'bottled', date, quantity: filled, note: batch.name, cellarEntryId: kept.id, pourId: null });
+    }
+    // A size taken out of the bottling comes out of the cellar.
+    for (const gone of linked.filter((c) => !lines.some((l) => l.id === c.id))) await cellar.remove(gone.id);
+    await events.save({ ...editing, date, note: bottlingNote(lines), cellarEntryIds: ids });
+    toast('Bottling updated');
+    onClose();
+  };
+
   const save = async () => {
+    if (editing && linked.length > 0) return saveEdit();
     const problem = bottlingError(lines) ?? (asksFinal ? finalReadingError(final) : null);
     if (problem) return setError(problem);
     const now = when();
@@ -120,19 +204,7 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
     const abv = batchAbv(batch, latest);
     const saved = [];
     for (const line of lines) {
-      const pick = packs ? pickFor(line) : NO_PICK;
-      const used = pickIds(pick);
-      const parts = used.map((id) => ({ name: packs!.items.find((i) => i.id === id)?.name ?? '', each: packs!.ledgers.get(id)?.average ?? null }));
-      const priced = parts.filter((p) => p.each != null);
-      const cellarPackaging =
-        used.length > 0
-          ? {
-              bottleId: pick.bottleId || null,
-              closureIds: [pick.closureId, ...pick.extraIds].filter((id) => id !== ''),
-              each: priced.length ? Math.round(priced.reduce((sum, p) => sum + (p.each as number), 0) * 10000) / 10000 : null,
-              parts,
-            }
-          : null;
+      const { used, cellarPackaging } = packagingFor(line);
       const bottlesSaved = await cellar.save({
           batchId: batch.id,
           name: batch.name,
@@ -160,7 +232,10 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
     if (!alreadyBottled) await markStatus();
     await saveCarbonation(now);
     // A bottling entry records real bottles, so it is never replaced by a later stage tap.
-    if (emptyEntry) await events.save({ ...emptyEntry, note: bottlingNote(lines), auto: false });
+    const cellarEntryIds = saved.map((c) => c.id);
+    // Filling in a Bottled entry with no bottles (or whose bottles are gone) updates that entry.
+    const into = emptyEntry ?? editing;
+    if (into) await events.save({ ...into, note: bottlingNote(lines), auto: false, cellarEntryIds });
     else
       await events.save({
         batchId: batch.id,
@@ -171,6 +246,7 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
         toStatus: 'bottled',
         fromStatus: fromStage(),
         auto: false,
+        cellarEntryIds,
       });
     toast('Bottles added to your cellar');
     onClose();
@@ -193,7 +269,7 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
   const total = totalMl(lines);
 
   return (
-    <Sheet title={alreadyBottled ? 'Add bottles' : archived ? 'Log bottling' : 'Bottle this batch'} onClose={onClose}>
+    <Sheet title={editing ? 'Edit bottling' : alreadyBottled ? 'Add bottles' : archived ? 'Log bottling' : 'Bottle this batch'} onClose={onClose}>
       <form
         className="form"
         onSubmit={(e) => {
@@ -283,8 +359,8 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
         <Field label="Where are they stored? (optional)">
           <input type="text" value={location} placeholder="Basement rack" onChange={(e) => setLocation(e.target.value)} />
         </Field>
-        <h3 className="stage-divider">Carbonation</h3>
-        {carbonated ? (
+        {!editing && <h3 className="stage-divider">Carbonation</h3>}
+        {editing ? null : carbonated ? (
           <p className="field-hint">Carbonated: {carbonationSummary(carbonated)}. The bottles will be {(carbonated.carbLevel ?? 'sparkling') === 'petillant' ? 'petillant' : 'sparkling'}.</p>
         ) : (
           <>
@@ -324,10 +400,10 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
           </p>
         )}
         <button type="submit" className="btn btn-primary btn-block">
-          Add to cellar
+          {editing ? 'Save changes' : 'Add to cellar'}
         </button>
         {archived && <p className="field-hint">{batch.name} stays archived. The bottling goes on its timeline on the day bottled.</p>}
-        {!alreadyBottled && (
+        {!alreadyBottled && !editing && (
           <button type="button" className="btn btn-quiet btn-block" onClick={() => void markBottled()}>
             {archived ? 'Log it without adding to the cellar' : 'Mark as bottled without adding to the cellar'}
           </button>

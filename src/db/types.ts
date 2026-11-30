@@ -622,6 +622,8 @@ export interface BatchEvent extends Base {
   ingredientId?: string;
   /** For "ingredient" entries: the line in the batch's ingredient list this entry ticks off. */
   ingredientLineId?: string;
+  /** For Bottled entries: the cellar entries the bottling filled, one per size, to edit it later. */
+  cellarEntryIds?: string[];
   /** For "stabilize" entries: how it was stabilized, one of STABILIZE_METHODS. */
   method?: string;
   /** For pasteurization: how long it was held, in minutes. Its temperature is `value` (°C, typed in `tempUnit`). */

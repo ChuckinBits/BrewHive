@@ -103,6 +103,10 @@ const CHECKS: Record<string, (r: Rec) => boolean> = {
     if ('carbLevel' in r && !oneOf(r.carbLevel, CARB_LEVEL_IDS)) delete r.carbLevel;
     for (const key of ['primer', 'primerAmount']) if (key in r && !isText(r[key])) delete r[key];
     if ('psi' in r && !(isNumber(r.psi) && r.psi > 0)) delete r.psi;
+    if ('cellarEntryIds' in r) {
+      if (Array.isArray(r.cellarEntryIds)) r.cellarEntryIds = r.cellarEntryIds.filter((id): id is string => isText(id) && id !== '');
+      else delete r.cellarEntryIds;
+    }
     return true;
   },
   cellar: (r) => {

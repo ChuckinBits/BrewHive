@@ -61,6 +61,27 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(JSON.stringify(logged.bottles) === JSON.stringify([[4, '2026-10-01']]), '4 bottles in the cellar, bottled Oct 1');
   ok(await until(async () => (await p.getByRole('button', { name: 'Log bottling' }).count()) === 0), 'once logged, Log bottling is gone');
 
+  // Editing that bottling: filled in with what was set, and saved back to the cellar
+  const cellarOf = () => p.evaluate((name) => new Promise((res) => { const r = indexedDB.open('brewhive'); r.onsuccess = () => { const t = r.result.transaction(['batches', 'cellar', 'events']); const all = (s) => new Promise((ok2) => { const q = t.objectStore(s).getAll(); q.onsuccess = () => ok2(q.result); }); Promise.all([all('batches'), all('cellar'), all('events')]).then(([bs, cs, es]) => { const bt = bs.find((x) => x.name === name); res({ bottles: cs.filter((c) => c.batchId === bt.id && !c.deletedAt).map((c) => [c.count, c.bottleSizeMl, c.bottledDate]).sort(), note: es.find((e) => e.batchId === bt.id && e.toStatus === 'bottled' && !e.deletedAt).note }); r.result.close(); }); }; }), 'Old cyser');
+  const cellarId = await p.evaluate(() => new Promise((res) => { const r = indexedDB.open('brewhive'); r.onsuccess = () => { const q = r.result.transaction('cellar').objectStore('cellar').getAll(); q.onsuccess = () => { res(q.result.find((c) => c.name === 'Old cyser').id); r.result.close(); }; }; }));
+  await p.goto(`${BASE}/#/cellar/${cellarId}`); await p.waitForTimeout(500);
+  await p.getByRole('button', { name: /Log a pour/ }).click(); await p.getByRole('dialog').last().getByRole('button', { name: 'Save pour' }).click(); await p.waitForTimeout(400);
+  await p.goto(oldUrl); await p.waitForSelector('.hero');
+  await p.locator('.timeline button, .timeline-item', { hasText: /^Bottled/ }).first().click();
+  const editSheet = p.getByRole('dialog').last();
+  ok(await until(async () => (await editSheet.locator('h2').first().textContent()) === 'Edit bottling' && (await editSheet.getByLabel('Bottles filled').inputValue()) === '4'), 'the Bottled entry opens Edit bottling, filled in: 4 bottles');
+  ok((await editSheet.getByRole('textbox', { name: 'Size', exact: true }).first().inputValue()) === '750' && (await editSheet.getByLabel('Bottled on').inputValue()) === '2026-10-01', 'with 750 mL and the bottling date, not today');
+  await editSheet.getByLabel('Bottles filled').fill('6');
+  await editSheet.getByRole('button', { name: 'Add another size' }).click();
+  await editSheet.getByRole('group', { name: 'Bottle size 2' }).getByLabel('Bottles filled').fill('2');
+  await editSheet.getByRole('group', { name: 'Bottle size 2' }).getByRole('textbox', { name: 'Size', exact: true }).fill('375');
+  await editSheet.getByRole('button', { name: 'Save changes' }).click(); await editSheet.waitFor({ state: 'detached' });
+  const after = await until(async () => { const c = await cellarOf(); return c.bottles.length === 2 ? c : null; });
+  ok(after && JSON.stringify(after.bottles) === JSON.stringify([[2, 375, '2026-10-01'], [5, 750, '2026-10-01']]), 'saved: 6 × 750 mL (1 poured, so 5 left) and 2 × 375 mL');
+  ok(/6 × 750 mL/.test(after.note) && /2 × 375 mL/.test(after.note), `the entry says so: ${after.note}`);
+  await p.locator('.timeline button, .timeline-item', { hasText: /^Bottled/ }).first().click();
+  ok(await until(async () => (await p.getByRole('dialog').last().getByRole('group', { name: 'Bottle size 2' }).count()) === 1), 'and opens again with both sizes');
+
   ok(errors.length === 0, 'no page errors: ' + errors.join(' | '));
   await b.close();
 })().catch((e) => { console.error(e.message); process.exit(1); });

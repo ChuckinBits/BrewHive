@@ -112,6 +112,21 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => (await countOf('750 ml wine bottles')) === '15' && (await countOf('#9 corks')) === '20' && (await countOf('Shrink capsules')) === '0'), 'bottling 10 took them out: 15 bottles, 20 corks, 0 capsules');
   await page('#9 corks');
   ok(/Used 10 bottling Winter Spice/.test(await text(p.locator('.stock-history'))), "a cork's history: Used 10 bottling Winter Spice");
+  // Editing the bottling keeps what it took, and changes it with the count
+  await p.goto(batchUrl); await p.waitForSelector('.hero');
+  await p.locator('.timeline button, .timeline-item', { hasText: /^Bottled/ }).first().click();
+  const ed = sheet();
+  ok(await until(async () => (await ed.getByLabel('Bottles filled').inputValue()) === '10'), 'Edit bottling: 10 bottles');
+  ok((await ed.getByLabel('From your bottles').locator('option:checked').textContent()).startsWith('750 ml wine bottles') && (await ed.getByLabel('Closed with').locator('option:checked').textContent()).startsWith('#9 corks') && (await ed.getByRole('combobox', { name: 'Extra', exact: true }).locator('option:checked').textContent()).startsWith('Shrink capsules'), 'with the bottles, corks and capsules it took');
+  await ed.getByLabel('Bottles filled').fill('12');
+  await ed.getByRole('button', { name: 'Save changes' }).click(); await ed.waitFor({ state: 'detached' });
+  await open('#/equipment');
+  ok(await until(async () => (await countOf('750 ml wine bottles')) === '13' && (await countOf('#9 corks')) === '18'), 'filled 12 instead of 10: 13 bottles and 18 corks left');
+  await p.goto(batchUrl); await p.waitForSelector('.hero');
+  await p.locator('.timeline button, .timeline-item', { hasText: /^Bottled/ }).first().click();
+  await sheet().getByLabel('Bottles filled').fill('10'); await sheet().getByRole('button', { name: 'Save changes' }).click(); await sheet().waitFor({ state: 'detached' });
+  await open('#/equipment');
+  ok(await until(async () => (await countOf('750 ml wine bottles')) === '15' && (await countOf('#9 corks')) === '20'), 'and back to 10: 15 and 20 again');
   await p.goto(batchUrl); await p.waitForSelector('.hero');
   ok(await until(async () => /Packaging\$1\.80 a bottle/.test(await text(p.locator('dl.facts').first())) || /Packaging \$1\.80 a bottle/.test(await text(p.locator('dl').first()))), 'the batch shows packaging: $1.80 a bottle ($1.50 + $0.20 + $0.10)');
   ok(/750 ml wine bottles \$1\.50, #9 corks \$0\.20, Shrink capsules \$0\.10\./.test(await text(p.locator('.facts-note').first().locator('xpath=..'))), 'with what each part adds');

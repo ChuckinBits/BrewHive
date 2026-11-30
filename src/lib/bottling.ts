@@ -51,6 +51,34 @@ export function newLine(volumeMl: number | null, others: BottleLine[] = []): Bot
 }
 
 /** A line's bottle as people read it: "750 mL", "12 fl oz", "Growler (1.89 L)". */
+/**
+ * A size line for bottles already in the cellar, to edit a bottling: in mL, or in fluid ounces when
+ * that's what the size is (12 oz), or Other with its container.
+ */
+export function lineFromCellar(entry: { id: string; bottleSizeMl: number; notes: string }, filled: number): BottleLine {
+  const ml = entry.bottleSizeMl;
+  const oz = ml / 29.5735;
+  const round = (n: number) => String(Math.round(n * 100) / 100);
+  if (entry.notes.trim()) return { id: entry.id, count: String(filled), size: round(ml), unit: 'other', container: entry.notes.trim(), countTyped: true };
+  if (Math.abs(oz - Math.round(oz)) < 0.05 && ![375, 500, 750, 1000, 1500].includes(Math.round(ml)))
+    return { id: entry.id, count: String(filled), size: String(Math.round(oz)), unit: 'floz', container: '', countTyped: true };
+  return { id: entry.id, count: String(filled), size: round(ml), unit: 'ml', container: '', countTyped: true };
+}
+
+/**
+ * The cellar entries a Bottled entry filled: the ones it names, or for one saved before it named them,
+ * the batch's entries made within two minutes of it.
+ */
+export function bottlingCellarEntries<T extends { id: string; batchId: string | null; createdAt: string; deletedAt?: string | null }>(
+  entry: { batchId: string; cellarEntryIds?: string[]; createdAt: string; updatedAt: string },
+  cellar: T[],
+): T[] {
+  const live = cellar.filter((c) => !c.deletedAt);
+  if (entry.cellarEntryIds) return entry.cellarEntryIds.map((id) => live.find((c) => c.id === id)).filter((c): c is T => !!c);
+  const near = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) < 120_000;
+  return live.filter((c) => c.batchId === entry.batchId && (near(c.createdAt, entry.createdAt) || near(c.createdAt, entry.updatedAt)));
+}
+
 export function lineSizeLabel(line: BottleLine): string {
   const ml = lineBottleMl(line) ?? 0;
   const size = parseNum(line.size) ?? 0;
