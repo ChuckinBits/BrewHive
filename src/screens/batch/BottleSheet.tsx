@@ -1,13 +1,13 @@
 // Bottling a batch: how many bottles of which sizes, into the cellar.
 
 import { useEffect, useState } from 'react';
-import { batches, cellar, equipment, events, packaging, pours, useQuery } from '../../db/store.ts';
+import { batches, cellar, equipment, events, packaging, pours, useQuery, useSettings } from '../../db/store.ts';
 import { CARB_LEVELS, PRIMING_SUGARS, type Batch, type BatchEvent, type BatchStatus, type CarbLevel, type Equipment } from '../../db/types.ts';
 import { Field, Segmented, Sheet, toast } from '../../components/ui.tsx';
 import { carbonationOf, carbonationSummary } from '../../lib/carbonation.ts';
 import { Icon } from '../../icons/Icon.tsx';
 import { abvEstimate, batchAbv, finalReading, finalGravity, isFermentationComplete } from '../../lib/batch.ts';
-import { nowLocal, parseNum, today } from '../../lib/format.ts';
+import { fmtBottle, nowLocal, parseNum, today } from '../../lib/format.ts';
 import { bottlingCellarEntries, bottlingError, bottlingNote, lineBottleMl, lineFromCellar, newBottleName, type BottleLine } from '../../lib/bottling.ts';
 import { navigate } from '../../lib/router.tsx';
 import { FinalReadingFields, NO_FINAL_READING, finalReadingError, saveFinalReading, type FinalReading } from '../../components/FinalReading.tsx';
@@ -15,6 +15,8 @@ import { isBottledEntry } from './entries.ts';
 import { usePackaging } from '../../lib/usePackaging.ts';
 import { BottleLinesFields, useBottleLines } from './BottleLines.tsx';
 import { NO_PICK, pickIds, type PackPick } from '../../components/PackFields.tsx';
+import { CARB_VOLUMES, primingGrams } from '../../lib/finishing.ts';
+import { cToF } from '../../lib/calc.ts';
 
 
 /** How the bottles are carbonated, for a batch not carbonated yet. */
@@ -334,6 +336,7 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
                 </Field>
               </div>
             )}
+            {carb === 'natural' && <PrimingGuide liters={sizes.total / 1000} level={carbLevel} primer={primer} onUse={setPrimerAmount} />}
           </>
         )}
         {error && (
@@ -358,5 +361,38 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
         )}
       </form>
     </Sheet>
+  );
+}
+
+/**
+ * How much primer: from the volume bottled, how fizzy, and the warmest the batch has been since
+ * fermenting (the CO₂ it still holds). A guide, with Use to put it in the amount.
+ */
+function PrimingGuide({ liters, level, primer, onUse }: { liters: number; level: CarbLevel; primer: string; onUse: (amount: string) => void }) {
+  const settings = useSettings();
+  const unit = settings.tempUnit;
+  const [temp, setTemp] = useState(unit === 'F' ? '68' : '20');
+  const t = parseNum(temp);
+  const tempF = t == null ? null : unit === 'F' ? t : cToF(t);
+  const grams = tempF == null ? null : primingGrams(liters, CARB_VOLUMES[level], tempF, primer);
+  const text = grams == null ? '' : settings.units === 'metric' ? `${Math.round(grams)} g` : `${Math.round(grams)} g (${(grams / 28.3495).toFixed(1)} oz)`;
+  return (
+    <div className="priming-guide">
+      <Field label={`Warmest since fermenting (°${unit})`} hint="Warmer mead holds less CO₂ from fermentation, so takes more primer.">
+        <input type="text" inputMode="decimal" value={temp} onChange={(e) => setTemp(e.target.value)} />
+      </Field>
+      {primer === 'Other' ? (
+        <p className="field-hint">Pick honey, corn sugar or table sugar for a suggested amount.</p>
+      ) : grams != null && liters > 0 ? (
+        <div className="bottle-tip" role="note">
+          <p>
+            About <strong>{text}</strong> of {primer.toLowerCase()} for {fmtBottle(liters * 1000)} at {CARB_VOLUMES[level]} volumes of CO₂ ({level === 'petillant' ? 'petillant' : 'sparkling'}). Dissolve it in a little boiled water and stir it in gently before bottling.
+          </p>
+          <button type="button" className="btn btn-small" onClick={() => onUse(text)}>
+            Use {text}
+          </button>
+        </div>
+      ) : null}
+    </div>
   );
 }
