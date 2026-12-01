@@ -7,7 +7,7 @@
 
 import { useState } from 'react';
 import { Field } from '../../components/ui.tsx';
-import { NO_PICK, PackFields, defaultPick, takenBy, type PackPick } from '../../components/PackFields.tsx';
+import { NO_PICK, PackFields, defaultPick, takenBy, withoutClosureIfNone, type PackPick } from '../../components/PackFields.tsx';
 import { Icon } from '../../icons/Icon.tsx';
 import { fmtBottle, newId, parseNum } from '../../lib/format.ts';
 import { fmtBottleSize } from '../../lib/packaging.ts';
@@ -93,7 +93,7 @@ export function useBottleLines({
   const anchorMl = anchorLine ? lineBottleMl(anchorLine) : null;
   const overId = anchorLine && anchorMl != null && anchorMl * (parseNum(anchorLine.count) ?? 0) > volumeMl! + 0.5 ? anchorLine.id : null;
 
-  const pickFor = (line: BottleLine): PackPick => picks[line.id] ?? (noDefaultPick ? NO_PICK : defaultPick(packs, lineBottleMl(line)));
+  const pickFor = (line: BottleLine): PackPick => withoutClosureIfNone(packs, picks[line.id] ?? (noDefaultPick ? NO_PICK : defaultPick(packs, lineBottleMl(line))));
   const untracked = (line: BottleLine) => {
     const ml = lineBottleMl(line);
     return !!packs && ml != null && !pickFor(line).bottleId && !packs.items.some((i) => i.packaging === 'bottle' && i.bottleSizeMl != null && Math.abs(i.bottleSizeMl - ml) <= 5);

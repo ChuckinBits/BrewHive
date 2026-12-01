@@ -5,6 +5,17 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 phone apps, 0.5 sync, 0.6 community) and patch versions are releases within
 a milestone.
 
+## Unreleased
+
+### Fixes
+
+- **Bottles that need no closure take none.** Picking bottles marked No
+  closure needed (swing tops) while bottling or planning hid nothing and
+  kept the corks picked. Now Closed with is hidden for them and no closure
+  is used, while extras like capsules can still go on. Switching back to
+  bottles that need one picks your usual closure again. A new extra starts
+  at capsules.
+
 ## v0.3.10 – 2026-11-30
 
 ### Bottling
