@@ -22,6 +22,8 @@ export interface ShelfEntry {
   rating: number | null;
   /** Soft glow, used for bottles that are ready to drink. */
   glow?: boolean;
+  /** Something that needs doing, shown as a badge: "Nutrients due". */
+  flag?: string;
 }
 
 const MIN_CELL = 104;
@@ -45,6 +47,7 @@ export function Shelf({ items }: { items: ShelfEntry[] }) {
                 <strong>{item.title}</strong>
                 {/* On the narrow shelf, each part of "Primary · Day 9" gets its own line. */}
                 {item.subtitle?.split(' · ').map((part) => <span key={part}>{part}</span>)}
+                {item.flag && <span className="due-badge">{item.flag}</span>}
               </span>
             </Link>
           ))}
@@ -73,6 +76,7 @@ export function ItemList({ items }: { items: ShelfEntry[] }) {
             <span className="item-text">
               <strong>{item.title}</strong>
               {item.subtitle && <span>{item.subtitle}</span>}
+              {item.flag && <span className="due-badge">{item.flag}</span>}
             </span>
             {item.meta && <span className="item-meta">{item.meta}</span>}
             <RatingBadge rating={item.rating} />

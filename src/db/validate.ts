@@ -86,6 +86,12 @@ const CHECKS: Record<string, (r: Rec) => boolean> = {
     idOrNull(r, 'parentId');
     idOrNull(r, 'splitAt');
     if ('statusBeforeSplit' in r && !oneOf(r.statusBeforeSplit, STATUS_IDS)) r.statusBeforeSplit = null;
+    if ('nutrientPlan' in r && r.nutrientPlan !== null) {
+      const n = r.nutrientPlan;
+      const ok = isObject(n) && isText(n.pitchedAt) && n.pitchedAt !== '' && isNumber(n.og) && n.og > 1 && Array.isArray(n.lineIds) && n.lineIds.every(isText);
+      if (!ok) r.nutrientPlan = null;
+      else if (!oneOf(n.need, ['low', 'medium', 'high'])) n.need = 'medium';
+    }
     return true;
   },
   events: (r) => {
@@ -147,6 +153,7 @@ const CHECKS: Record<string, (r: Rec) => boolean> = {
       const c = r.cost;
       if (!isObject(c) || !isNumber(c.price) || !isNumber(c.quantity) || !isText(c.unit)) r.cost = null;
     }
+    if ('nitrogenNeed' in r && !oneOf(r.nitrogenNeed, ['low', 'medium', 'high'])) delete r.nitrogenNeed;
     if ('lowStock' in r && r.lowStock !== null) {
       const l = r.lowStock;
       if (!isObject(l) || !isNumber(l.quantity) || l.quantity < 0 || !isText(l.unit)) r.lowStock = null;

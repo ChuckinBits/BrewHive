@@ -3519,3 +3519,91 @@ p.stock-on-list {
 .calc-for {
   margin: 0 0 12px;
 }
+
+/* --- Nutrient schedule ----------------------------------------------------- */
+.due-badge {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  width: fit-content;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.card-head .due-badge {
+  margin-top: 0;
+}
+
+.shelf-label .due-badge {
+  align-self: center;
+  margin-top: 2px;
+  font-size: 11px;
+}
+
+.nutrient-card > p.muted {
+  margin: 0;
+}
+
+.dose-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dose {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.dose-mark {
+  display: inline-flex;
+  flex: none;
+  color: var(--muted);
+}
+
+.dose-logged .dose-mark {
+  color: var(--accent-ink);
+}
+
+.dose-due .dose-mark,
+.dose-due .dose-text > span {
+  color: var(--warn);
+}
+
+.dose-text {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dose-text > span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.dose-logged .dose-text strong {
+  font-weight: 500;
+}
+
+.dose-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-left: 0;
+  list-style: none;
+  font-size: 14px;
+}

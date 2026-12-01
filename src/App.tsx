@@ -56,7 +56,7 @@ function pickScreen(path: string, query: URLSearchParams): ReactNode {
   if (path === '/equipment') return <EquipmentScreen />;
   if ((m = matchPath('/equipment/:id', path))) return <PackagingScreen id={m.id} />;
   if (path === '/shopping') return <ShoppingScreen />;
-  if (path === '/calculators') return <CalculatorsScreen batchId={query.get('batch') ?? undefined} />;
+  if (path === '/calculators') return <CalculatorsScreen batchId={query.get('batch') ?? undefined} show={query.get('show') ?? undefined} />;
   if (path === '/ingredients') return <IngredientsScreen />;
   if (path === '/ingredients/new') return <IngredientFormScreen category={query.get('category') ?? undefined} />;
   if ((m = matchPath('/ingredients/:id', path))) return <IngredientFormScreen id={m.id} />;

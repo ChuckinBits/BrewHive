@@ -4,7 +4,7 @@
 
 import type { LibraryIngredient } from './types.ts';
 
-type Starter = Pick<LibraryIngredient, 'id' | 'name' | 'category' | 'defaultUnit' | 'notes'>;
+type Starter = Pick<LibraryIngredient, 'id' | 'name' | 'category' | 'defaultUnit' | 'notes' | 'nitrogenNeed'>;
 
 export function starterIngredients(imperial: boolean): Starter[] {
   const weight = imperial ? 'lb' : 'kg';
@@ -83,12 +83,12 @@ export function starterIngredients(imperial: boolean): Starter[] {
     item('Mint', 'herb', small, "Cool and fresh. Steep briefly in secondary; it fades with time."),
     item('Rose petals', 'herb', small, "Delicate floral perfume. Use unsprayed petals; pairs with raspberry."),
     item('Rosemary', 'herb', small, "Piney and resinous. A small sprig is enough; good with citrus."),
-    // Yeast
+    // Yeast. Nitrogen need from the maker's data (Lallemand rates D47 and QA23 low); the rest start at medium.
     item('Lalvin 71B', 'yeast', 'packet', "Fruity wine yeast that softens acidity. A favorite for melomels. Up to about 14% ABV."),
     item('Lalvin EC-1118', 'yeast', 'packet', "Strong and neutral, up to about 18% ABV. For dry, strong meads and restarting stuck fermentations."),
-    item('Lalvin D47', 'yeast', 'packet', "Gives a round, full body; good for traditional meads. Keep it below about 68\u00b0F (20\u00b0C) to avoid harsh flavors. Up to about 14% ABV."),
+    { ...item('Lalvin D47', 'yeast', 'packet', "Gives a round, full body; good for traditional meads. Keep it below about 68\u00b0F (20\u00b0C) to avoid harsh flavors. Up to about 14% ABV."), nitrogenNeed: 'low' },
     item('Lalvin K1-V1116', 'yeast', 'packet', "Hardy and fast, up to about 18% ABV. Keeps fresh, fruity aromas."),
-    item('Lalvin QA23', 'yeast', 'packet', "Fresh citrus and tropical aromas for light, fruity meads. Up to about 16% ABV."),
+    { ...item('Lalvin QA23', 'yeast', 'packet', "Fresh citrus and tropical aromas for light, fruity meads. Up to about 16% ABV."), nitrogenNeed: 'low' },
     item('Lalvin RC-212', 'yeast', 'packet', "A red wine yeast that brings out color and red fruit. Good for dark berry and cherry meads. Up to about 16% ABV."),
     item('Red Star Premier Classique', 'yeast', 'packet', "Formerly Montrachet. A clean, reliable, all-purpose wine yeast."),
     item('Red Star C\u00f4te des Blancs', 'yeast', 'packet', "Slow and gentle. Keeps fruit aroma and can leave some sweetness."),

@@ -22,8 +22,8 @@ function logDateFor(line: IngredientLine, batch: Batch): string {
 }
 
 /** Logs one of a batch's ingredients on the timeline, asking when it went in. */
-export function LogIngredientSheet({ batch, line, onClose, onLogged }: { batch: Batch; line: IngredientLine; onClose: () => void; onLogged?: (saved: Partial<BatchEvent>, before: null) => void }) {
-  const [date, setDate] = useState(() => logDateFor(line, batch));
+export function LogIngredientSheet({ batch, line, when, onClose, onLogged }: { batch: Batch; line: IngredientLine; /** When to start at, such as now for a nutrient dose. */ when?: string; onClose: () => void; onLogged?: (saved: Partial<BatchEvent>, before: null) => void }) {
+  const [date, setDate] = useState(() => when ?? logDateFor(line, batch));
   const [error, setError] = useState('');
   const currency = currencyOf(useSettings());
   // What it costs, from stock or its own price, and whether there's enough on hand.
@@ -64,7 +64,7 @@ export function LogIngredientSheet({ batch, line, onClose, onLogged }: { batch: 
             </span>
           </p>
         )}
-        <Field label="When" hint={(line.stage ?? 'primary') === 'primary' ? 'Starts at the batch start date.' : undefined}>
+        <Field label="When" hint={!when && (line.stage ?? 'primary') === 'primary' ? 'Starts at the batch start date.' : undefined}>
           <input type="datetime-local" value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
         {error && (

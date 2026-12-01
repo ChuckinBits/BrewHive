@@ -22,10 +22,23 @@ a milestone.
     given amount makes. Honey counts as 35 points per pound in a gallon,
     cane sugar 46, corn sugar 42 and maple syrup 30; your honeys and
     sugars from Ingredients are listed by name.
+  - **Nutrients (TOSNA)**: Fermaid-O for the batch's volume and OG and the
+    yeast's nitrogen need, in four equal doses at 24, 48 and 72 hours after
+    pitching and at the 1/3 sugar break or day 7, with the YAN it aims for
+    and Go-Ferm to rehydrate the yeast.
 - **From a batch**, its OG and latest gravity are filled in, and a corrected
   reading can be added to its timeline as a gravity reading, noting how it
   was corrected. Honey or sugar it works out can be added to its
   ingredients, at the stage it's in.
+- **Nutrient schedules on batches.** Add the TOSNA schedule to a batch and
+  each dose goes in its ingredients, with Go-Ferm if you like. A Nutrient
+  schedule card shows when each dose is due, counting from when you
+  pitched; the last comes due when a gravity reading reaches the 1/3 sugar
+  break, or on day 7. Log it puts a dose on the timeline as of now. The
+  batch list shows **Nutrients due** on a batch with a dose due.
+- **Yeasts have a nitrogen need**, low, medium or high, on their ingredient
+  page; it sets how much Fermaid-O a schedule uses. Lalvin D47 and QA23
+  start at low, from Lallemand's data; the rest at medium.
 
 ### Fixes
 

@@ -2,9 +2,9 @@
 // a default unit for each. Picked from when adding ingredients to a recipe or batch.
 
 import { useEffect, useRef, useState } from 'react';
-import { ConfirmSheet, Fab, Field, Sheet, TopBar, toast } from '../components/ui.tsx';
+import { ConfirmSheet, Fab, Field, Segmented, Sheet, TopBar, toast } from '../components/ui.tsx';
 import { batches, categoriesOf, currencyOf, findUnusedIngredients, ingredients, recipes, removeUnusedIngredients, restoreStarterIngredients, saveSettings, useQuery, useSettings } from '../db/store.ts';
-import { INGREDIENT_UNITS, unitLabel, type IngredientCategory, type IngredientCost, type LibraryIngredient } from '../db/types.ts';
+import { INGREDIENT_UNITS, NITROGEN_NEEDS, unitLabel, type IngredientCategory, type IngredientCost, type LibraryIngredient, type NitrogenNeed } from '../db/types.ts';
 import { categoryIcon, categoryOf, filterIngredients, lineIsIngredient, moveItem, sortCategories } from '../lib/library.ts';
 import { CategoryIcon } from '../icons/CategoryIcon.tsx';
 import { CATEGORY_ICONS } from '../icons/categoryIcons.ts';
@@ -468,6 +468,8 @@ export function IngredientForm({ item, all, categories, startCategory, startName
   const [category, setCategory] = useState(item?.category ?? (startCategory && categories.some((c) => c.id === startCategory) ? startCategory : 'other'));
   const [defaultUnit, setDefaultUnit] = useState(item?.defaultUnit ?? startUnit ?? '');
   const [notes, setNotes] = useState(item?.notes ?? '');
+  // Yeasts: how much nitrogen it needs, for nutrient schedules.
+  const [nitrogenNeed, setNitrogenNeed] = useState<NitrogenNeed>(item?.nitrogenNeed ?? 'medium');
   // Cost, as bought: price for an amount. Optional.
   const [price, setPrice] = useState(item?.cost ? String(item.cost.price) : '');
   const [costQty, setCostQty] = useState(item?.cost ? String(item.cost.quantity) : '1');
@@ -504,11 +506,11 @@ export function IngredientForm({ item, all, categories, startCategory, startName
     // Saving with nothing changed leaves it as it was, so a starter still counts as never edited.
     const same = (a: IngredientCost | null | undefined, b: IngredientCost | null) =>
       (a ?? null) === b || (!!a && !!b && a.price === b.price && a.quantity === b.quantity && a.unit === b.unit);
-    if (item && item.name === name.trim() && item.category === category && item.defaultUnit === defaultUnit && item.notes === notes.trim() && same(item.cost, cost)) {
+    if (item && item.name === name.trim() && item.category === category && item.defaultUnit === defaultUnit && item.notes === notes.trim() && same(item.cost, cost) && (category !== 'yeast' || (item.nitrogenNeed ?? 'medium') === nitrogenNeed)) {
       toast('Ingredient saved');
       return done(item);
     }
-    const saved = await ingredients.save({ ...(item ?? {}), name: name.trim(), category, defaultUnit, notes: notes.trim(), cost });
+    const saved = await ingredients.save({ ...(item ?? {}), name: name.trim(), category, defaultUnit, notes: notes.trim(), cost, nitrogenNeed: category === 'yeast' ? nitrogenNeed : undefined });
     toast(item ? 'Ingredient saved' : 'Added to your ingredients');
     done(saved);
   };
@@ -584,6 +586,13 @@ export function IngredientForm({ item, all, categories, startCategory, startName
               {per != null ? `= ${fmtMoney(per, currency)} per ${perUnit || 'one'}. Used for batch and recipe costs.` : 'What you paid and how much it was for. Used for batch and recipe costs.'}
             </p>
           </fieldset>
+        )}
+        {category === 'yeast' && (
+          <div className="field">
+            <span className="field-label">Nitrogen need</span>
+            <Segmented label="Nitrogen need" value={nitrogenNeed} onChange={setNitrogenNeed} options={NITROGEN_NEEDS} />
+            <span className="field-hint">From the maker's data sheet. Sets how much Fermaid-O a TOSNA nutrient schedule uses; medium if you don't know.</span>
+          </div>
         )}
         <Field label="Notes">
           <textarea rows={4} value={notes} placeholder="Where you buy it, how you use it" onChange={(e) => setNotes(e.target.value)} />

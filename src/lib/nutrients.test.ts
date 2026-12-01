@@ -1,0 +1,40 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import type { Batch, BatchEvent, IngredientLine } from '../db/types.ts';
+import { addHours, dosesDue, dosesOf, fermaidOGrams, goFerm, sugarBreak, yanTarget } from './nutrients.ts';
+
+test('TOSNA 3.0: Fermaid-O from the Brix, volume and nitrogen need', () => {
+  // 1.100 is about 23.8 °Brix: 1 gal at medium is 23.8 × 10 × 1 × 0.9 ÷ 50 ≈ 4.3 g
+  assert.equal(fermaidOGrams(1.1, 1, 'medium').toFixed(1), '4.3');
+  assert.equal(fermaidOGrams(1.1, 5, 'low').toFixed(1), '17.8');
+  assert.equal(Math.round(yanTarget(1.1, 'high')), 297);
+  assert.equal(sugarBreak(1.12).toFixed(3), '1.080');
+  assert.deepEqual(goFerm(5), { grams: 6.25, waterMl: 125 });
+});
+
+test('adding hours to a local time', () => {
+  assert.equal(addHours('2026-11-30T18:00', 24), '2026-12-01T18:00');
+  assert.equal(addHours('2026-11-30T18:00', 24 * 7), '2026-12-07T18:00');
+});
+
+const line = (id: string): IngredientLine => ({ id, name: 'Fermaid O', amount: '1 g', quantity: '1', unit: 'g' });
+const batch = (status: Batch['status'] = 'primary'): Batch =>
+  ({ id: 'b', name: 'B', status, ingredients: ['d1', 'd2', 'd3', 'd4'].map(line), nutrientPlan: { pitchedAt: '2026-11-30T18:00', og: 1.12, need: 'medium', lineIds: ['d1', 'd2', 'd3', 'd4'] } }) as Batch;
+const ev = (e: Partial<BatchEvent>) => ({ id: Math.random().toString(), batchId: 'b', note: '', value: null, ...e }) as BatchEvent;
+
+test('doses: logged, due and upcoming', () => {
+  const logged = [ev({ type: 'ingredient', ingredientLineId: 'd1', date: '2026-12-01T19:00' })];
+  const d = dosesOf(batch(), logged, '2026-12-02T20:00');
+  assert.deepEqual(d.map((x) => x.state), ['logged', 'due', 'upcoming', 'upcoming']);
+  assert.equal(d[1].dueAt, '2026-12-02T18:00');
+  assert.equal(d[3].dueAt, '2026-12-07T18:00');
+  assert.equal(dosesDue(batch(), logged, '2026-12-02T20:00'), 1);
+  assert.equal(dosesDue(batch('bottled'), logged, '2026-12-02T20:00'), 0);
+});
+
+test('the last dose comes at the 1/3 sugar break, if before day 7', () => {
+  const t = [ev({ type: 'gravity', value: 1.085, date: '2026-12-03T09:00' }), ev({ type: 'gravity', value: 1.079, date: '2026-12-04T09:00' })];
+  const d = dosesOf(batch(), t, '2026-12-04T10:00');
+  assert.equal(d[3].dueAt, '2026-12-04T09:00');
+  assert.equal(d[3].state, 'due');
+});

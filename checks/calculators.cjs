@@ -16,6 +16,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-US' })).newPage();
   const errors = []; p.on('pageerror', e => errors.push(e.message)); p.on('console', m => m.type() === 'error' && errors.push(m.text()));
   const text = async (loc) => ((await loc.textContent().catch(() => '')) ?? '').replace(/\s+/g, ' ').trim();
+  const abvCalc = p.locator('section[aria-labelledby="calc-abv"]');
   const stat = (section, label) => p.locator(`section[aria-labelledby="calc-${section}"] .stat`).filter({ hasText: label }).locator('.stat-value');
   try {
     await p.goto(BASE + '/'); await p.getByRole('button', { name: 'Load sample data' }).click(); await p.waitForSelector('.chips');
@@ -23,11 +24,11 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     // From More: empty
     await p.goto(BASE + '/#/more'); await p.getByRole('link', { name: /Calculators/ }).click();
     await p.waitForSelector('.calc');
-    ok((await p.getByLabel('Original gravity').inputValue()) === '', 'from More, the ABV calculator starts empty');
-    await p.getByLabel('Original gravity').fill('1.100'); await p.getByLabel('Final or current gravity').fill('1.010');
+    ok((await abvCalc.getByLabel('Original gravity').inputValue()) === '', 'from More, the ABV calculator starts empty');
+    await abvCalc.getByLabel('Original gravity').fill('1.100'); await abvCalc.getByLabel('Final or current gravity').fill('1.010');
     ok(await until(async () => (await text(stat('abv', 'ABV'))) === '11.8%'), 'ABV: 1.100 to 1.010 is 11.8%');
     ok((await text(stat('abv', 'Attenuation'))) === '90%', 'attenuation 90%');
-    await p.getByLabel('Final or current gravity').fill('1010');
+    await abvCalc.getByLabel('Final or current gravity').fill('1010');
     ok(await until(async () => (await text(stat('abv', 'ABV'))) === '11.8%'), 'a gravity typed as 1010 works too');
 
     await p.getByLabel('Reading', { exact: true }).fill('1.050'); await p.getByLabel(/Sample temperature/).fill('80');
@@ -67,7 +68,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     const batchUrl = p.url();
     await p.getByRole('link', { name: 'Calculators' }).click(); await p.waitForSelector('.calc');
     ok(/For Winter Spice/.test(await text(p.locator('main'))), 'from a batch, it says which');
-    ok((await p.getByLabel('Original gravity').inputValue()) === '1.105' && (await p.getByLabel('Final or current gravity').inputValue()) === '1.002', "its OG and latest gravity are filled in");
+    ok((await abvCalc.getByLabel('Original gravity').inputValue()) === '1.105' && (await abvCalc.getByLabel('Final or current gravity').inputValue()) === '1.002', "its OG and latest gravity are filled in");
     ok(await p.getByRole('checkbox', { name: 'Fermentation has started' }).isChecked() && (await p.getByLabel('Brix at the start').inputValue()) === '24.9', 'the refractometer knows it started, at 24.9 °Brix');
     await p.getByLabel('Reading', { exact: true }).fill('1.000'); await p.getByLabel(/Sample temperature/).fill('80');
     await p.locator('section[aria-labelledby="calc-hydrometer"]').getByRole('button', { name: 'Add 1.002 as a gravity reading' }).click();

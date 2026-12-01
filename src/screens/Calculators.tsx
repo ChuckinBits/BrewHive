@@ -1,17 +1,19 @@
 // Calculators: quick brewing math. Opened from More they start empty; opened from a batch they start
 // with its OG and latest gravity, and a corrected reading can go on its timeline.
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Field, Segmented, Stat, TopBar, toast } from '../components/ui.tsx';
 import { batches, events, ingredients, useQuery, useSettings } from '../db/store.ts';
-import type { Batch, BatchEvent, IngredientLine, IngredientStage, LibraryIngredient } from '../db/types.ts';
+import { NITROGEN_NEEDS, type Batch, type BatchEvent, type IngredientLine, type IngredientStage, type LibraryIngredient, type NitrogenNeed } from '../db/types.ts';
+import { DOSE_HOURS, addHours, fermaidOGrams, goFerm, nitrogenNeedOf, sugarBreak, yanTarget, yeastGramsOf } from '../lib/nutrients.ts';
+import { goBack } from '../lib/router.tsx';
 import { currentCost } from '../components/CostCard.tsx';
 import { HONEY, SUGARS, fermentableOf, gravityFromSugar, sugarForGravity, sugarToRaise, waterFor, waterToLower, type Fermentable } from '../lib/sugar.ts';
 import { joinAmount } from '../lib/stages.ts';
 import { Icon } from '../icons/Icon.tsx';
 import { L_PER_GAL, abv, attenuation, brixToSg, cToF, fToC, hydrometerCorrection, refractometerFG, sgToBrix } from '../lib/calc.ts';
 import { currentGravity, originalGravity } from '../lib/batch.ts';
-import { fmtPercent, fmtSG, newId, nowLocal, parseNum } from '../lib/format.ts';
+import { fmtDateTime, fmtPercent, fmtSG, newId, nowLocal, parseNum } from '../lib/format.ts';
 
 /** A gravity typed as 1.050, or as 1050. */
 function parseGravity(text: string): number | null {
@@ -23,13 +25,17 @@ function parseGravity(text: string): number | null {
 
 const gravityText = (sg: number | null | undefined) => (sg == null ? '' : sg.toFixed(3));
 
-export function CalculatorsScreen({ batchId }: { batchId?: string }) {
+export function CalculatorsScreen({ batchId, show }: { batchId?: string; /** A calculator to scroll to, such as nutrients. */ show?: string }) {
   const data = useQuery(async () => {
     if (!batchId) return { batch: null, events: [] as BatchEvent[] };
     const batch = (await batches.get(batchId)) ?? null;
     const all = batch ? (await events.list()).filter((e) => e.batchId === batch.id && !e.deletedAt) : [];
     return { batch, events: all };
   }, [batchId]);
+  // Opened to one calculator: scroll to it once it's there.
+  useEffect(() => {
+    if (show && data) document.getElementById(`calc-${show}`)?.scrollIntoView({ block: 'start' });
+  }, [show, !!data]);
   if (batchId && !data) return <TopBar title="Calculators" back="/more" />;
   const batch = data?.batch ?? null;
   return (
@@ -38,6 +44,7 @@ export function CalculatorsScreen({ batchId }: { batchId?: string }) {
       {batch && <p className="muted calc-for">For {batch.name}: its gravity is filled in.</p>}
       <AbvCalculator batch={batch} timeline={data?.events ?? []} />
       <HoneyCalculator batch={batch} timeline={data?.events ?? []} />
+      <NutrientCalculator batch={batch} timeline={data?.events ?? []} />
       <HydrometerCalculator batch={batch} />
       <RefractometerCalculator batch={batch} timeline={data?.events ?? []} />
     </>
@@ -400,6 +407,126 @@ function HoneyCalculator({ batch, timeline }: { batch: Batch | null; timeline: B
           <Icon name="plus" size={20} />
           Add {fmtW(pounds)} {choice.name} to the ingredients
         </button>
+      )}
+    </section>
+  );
+}
+
+const DOSE_WHEN = ['24 hours after pitching', '48 hours after pitching', '72 hours after pitching'];
+
+/** TOSNA 3.0: Fermaid-O in four doses, and Go-Ferm to rehydrate the yeast. */
+function NutrientCalculator({ batch, timeline }: { batch: Batch | null; timeline: BatchEvent[] }) {
+  const settings = useSettings();
+  const us = settings.units !== 'metric';
+  const volUnit = us ? 'gal' : 'L';
+  const library = useQuery(() => ingredients.list()) ?? [];
+  const [volume, setVolume] = useState(() => (batch?.volumeL ? String(Number((us ? batch.volumeL / L_PER_GAL : batch.volumeL).toFixed(2))) : ''));
+  const [og, setOg] = useState(() => gravityText(batch?.nutrientPlan?.og ?? (batch ? originalGravity(batch, timeline) : null)));
+  // Until picked: the batch's yeast's, or medium.
+  const [needPicked, setNeed] = useState<NitrogenNeed | null>(batch?.nutrientPlan?.need ?? null);
+  const need = needPicked ?? nitrogenNeedOf(batch, library);
+  const yeast = batch?.ingredients.map((l) => library.find((i) => i.id === l.ingredientId)).find((i) => i?.category === 'yeast');
+  const [yeastText, setYeastText] = useState<string | null>(null);
+  const yeastG = parseNum(yeastText ?? String(yeastGramsOf(batch, library) ?? 5));
+  // When the yeast went in: the plan's, the logged yeast's, or the start date at this time of day.
+  const yeastLogged = timeline.find((e) => e.type === 'ingredient' && !e.deletedAt && library.find((i) => i.id === e.ingredientId)?.category === 'yeast');
+  const [pitched, setPitched] = useState<string | null>(null);
+  const pitchedAt = pitched ?? batch?.nutrientPlan?.pitchedAt ?? yeastLogged?.date ?? (batch ? `${batch.startDate}T${nowLocal().slice(11, 16)}` : '');
+
+  const v = parseNum(volume);
+  const gallons = v == null || v <= 0 ? null : us ? v : v / L_PER_GAL;
+  const o = parseGravity(og);
+  const total = gallons != null && o != null && o > 1 ? fermaidOGrams(o, gallons, need) : null;
+  const dose = total == null ? null : Math.round((total / 4) * 10) / 10;
+  const rehydrate = yeastG != null && yeastG > 0 ? goFerm(yeastG) : null;
+  const fermaid = library.find((i) => /fermaid[\s-]*o\b/i.test(i.name));
+  const goFermItem = library.find((i) => /go[\s-]*ferm/i.test(i.name));
+  const canPlan = !!batch && batch.status !== 'bottled' && batch.status !== 'archived' && dose != null && dose > 0 && o != null;
+  const [withGoFerm, setWithGoFerm] = useState(true);
+  const hasGoFerm = !!batch?.ingredients.some((l) => /go[\s-]*ferm/i.test(l.name));
+
+  const addPlan = async () => {
+    if (!batch || dose == null || o == null || !pitchedAt) return;
+    const old = batch.nutrientPlan;
+    const loggedLines = new Set(timeline.filter((e) => e.type === 'ingredient' && !e.deletedAt && e.ingredientLineId).map((e) => e.ingredientLineId));
+    // A new schedule replaces the old one's doses that aren't logged yet.
+    const kept = batch.ingredients.filter((l) => !old?.lineIds.includes(l.id) || loggedLines.has(l.id));
+    const quantity = String(dose);
+    const doses: IngredientLine[] = [0, 1, 2, 3].map(() => {
+      const line: IngredientLine = { id: newId(), name: fermaid?.name ?? 'Fermaid O', quantity, unit: 'g', amount: joinAmount(quantity, 'g'), stage: 'primary', ...(fermaid ? { ingredientId: fermaid.id } : {}) };
+      const cost = currentCost(line, library);
+      return cost ? { ...line, cost } : line;
+    });
+    const extra: IngredientLine[] = [];
+    if (withGoFerm && !hasGoFerm && rehydrate) {
+      const g = String(Math.round(rehydrate.grams * 10) / 10);
+      const line: IngredientLine = { id: newId(), name: goFermItem?.name ?? 'Go-Ferm', quantity: g, unit: 'g', amount: joinAmount(g, 'g'), stage: 'primary', ...(goFermItem ? { ingredientId: goFermItem.id } : {}) };
+      const cost = currentCost(line, library);
+      extra.push(cost ? { ...line, cost } : line);
+    }
+    await batches.save({ ...batch, ingredients: [...kept, ...extra, ...doses], nutrientPlan: { pitchedAt, og: o, need, lineIds: doses.map((d) => d.id) } });
+    toast(old ? 'Nutrient schedule updated' : `Nutrient schedule added to ${batch.name}`);
+    goBack(`/batches/${batch.id}`);
+  };
+
+  return (
+    <section className="card calc" aria-labelledby="calc-nutrients">
+      <h2 id="calc-nutrients">
+        <Icon name="nutrient" size={20} /> Nutrients (TOSNA)
+      </h2>
+      <p className="muted">Fermaid-O in four equal doses: 24, 48 and 72 hours after pitching, and at the 1/3 sugar break or day 7, whichever comes first.</p>
+      <div className="form-pair">
+        <Field label={`Volume (${volUnit})`}>
+          <input type="text" inputMode="decimal" placeholder={us ? '1' : '4'} value={volume} onChange={(e) => setVolume(e.target.value)} />
+        </Field>
+        <Field label="Original gravity">
+          <input type="text" inputMode="decimal" placeholder="1.100" value={og} onChange={(e) => setOg(e.target.value)} />
+        </Field>
+      </div>
+      <div className="field">
+        <span className="field-label">Yeast's nitrogen need</span>
+        <Segmented label="Yeast's nitrogen need" value={need} onChange={setNeed} options={NITROGEN_NEEDS} />
+        <span className="field-hint">{needPicked == null && yeast ? `From ${yeast.name} in your ingredients.` : "From the yeast's data sheet; medium if you don't know."}</span>
+      </div>
+      <div className="stats stats-3" aria-live="polite">
+        <Stat label="Fermaid-O" value={total == null ? '–' : `${(Math.round(total * 10) / 10).toFixed(1)} g`} highlight />
+        <Stat label="Each dose" value={dose == null ? '–' : `${dose.toFixed(1)} g`} />
+        <Stat label="YAN target" value={o == null || o <= 1 ? '–' : `${Math.round(yanTarget(o, need))} ppm`} />
+      </div>
+      {o != null && o > 1 && (
+        <ol className="dose-plan" aria-label="Doses">
+          {DOSE_WHEN.map((when, i) => (
+            <li key={when}>
+              <strong>Dose {i + 1}</strong> {when}
+              {batch && pitchedAt && <span className="muted"> · {fmtDateTime(addHours(pitchedAt, DOSE_HOURS[i]))}</span>}
+            </li>
+          ))}
+          <li>
+            <strong>Dose 4</strong> at {fmtSG(sugarBreak(o))} or below, or day 7
+            {batch && pitchedAt && <span className="muted"> · {fmtDateTime(addHours(pitchedAt, DOSE_HOURS[3]))} at the latest</span>}
+          </li>
+        </ol>
+      )}
+      <Field label="Yeast (g)" hint={rehydrate ? `Go-Ferm: ${(Math.round(rehydrate.grams * 10) / 10).toFixed(1)} g in ${Math.round(rehydrate.waterMl)} mL of warm water, to rehydrate the yeast in before pitching. Check the packet for the temperature.` : 'For Go-Ferm: a packet is usually 5 g.'}>
+        <input type="text" inputMode="decimal" value={yeastText ?? String(yeastGramsOf(batch, library) ?? 5)} onChange={(e) => setYeastText(e.target.value)} />
+      </Field>
+      {canPlan && (
+        <>
+          <Field label="Pitched" hint="The doses count from here.">
+            <input type="datetime-local" value={pitchedAt} onChange={(e) => setPitched(e.target.value)} />
+          </Field>
+          {!hasGoFerm && rehydrate && (
+            <label className="check-field">
+              <input type="checkbox" checked={withGoFerm} onChange={(e) => setWithGoFerm(e.target.checked)} />
+              <span>Add the Go-Ferm to the ingredients too</span>
+            </label>
+          )}
+          <button type="button" className="btn btn-primary btn-block" onClick={() => void addPlan()}>
+            <Icon name="plus" size={20} />
+            {batch!.nutrientPlan ? 'Update the nutrient schedule' : `Add this schedule to ${batch!.name}`}
+          </button>
+          <p className="field-hint">Each dose goes in the ingredients, and the batch shows when it's due.</p>
+        </>
       )}
     </section>
   );
