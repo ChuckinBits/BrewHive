@@ -595,6 +595,8 @@ export interface Batch extends Base {
   parentId?: string | null;
   /** A staggered nutrient schedule made with the Nutrients calculator, if any. */
   nutrientPlan?: NutrientPlan | null;
+  /** What was planned before it started: back to Planned puts these back. */
+  plannedStart?: { startDate: string; pitchedAt: string | null } | null;
 }
 
 /** Part of a batch in a vessel. A null volume means all of it (the batch's volume). */

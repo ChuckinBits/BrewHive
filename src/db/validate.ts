@@ -86,6 +86,11 @@ const CHECKS: Record<string, (r: Rec) => boolean> = {
     idOrNull(r, 'parentId');
     idOrNull(r, 'splitAt');
     if ('statusBeforeSplit' in r && !oneOf(r.statusBeforeSplit, STATUS_IDS)) r.statusBeforeSplit = null;
+    if ('plannedStart' in r && r.plannedStart !== null) {
+      const ps = r.plannedStart;
+      if (!(isObject(ps) && isText(ps.startDate) && ps.startDate !== '')) r.plannedStart = null;
+      else if (!(isText(ps.pitchedAt) && ps.pitchedAt)) ps.pitchedAt = null;
+    }
     if ('nutrientPlan' in r && r.nutrientPlan !== null) {
       const n = r.nutrientPlan;
       const ok = isObject(n) && isText(n.pitchedAt) && n.pitchedAt !== '' && isNumber(n.og) && n.og > 1 && Array.isArray(n.lineIds) && n.lineIds.every(isText);

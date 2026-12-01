@@ -15,7 +15,7 @@ import { planSplit, subBatchesOf, type SplitPart } from '../lib/split.ts';
 /** Moves a batch to a stage, with a stage entry on the timeline dated `date` (now, unless given). */
 export async function changeStatus(batch: Batch, to: BatchStatus, patch: Partial<Batch> = {}, date = nowLocal()): Promise<void> {
   if (to === batch.status) return;
-  const saved = await batches.save({ ...batch, ...startedPatch(batch, to, date), ...patch, status: to });
+  const saved = await batches.save({ ...batch, ...startedPatch(batch, to, date), ...backToPlannedPatch(batch, to), ...patch, status: to });
   if (saved.startDate !== batch.startDate) await syncOgEntry(saved, batch.startDate);
   await recordStatusEntry(batch.id, batch.status, to, date);
 }
@@ -29,7 +29,27 @@ const STARTED: BatchStatus[] = ['primary', 'secondary', 'aging', 'bottled'];
  */
 export function startedPatch(batch: Batch, to: BatchStatus, date: string): Partial<Batch> {
   if (batch.status !== 'planned' || !STARTED.includes(to)) return {};
-  return { ...withStartDate(batch, date.slice(0, 10)), ...(batch.nutrientPlan ? { nutrientPlan: { ...batch.nutrientPlan, pitchedAt: date.slice(0, 16) } } : {}) };
+  return {
+    ...withStartDate(batch, date.slice(0, 10)),
+    ...(batch.nutrientPlan ? { nutrientPlan: { ...batch.nutrientPlan, pitchedAt: date.slice(0, 16) } } : {}),
+    // Remembered, so going back to Planned puts them back.
+    plannedStart: { startDate: batch.startDate, pitchedAt: batch.nutrientPlan?.pitchedAt ?? null },
+  };
+}
+
+/**
+ * Back to Planned (the Planned button, or removing the entry that started it): the planned start
+ * date and pitch time come back, as remembered when it started. Without them, the dates stay.
+ */
+export function backToPlannedPatch(batch: Batch, to: BatchStatus): Partial<Batch> {
+  const planned = batch.plannedStart;
+  if (to !== 'planned' || batch.status === 'planned' || !planned) return {};
+  const plan = batch.nutrientPlan;
+  return {
+    startDate: planned.startDate,
+    ...(plan ? { nutrientPlan: { ...plan, pitchedAt: planned.pitchedAt ?? withStartDate(batch, planned.startDate).nutrientPlan!.pitchedAt } } : {}),
+    plannedStart: null,
+  };
 }
 
 /** A batch on a new start date: a nutrient schedule's pitch time moves by as many days, keeping its time of day. */

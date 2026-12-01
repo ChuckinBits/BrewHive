@@ -42,7 +42,9 @@ a milestone.
   ingredients, or a stage entry on the timeline sets its start date to
   that day, and its OG entry moves with it. A nutrient schedule counts
   from then, and changing a batch's start date moves its schedule by as
-  many days.
+  many days. Moving it back to Planned, with the Planned button or by removing
+  the entry that started it, puts back the start date and pitch time it
+  had planned.
 - **Yeasts have a nitrogen need**, low, medium or high, on their ingredient
   page; it sets how much Fermaid-O a schedule uses. Lalvin D47 and QA23
   start at low, from Lallemand's data; the rest at medium.

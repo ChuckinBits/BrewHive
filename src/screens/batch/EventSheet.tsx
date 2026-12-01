@@ -15,7 +15,7 @@ import { EVENT_ICONS, isBottledEntry } from './entries.ts';
 import { bottlingCellarEntries } from '../../lib/bottling.ts';
 import { VesselField } from '../../components/VesselField.tsx';
 import { fillsAfterRemovingRack, fillsOf, isLatestRack, normalizeFills, rackedFrom, rackedInto, sameFills } from '../../lib/equipment.ts';
-import { startedPatch, withVessels } from '../../db/actions.ts';
+import { backToPlannedPatch, startedPatch, withVessels } from '../../db/actions.ts';
 import { volumeUnitOf } from '../../lib/units.ts';
 
 /** The text a value input starts with when editing an entry. */
@@ -692,7 +692,11 @@ export function EventSheet({ batch, settings, existing, onClose, onRestart, onLo
                     // Its bottles, if asked: the bottles and closures they took come back with them.
                     if (removeBottles) for (const c of bottlesOf) await cellar.remove(c.id);
                     if (isOg) await batches.save({ ...batch, og: null });
-                    if (removalGoesBackTo) await batches.save({ ...batch, status: removalGoesBackTo, ...(batch.status === 'archived' ? { statusBeforeArchive: null } : {}) });
+                    if (removalGoesBackTo) {
+                      // Back to Planned: its planned start date (and pitch time) come back.
+                      const saved = await batches.save({ ...batch, ...backToPlannedPatch(batch, removalGoesBackTo), status: removalGoesBackTo, ...(batch.status === 'archived' ? { statusBeforeArchive: null } : {}) });
+                      if (saved.startDate !== batch.startDate) await syncOgEntry(saved, batch.startDate);
+                    }
                     // Removing the racking that moved it puts it back in the vessel it came from.
                     const back = fillsAfterRemovingRack(existing, batch, batchEntries);
                     if (!sameFills(back, fillsOf(batch))) await batches.save({ ...withVessels(batch, back), volumeL: existing.fromVolumeL ?? batch.volumeL });

@@ -115,6 +115,21 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     ok(stored.start === today && stored.pitched.startsWith(today), `its start date and pitch time move to today (${stored.start}, ${stored.pitched})`);
     ok(!/Dec 9/.test(await text(doseRow(1))), 'and the doses count from now: ' + (await text(doseRow(1))));
 
+    // Back to Planned puts the planned date back; so does removing the entry that started it
+    const storedNow = () => p.evaluate(() => new Promise((res) => { const r = indexedDB.open('brewhive'); r.onsuccess = () => { const q = r.result.transaction('batches').objectStore('batches').getAll(); q.onsuccess = () => { const bt = q.result.find((x) => x.name === 'Strawberry Sunrise'); res({ start: bt.startDate, pitched: bt.nutrientPlan.pitchedAt, status: bt.status }); r.result.close(); }; }; }));
+    await p.getByRole('group', { name: 'Status' }).getByRole('button', { name: 'Planned' }).click();
+    ok(await until(async () => { const s2 = await storedNow(); return s2.status === 'planned' && s2.start === '2026-12-08' && s2.pitched === plannedPitch; }), 'Planned again: back to Dec 8, and the pitch time it had');
+    ok(await until(async () => /At pitching, Dec 8/.test(await text(card.locator('.dose').first()))), 'the schedule shows Dec 8 again');
+    await p.getByRole('group', { name: 'Status' }).getByRole('button', { name: 'Primary' }).click();
+    ok(await until(async () => (await storedNow()).start === today), 'Primary again: today');
+    await p.locator('.timeline-item, .timeline button').filter({ hasText: /Moved to Primary|^Primary/ }).first().click();
+    const entrySheet = p.getByRole('dialog');
+    await entrySheet.getByRole('button', { name: 'Remove entry' }).click();
+    await entrySheet.getByRole('group', { name: 'Confirm removal' }).getByRole('button', { name: 'Remove', exact: true }).click();
+    ok(await until(async () => { const s2 = await storedNow(); return s2.status === 'planned' && s2.start === '2026-12-08'; }), 'removing Moved to Primary: Planned, Dec 8 again');
+    await p.getByRole('group', { name: 'Status' }).getByRole('button', { name: 'Primary' }).click();
+    await until(async () => (await storedNow()).start === today);
+
     // Changing the start date moves the schedule with it, keeping the time of day
     await p.getByRole('link', { name: 'Edit batch' }).click(); await p.waitForSelector('form');
     const back2 = new Date(Date.now() - 2 * 86_400_000);
