@@ -16,7 +16,7 @@ import { Link } from '../lib/router.tsx';
 
 const ROADMAP: { icon: IconName; title: string; text: string }[] = [
   { icon: 'shelf', title: 'Photos', text: 'Photos of your batches, labels and bottles. Planned for v0.3.' },
-  { icon: 'sparkle', title: 'Calculators and reminders', text: 'ABV, backsweetening and nutrient schedules. Planned for v0.3.' },
+  { icon: 'sparkle', title: 'More calculators and reminders', text: 'Honey for a target gravity, TOSNA nutrient schedules, backsweetening and priming sugar. Planned for v0.3.' },
   { icon: 'upload', title: 'Sync between devices', text: 'Through a server you host yourself. Planned for v0.5.' },
   { icon: 'people', title: 'Community recipes', text: 'Share, rate and tip recipes over Nostr. Planned for v0.6.' },
 ];
@@ -72,6 +72,17 @@ export function MoreScreen() {
         <span className="more-link-text">
           <strong>Ingredients</strong>
           <span className="muted">Your ingredient library: categories, default units and costs.</span>
+        </span>
+        <Icon name="chevron" size={18} />
+      </Link>
+
+      <Link to="/calculators" className="card more-link">
+        <span className="timeline-icon">
+          <Icon name="flask" size={20} />
+        </span>
+        <span className="more-link-text">
+          <strong>Calculators</strong>
+          <span className="muted">ABV, hydrometer temperature correction and refractometer readings.</span>
         </span>
         <Icon name="chevron" size={18} />
       </Link>

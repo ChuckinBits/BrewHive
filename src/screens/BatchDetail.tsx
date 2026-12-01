@@ -534,6 +534,10 @@ export function BatchDetailScreen({ id }: { id: string }) {
             Plan bottling
           </button>
         )}
+        <Link to={`/calculators?batch=${batch.id}`} className="btn">
+          <Icon name="flask" size={20} />
+          Calculators
+        </Link>
         <button type="button" className="btn" onClick={() => setSavingRecipe(true)}>
           <Icon name="recipes" size={20} />
           {data.recipe ? 'Update recipe' : 'Save as recipe'}

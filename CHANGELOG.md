@@ -7,6 +7,19 @@ a milestone.
 
 ## Unreleased
 
+### Calculators
+
+- **A Calculators page**, under More and on every batch:
+  - **ABV**: ABV, attenuation and the OG in Brix from any two gravities.
+  - **Hydrometer temperature**: corrects a reading taken warm or cold to
+    your hydrometer's calibration temperature, 60 °F or 68 °F.
+  - **Refractometer**: Brix to gravity, and once fermentation has started,
+    corrected for alcohol from the Brix you started at, with a
+    correction factor.
+- **From a batch**, its OG and latest gravity are filled in, and a corrected
+  reading can be added to its timeline as a gravity reading, noting how it
+  was corrected.
+
 ### Fixes
 
 - **Bottles that need no closure take none.** Picking bottles marked No
