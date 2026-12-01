@@ -38,3 +38,12 @@ test('the last dose comes at the 1/3 sugar break, if before day 7', () => {
   assert.equal(d[3].dueAt, '2026-12-04T09:00');
   assert.equal(d[3].state, 'due');
 });
+
+test('Go-Ferm in the schedule: due at pitching', () => {
+  const b = batch();
+  const withGoFerm = { ...b, ingredients: [...b.ingredients, { ...line('gf'), name: 'Go-Ferm' }], nutrientPlan: { ...b.nutrientPlan!, goFermLineId: 'gf' } } as Batch;
+  const d = dosesOf(withGoFerm, [], '2026-11-30T19:00');
+  assert.equal(d[0].index, -1);
+  assert.equal(d[0].dueAt, '2026-11-30T18:00');
+  assert.deepEqual(d.map((x) => x.state), ['due', 'upcoming', 'upcoming', 'upcoming', 'upcoming']);
+});

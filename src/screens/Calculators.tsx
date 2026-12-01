@@ -442,7 +442,7 @@ function NutrientCalculator({ batch, timeline }: { batch: Batch | null; timeline
   const fermaid = library.find((i) => /fermaid[\s-]*o\b/i.test(i.name));
   const goFermItem = library.find((i) => /go[\s-]*ferm/i.test(i.name));
   const canPlan = !!batch && batch.status !== 'bottled' && batch.status !== 'archived' && dose != null && dose > 0 && o != null;
-  const [withGoFerm, setWithGoFerm] = useState(true);
+  const [withGoFerm, setWithGoFerm] = useState(() => !batch?.nutrientPlan || !!batch.nutrientPlan.goFermLineId);
   const hasGoFerm = !!batch?.ingredients.some((l) => /go[\s-]*ferm/i.test(l.name));
 
   const addPlan = async () => {
@@ -457,14 +457,24 @@ function NutrientCalculator({ batch, timeline }: { batch: Batch | null; timeline
       const cost = currentCost(line, library);
       return cost ? { ...line, cost } : line;
     });
-    const extra: IngredientLine[] = [];
-    if (withGoFerm && !hasGoFerm && rehydrate) {
+    // Go-Ferm, due at pitching: the batch's own Go-Ferm line if it has one, set to this amount, or a new one.
+    let ingredientsNow = kept;
+    let goFermLineId: string | null = null;
+    if (withGoFerm && rehydrate) {
       const g = String(Math.round(rehydrate.grams * 10) / 10);
-      const line: IngredientLine = { id: newId(), name: goFermItem?.name ?? 'Go-Ferm', quantity: g, unit: 'g', amount: joinAmount(g, 'g'), stage: 'primary', ...(goFermItem ? { ingredientId: goFermItem.id } : {}) };
-      const cost = currentCost(line, library);
-      extra.push(cost ? { ...line, cost } : line);
+      const own = kept.find((l) => l.id === old?.goFermLineId) ?? kept.find((l) => /go[\s-]*ferm/i.test(l.name));
+      if (own && loggedLines.has(own.id)) goFermLineId = own.id;
+      else if (own) {
+        goFermLineId = own.id;
+        ingredientsNow = kept.map((l) => (l.id === own.id ? { ...l, quantity: g, unit: 'g', amount: joinAmount(g, 'g') } : l));
+      } else {
+        const line: IngredientLine = { id: newId(), name: goFermItem?.name ?? 'Go-Ferm', quantity: g, unit: 'g', amount: joinAmount(g, 'g'), stage: 'primary', ...(goFermItem ? { ingredientId: goFermItem.id } : {}) };
+        const cost = currentCost(line, library);
+        goFermLineId = line.id;
+        ingredientsNow = [...kept, cost ? { ...line, cost } : line];
+      }
     }
-    await batches.save({ ...batch, ingredients: [...kept, ...extra, ...doses], nutrientPlan: { pitchedAt, og: o, need, lineIds: doses.map((d) => d.id) } });
+    await batches.save({ ...batch, ingredients: [...ingredientsNow, ...doses], nutrientPlan: { pitchedAt, og: o, need, lineIds: doses.map((d) => d.id), goFermLineId } });
     toast(old ? 'Nutrient schedule updated' : `Nutrient schedule added to ${batch.name}`);
     goBack(`/batches/${batch.id}`);
   };
@@ -495,14 +505,20 @@ function NutrientCalculator({ batch, timeline }: { batch: Batch | null; timeline
       </div>
       {o != null && o > 1 && (
         <ol className="dose-plan" aria-label="Doses">
+          {withGoFerm && rehydrate && (
+            <li>
+              <strong>Go-Ferm:</strong> at pitching, {(Math.round(rehydrate.grams * 10) / 10).toFixed(1)} g in {Math.round(rehydrate.waterMl)} mL of warm water
+              {batch && pitchedAt && <span className="muted"> · {fmtDateTime(pitchedAt)}</span>}
+            </li>
+          )}
           {DOSE_WHEN.map((when, i) => (
             <li key={when}>
-              <strong>Dose {i + 1}</strong> {when}
+              <strong>Dose {i + 1}:</strong> {when}
               {batch && pitchedAt && <span className="muted"> · {fmtDateTime(addHours(pitchedAt, DOSE_HOURS[i]))}</span>}
             </li>
           ))}
           <li>
-            <strong>Dose 4</strong> at {fmtSG(sugarBreak(o))} or below, or day 7
+            <strong>Dose 4:</strong> at {fmtSG(sugarBreak(o))} or below, or day 7
             {batch && pitchedAt && <span className="muted"> · {fmtDateTime(addHours(pitchedAt, DOSE_HOURS[3]))} at the latest</span>}
           </li>
         </ol>
@@ -515,10 +531,10 @@ function NutrientCalculator({ batch, timeline }: { batch: Batch | null; timeline
           <Field label="Pitched" hint="The doses count from here.">
             <input type="datetime-local" value={pitchedAt} onChange={(e) => setPitched(e.target.value)} />
           </Field>
-          {!hasGoFerm && rehydrate && (
+          {rehydrate && (
             <label className="check-field">
               <input type="checkbox" checked={withGoFerm} onChange={(e) => setWithGoFerm(e.target.checked)} />
-              <span>Add the Go-Ferm to the ingredients too</span>
+              <span>{hasGoFerm ? 'Include its Go-Ferm in the schedule, at pitching' : 'Add Go-Ferm to the ingredients and the schedule, at pitching'}</span>
             </label>
           )}
           <button type="button" className="btn btn-primary btn-block" onClick={() => void addPlan()}>

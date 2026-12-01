@@ -35,7 +35,14 @@ a milestone.
   schedule card shows when each dose is due, counting from when you
   pitched; the last comes due when a gravity reading reaches the 1/3 sugar
   break, or on day 7. Log it puts a dose on the timeline as of now. The
-  batch list shows **Nutrients due** on a batch with a dose due.
+  batch list shows **Nutrients due** on a batch with a dose due. Go-Ferm
+  goes in the schedule too, due when the yeast is pitched.
+- **A planned batch starts when it moves on.** Moving it to Primary (or
+  any later stage) with the stage buttons, Move to Primary by the
+  ingredients, or a stage entry on the timeline sets its start date to
+  that day, and its OG entry moves with it. A nutrient schedule counts
+  from then, and changing a batch's start date moves its schedule by as
+  many days.
 - **Yeasts have a nitrogen need**, low, medium or high, on their ingredient
   page; it sets how much Fermaid-O a schedule uses. Lalvin D47 and QA23
   start at low, from Lallemand's data; the rest at medium.

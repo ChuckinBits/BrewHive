@@ -41,6 +41,7 @@ export function addHours(local: string, hours: number): string {
 }
 
 export interface Dose {
+  /** 0 to 3 for the Fermaid-O doses; -1 for Go-Ferm, at pitching. */
   index: number;
   line: IngredientLine;
   /** When it's due: a time, the sugar break's reading, or day 7 for the last. */
@@ -66,13 +67,20 @@ export function dosesOf(batch: Batch, timeline: BatchEvent[], now: string): Dose
       .filter((e) => e.type === 'gravity' && !e.og && e.value != null && e.value <= breakSg + 0.0005 && e.date >= plan.pitchedAt)
       .sort((a, b) => a.date.localeCompare(b.date))[0] ?? null;
   const doses: Dose[] = [];
+  const loggedFor = (id: string) => live.find((e) => e.type === 'ingredient' && e.ingredientLineId === id) ?? null;
+  // Go-Ferm first: the yeast is rehydrated in it when it's pitched.
+  const goFermLine = plan.goFermLineId ? batch.ingredients.find((l) => l.id === plan.goFermLineId) : undefined;
+  if (goFermLine) {
+    const logged = loggedFor(goFermLine.id);
+    doses.push({ index: -1, line: goFermLine, dueAt: plan.pitchedAt, atGravity: null, breakReading: null, logged, state: logged ? 'logged' : plan.pitchedAt <= now ? 'due' : 'upcoming' });
+  }
   plan.lineIds.forEach((id, index) => {
     const line = batch.ingredients.find((l) => l.id === id);
     if (!line) return;
     const last = index === plan.lineIds.length - 1;
     const byTime = addHours(plan.pitchedAt, DOSE_HOURS[Math.min(index, DOSE_HOURS.length - 1)]);
     const dueAt = last && breakReading && breakReading.date < byTime ? breakReading.date : byTime;
-    const logged = live.find((e) => e.type === 'ingredient' && e.ingredientLineId === id) ?? null;
+    const logged = loggedFor(id);
     const state = logged ? 'logged' : dueAt <= now ? 'due' : 'upcoming';
     doses.push({ index, line, dueAt, atGravity: last ? breakSg : null, breakReading: last ? breakReading : null, logged, state });
   });

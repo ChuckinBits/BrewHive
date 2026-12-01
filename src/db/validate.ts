@@ -90,7 +90,10 @@ const CHECKS: Record<string, (r: Rec) => boolean> = {
       const n = r.nutrientPlan;
       const ok = isObject(n) && isText(n.pitchedAt) && n.pitchedAt !== '' && isNumber(n.og) && n.og > 1 && Array.isArray(n.lineIds) && n.lineIds.every(isText);
       if (!ok) r.nutrientPlan = null;
-      else if (!oneOf(n.need, ['low', 'medium', 'high'])) n.need = 'medium';
+      else {
+        if (!oneOf(n.need, ['low', 'medium', 'high'])) n.need = 'medium';
+        if ('goFermLineId' in n && !(isText(n.goFermLineId) && n.goFermLineId)) n.goFermLineId = null;
+      }
     }
     return true;
   },

@@ -1,7 +1,7 @@
 // Adding or editing a timeline entry: the Add entry grid and every kind of entry's fields.
 
 import { useState } from 'react';
-import { batches, cellar, events, ingredients, useQuery } from '../../db/store.ts';
+import { batches, cellar, events, ingredients, syncOgEntry, useQuery } from '../../db/store.ts';
 import { BATCH_STATUSES, CARB_LEVELS, CARB_METHODS, EVENT_TYPES, PRIMING_SUGARS, type CarbLevel, type CarbMethod, eventLabel, INGREDIENT_STAGES, STABILIZE_METHODS, statusLabel, type Batch, type BatchEvent, type BatchStatus, type EventType, type IngredientLine, type IngredientStage, type Settings, type TempUnit, type VesselFill } from '../../db/types.ts';
 import { useIngredientFields } from '../../components/StagedIngredients.tsx';
 import { currentCost } from '../../components/CostCard.tsx';
@@ -15,7 +15,7 @@ import { EVENT_ICONS, isBottledEntry } from './entries.ts';
 import { bottlingCellarEntries } from '../../lib/bottling.ts';
 import { VesselField } from '../../components/VesselField.tsx';
 import { fillsAfterRemovingRack, fillsOf, isLatestRack, normalizeFills, rackedFrom, rackedInto, sameFills } from '../../lib/equipment.ts';
-import { withVessels } from '../../db/actions.ts';
+import { startedPatch, withVessels } from '../../db/actions.ts';
 import { volumeUnitOf } from '../../lib/units.ts';
 
 /** The text a value input starts with when editing an entry. */
@@ -260,7 +260,11 @@ export function EventSheet({ batch, settings, existing, onClose, onRestart, onLo
       const fromStatus = stageMovesBatch ? batch.status : (before?.toStatus ?? (batch.status === 'planned' ? 'planned' : 'primary'));
       if (stageAsksFinal) await saveFinalReading(batch.id, { ...final, date: final.date || fields.date }, fields.date);
       await events.save({ ...fields, type: 'status', value: null, toStatus: stage, fromStatus, auto: false });
-      if (stageMovesBatch) await batches.save({ ...batch, status: stage });
+      if (stageMovesBatch) {
+        // A planned batch started when this says: its start date (and schedule) move to then.
+        const saved = await batches.save({ ...batch, ...startedPatch(batch, stage, fields.date), status: stage });
+        if (saved.startDate !== batch.startDate) await syncOgEntry(saved, batch.startDate);
+      }
       toast(stageMovesBatch ? `Moved to ${statusLabel(stage)}` : 'Added to the timeline');
       onClose();
       if (stageMovesBatch && stage === 'secondary') onSecondary?.();

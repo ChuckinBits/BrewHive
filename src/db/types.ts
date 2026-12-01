@@ -358,6 +358,8 @@ export interface NutrientPlan {
   need: NitrogenNeed;
   /** The four dose lines, in order. */
   lineIds: string[];
+  /** The Go-Ferm line, if it's in the schedule: due when the yeast is pitched. */
+  goFermLineId?: string | null;
 }
 
 /**

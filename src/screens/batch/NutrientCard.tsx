@@ -24,7 +24,8 @@ export function NutrientCard({ batch, timeline, onLog }: { batch: Batch; timelin
   const remove = async () => {
     // The doses not logged yet go with it; logged ones stay, as they're on the timeline.
     const logged = new Set(doses.filter((d) => d.logged).map((d) => d.line.id));
-    await batches.save({ ...batch, nutrientPlan: null, ingredients: batch.ingredients.filter((l) => !plan.lineIds.includes(l.id) || logged.has(l.id)) });
+    const planned = new Set([...plan.lineIds, ...(plan.goFermLineId ? [plan.goFermLineId] : [])]);
+    await batches.save({ ...batch, nutrientPlan: null, ingredients: batch.ingredients.filter((l) => !planned.has(l.id) || logged.has(l.id)) });
     toast('Nutrient schedule removed');
     setRemoving(false);
   };
@@ -36,7 +37,7 @@ export function NutrientCard({ batch, timeline, onLog }: { batch: Batch; timelin
         {due > 0 && !closed && <span className="due-badge">{due === 1 ? 'Dose due' : `${due} doses due`}</span>}
       </div>
       <p className="muted">
-        TOSNA · {planTotal(batch).toFixed(1)} g {doses[0].line.name} · {NEED_LABEL[plan.need]} nitrogen
+        TOSNA · {planTotal(batch).toFixed(1)} g {doses.find((d) => d.index >= 0)?.line.name ?? 'Fermaid O'} · {NEED_LABEL[plan.need]} nitrogen
         {done && ' · all in'}
       </p>
       <ol className="dose-list">
@@ -46,9 +47,7 @@ export function NutrientCard({ batch, timeline, onLog }: { batch: Batch; timelin
               <Icon name={d.state === 'logged' ? 'check' : d.state === 'due' ? 'info' : 'flask'} size={18} />
             </span>
             <span className="dose-text">
-              <strong>
-                Dose {d.index + 1} · {d.line.amount}
-              </strong>
+              <strong>{d.index < 0 ? `${d.line.name}: ${d.line.amount}` : `Dose ${d.index + 1}: ${d.line.amount}`}</strong>
               <span>
                 {d.state === 'logged'
                   ? `Added ${fmtDateTime(d.logged!.date)}`
@@ -56,7 +55,9 @@ export function NutrientCard({ batch, timeline, onLog }: { batch: Batch; timelin
                     ? `Due: ${fmtSG(d.breakReading.value)} reached the 1/3 sugar break`
                     : d.atGravity != null
                       ? `At ${fmtSG(d.atGravity)} or below, or ${fmtDateTime(d.dueAt)}`
-                      : `${d.state === 'due' ? 'Due ' : ''}${fmtDateTime(d.dueAt)}`}
+                      : d.index < 0
+                        ? `${d.state === 'due' ? 'Due at pitching' : 'At pitching'}, ${fmtDateTime(d.dueAt)}`
+                        : `${d.state === 'due' ? 'Due ' : ''}${fmtDateTime(d.dueAt)}`}
               </span>
             </span>
             {d.state !== 'logged' && !closed && (

@@ -30,7 +30,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     ok((await text(stat('YAN target'))) === '214 ppm', 'aiming for 214 ppm YAN');
     await calc.getByRole('button', { name: 'High' }).click();
     ok(await until(async () => (await text(stat('Fermaid-O'))) === '5.9 g'), 'a high-nitrogen yeast: 5.9 g');
-    ok(/Dose 4 at 1\.067 or below, or day 7/.test(await text(calc.getByRole('list', { name: 'Doses' }))), 'the last dose at the 1/3 sugar break, 1.067, or day 7');
+    ok(/Dose 4: at 1\.067 or below, or day 7/.test(await text(calc.getByRole('list', { name: 'Doses' }))), 'the last dose at the 1/3 sugar break, 1.067, or day 7');
     ok(/Go-Ferm: 6\.3 g in 125 mL/.test(await text(calc)), 'Go-Ferm for a 5 g packet: 6.3 g in 125 mL');
     ok((await calc.getByRole('button', { name: /schedule/ }).count()) === 0, 'from More, no batch to schedule');
 
@@ -57,11 +57,13 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     await calc.getByRole('button', { name: 'Add this schedule to Bramble Melomel #2' }).click();
     ok(await until(async () => p.url() === batchUrl), 'back on the batch');
     const card = p.locator('.nutrient-card');
+    const doseRow = (n) => card.locator('.dose').filter({ hasText: `Dose ${n}:` });
     ok(await until(async () => (await card.count()) === 1), 'with a Nutrient schedule card');
-    ok(await until(async () => /3 doses due/.test(await text(card.locator('.card-head')))), '3 doses due: ' + (await text(card)));
-    ok(/Due: 1\.031 reached the 1\/3 sugar break/.test(await text(card.locator('.dose').nth(3))), 'dose 4 is due: its reading of 1.031 is past the 1/3 sugar break');
-    ok(!/Due/.test(await text(card.locator('.dose').nth(2))), 'dose 3 not yet');
-    ok((await card.locator('.dose').count()) === 4 && (await text(card.locator('.dose').first())).includes(`Dose 1 · ${each}`), `four doses of ${each}`);
+    ok(await until(async () => /4 doses due/.test(await text(card.locator('.card-head')))), '4 doses due, Go-Ferm at pitching too: ' + (await text(card)));
+    ok(/^Go-Ferm: 6\.3 g.*Due at pitching/.test(await text(card.locator('.dose').first())), 'Go-Ferm first, due at pitching');
+    ok(/Due: 1\.031 reached the 1\/3 sugar break/.test(await text(doseRow(4))), 'dose 4 is due: its reading of 1.031 is past the 1/3 sugar break');
+    ok(!/Due/.test(await text(doseRow(3))), 'dose 3 not yet');
+    ok((await card.locator('.dose').count()) === 5 && (await text(doseRow(1))).includes(`Dose 1: ${each}`), `four doses of ${each}, and Go-Ferm`);
     ok(/Go-Ferm/.test(await text(p.locator('main'))), 'and Go-Ferm in the ingredients');
 
     await p.goto(BASE + '/#/'); await p.waitForSelector('.chips');
@@ -73,16 +75,16 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
 
     // Logging the doses due
     await p.goto(batchUrl); await p.waitForSelector('.nutrient-card');
-    for (const n of [1, 2, 4]) {
-      await card.locator('.dose').nth(n - 1).getByRole('button', { name: 'Log it' }).click();
+    for (const n of [0, 1, 2, 4]) {
+      await (n ? doseRow(n) : card.locator('.dose').first()).getByRole('button', { name: 'Log it' }).click();
       const sheet = p.getByRole('dialog');
       const when = await sheet.getByLabel('When').inputValue();
-      ok(Math.abs(new Date(when) - Date.now()) < 5 * 60_000, `dose ${n}: Log it starts at now`);
+      ok(Math.abs(new Date(when) - Date.now()) < 5 * 60_000, `${n ? 'dose ' + n : 'Go-Ferm'}: Log it starts at now`);
       await sheet.getByRole('button', { name: 'Add to timeline' }).click(); await sheet.waitFor({ state: 'detached' });
       // A first ingredient may ask to move the batch to Primary
       if (await p.getByRole('dialog').count()) await p.getByRole('dialog').getByRole('button', { name: /Not now|Keep/ }).first().click().catch(() => {});
     }
-    ok(await until(async () => /^Dose 1 · .*Added/.test(await text(card.locator('.dose').nth(0))) && /Added/.test(await text(card.locator('.dose').nth(1))) && /Added/.test(await text(card.locator('.dose').nth(3)))), 'all three ticked off, with when');
+    ok(await until(async () => /^Dose 1: .*Added/.test(await text(doseRow(1))) && /Added/.test(await text(doseRow(2))) && /Added/.test(await text(doseRow(4)))), 'all three ticked off, with when');
     ok((await card.locator('.due-badge').count()) === 0, 'nothing due now');
     await p.goto(BASE + '/#/'); await p.waitForSelector('.item-row');
     ok(!/Nutrients due/.test(await text(p.locator('.item-row').filter({ hasText: 'Bramble Melomel #2' }))), 'and the list no longer says so');
@@ -94,6 +96,35 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     await p.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
     ok(await until(async () => (await card.count()) === 0), 'Remove takes the card away');
     ok(await until(async () => (await p.locator('main').getByText(/Fermaid O/).count()) < linesBefore), 'with the doses not logged yet');
+    // A planned batch: its schedule counts from the planned start, then from when it really starts
+    await p.goto(BASE + '/#/'); await p.getByRole('link', { name: /Strawberry Sunrise/ }).first().click(); await p.waitForSelector('.hero');
+    const plannedUrl = p.url();
+    await p.getByRole('link', { name: 'Calculators' }).click(); await p.waitForSelector('#calc-nutrients');
+    if (!(await calc.getByLabel('Original gravity').inputValue())) await calc.getByLabel('Original gravity').fill('1.100');
+    ok(await until(async () => /Dose 1: 24 hours after pitching/.test(await text(calc.getByRole('list', { name: 'Doses' })))), 'Dose 1: 24 hours after pitching, with a colon');
+    const plannedPitch = await calc.getByLabel('Pitched').inputValue();
+    ok(plannedPitch.startsWith('2026-12-08'), 'pitched on the planned start date: ' + plannedPitch);
+    ok(/^Go-Ferm: at pitching/.test(await text(calc.getByRole('list', { name: 'Doses' }).locator('li').first())), 'Go-Ferm listed first, at pitching');
+    await calc.getByRole('button', { name: /Add this schedule/ }).click();
+    ok(await until(async () => p.url() === plannedUrl && (await card.count()) === 1), 'added to the planned batch');
+    ok(/At pitching, Dec 8/.test(await text(card.locator('.dose').first())), 'Go-Ferm at pitching, Dec 8');
+    await p.getByRole('group', { name: 'Status' }).getByRole('button', { name: 'Primary' }).click();
+    const today = local(new Date()).slice(0, 10);
+    ok(await until(async () => /Due at pitching/.test(await text(card.locator('.dose').first()))), 'moved to Primary: Go-Ferm is due now');
+    const stored = await p.evaluate(() => new Promise((res) => { const r = indexedDB.open('brewhive'); r.onsuccess = () => { const q = r.result.transaction('batches').objectStore('batches').getAll(); q.onsuccess = () => { const bt = q.result.find((x) => x.name === 'Strawberry Sunrise'); res({ start: bt.startDate, pitched: bt.nutrientPlan.pitchedAt }); r.result.close(); }; }; }));
+    ok(stored.start === today && stored.pitched.startsWith(today), `its start date and pitch time move to today (${stored.start}, ${stored.pitched})`);
+    ok(!/Dec 9/.test(await text(doseRow(1))), 'and the doses count from now: ' + (await text(doseRow(1))));
+
+    // Changing the start date moves the schedule with it, keeping the time of day
+    await p.getByRole('link', { name: 'Edit batch' }).click(); await p.waitForSelector('form');
+    const back2 = new Date(Date.now() - 2 * 86_400_000);
+    await p.getByLabel('Start date').fill(local(back2).slice(0, 10));
+    await p.getByRole('button', { name: 'Save changes' }).click();
+    await until(async () => p.url() === plannedUrl);
+    const moved = await p.evaluate(() => new Promise((res) => { const r = indexedDB.open('brewhive'); r.onsuccess = () => { const q = r.result.transaction('batches').objectStore('batches').getAll(); q.onsuccess = () => { const bt = q.result.find((x) => x.name === 'Strawberry Sunrise'); res(bt.nutrientPlan.pitchedAt); r.result.close(); }; }; }));
+    ok(moved === local(back2).slice(0, 10) + stored.pitched.slice(10), `a start date 2 days back moves the pitch time 2 days back (${moved})`);
+    ok(await until(async () => /doses? due/.test(await text(card.locator('.card-head')))), 'so doses come due');
+
     ok(errors.length === 0, 'no page errors: ' + errors.join(' | '));
   } finally {
     await b.close();

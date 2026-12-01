@@ -1,10 +1,11 @@
 // Writes that touch more than one record.
 
-import { batches, events } from './store.ts';
+import { batches, events, syncOgEntry } from './store.ts';
 import type { Batch, BatchStatus, VesselFill } from './types.ts';
 import { fillsOf, normalizeFills, volumeAfterRack } from '../lib/equipment.ts';
 import { planReviewEntry, planStatusEntry } from '../lib/batch.ts';
 import { newId, nowLocal } from '../lib/format.ts';
+import { addHours } from '../lib/nutrients.ts';
 import { planSplit, subBatchesOf, type SplitPart } from '../lib/split.ts';
 
 /**
@@ -14,8 +15,29 @@ import { planSplit, subBatchesOf, type SplitPart } from '../lib/split.ts';
 /** Moves a batch to a stage, with a stage entry on the timeline dated `date` (now, unless given). */
 export async function changeStatus(batch: Batch, to: BatchStatus, patch: Partial<Batch> = {}, date = nowLocal()): Promise<void> {
   if (to === batch.status) return;
-  await batches.save({ ...batch, ...patch, status: to });
+  const saved = await batches.save({ ...batch, ...startedPatch(batch, to, date), ...patch, status: to });
+  if (saved.startDate !== batch.startDate) await syncOgEntry(saved, batch.startDate);
   await recordStatusEntry(batch.id, batch.status, to, date);
+}
+
+/** The stages a planned batch has started by. */
+const STARTED: BatchStatus[] = ['primary', 'secondary', 'aging', 'bottled'];
+
+/**
+ * A planned batch moving on to a fermenting stage started then, whatever date was planned: its start
+ * date becomes that day, and a nutrient schedule nothing's been logged from counts from then.
+ */
+export function startedPatch(batch: Batch, to: BatchStatus, date: string): Partial<Batch> {
+  if (batch.status !== 'planned' || !STARTED.includes(to)) return {};
+  return { ...withStartDate(batch, date.slice(0, 10)), ...(batch.nutrientPlan ? { nutrientPlan: { ...batch.nutrientPlan, pitchedAt: date.slice(0, 16) } } : {}) };
+}
+
+/** A batch on a new start date: a nutrient schedule's pitch time moves by as many days, keeping its time of day. */
+export function withStartDate(batch: Batch, startDate: string): Pick<Batch, 'startDate' | 'nutrientPlan'> {
+  const plan = batch.nutrientPlan;
+  if (!plan || !batch.startDate || startDate === batch.startDate) return { startDate, nutrientPlan: plan };
+  const days = Math.round((Date.parse(`${startDate}T00:00Z`) - Date.parse(`${batch.startDate}T00:00Z`)) / 86_400_000);
+  return { startDate, nutrientPlan: { ...plan, pitchedAt: addHours(plan.pitchedAt, days * 24) } };
 }
 
 /**
