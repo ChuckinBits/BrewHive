@@ -43,6 +43,25 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     ok(await until(async () => (await text(stat('refractometer', 'Gravity'))) === '1.007'), 'after fermentation starts: 20 then 8 °Brix is 1.007');
     ok((await text(stat('refractometer', 'ABV'))) === '9.9%', 'with the ABV: 9.9%');
 
+    // Honey and sugar, from More
+    const honey = p.locator('section[aria-labelledby="calc-honey"]');
+    await honey.getByLabel('Honey or sugar').selectOption({ label: 'Honey' });
+    await honey.getByRole('button', { name: 'New must' }).click();
+    await honey.getByLabel('Volume (gal)').fill('1'); await honey.getByLabel('Target gravity').fill('1.105');
+    ok(await until(async () => (await text(stat('honey', 'Honey'))) === '3 lb'), 'new must: 1 gal at 1.105 takes 3 lb of honey');
+    ok((await text(stat('honey', 'Water'))) === '0.75 gal' && (await text(stat('honey', 'Potential ABV'))) === '13.8%', 'with about 0.75 gal of water, 13.8% potential');
+    ok((await honey.getByRole('button', { name: /to the ingredients/ }).count()) === 0, 'from More, no batch to add it to');
+    await honey.getByRole('button', { name: 'Adjust' }).click();
+    await honey.getByLabel('Volume now (gal)').fill('1'); await honey.getByLabel('Gravity now').fill('1.080'); await honey.getByLabel('Target gravity').fill('1.100');
+    ok(await until(async () => (await text(stat('honey', 'Honey to add'))) === '0.75 lb' && (await text(stat('honey', 'Volume after'))) === '1.06 gal'), 'adjust: 1.080 to 1.100 takes 0.75 lb more, 1.06 gal after');
+    await honey.getByLabel('Gravity now').fill('1.120');
+    ok(await until(async () => (await text(stat('honey', 'Water to add'))) === '0.2 gal' && (await text(stat('honey', 'Volume after'))) === '1.2 gal'), 'lowering 1.120 to 1.100: 0.2 gal of water');
+    await honey.getByRole('button', { name: 'From an amount' }).click();
+    await honey.getByLabel('Amount (lb)').fill('3');
+    ok(await until(async () => (await text(stat('honey', 'Gravity'))) === '1.105'), 'from an amount: 3 lb in 1 gal is 1.105');
+    await honey.getByLabel('Honey or sugar').selectOption({ label: 'Cane sugar' });
+    ok(await until(async () => (await text(stat('honey', 'Gravity'))) === '1.138'), 'cane sugar goes further: 1.138');
+
     // From a batch: its gravity filled in, and a reading added to it
     await p.goto(BASE + '/#/'); await p.getByRole('link', { name: /Winter Spice/ }).click(); await p.waitForSelector('.hero');
     const batchUrl = p.url();
@@ -56,6 +75,22 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     await p.getByRole('link', { name: 'Back' }).click();
     ok(await until(async () => p.url() === batchUrl), 'Back returns to the batch');
     ok(await until(async () => /Corrected from 1\.000 at 80 °F/.test(await text(p.locator('main')))), 'and its timeline has the reading, with how it was corrected');
+    // Honey to step feed it, added to its ingredients
+    await p.getByRole('link', { name: 'Calculators' }).click(); await p.waitForSelector('.calc');
+    const feed = p.locator('section[aria-labelledby="calc-honey"]');
+    ok((await feed.getByRole('button', { name: 'Adjust', pressed: true }).count()) === 1 && (await feed.getByLabel('Gravity now').inputValue()) === '1.002', 'under way, it starts at Adjust, from its gravity now');
+    ok((await feed.getByLabel('Volume now (gal)').inputValue()) === '1', "and the batch's volume");
+    ok(/honey/i.test(await feed.getByLabel('Honey or sugar').locator('option:checked').textContent()), "starting at the batch's own honey: " + (await feed.getByLabel('Honey or sugar').locator('option:checked').textContent()));
+    await feed.getByLabel('Target gravity').fill('1.020');
+    const add = feed.getByRole('button', { name: /to the ingredients/ });
+    ok(await until(async () => (await add.count()) === 1), 'a button adds it to the ingredients: ' + (await text(add)));
+    const label = await text(add);
+    await add.click();
+    ok(await until(async () => (await p.getByText(/added to Winter Spice's ingredients/).count()) === 1), 'added');
+    await p.getByRole('link', { name: 'Back' }).click(); await p.waitForSelector('.hero');
+    const amount = label.match(/Add ([\d.]+ lb)/)[1];
+    ok(await until(async () => (await text(p.locator('main'))).includes(amount)), `the batch lists ${amount} more`);
+
     ok(errors.length === 0, 'no page errors: ' + errors.join(' | '));
   } finally {
     await b.close();
