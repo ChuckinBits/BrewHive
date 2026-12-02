@@ -26,6 +26,11 @@ a milestone.
     yeast's nitrogen need, in four equal doses at 24, 48 and 72 hours after
     pitching and at the 1/3 sugar break or day 7, with the YAN it aims for
     and Go-Ferm to rehydrate the yeast.
+  - **Backsweetening**: honey or sugar to take a finished batch to Dry,
+    Semi-sweet, Sweet or Dessert (or any gravity), with the volume after,
+    and a reminder to stabilize first if the batch isn't.
+  - **Fortification**: how much spirit (brandy at 40% to start) takes a
+    batch to a stronger ABV, with the volume and ABV after.
 - **From a batch**, its OG and latest gravity are filled in, and a corrected
   reading can be added to its timeline as a gravity reading, noting how it
   was corrected. Honey or sugar it works out can be added to its
@@ -45,6 +50,13 @@ a milestone.
   many days. Moving it back to Planned, with the Planned button or by removing
   the entry that started it, puts back the start date and pitch time it
   had planned.
+- **Fortifying a batch** adds the spirit to its ingredients and can log the
+  ABV after as an Estimated ABV entry, since its readings can't count the
+  spirit.
+- **Priming sugar while bottling.** Natural carbonation suggests how much
+  honey, corn sugar or table sugar for the volume bottled, how fizzy, and
+  the warmest the batch has been since fermenting, with Use to put it in
+  the amount.
 - **Yeasts have a nitrogen need**, low, medium or high, on their ingredient
   page; it sets how much Fermaid-O a schedule uses. Lalvin D47 and QA23
   start at low, from Lallemand's data; the rest at medium.

@@ -63,6 +63,26 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     await honey.getByLabel('Honey or sugar').selectOption({ label: 'Cane sugar' });
     ok(await until(async () => (await text(stat('honey', 'Gravity'))) === '1.138'), 'cane sugar goes further: 1.138');
 
+    // Backsweetening, from More
+    const sweet = p.locator('section[aria-labelledby="calc-backsweeten"]');
+    await sweet.getByLabel('Honey or sugar').selectOption({ label: 'Honey' });
+    await sweet.getByLabel('Volume (gal)').fill('5'); await sweet.getByLabel('Gravity now').fill('0.998');
+    await sweet.getByRole('button', { name: 'Sweet', exact: true }).click();
+    ok((await sweet.getByLabel('Target gravity').inputValue()) === '1.020', 'Sweet aims for 1.020');
+    ok(await until(async () => (await text(stat('backsweeten', 'Honey to add'))) === '3.3 lb' && (await text(stat('backsweeten', "It'll be"))) === 'Sweet'), 'backsweetening 5 gal from 0.998 to 1.020: 3.3 lb of honey');
+    await sweet.getByRole('button', { name: 'Semi-sweet' }).click();
+    await sweet.getByLabel('Volume (gal)').fill('1');
+    ok(await until(async () => (await text(stat('backsweeten', 'Honey to add'))) === '5.6 oz'), 'under a pound, in ounces: 5.6 oz for 1 gal to 1.010');
+    ok(/Stabilize first/.test(await text(sweet)), 'it says to stabilize first');
+
+    // Fortification, from More
+    const fort = p.locator('section[aria-labelledby="calc-fortify"]');
+    await fort.getByLabel('Volume (gal)').fill('1'); await fort.getByLabel('ABV now (%)').fill('12'); await fort.getByLabel('Target ABV (%)').fill('18');
+    ok(await until(async () => (await text(stat('fortify', 'Brandy to add'))) === '35 fl oz' && (await text(stat('fortify', 'ABV after'))) === '18.0%'), 'fortifying 1 gal from 12% to 18% with 40% brandy: 35 fl oz');
+    ok(/about 4\.4 cups/.test(await text(fort)), 'about 4.4 cups');
+    await fort.getByLabel('Target ABV (%)').fill('45');
+    ok(await until(async () => /needs to be stronger than the target/.test(await text(fort))), "a target past the spirit's ABV says so");
+
     // From a batch: its gravity filled in, and a reading added to it
     await p.goto(BASE + '/#/'); await p.getByRole('link', { name: /Winter Spice/ }).click(); await p.waitForSelector('.hero');
     const batchUrl = p.url();
@@ -91,6 +111,33 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     await p.getByRole('link', { name: 'Back' }).click(); await p.waitForSelector('.hero');
     const amount = label.match(/Add ([\d.]+ lb)/)[1];
     ok(await until(async () => (await text(p.locator('main'))).includes(amount)), `the batch lists ${amount} more`);
+
+    // Fortifying it: the brandy in its ingredients, and its ABV as an estimate
+    await p.getByRole('link', { name: 'Calculators' }).click(); await p.waitForSelector('.calc');
+    const fort2 = p.locator('section[aria-labelledby="calc-fortify"]');
+    const abvBefore = await fort2.getByLabel('ABV now (%)').inputValue();
+    ok(/^\d+\.\d$/.test(abvBefore), "its ABV now is the batch's: " + abvBefore);
+    await fort2.getByLabel('Target ABV (%)').fill('18');
+    await fort2.getByRole('button', { name: /Brandy to the ingredients/ }).click();
+    ok(await until(async () => (await p.getByText(/Brandy added to Winter Spice's ingredients/).count()) === 1), 'brandy added');
+    await p.getByRole('link', { name: 'Back' }).click(); await p.waitForSelector('.hero');
+    ok(await until(async () => /18\.0%/.test(await text(p.locator('.stats')))), 'and the batch shows 18.0%, from the estimate');
+
+    // Priming sugar, while bottling
+    await p.goto(BASE + '/#/'); await p.getByRole('link', { name: /Orchard Cyser/ }).first().click(); await p.waitForSelector('.hero');
+    await p.getByRole('button', { name: 'Bottle this batch' }).click();
+    const bottling = p.getByRole('dialog');
+    await bottling.getByRole('group', { name: 'Carbonation' }).getByRole('button', { name: /Primed|Natural/ }).click();
+    const guide = bottling.locator('.priming-guide');
+    ok(await until(async () => /About \d+ g \([\d.]+ oz\) of honey for .* at 2\.75 volumes of CO₂ \(sparkling\)/.test(await text(guide))), 'primed: a suggested amount of honey: ' + (await text(guide.locator('p').first())));
+    const warm = Number((await text(guide)).match(/About (\d+) g/)[1]);
+    await guide.getByLabel(/Warmest since fermenting/).fill('45');
+    ok(await until(async () => Number(((await text(guide)).match(/About (\d+) g/) ?? [])[1]) < warm), 'cooler mead holds more CO₂, so takes less');
+    await bottling.getByLabel('Primed with').selectOption('Corn sugar');
+    const use = guide.getByRole('button', { name: /^Use / });
+    const amountText = (await text(use)).replace(/^Use /, '');
+    await use.click();
+    ok((await bottling.getByLabel('Amount (optional)').inputValue()) === amountText, 'Use puts it in the amount: ' + amountText);
 
     ok(errors.length === 0, 'no page errors: ' + errors.join(' | '));
   } finally {

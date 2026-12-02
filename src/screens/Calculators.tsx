@@ -12,7 +12,8 @@ import { HONEY, SUGARS, fermentableOf, gravityFromSugar, sugarForGravity, sugarT
 import { joinAmount } from '../lib/stages.ts';
 import { Icon } from '../icons/Icon.tsx';
 import { L_PER_GAL, abv, attenuation, brixToSg, cToF, fToC, hydrometerCorrection, refractometerFG, sgToBrix } from '../lib/calc.ts';
-import { currentGravity, originalGravity } from '../lib/batch.ts';
+import { batchAbv, currentGravity, originalGravity } from '../lib/batch.ts';
+import { SWEETNESS, abvAfterSpirit, spiritToAdd, sweetnessOf } from '../lib/finishing.ts';
 import { fmtDateTime, fmtPercent, fmtSG, newId, nowLocal, parseNum } from '../lib/format.ts';
 
 /** A gravity typed as 1.050, or as 1050. */
@@ -45,6 +46,8 @@ export function CalculatorsScreen({ batchId, show }: { batchId?: string; /** A c
       <AbvCalculator batch={batch} timeline={data?.events ?? []} />
       <HoneyCalculator batch={batch} timeline={data?.events ?? []} />
       <NutrientCalculator batch={batch} timeline={data?.events ?? []} />
+      <BacksweetenCalculator batch={batch} timeline={data?.events ?? []} />
+      <FortifyCalculator batch={batch} timeline={data?.events ?? []} />
       <HydrometerCalculator batch={batch} />
       <RefractometerCalculator batch={batch} timeline={data?.events ?? []} />
     </>
@@ -223,6 +226,14 @@ function RefractometerCalculator({ batch, timeline }: { batch: Batch | null; tim
 
 const KG_PER_LB = 0.45359237;
 
+/** Adds a line to a batch's ingredients at the stage it's in, priced like one added in the batch form. */
+async function addLine(batch: Batch, library: LibraryIngredient[], name: string, ingredientId: string | undefined, quantity: string, unit: string): Promise<void> {
+  const line: IngredientLine = { id: newId(), name, quantity, unit, amount: joinAmount(quantity, unit), stage: stageNow(batch), ...(ingredientId ? { ingredientId } : {}) };
+  const cost = currentCost(line, library);
+  await batches.save({ ...batch, ingredients: [...batch.ingredients, cost ? { ...line, cost } : line] });
+  toast(`${joinAmount(quantity, unit)} ${name} added to ${batch.name}'s ingredients`);
+}
+
 /** What the honey and sugar calculator can work with: the batch's own, then your library's, then plain ones. */
 interface SugarChoice {
   key: string;
@@ -320,11 +331,7 @@ function HoneyCalculator({ batch, timeline }: { batch: Batch | null; timeline: B
 
   const addToBatch = async () => {
     if (!batch || pounds == null || pounds <= 0) return;
-    const quantity = String(Number(toWeight(pounds).toFixed(2)));
-    const line: IngredientLine = { id: newId(), name: choice.name, quantity, unit: wtUnit, amount: joinAmount(quantity, wtUnit), stage: stageNow(batch), ...(choice.ingredientId ? { ingredientId: choice.ingredientId } : {}) };
-    const cost = currentCost(line, library ?? []);
-    await batches.save({ ...batch, ingredients: [...batch.ingredients, cost ? { ...line, cost } : line] });
-    toast(`${quantity} ${wtUnit} ${choice.name} added to ${batch.name}'s ingredients`);
+    await addLine(batch, library ?? [], choice.name, choice.ingredientId, String(Number(toWeight(pounds).toFixed(2))), wtUnit);
   };
 
   return (
@@ -542,6 +549,169 @@ function NutrientCalculator({ batch, timeline }: { batch: Batch | null; timeline
             {batch!.nutrientPlan ? 'Update the nutrient schedule' : `Add this schedule to ${batch!.name}`}
           </button>
           <p className="field-hint">Each dose goes in the ingredients, and the batch shows when it's due.</p>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** Backsweetening: honey or sugar to take a finished batch to a sweetness. */
+function BacksweetenCalculator({ batch, timeline }: { batch: Batch | null; timeline: BatchEvent[] }) {
+  const settings = useSettings();
+  const us = settings.units !== 'metric';
+  const volUnit = us ? 'gal' : 'L';
+  const wtUnit = us ? 'lb' : 'kg';
+  const library = useQuery(() => ingredients.list()) ?? [];
+  const choices = sugarChoices(batch, library);
+  const [choiceKey, setChoiceKey] = useState('');
+  const choice = choices.find((c) => c.key === choiceKey) ?? choices[0];
+  const sugar = choice?.sugar ?? HONEY;
+  const [volume, setVolume] = useState(() => (batch?.volumeL ? String(Number((us ? batch.volumeL / L_PER_GAL : batch.volumeL).toFixed(2))) : ''));
+  const [gravityNow, setGravityNow] = useState(() => gravityText(batch ? currentGravity(batch, timeline) : null));
+  const [target, setTarget] = useState(gravityText(SWEETNESS[1].target));
+  const v = parseNum(volume);
+  const gallons = v == null || v <= 0 ? null : us ? v : v / L_PER_GAL;
+  const g = parseGravity(gravityNow);
+  const t = parseGravity(target);
+  const r = gallons != null && g != null && t != null && t > g ? sugarToRaise(gallons, g, t, sugar) : null;
+  // Under a pound, ounces read better; metric stays in kilograms.
+  const amount = (lb: number) => (us && lb < 1 ? { quantity: String(Number((lb * 16).toFixed(1))), unit: 'oz' } : { quantity: String(Number((us ? lb : lb * KG_PER_LB).toFixed(2))), unit: wtUnit });
+  const preset = SWEETNESS.find((p) => t != null && Math.abs(p.target - t) < 0.0005)?.id ?? '';
+  const stabilized = timeline.some((e) => e.type === 'stabilize' && !e.deletedAt);
+
+  return (
+    <section className="card calc" aria-labelledby="calc-backsweeten">
+      <h2 id="calc-backsweeten">
+        <Icon name="honey" size={20} /> Backsweetening
+      </h2>
+      <p className="muted">How much honey or sugar takes a finished batch to the sweetness you want.</p>
+      <div className="field">
+        <span className="field-label">Sweetness</span>
+        <Segmented label="Sweetness" value={preset} onChange={(id) => setTarget(gravityText(SWEETNESS.find((p) => p.id === id)!.target))} options={SWEETNESS.map((p) => ({ id: p.id, label: p.label }))} />
+        <span className="field-hint">{SWEETNESS.map((p) => `${p.label}: ${p.range}`).join(' · ')}</span>
+      </div>
+      <Field label="Honey or sugar">
+        <select value={choice?.key ?? ''} onChange={(e) => setChoiceKey(e.target.value)}>
+          {choices.map((c) => (
+            <option key={c.key} value={c.key}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label={`Volume (${volUnit})`}>
+        <input type="text" inputMode="decimal" placeholder={us ? '1' : '4'} value={volume} onChange={(e) => setVolume(e.target.value)} />
+      </Field>
+      <div className="form-pair">
+        <Field label="Gravity now">
+          <input type="text" inputMode="decimal" placeholder="0.998" value={gravityNow} onChange={(e) => setGravityNow(e.target.value)} />
+        </Field>
+        <Field label="Target gravity">
+          <input type="text" inputMode="decimal" placeholder="1.010" value={target} onChange={(e) => setTarget(e.target.value)} />
+        </Field>
+      </div>
+      <div className="stats stats-3" aria-live="polite">
+        <Stat label={`${choice?.name ?? 'Honey'} to add`} value={r ? `${amount(r.pounds).quantity} ${amount(r.pounds).unit}` : '–'} highlight />
+        <Stat label="Volume after" value={r ? `${Number((us ? r.gallons : r.gallons * L_PER_GAL).toFixed(2))} ${volUnit}` : '–'} />
+        <Stat label="It'll be" value={t != null ? sweetnessOf(t) : '–'} />
+      </div>
+      {g != null && t != null && t <= g && <p className="field-hint">It's already at {fmtSG(g)}: pick a sweeter target.</p>}
+      {!stabilized && (
+        <p className="warning" role="note">
+          {batch ? `${batch.name} isn't stabilized yet.` : 'Stabilize first.'} Without potassium sorbate and metabisulfite (or pasteurizing), the yeast can ferment the new sugar, and bottles can overcarbonate.
+        </p>
+      )}
+      {batch && r && r.pounds > 0 && (
+        <button type="button" className="btn btn-block" onClick={() => void addLine(batch, library, choice.name, choice.ingredientId, amount(r.pounds).quantity, amount(r.pounds).unit)}>
+          <Icon name="plus" size={20} />
+          Add {amount(r.pounds).quantity} {amount(r.pounds).unit} {choice.name} to the ingredients
+        </button>
+      )}
+    </section>
+  );
+}
+
+/** Fortifying: how much spirit takes a batch to a stronger ABV. */
+function FortifyCalculator({ batch, timeline }: { batch: Batch | null; timeline: BatchEvent[] }) {
+  const settings = useSettings();
+  const us = settings.units !== 'metric';
+  const volUnit = us ? 'gal' : 'L';
+  const library = useQuery(() => ingredients.list()) ?? [];
+  const [volume, setVolume] = useState(() => (batch?.volumeL ? String(Number((us ? batch.volumeL / L_PER_GAL : batch.volumeL).toFixed(2))) : ''));
+  const [abvNow, setAbvNow] = useState(() => {
+    const a = batch ? batchAbv(batch, timeline) : null;
+    return a == null ? '' : a.toFixed(1);
+  });
+  const [spirit, setSpirit] = useState('Brandy');
+  const [spiritAbv, setSpiritAbv] = useState('40');
+  const [target, setTarget] = useState('18');
+  const [logAbv, setLogAbv] = useState(true);
+  const v = parseNum(volume);
+  const liters = v == null || v <= 0 ? null : us ? v * L_PER_GAL : v;
+  const a = parseNum(abvNow);
+  const s = parseNum(spiritAbv);
+  const t = parseNum(target);
+  const r = liters != null && a != null && s != null && t != null ? spiritToAdd(liters, a, s, t) : null;
+  // US: fluid ounces, with cups once it's a few; metric: milliliters.
+  const FL_OZ_ML = 29.5735;
+  const amount = (l: number) => (us ? { quantity: String(Math.round((l * 1000) / FL_OZ_ML)), unit: 'fl oz' } : { quantity: String(Math.round(l * 1000)), unit: 'mL' });
+  const shown = (l: number) => `${amount(l).quantity} ${amount(l).unit}`;
+  const cups = r && us && Number(amount(r.spirit).quantity) >= 16 ? Math.round((Number(amount(r.spirit).quantity) / 8) * 10) / 10 : null;
+  const item = library.find((i) => i.name.toLowerCase() === spirit.trim().toLowerCase());
+
+  const add = async () => {
+    if (!batch || !r || t == null) return;
+    const { quantity, unit } = amount(r.spirit);
+    await addLine(batch, library, spirit.trim() || 'Spirit', item?.id, quantity, unit);
+    // The ABV from gravity readings no longer counts the spirit: an estimate does.
+    if (logAbv) await events.save({ batchId: batch.id, type: 'estimate', date: nowLocal(), value: Number(t.toFixed(1)), note: `Fortified with ${joinAmount(quantity, unit)} ${spirit.trim() || 'spirit'} at ${s}%` } as BatchEvent);
+  };
+
+  return (
+    <section className="card calc" aria-labelledby="calc-fortify">
+      <h2 id="calc-fortify">
+        <Icon name="glass" size={20} /> Fortification
+      </h2>
+      <p className="muted">How much spirit, like brandy, takes a batch to a stronger ABV.</p>
+      <div className="form-pair">
+        <Field label={`Volume (${volUnit})`}>
+          <input type="text" inputMode="decimal" placeholder={us ? '1' : '4'} value={volume} onChange={(e) => setVolume(e.target.value)} />
+        </Field>
+        <Field label="ABV now (%)">
+          <input type="text" inputMode="decimal" placeholder="12" value={abvNow} onChange={(e) => setAbvNow(e.target.value)} />
+        </Field>
+      </div>
+      <div className="form-pair">
+        <Field label="Spirit">
+          <input type="text" value={spirit} onChange={(e) => setSpirit(e.target.value)} />
+        </Field>
+        <Field label="Its ABV (%)" hint="80 proof is 40%.">
+          <input type="text" inputMode="decimal" value={spiritAbv} onChange={(e) => setSpiritAbv(e.target.value)} />
+        </Field>
+      </div>
+      <Field label="Target ABV (%)">
+        <input type="text" inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} />
+      </Field>
+      <div className="stats stats-3" aria-live="polite">
+        <Stat label={`${spirit.trim() || 'Spirit'} to add`} value={r ? shown(r.spirit) : '–'} highlight />
+        <Stat label="Volume after" value={r ? `${Number((us ? r.volume / L_PER_GAL : r.volume).toFixed(2))} ${volUnit}` : '–'} />
+        <Stat label="ABV after" value={r && liters != null && a != null && s != null ? fmtPercent(abvAfterSpirit(liters, a, r.spirit, s)) : '–'} />
+      </div>
+      {cups != null && <p className="field-hint">That's about {cups} cups.</p>}
+      {a != null && t != null && s != null && !r && (t <= a ? <p className="field-hint">The target is no stronger than it is now.</p> : s <= t ? <p className="field-hint">The spirit needs to be stronger than the target.</p> : null)}
+      {batch && r && (
+        <>
+          <label className="check-field">
+            <input type="checkbox" checked={logAbv} onChange={(e) => setLogAbv(e.target.checked)} />
+            <span>
+              Log {t}% as its estimated ABV
+              <span className="field-hint"> Its readings can't count the spirit, so the batch shows this instead.</span>
+            </span>
+          </label>
+          <button type="button" className="btn btn-block" onClick={() => void add()}>
+            <Icon name="plus" size={20} />
+            Add {amount(r.spirit).quantity} {amount(r.spirit).unit} {spirit.trim() || 'spirit'} to the ingredients
+          </button>
         </>
       )}
     </section>
