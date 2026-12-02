@@ -8,6 +8,7 @@ import { CARB_LEVELS, NITROGEN_NEEDS, PRIMING_SUGARS, type Batch, type CarbLevel
 import { DOSE_HOURS, addHours, fermaidOGrams, goFerm, nitrogenNeedOf, sugarBreak, yanTarget, yeastGramsOf } from '../lib/nutrients.ts';
 import { goBack } from '../lib/router.tsx';
 import { currentCost } from '../components/CostCard.tsx';
+import { measuresFor, smallVolumeMeasures, smallWeightMeasures, volumeMeasures, weightMeasures, type Measure } from '../lib/measure.ts';
 import { HONEY, SUGARS, fermentableOf, gravityFromSugar, sugarForGravity, sugarToRaise, waterFor, waterToLower, type Fermentable } from '../lib/sugar.ts';
 import { joinAmount } from '../lib/stages.ts';
 import { Icon, type IconName } from '../icons/Icon.tsx';
@@ -25,6 +26,41 @@ function parseGravity(text: string): number | null {
 }
 
 const gravityText = (sg: number | null | undefined) => (sg == null ? '' : sg.toFixed(3));
+
+/**
+ * A result you can tap to see in another unit: pounds, then pounds and ounces, ounces, grams and so
+ * on. The unit picked is remembered for that result.
+ */
+function CycleStat({ id, label, base, measures, highlight = false }: { id: string; label: string; base: number | null; measures: Measure[]; highlight?: boolean }) {
+  const key = `brewhive.calc-unit.${id}`;
+  const [picked, setPicked] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  });
+  const usable = base == null ? measures : measuresFor(measures, base);
+  const at = Math.max(0, usable.findIndex((m) => m.id === picked));
+  const measure = usable[at];
+  const value = base == null ? '–' : measure.show(base);
+  const next = () => {
+    const to = usable[(at + 1) % usable.length].id;
+    setPicked(to);
+    try {
+      localStorage.setItem(key, to);
+    } catch {
+      // Not remembered, but still changed.
+    }
+  };
+  if (base == null || usable.length < 2) return <Stat label={label} value={value} highlight={highlight} />;
+  return (
+    <button type="button" className={`stat stat-cycle${highlight ? ' stat-highlight' : ''}`} onClick={next} aria-label={`${label}: ${value}. Tap for another unit.`}>
+      <span className="stat-value">{value}</span>
+      <span className="stat-label">{label}</span>
+    </button>
+  );
+}
 
 /** Which calculators are open: each is a tile until its title is tapped. */
 const OpenCalcs = createContext<{ isOpen: (id: string) => boolean; toggle: (id: string) => void }>({ isOpen: () => true, toggle: () => {} });
@@ -329,12 +365,15 @@ function HoneyCalculator({ batch, timeline }: { batch: Batch | null; timeline: B
 
   // What to add, when there's something to add.
   let pounds: number | null = null;
-  let result: { label: string; value: string }[] = [];
+  // Each result, and for amounts the units it can be shown in: pounds, kilograms, cups and so on.
+  let result: { label: string; value: string; id?: string; base?: number; measures?: Measure[] }[] = [];
+  const asWeight = (id: string, lb: number) => ({ id, base: lb * 453.59237, measures: weightMeasures(us, sugar.label) });
+  const asVolume = (id: string, gal: number) => ({ id, base: gal * L_PER_GAL, measures: volumeMeasures(us) });
   if (gallons != null && mode === 'make' && t != null) {
     pounds = sugarForGravity(gallons, t, sugar);
     result = [
-      { label: choice.name, value: fmtW(pounds) },
-      { label: 'Water, about', value: fmtV(waterFor(gallons, pounds, sugar)) },
+      { label: choice.name, value: fmtW(pounds), ...asWeight('honey-amount', pounds) },
+      { label: 'Water, about', value: fmtV(waterFor(gallons, pounds, sugar)), ...asVolume('honey-volume', waterFor(gallons, pounds, sugar)) },
       { label: 'Potential ABV', value: fmtPercent(abv(t, 1)) },
     ];
   } else if (gallons != null && mode === 'adjust' && t != null && g != null) {
@@ -342,15 +381,15 @@ function HoneyCalculator({ batch, timeline }: { batch: Batch | null; timeline: B
       const r = sugarToRaise(gallons, g, t, sugar);
       pounds = r.pounds;
       result = [
-        { label: `${choice.name} to add`, value: fmtW(r.pounds) },
-        { label: 'Volume after', value: fmtV(r.gallons) },
+        { label: `${choice.name} to add`, value: fmtW(r.pounds), ...asWeight('honey-amount', r.pounds) },
+        { label: 'Volume after', value: fmtV(r.gallons), ...asVolume('honey-volume', r.gallons) },
         { label: 'Potential ABV', value: fmtPercent(abv(t, 1)) },
       ];
     } else {
       const r = waterToLower(gallons, g, t);
       result = [
-        { label: 'Water to add', value: fmtV(r.water) },
-        { label: 'Volume after', value: fmtV(r.gallons) },
+        { label: 'Water to add', value: fmtV(r.water), ...asVolume('honey-water', r.water) },
+        { label: 'Volume after', value: fmtV(r.gallons), ...asVolume('honey-volume', r.gallons) },
         { label: 'Potential ABV', value: fmtPercent(abv(t, 1)) },
       ];
     }
@@ -434,9 +473,14 @@ function HoneyCalculator({ batch, timeline }: { batch: Batch | null; timeline: B
       })()}
       <div className="stats stats-3" aria-live="polite">
         {(result.length ? result : [{ label: mode === 'amount' ? 'Gravity' : 'Amount', value: '–' }, { label: mode === 'make' ? 'Water, about' : 'Volume after', value: '–' }, { label: 'Potential ABV', value: '–' }]).map((r, i) => (
-          <Stat key={r.label} label={r.label} value={r.value} highlight={i === 0} />
+          r.measures && r.base != null && r.id ? (
+            <CycleStat key={r.label} id={r.id} label={r.label} base={r.base} measures={r.measures} highlight={i === 0} />
+          ) : (
+            <Stat key={r.label} label={r.label} value={r.value} highlight={i === 0} />
+          )
         ))}
       </div>
+      {result.some((r) => r.measures) && <p className="field-hint">Tap an amount to see it in another unit.</p>}
       <p className="field-hint">
         {sugar.label} adds about {us ? `${sugar.ppg} points per pound in a gallon` : `${Math.round((sugar.ppg / KG_PER_LB) * L_PER_GAL)} points per kilogram in a liter`}. Honeys vary, so check with a reading.
       </p>
@@ -634,10 +678,11 @@ function BacksweetenCalculator({ batch, timeline }: { batch: Batch | null; timel
         </Field>
       </div>
       <div className="stats stats-3" aria-live="polite">
-        <Stat label={`${choice?.name ?? 'Honey'} to add`} value={r ? `${amount(r.pounds).quantity} ${amount(r.pounds).unit}` : '–'} highlight />
-        <Stat label="Volume after" value={r ? `${Number((us ? r.gallons : r.gallons * L_PER_GAL).toFixed(2))} ${volUnit}` : '–'} />
+        <CycleStat id="backsweeten-amount" label={`${choice?.name ?? 'Honey'} to add`} base={r ? r.pounds * 453.59237 : null} measures={us && r && r.pounds < 1 ? [...weightMeasures(us, sugar.label).slice(2), ...weightMeasures(us, sugar.label).slice(0, 2)] : weightMeasures(us, sugar.label)} highlight />
+        <CycleStat id="backsweeten-volume" label="Volume after" base={r ? r.gallons * L_PER_GAL : null} measures={volumeMeasures(us)} />
         <Stat label="It'll be" value={t != null ? sweetnessOf(t) : '–'} />
       </div>
+      <p className="field-hint">Tap an amount to see it in another unit.</p>
       {g != null && t != null && t <= g && <p className="field-hint">It's already at {fmtSG(g)}: pick a sweeter target.</p>}
       {!stabilized && (
         <p className="warning" role="note">
@@ -678,8 +723,6 @@ function FortifyCalculator({ batch, timeline }: { batch: Batch | null; timeline:
   // US: fluid ounces, with cups once it's a few; metric: milliliters.
   const FL_OZ_ML = 29.5735;
   const amount = (l: number) => (us ? { quantity: String(Math.round((l * 1000) / FL_OZ_ML)), unit: 'fl oz' } : { quantity: String(Math.round(l * 1000)), unit: 'mL' });
-  const shown = (l: number) => `${amount(l).quantity} ${amount(l).unit}`;
-  const cups = r && us && Number(amount(r.spirit).quantity) >= 16 ? Math.round((Number(amount(r.spirit).quantity) / 8) * 10) / 10 : null;
   const item = library.find((i) => i.name.toLowerCase() === spirit.trim().toLowerCase());
 
   const add = async () => {
@@ -712,11 +755,11 @@ function FortifyCalculator({ batch, timeline }: { batch: Batch | null; timeline:
         <input type="text" inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} />
       </Field>
       <div className="stats stats-3" aria-live="polite">
-        <Stat label={`${spirit.trim() || 'Spirit'} to add`} value={r ? shown(r.spirit) : '–'} highlight />
-        <Stat label="Volume after" value={r ? `${Number((us ? r.volume / L_PER_GAL : r.volume).toFixed(2))} ${volUnit}` : '–'} />
+        <CycleStat id="fortify-spirit" label={`${spirit.trim() || 'Spirit'} to add`} base={r ? r.spirit : null} measures={smallVolumeMeasures(us)} highlight />
+        <CycleStat id="fortify-volume" label="Volume after" base={r ? r.volume : null} measures={volumeMeasures(us)} />
         <Stat label="ABV after" value={r && liters != null && a != null && s != null ? fmtPercent(abvAfterSpirit(liters, a, r.spirit, s)) : '–'} />
       </div>
-      {cups != null && <p className="field-hint">That's about {cups} cups.</p>}
+      <p className="field-hint">Tap an amount to see it in another unit.</p>
       {a != null && t != null && s != null && !r && (t <= a ? <p className="field-hint">The target is no stronger than it is now.</p> : s <= t ? <p className="field-hint">The spirit needs to be stronger than the target.</p> : null)}
       {batch && r && (
         <>
@@ -778,10 +821,11 @@ function PrimingCalculator({ batch }: { batch: Batch | null }) {
         <input type="text" inputMode="decimal" value={temp} onChange={(e) => setTemp(e.target.value)} />
       </Field>
       <div className="stats stats-3" aria-live="polite">
-        <Stat label={primer} value={grams == null ? '–' : `${Math.round(grams)} g`} highlight />
-        <Stat label={us ? 'In ounces' : 'Per liter'} value={grams == null ? '–' : us ? `${(grams / 28.3495).toFixed(1)} oz` : `${(grams / liters!).toFixed(1)} g`} />
-        <Stat label="Per 750 mL bottle" value={perBottle == null ? '–' : `${perBottle.toFixed(1)} g`} />
+        <CycleStat id="priming-amount" label={primer} base={grams} measures={smallWeightMeasures(primer)} highlight />
+        <CycleStat id="priming-per" label={us ? 'Per gallon' : 'Per liter'} base={grams != null && liters ? (grams / liters) * (us ? L_PER_GAL : 1) : null} measures={smallWeightMeasures(primer)} />
+        <CycleStat id="priming-bottle" label="Per 750 mL bottle" base={perBottle} measures={smallWeightMeasures(primer)} />
       </div>
+      <p className="field-hint">Tap an amount to see it in another unit.</p>
       {tempF != null && <p className="field-hint">It already holds about {residualCO2(tempF).toFixed(2)} volumes of CO₂ from fermenting. Dissolve the primer in a little boiled water and stir it in gently before bottling.</p>}
     </CalcCard>
   );

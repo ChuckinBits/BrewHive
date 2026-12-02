@@ -37,6 +37,12 @@ a milestone.
     bottle.
   - **Fortification**: how much spirit (brandy at 40% to start) takes a
     batch to a stronger ABV, with the volume and ABV after.
+- **Tap a result to change its unit.** In Honey and sugar, Backsweetening,
+  Priming sugar and Fortification, amounts cycle through the units you
+  might measure in: pounds, pounds and ounces, ounces, grams and
+  kilograms, then cups or spoons for honey and sugars (as suits the
+  amount); gallons, quarts and liters; fluid ounces, cups, milliliters
+  and liters for a spirit. The unit you pick is remembered.
 - **From a batch**, its OG and latest gravity are filled in, and a corrected
   reading can be added to its timeline as a gravity reading, noting how it
   was corrected. Honey or sugar it works out can be added to its

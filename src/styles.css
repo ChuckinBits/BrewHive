@@ -3665,3 +3665,22 @@ p.stock-on-list {
 .calc-body > p.muted {
   margin: 0;
 }
+
+/* A result that changes unit when tapped. */
+.stat-cycle {
+  width: 100%;
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border-style: dashed;
+}
+
+.stat-cycle:active {
+  transform: scale(0.98);
+}
+
+.stat-cycle .stat-value {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

@@ -92,7 +92,13 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     // Priming sugar, from More
     const prime = p.locator('section[aria-labelledby="calc-priming"]');
     await prime.getByLabel('Volume (gal)').fill('1');
-    ok(await until(async () => (await text(stat('priming', 'Honey'))) === '36 g' && (await text(stat('priming', 'In ounces'))) === '1.3 oz'), 'priming 1 gal, sparkling, at 68 °F: 36 g (1.3 oz) of honey');
+    ok(await until(async () => (await text(stat('priming', 'Honey'))) === '36 g' && (await text(stat('priming', 'Per gallon'))) === '36 g'), 'priming 1 gal, sparkling, at 68 °F: 36 g of honey');
+    await prime.locator('.stat-cycle').first().click();
+    ok(await until(async () => (await text(stat('priming', 'Honey'))) === '1.3 oz'), 'tapped: 1.3 oz');
+    await prime.locator('.stat-cycle').first().click();
+    ok(await until(async () => (await text(stat('priming', 'Honey'))) === '5 tsp'), 'and 5 tsp');
+    await prime.locator('.stat-cycle').first().click(); await prime.locator('.stat-cycle').first().click();
+    ok(await until(async () => (await text(stat('priming', 'Honey'))) === '36 g'), 'round to grams again');
     ok((await text(stat('priming', 'Per 750 mL bottle'))) === '7.1 g', '7.1 g a 750 mL bottle');
     await prime.getByRole('button', { name: 'Petillant' }).click(); await prime.getByLabel('Primed with').selectOption('Table sugar');
     ok(await until(async () => (await text(stat('priming', 'Table sugar'))) === '13 g'), 'petillant with table sugar: 13 g');
@@ -101,7 +107,31 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     const fort = p.locator('section[aria-labelledby="calc-fortify"]');
     await fort.getByLabel('Volume (gal)').fill('1'); await fort.getByLabel('ABV now (%)').fill('12'); await fort.getByLabel('Target ABV (%)').fill('18');
     ok(await until(async () => (await text(stat('fortify', 'Brandy to add'))) === '35 fl oz' && (await text(stat('fortify', 'ABV after'))) === '18.0%'), 'fortifying 1 gal from 12% to 18% with 40% brandy: 35 fl oz');
-    ok(/about 4\.4 cups/.test(await text(fort)), 'about 4.4 cups');
+    // Tapping a result shows it in another unit, and remembers it
+    const spiritStat = fort.locator('.stat-cycle').first();
+    await spiritStat.click();
+    ok(await until(async () => (await text(stat('fortify', 'Brandy to add'))) === '4.36 cups'), 'tapping 35 fl oz: 4.36 cups');
+    await spiritStat.click();
+    ok(await until(async () => (await text(stat('fortify', 'Brandy to add'))) === '1032 mL'), 'again: 1032 mL');
+    await fort.locator('.stat-cycle').nth(1).click();
+    ok(await until(async () => (await text(stat('fortify', 'Volume after'))) === '5.1 qt'), 'the volume after in quarts: 5.1 qt');
+    await spiritStat.click(); await spiritStat.click();
+    ok(await until(async () => (await text(stat('fortify', 'Brandy to add'))) === '35 fl oz'), 'and round to fl oz again');
+    await fort.locator('.stat-cycle').nth(1).click(); await fort.locator('.stat-cycle').nth(1).click();
+    const honeyStat = p.locator('section[aria-labelledby="calc-honey"] .stat-cycle').first();
+    const honeyCalc = p.locator('section[aria-labelledby="calc-honey"]');
+    await honeyCalc.getByRole('button', { name: 'New must' }).click();
+    await honeyCalc.getByLabel('Honey or sugar').selectOption({ label: 'Honey' });
+    await honeyCalc.getByLabel('Volume (gal)').fill('1'); await honeyCalc.getByLabel('Target gravity').fill('1.115');
+    const seen = [];
+    for (let i = 0; i < 7; i++) { seen.push(await text(honeyStat.locator('.stat-value'))); await honeyStat.click(); }
+    ok(seen.join(' | ') === '3.29 lb | 3 lb 4.6 oz | 52.6 oz | 1490 g | 1.49 kg | 4.38 cups | 3.29 lb', 'honey: lb, lb and oz, oz, g, kg, cups, then lb again: ' + seen.join(' | '));
+    await p.reload(); await p.waitForSelector('.calc'); await openAll();
+    await p.locator('section[aria-labelledby="calc-honey"]').getByRole('button', { name: 'New must' }).click();
+    await p.locator('section[aria-labelledby="calc-honey"]').getByLabel('Volume (gal)').fill('1'); await p.locator('section[aria-labelledby="calc-honey"]').getByLabel('Target gravity').fill('1.115');
+    ok(await until(async () => (await text(honeyStat.locator('.stat-value'))) === '3 lb 4.6 oz'), 'the unit picked is remembered: still lb and oz');
+    for (let i = 0; i < 5; i++) await honeyStat.click();
+    await fort.getByLabel('Volume (gal)').fill('1'); await fort.getByLabel('ABV now (%)').fill('12');
     await fort.getByLabel('Target ABV (%)').fill('45');
     ok(await until(async () => /needs to be stronger than the target/.test(await text(fort))), "a target past the spirit's ABV says so");
 
