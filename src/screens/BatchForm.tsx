@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { volumeUnitOf } from '../lib/units.ts';
-import { recordStatusEntry } from '../db/actions.ts';
+import { recordStatusEntry, withStartDate } from '../db/actions.ts';
 import { batches, events, ingredients, loadSettings, recipes, syncOgEntry, useQuery, useSettings } from '../db/store.ts';
 import { BATCH_STATUSES, BEVERAGE_TYPES, type Batch, type BatchEvent, type BatchStatus, type BeverageType, type IngredientLine, type Settings, type TargetMode, type VesselFill, type VolumeUnit } from '../db/types.ts';
 import { IconPicker } from '../components/IconPicker.tsx';
@@ -214,7 +214,8 @@ function BatchForm({ loaded, settings, back, title, section }: { loaded: Loaded;
       beverageType: draft.beverageType,
       style: draft.style.trim(),
       status: draft.status,
-      startDate: draft.startDate || today(),
+      // A new start date moves a nutrient schedule's pitch time with it.
+      ...(loaded.existing ? withStartDate(loaded.existing, draft.startDate || today()) : { startDate: draft.startDate || today() }),
       volumeL: volumeFromInput(draft.volume, draft.volumeUnit),
       volumeUnit: draft.volumeUnit,
       og,

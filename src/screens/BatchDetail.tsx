@@ -55,6 +55,7 @@ import { FinishSheet } from './batch/FinishSheet.tsx';
 import { BottleSheet } from './batch/BottleSheet.tsx';
 import { carbonationOf, carbonationSummary } from '../lib/carbonation.ts';
 import { LogIngredientSheet } from './batch/LogIngredientSheet.tsx';
+import { NutrientCard } from './batch/NutrientCard.tsx';
 
 /** The batch stage an ingredient stage's "Move to" button moves to. */
 const STATUS_FOR_STAGE: Record<IngredientStage, BatchStatus> = { primary: 'primary', secondary: 'secondary', aging: 'aging', bottling: 'bottled' };
@@ -122,6 +123,8 @@ export function BatchDetailScreen({ id }: { id: string }) {
   const [finishing, setFinishing] = useState<false | true | 'stabilized'>(false);
   // An ingredient being logged from the Ingredients card.
   const [logging, setLogging] = useState<IngredientLine | null>(null);
+  // A nutrient dose: logged as of now, not the start date.
+  const [loggingDose, setLoggingDose] = useState<IngredientLine | null>(null);
   // Backsweetening ticked to ferment after fermentation ended: offer to go back to Secondary.
   const [restarting, setRestarting] = useState(false);
   // Yeast pitched while Planned: when, to offer the move to Primary as of then.
@@ -323,6 +326,8 @@ export function BatchDetailScreen({ id }: { id: string }) {
           <strong>Target reached.</strong> {fmtPercent(abv)} of the {fmtPercent(projected.target)} you aimed for. Time to stabilize?
         </p>
       )}
+
+      <NutrientCard batch={batch} timeline={data.events} onLog={(line) => setLoggingDose(line)} />
 
       <GravityChart line={chartLine(batch, data.events)} />
 
@@ -574,6 +579,7 @@ export function BatchDetailScreen({ id }: { id: string }) {
         <EventSheet batch={batch} settings={settings} existing={entry === 'new' ? null : entry} onClose={() => setEntry(null)} onLogged={offerPrimary} onRestart={() => setRestarting(true)} onStabilized={() => setFinishing('stabilized')} onSecondary={() => hasVessels && setRacking(true)} onSeveral={(fills, date) => setSplitting({ fills, date })} />
       )}
       {logging && <LogIngredientSheet batch={batch} line={logging} onClose={() => setLogging(null)} onLogged={offerPrimary} />}
+      {loggingDose && <LogIngredientSheet batch={batch} line={loggingDose} when={nowLocal()} onClose={() => setLoggingDose(null)} onLogged={offerPrimary} />}
       {racking && <RackSheet batch={batch} unit={batch.volumeUnit ?? volumeUnitOf(settings)} onClose={() => setRacking(false)} onSeveral={(fills, date) => setSplitting({ fills, date })} />}
       {splitting && <SplitSheet batch={batch} fills={splitting.fills} date={splitting.date} unit={batch.volumeUnit ?? volumeUnitOf(settings)} onClose={() => setSplitting(null)} />}
       {undoingSplit && (

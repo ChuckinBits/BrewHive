@@ -333,6 +333,33 @@ export interface LibraryIngredient extends Base {
   cost?: IngredientCost | null;
   /** Warn when the amount on hand drops to this or below. Only for ingredients whose stock is tracked. */
   lowStock?: { quantity: number; unit: string } | null;
+  /** Yeasts: how much nitrogen it needs, for nutrient schedules. Missing means medium. */
+  nitrogenNeed?: NitrogenNeed;
+}
+
+/** A yeast's nitrogen need, from its maker's data: how much YAN it wants for the sugar it ferments. */
+export type NitrogenNeed = 'low' | 'medium' | 'high';
+export const NITROGEN_NEEDS: { id: NitrogenNeed; label: string }[] = [
+  { id: 'low', label: 'Low' },
+  { id: 'medium', label: 'Medium' },
+  { id: 'high', label: 'High' },
+];
+
+/**
+ * A staggered nutrient schedule (TOSNA 3.0): the batch's Fermaid-O in four equal doses, one ingredient
+ * line each, at 24, 48 and 72 hours after pitching and at the 1/3 sugar break or day 7, whichever
+ * comes first. Logging a dose is logging its line on the timeline.
+ */
+export interface NutrientPlan {
+  /** When the yeast was pitched, yyyy-mm-ddThh:mm local: the doses count from it. */
+  pitchedAt: string;
+  /** The OG it was worked out from: the 1/3 sugar break is a third of the way down from it. */
+  og: number;
+  need: NitrogenNeed;
+  /** The four dose lines, in order. */
+  lineIds: string[];
+  /** The Go-Ferm line, if it's in the schedule: due when the yeast is pitched. */
+  goFermLineId?: string | null;
 }
 
 /**
@@ -566,6 +593,10 @@ export interface Batch extends Base {
   splitAt?: string | null;
   statusBeforeSplit?: BatchStatus | null;
   parentId?: string | null;
+  /** A staggered nutrient schedule made with the Nutrients calculator, if any. */
+  nutrientPlan?: NutrientPlan | null;
+  /** What was planned before it started: back to Planned puts these back. */
+  plannedStart?: { startDate: string; pitchedAt: string | null } | null;
 }
 
 /** Part of a batch in a vessel. A null volume means all of it (the batch's volume). */

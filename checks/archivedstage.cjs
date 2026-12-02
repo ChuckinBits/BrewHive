@@ -59,7 +59,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const logged = await p.evaluate((name) => new Promise((res) => { const r = indexedDB.open('brewhive'); r.onsuccess = () => { const t = r.result.transaction(['batches', 'events', 'cellar']); const all = (s) => new Promise((ok2) => { const q = t.objectStore(s).getAll(); q.onsuccess = () => ok2(q.result); }); Promise.all([all('batches'), all('events'), all('cellar')]).then(([bs, es, cs]) => { const bt = bs.find((x) => x.name === name); res({ status: bt.status, before: bt.statusBeforeArchive, entry: es.find((e) => e.batchId === bt.id && e.toStatus === 'bottled'), bottles: cs.filter((c) => c.batchId === bt.id).map((c) => [c.count, c.bottledDate]) }); r.result.close(); }); }; }), 'Old cyser');
   ok(logged.status === 'archived' && logged.before === 'bottled', 'saved archived, and comes back out as bottled');
   ok(logged.entry && logged.entry.date.startsWith('2026-10-01') && logged.entry.fromStatus !== 'archived', `the Bottled entry is on the day bottled (${logged.entry && logged.entry.date.slice(0, 10)}), not from Archived`);
-  ok(JSON.stringify(logged.bottles) === JSON.stringify([[4, '2026-10-01']]), '4 bottles in the cellar, bottled Oct 1');
+  ok(JSON.stringify(logged.bottles) === JSON.stringify([[4, '2026-10-01']]), '4 bottles in the cellar, bottled Oct 1: ' + JSON.stringify(logged.bottles));
   ok(await until(async () => (await p.getByRole('button', { name: 'Log bottling' }).count()) === 0), 'once logged, Log bottling is gone');
 
   // Editing that bottling: filled in with what was set, and saved back to the cellar

@@ -12,7 +12,8 @@ import { Collection, SortSelect, ViewToggle, byRating, type ShelfEntry } from '.
 import { EmptyState, Fab, TopBar, toast } from '../components/ui.tsx';
 import { abvEstimate, batchAbv, fillLevel, isActive } from '../lib/batch.ts';
 import { daysBetween } from '../lib/calc.ts';
-import { fmtDateShort, fmtPercent, today } from '../lib/format.ts';
+import { fmtDateShort, fmtPercent, nowLocal, today } from '../lib/format.ts';
+import { dosesDue } from '../lib/nutrients.ts';
 import { iconsOf } from '../icons/FlavorIcon.tsx';
 import { Link } from '../lib/router.tsx';
 
@@ -88,6 +89,7 @@ export function BatchesScreen() {
       return b.startDate.localeCompare(a.startDate);
     });
 
+  const now = nowLocal();
   const items: ShelfEntry[] = visible.map((batch) => {
     const timeline = eventsByBatch.get(batch.id) ?? [];
     const abv = batchAbv(batch, timeline);
@@ -101,6 +103,7 @@ export function BatchesScreen() {
       subtitle: batchSubtitle(batch),
       meta: abv != null && batch.status !== 'planned' ? `${estimated ? '≈ ' : ''}${fmtPercent(abv)}` : undefined,
       rating: batch.rating,
+      flag: dosesDue(batch, timeline, now) > 0 ? 'Nutrients due' : undefined,
     };
   });
 
