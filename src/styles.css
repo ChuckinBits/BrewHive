@@ -3502,19 +3502,6 @@ p.stock-on-list {
 }
 
 /* --- Calculators ----------------------------------------------------------- */
-.calc h2 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.calc h2 svg {
-  color: var(--accent);
-}
-
-.calc > p.muted {
-  margin: 0;
-}
 
 .calc-for {
   margin: 0 0 12px;
@@ -3606,4 +3593,75 @@ p.stock-on-list {
   padding-left: 0;
   list-style: none;
   font-size: 14px;
+}
+
+/* Calculators as tiles: the title opens and closes each. */
+.calc-title {
+  margin: 0;
+}
+
+.calc-toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.calc-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.calc-name {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.calc-summary {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.calc-chevron {
+  display: inline-flex;
+  flex: none;
+  color: var(--muted);
+  transition: transform 0.15s ease;
+}
+
+.calc-open .calc-chevron {
+  transform: rotate(90deg);
+}
+
+.calc-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.calc-body[hidden] {
+  display: none;
+}
+
+.calc-body > p.muted {
+  margin: 0;
 }
