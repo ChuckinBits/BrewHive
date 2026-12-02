@@ -25,11 +25,21 @@ export function defaultPick(packs: PackagingView | undefined, ml: number | null)
   if (!packs) return NO_PICK;
   const bottle = ml == null ? undefined : packs.items.find((i) => i.packaging === 'bottle' && i.bottleSizeMl != null && Math.abs(i.bottleSizeMl - ml) <= 5);
   if (!bottle || bottle.needsClosure === false) return { ...NO_PICK, bottleId: bottle?.id ?? '' };
+  return { bottleId: bottle.id, closureId: defaultClosure(packs), extraIds: [] };
+}
+
+/** The closure to start with: the one used most recently for bottling, or else the first cork. */
+export function defaultClosure(packs: PackagingView): string {
   const closures = packs.items.filter((i) => i.packaging === 'closure' && i.closureKind !== 'capsule');
   const lastUsed = [...packs.entries].filter((e) => e.kind === 'bottled' && closures.some((c) => c.id === e.equipmentId)).sort((a, b) => b.date.localeCompare(a.date))[0];
-  const closure = closures.find((c) => c.id === lastUsed?.equipmentId) ?? closures.find((c) => c.closureKind === 'cork') ?? closures[0];
-  return { bottleId: bottle.id, closureId: closure?.id ?? '', extraIds: [] };
+  return (closures.find((c) => c.id === lastUsed?.equipmentId) ?? closures.find((c) => c.closureKind === 'cork') ?? closures[0])?.id ?? '';
 }
+
+/** Bottles marked No closure needed (swing tops): they're never closed with anything, though extras still go on. */
+export const closesItself = (packs: PackagingView | undefined, bottleId: string) => !!bottleId && packs?.items.find((i) => i.id === bottleId)?.needsClosure === false;
+
+/** A pick as it counts: bottles that need no closure take none, whatever was picked before. */
+export const withoutClosureIfNone = (packs: PackagingView | undefined, pick: PackPick): PackPick => (closesItself(packs, pick.bottleId) && pick.closureId ? { ...pick, closureId: '' } : pick);
 
 /** How many of each item the picks take, for counting what later sizes have left. */
 export function takenBy(picks: { pick: PackPick; count: number }[]): Map<string, number> {
@@ -85,7 +95,15 @@ export function PackFields({
       {bottles.length > 0 && (
         <>
           <Field label={bottleLabel}>
-            <select value={pick.bottleId} onChange={(e) => onPick({ ...pick, bottleId: e.target.value })}>
+            <select
+              value={pick.bottleId}
+              onChange={(e) => {
+                const bottleId = e.target.value;
+                // Swing tops take no closure; from those to bottles that need one, start at the usual closure.
+                const closureId = closesItself(packs, bottleId) ? '' : closesItself(packs, pick.bottleId) && !pick.closureId ? defaultClosure(packs) : pick.closureId;
+                onPick({ ...pick, bottleId, closureId, extraIds: pick.extraIds.filter((x) => x !== closureId) });
+              }}
+            >
               <option value="">None</option>
               {bottles.map((i) => (
                 <option key={i.id} value={i.id}>
@@ -98,7 +116,7 @@ export function PackFields({
           {warning(pick.bottleId)}
         </>
       )}
-      {closures.length > 0 && (
+      {closures.length > 0 && !closesItself(packs, pick.bottleId) && (
         <>
           <Field label="Closed with">
             <select
@@ -137,7 +155,7 @@ export function PackFields({
         </div>
       ))}
       {canAddExtra && (
-        <button type="button" className="btn btn-quiet btn-small pack-add-extra" onClick={() => onPick({ ...pick, extraIds: [...pick.extraIds, extraChoices('')[0].id] })}>
+        <button type="button" className="btn btn-quiet btn-small pack-add-extra" onClick={() => onPick({ ...pick, extraIds: [...pick.extraIds, (extraChoices('').find((c) => c.closureKind === 'capsule') ?? extraChoices('')[0]).id] })}>
           <Icon name="plus" size={16} />
           {pick.extraIds.length ? 'Add another extra' : 'Add an extra, like a capsule'}
         </button>
