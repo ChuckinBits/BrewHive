@@ -103,11 +103,14 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     if (!(await calc.getByLabel('Original gravity').inputValue())) await calc.getByLabel('Original gravity').fill('1.100');
     ok(await until(async () => /Dose 1: 24 hours after pitching/.test(await text(calc.getByRole('list', { name: 'Doses' })))), 'Dose 1: 24 hours after pitching, with a colon');
     const plannedPitch = await calc.getByLabel('Pitched').inputValue();
-    ok(plannedPitch.startsWith('2026-12-08'), 'pitched on the planned start date: ' + plannedPitch);
+    // The sample plans it a week out
+    const plannedStart = await p.evaluate(() => new Promise((res) => { const r = indexedDB.open('brewhive'); r.onsuccess = () => { const q = r.result.transaction('batches').objectStore('batches').getAll(); q.onsuccess = () => { res(q.result.find((x) => x.name === 'Strawberry Sunrise').startDate); r.result.close(); }; }; }));
+    const plannedDay = new Date(plannedStart + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    ok(plannedPitch.startsWith(plannedStart), 'pitched on the planned start date: ' + plannedPitch);
     ok(/^Go-Ferm: at pitching/.test(await text(calc.getByRole('list', { name: 'Doses' }).locator('li').first())), 'Go-Ferm listed first, at pitching');
     await calc.getByRole('button', { name: /Add this schedule/ }).click();
     ok(await until(async () => p.url() === plannedUrl && (await card.count()) === 1), 'added to the planned batch');
-    ok(/At pitching, Dec 8/.test(await text(card.locator('.dose').first())), 'Go-Ferm at pitching, Dec 8');
+    ok((await text(card.locator('.dose').first())).includes(`At pitching, ${plannedDay}`), `Go-Ferm at pitching, ${plannedDay}`);
     await p.getByRole('group', { name: 'Status' }).getByRole('button', { name: 'Primary' }).click();
     const today = local(new Date()).slice(0, 10);
     ok(await until(async () => /Due at pitching/.test(await text(card.locator('.dose').first()))), 'moved to Primary: Go-Ferm is due now');
@@ -118,15 +121,15 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     // Back to Planned puts the planned date back; so does removing the entry that started it
     const storedNow = () => p.evaluate(() => new Promise((res) => { const r = indexedDB.open('brewhive'); r.onsuccess = () => { const q = r.result.transaction('batches').objectStore('batches').getAll(); q.onsuccess = () => { const bt = q.result.find((x) => x.name === 'Strawberry Sunrise'); res({ start: bt.startDate, pitched: bt.nutrientPlan.pitchedAt, status: bt.status }); r.result.close(); }; }; }));
     await p.getByRole('group', { name: 'Status' }).getByRole('button', { name: 'Planned' }).click();
-    ok(await until(async () => { const s2 = await storedNow(); return s2.status === 'planned' && s2.start === '2026-12-08' && s2.pitched === plannedPitch; }), 'Planned again: back to Dec 8, and the pitch time it had');
-    ok(await until(async () => /At pitching, Dec 8/.test(await text(card.locator('.dose').first()))), 'the schedule shows Dec 8 again');
+    ok(await until(async () => { const s2 = await storedNow(); return s2.status === 'planned' && s2.start === plannedStart && s2.pitched === plannedPitch; }), `Planned again: back to ${plannedDay}, and the pitch time it had`);
+    ok(await until(async () => (await text(card.locator('.dose').first())).includes(`At pitching, ${plannedDay}`)), `the schedule shows ${plannedDay} again`);
     await p.getByRole('group', { name: 'Status' }).getByRole('button', { name: 'Primary' }).click();
     ok(await until(async () => (await storedNow()).start === today), 'Primary again: today');
     await p.locator('.timeline-item, .timeline button').filter({ hasText: /Moved to Primary|^Primary/ }).first().click();
     const entrySheet = p.getByRole('dialog');
     await entrySheet.getByRole('button', { name: 'Remove entry' }).click();
     await entrySheet.getByRole('group', { name: 'Confirm removal' }).getByRole('button', { name: 'Remove', exact: true }).click();
-    ok(await until(async () => { const s2 = await storedNow(); return s2.status === 'planned' && s2.start === '2026-12-08'; }), 'removing Moved to Primary: Planned, Dec 8 again');
+    ok(await until(async () => { const s2 = await storedNow(); return s2.status === 'planned' && s2.start === plannedStart; }), `removing Moved to Primary: Planned, ${plannedDay} again`);
     await p.getByRole('group', { name: 'Status' }).getByRole('button', { name: 'Primary' }).click();
     await until(async () => (await storedNow()).start === today);
 
