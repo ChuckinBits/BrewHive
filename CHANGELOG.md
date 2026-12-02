@@ -13,11 +13,13 @@ a milestone.
   stabilizing, bottling, a tasting or anything else, tomorrow, in 3 days,
   a week, two weeks, a month or when you pick, once, weekly or monthly,
   with a note. The batch shows them in a Reminders card.
-- **Due, at the top of Batches.** What's due now across your batches,
-  nutrient doses included, with what's coming up this week folded
-  underneath. It's only there when something is. The batch list shows
-  Due (or 2 due) on a batch with something due, and Nutrients due when
-  that's all it is.
+- **A bell on Batches** opens Reminders, with how many are due.
+- **Due, one line at the top of Batches**, only when something is due
+  now: "2 due: Dose 2 for Orange Blossom Traditional, +1 more". Tap it for
+  the list, with Done, what's coming up this week, and Add reminder; it's
+  folded again each time Batches opens. The batch list shows Due (or 2
+  due) on a batch with something due, and Nutrients due when that's all
+  it is.
 - **Done opens what it's for.** A reading opens the reading form, a
   tasting a tasting, Stabilize its entry, Bottle the bottling sheet, and
   Rack moves a batch in Primary to Secondary (or logs a racking later

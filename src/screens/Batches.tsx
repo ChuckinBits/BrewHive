@@ -15,7 +15,7 @@ import { daysBetween } from '../lib/calc.ts';
 import { fmtDateShort, fmtPercent, nowLocal, today } from '../lib/format.ts';
 import { dueBadge, dueFor, dueItems, type DueItem } from '../lib/reminders.ts';
 import { setPendingAction, type BatchAction } from '../lib/pendingAction.ts';
-import { DueSection } from '../components/DueSection.tsx';
+import { DueBell, DueSection } from '../components/DueSection.tsx';
 import { ReminderSheet } from './ReminderSheet.tsx';
 import { iconsOf } from '../icons/FlavorIcon.tsx';
 import { Link, navigate } from '../lib/router.tsx';
@@ -120,7 +120,10 @@ export function BatchesScreen() {
 
   return (
     <>
-      <TopBar title="Batches">{counts.all > 0 && <ViewToggle value={view} onChange={setView} />}</TopBar>
+      <TopBar title="Batches">
+        {counts.all > 0 && <DueBell count={due.length} />}
+        {counts.all > 0 && <ViewToggle value={view} onChange={setView} />}
+      </TopBar>
 
       {counts.all === 0 ? (
         <EmptyState art={<Carboy icon="traditional" color="#E8A33A" level={0.9} fermenting size={132} />} title="Your shelf is empty">
