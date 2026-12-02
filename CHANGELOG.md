@@ -5,7 +5,7 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 phone apps, 0.5 sync, 0.6 community) and patch versions are releases within
 a milestone.
 
-## Unreleased
+## v0.3.11 – 2026-12-02
 
 ### Calculators
 
@@ -89,6 +89,11 @@ a milestone.
   is used, while extras like capsules can still go on. Switching back to
   bottles that need one picks your usual closure again. A new extra starts
   at capsules.
+
+**Updating from v0.3.10:** nothing to do. Yeasts you already have start at
+a medium nitrogen need; Lalvin D47 and QA23 are low, so set those two on
+their ingredient pages if you use them. The new sample batches appear only
+when sample data is loaded.
 
 ## v0.3.10 – 2026-11-30
 
