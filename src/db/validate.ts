@@ -223,6 +223,16 @@ const CHECKS: Record<string, (r: Rec) => boolean> = {
     if ('icon' in r && !oneOf(r.icon, GEAR_ICON_IDS)) delete r.icon;
     return true;
   },
+  reminders: (r) => {
+    if (!isText(r.dueAt) || !r.dueAt) return false;
+    if (!['reading', 'rack', 'stabilize', 'bottle', 'taste', 'other'].includes(r.kind as string)) r.kind = 'other';
+    if (r.repeat !== 'weekly' && r.repeat !== 'monthly') r.repeat = 'none';
+    text(r, 'text');
+    text(r, 'note');
+    if (!isText(r.batchId) || !r.batchId) r.batchId = null;
+    if (!isText(r.doneAt) || !r.doneAt) r.doneAt = null;
+    return true;
+  },
   packaging: (r) => {
     if (!isText(r.equipmentId) || !r.equipmentId || !isText(r.date) || !r.date) return false;
     if (!['bought', 'added', 'removed', 'counted', 'bottled', 'returned'].includes(r.kind as string)) return false;

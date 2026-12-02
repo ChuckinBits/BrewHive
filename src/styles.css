@@ -3684,3 +3684,95 @@ p.stock-on-list {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+/* --- Reminders and Due ----------------------------------------------------- */
+.due-card h2 {
+  margin: 0;
+}
+
+.due-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.due-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.due-item:first-child {
+  border-top: 0;
+}
+
+.due-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--muted);
+}
+
+.due-now .due-icon {
+  color: var(--warn);
+}
+
+.due-text {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.due-text > span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.due-more {
+  min-width: 36px;
+  padding: 0 8px;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.due-coming-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin: 0;
+  padding: 10px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.due-chevron {
+  display: inline-flex;
+  transform: rotate(90deg);
+  transition: transform 0.15s ease;
+}
+
+.due-chevron.open {
+  transform: rotate(-90deg);
+}
+
+.chips-wrap {
+  flex-wrap: wrap;
+}
+
+.due-card .card-head .button-row {
+  margin: 0;
+  gap: 4px;
+}
