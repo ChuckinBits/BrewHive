@@ -3500,3 +3500,22 @@ p.stock-on-list {
 .pack-add-extra {
   align-self: flex-start;
 }
+
+/* --- Calculators ----------------------------------------------------------- */
+.calc h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.calc h2 svg {
+  color: var(--accent);
+}
+
+.calc > p.muted {
+  margin: 0;
+}
+
+.calc-for {
+  margin: 0 0 12px;
+}

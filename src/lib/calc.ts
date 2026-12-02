@@ -47,3 +47,23 @@ export function daysBetween(from: string, to: string): number {
   if (Number.isNaN(a) || Number.isNaN(b)) return 0;
   return Math.max(0, Math.round((b - a) / 86_400_000));
 }
+
+/**
+ * A hydrometer reading taken at another temperature than the hydrometer's calibration, corrected
+ * to what it would read at calibration. The usual polynomial for water's density (temperatures in °F).
+ */
+export function hydrometerCorrection(reading: number, sampleF: number, calibrationF: number): number {
+  const density = (t: number) => 1.00130346 - 0.000134722124 * t + 0.00000204052596 * t ** 2 - 0.00000000232820948 * t ** 3;
+  return reading * (density(sampleF) / density(calibrationF));
+}
+
+/**
+ * Gravity from a refractometer reading once fermentation has started, when alcohol throws the Brix
+ * off: Sean Terrill's cubic, from the original and current Brix, each divided by the correction
+ * factor first. Made for beer; past about 25 °Brix, as in many meads, a hydrometer is surer.
+ */
+export function refractometerFG(originalBrix: number, currentBrix: number, factor = 1): number {
+  const ob = originalBrix / factor;
+  const cb = currentBrix / factor;
+  return 1 - 0.0044993 * ob + 0.011774 * cb + 0.00027581 * ob ** 2 - 0.0012717 * cb ** 2 - 0.0000072800 * ob ** 3 + 0.000063293 * cb ** 3;
+}

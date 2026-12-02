@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { abv, attenuation, brixToSg, cToF, daysBetween, fToC, gallonsToLiters, litersToGallons, sgToBrix } from './calc.ts';
+import { abv, attenuation, brixToSg, cToF, daysBetween, fToC, gallonsToLiters, hydrometerCorrection, litersToGallons, refractometerFG, sgToBrix } from './calc.ts';
 
 const near = (actual: number, expected: number, tolerance: number) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, `${actual} is not within ${tolerance} of ${expected}`);
@@ -38,4 +38,19 @@ test('daysBetween counts whole days and never goes negative', () => {
   assert.equal(daysBetween('2026-11-01', '2026-11-15'), 14);
   assert.equal(daysBetween('2026-11-01', '2026-11-01T23:30:00Z'), 0);
   assert.equal(daysBetween('2026-11-15', '2026-11-01'), 0);
+});
+
+test('hydrometer correction: warm samples read low', () => {
+  // 1.050 at 80 °F, calibrated at 60 °F, reads about 1.052
+  assert.equal(hydrometerCorrection(1.05, 80, 60).toFixed(3), '1.052');
+  assert.equal(hydrometerCorrection(1.05, 60, 60).toFixed(3), '1.050');
+  // a cold sample reads high
+  assert.ok(hydrometerCorrection(1.05, 50, 60) < 1.05);
+});
+
+test('refractometer after fermentation starts: corrected for alcohol', () => {
+  // 20 °Brix to start, 8 °Brix now: about 1.007
+  assert.equal(refractometerFG(20, 8).toFixed(3), '1.007');
+  // a correction factor divides each reading first
+  assert.equal(refractometerFG(20.8, 8.32, 1.04).toFixed(3), refractometerFG(20, 8).toFixed(3));
 });
