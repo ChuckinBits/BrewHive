@@ -18,12 +18,26 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const text = async (loc) => ((await loc.textContent().catch(() => '')) ?? '').replace(/\s+/g, ' ').trim();
   const abvCalc = p.locator('section[aria-labelledby="calc-abv"]');
   const stat = (section, label) => p.locator(`section[aria-labelledby="calc-${section}"] .stat`).filter({ hasText: label }).locator('.stat-value');
+  // Calculators are tiles: open them all.
+  const openAll = async () => { const closed = p.locator('.calc-toggle[aria-expanded="false"]'); while (await closed.count()) await closed.first().click(); };
   try {
     await p.goto(BASE + '/'); await p.getByRole('button', { name: 'Load sample data' }).click(); await p.waitForSelector('.chips');
 
     // From More: empty
     await p.goto(BASE + '/#/more'); await p.getByRole('link', { name: /Calculators/ }).click();
-    await p.waitForSelector('.calc');
+    await p.waitForSelector('.calc'); await openAll();
+    // Before opening them: tiles, each with its title and what it does
+    await p.goto(BASE + '/#/more'); await p.getByRole('link', { name: /Calculators/ }).click(); await p.waitForSelector('.calc');
+    ok((await p.locator('.calc-toggle').count()) === 8 && (await p.locator('.calc-toggle[aria-expanded="true"]').count()) === 0, 'eight calculators, all closed');
+    ok(/Priming sugar\s*Sugar to carbonate in the bottle/.test(await text(p.locator('.calc-toggle').filter({ hasText: 'Priming sugar' }))), 'each says what it does, like Priming sugar');
+    await p.getByRole('button', { name: /^ABV/ }).click();
+    ok(await abvCalc.getByLabel('Original gravity').isVisible(), 'tapping a title opens it');
+    await abvCalc.getByLabel('Original gravity').fill('1.050');
+    await p.getByRole('button', { name: /^ABV/ }).click();
+    ok(!(await abvCalc.getByLabel('Original gravity').isVisible()), 'tapping it again closes it');
+    await p.getByRole('button', { name: /^ABV/ }).click();
+    ok((await abvCalc.getByLabel('Original gravity').inputValue()) === '1.050', 'and what was typed is still there');
+    await p.goto(BASE + '/#/more'); await p.getByRole('link', { name: /Calculators/ }).click(); await p.waitForSelector('.calc'); await openAll();
     ok((await abvCalc.getByLabel('Original gravity').inputValue()) === '', 'from More, the ABV calculator starts empty');
     await abvCalc.getByLabel('Original gravity').fill('1.100'); await abvCalc.getByLabel('Final or current gravity').fill('1.010');
     ok(await until(async () => (await text(stat('abv', 'ABV'))) === '11.8%'), 'ABV: 1.100 to 1.010 is 11.8%');
@@ -75,6 +89,14 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     ok(await until(async () => (await text(stat('backsweeten', 'Honey to add'))) === '5.6 oz'), 'under a pound, in ounces: 5.6 oz for 1 gal to 1.010');
     ok(/Stabilize first/.test(await text(sweet)), 'it says to stabilize first');
 
+    // Priming sugar, from More
+    const prime = p.locator('section[aria-labelledby="calc-priming"]');
+    await prime.getByLabel('Volume (gal)').fill('1');
+    ok(await until(async () => (await text(stat('priming', 'Honey'))) === '36 g' && (await text(stat('priming', 'In ounces'))) === '1.3 oz'), 'priming 1 gal, sparkling, at 68 °F: 36 g (1.3 oz) of honey');
+    ok((await text(stat('priming', 'Per 750 mL bottle'))) === '7.1 g', '7.1 g a 750 mL bottle');
+    await prime.getByRole('button', { name: 'Petillant' }).click(); await prime.getByLabel('Primed with').selectOption('Table sugar');
+    ok(await until(async () => (await text(stat('priming', 'Table sugar'))) === '13 g'), 'petillant with table sugar: 13 g');
+
     // Fortification, from More
     const fort = p.locator('section[aria-labelledby="calc-fortify"]');
     await fort.getByLabel('Volume (gal)').fill('1'); await fort.getByLabel('ABV now (%)').fill('12'); await fort.getByLabel('Target ABV (%)').fill('18');
@@ -86,7 +108,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     // From a batch: its gravity filled in, and a reading added to it
     await p.goto(BASE + '/#/'); await p.getByRole('link', { name: /Winter Spice/ }).click(); await p.waitForSelector('.hero');
     const batchUrl = p.url();
-    await p.getByRole('link', { name: 'Calculators' }).click(); await p.waitForSelector('.calc');
+    await p.getByRole('link', { name: 'Calculators' }).click(); await p.waitForSelector('.calc'); await openAll();
     ok(/For Winter Spice/.test(await text(p.locator('main'))), 'from a batch, it says which');
     ok((await abvCalc.getByLabel('Original gravity').inputValue()) === '1.105' && (await abvCalc.getByLabel('Final or current gravity').inputValue()) === '1.002', "its OG and latest gravity are filled in");
     ok(await p.getByRole('checkbox', { name: 'Fermentation has started' }).isChecked() && (await p.getByLabel('Brix at the start').inputValue()) === '24.9', 'the refractometer knows it started, at 24.9 °Brix');
@@ -97,7 +119,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     ok(await until(async () => p.url() === batchUrl), 'Back returns to the batch');
     ok(await until(async () => /Corrected from 1\.000 at 80 °F/.test(await text(p.locator('main')))), 'and its timeline has the reading, with how it was corrected');
     // Honey to step feed it, added to its ingredients
-    await p.getByRole('link', { name: 'Calculators' }).click(); await p.waitForSelector('.calc');
+    await p.getByRole('link', { name: 'Calculators' }).click(); await p.waitForSelector('.calc'); await openAll();
     const feed = p.locator('section[aria-labelledby="calc-honey"]');
     ok((await feed.getByRole('button', { name: 'Adjust', pressed: true }).count()) === 1 && (await feed.getByLabel('Gravity now').inputValue()) === '1.002', 'under way, it starts at Adjust, from its gravity now');
     ok((await feed.getByLabel('Volume now (gal)').inputValue()) === '1', "and the batch's volume");
@@ -113,7 +135,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     ok(await until(async () => (await text(p.locator('main'))).includes(amount)), `the batch lists ${amount} more`);
 
     // Fortifying it: the brandy in its ingredients, and its ABV as an estimate
-    await p.getByRole('link', { name: 'Calculators' }).click(); await p.waitForSelector('.calc');
+    await p.getByRole('link', { name: 'Calculators' }).click(); await p.waitForSelector('.calc'); await openAll();
     const fort2 = p.locator('section[aria-labelledby="calc-fortify"]');
     const abvBefore = await fort2.getByLabel('ABV now (%)').inputValue();
     ok(/^\d+\.\d$/.test(abvBefore), "its ABV now is the batch's: " + abvBefore);

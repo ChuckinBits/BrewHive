@@ -9,7 +9,9 @@ a milestone.
 
 ### Calculators
 
-- **A Calculators page**, under More and on every batch:
+- **A Calculators page**, under More and on every batch. Each calculator
+  is a tile with what it does; tap its title to open it, and again to
+  close it (what you typed stays):
   - **ABV**: ABV, attenuation and the OG in Brix from any two gravities.
   - **Hydrometer temperature**: corrects a reading taken warm or cold to
     your hydrometer's calibration temperature, 60 °F or 68 °F.
@@ -29,6 +31,10 @@ a milestone.
   - **Backsweetening**: honey or sugar to take a finished batch to Dry,
     Semi-sweet, Sweet or Dessert (or any gravity), with the volume after,
     and a reminder to stabilize first if the batch isn't.
+  - **Priming sugar**: honey, corn sugar or table sugar to carbonate in
+    the bottle, petillant or sparkling, from the volume and the warmest
+    the batch has been since fermenting, with the amount for a 750 mL
+    bottle.
   - **Fortification**: how much spirit (brandy at 40% to start) takes a
     batch to a stronger ABV, with the volume and ABV after.
 - **From a batch**, its OG and latest gravity are filled in, and a corrected

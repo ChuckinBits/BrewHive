@@ -20,11 +20,13 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const stat = (label) => calc.locator('.stat').filter({ hasText: label }).locator('.stat-value');
   const pad = (n) => String(n).padStart(2, '0');
   const local = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  // Calculators are tiles: open them all.
+  const openAll = async () => { const closed = p.locator('.calc-toggle[aria-expanded="false"]'); while (await closed.count()) await closed.first().click(); };
   try {
     await p.goto(BASE + '/'); await p.getByRole('button', { name: 'Load sample data' }).click(); await p.waitForSelector('.chips');
 
     // From More: the numbers
-    await p.goto(BASE + '/#/calculators'); await p.waitForSelector('#calc-nutrients');
+    await p.goto(BASE + '/#/calculators'); await p.waitForSelector('#calc-nutrients'); await openAll();
     await calc.getByLabel('Volume (gal)').fill('1'); await calc.getByLabel('Original gravity').fill('1.100');
     ok(await until(async () => (await text(stat('Fermaid-O'))) === '4.3 g' && (await text(stat('Each dose'))) === '1.1 g'), 'TOSNA: 1 gal at 1.100, medium: 4.3 g Fermaid-O, 1.1 g a dose');
     ok((await text(stat('YAN target'))) === '214 ppm', 'aiming for 214 ppm YAN');
@@ -46,7 +48,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     // On a batch: from its yeast, and added to it
     await p.goto(BASE + '/#/'); await p.getByRole('link', { name: /Bramble Melomel #2/ }).first().click(); await p.waitForSelector('.hero');
     const batchUrl = p.url();
-    await p.getByRole('link', { name: 'Calculators' }).click(); await p.waitForSelector('#calc-nutrients');
+    await p.getByRole('link', { name: 'Calculators' }).click(); await p.waitForSelector('#calc-nutrients'); await openAll();
     ok(await until(async () => (await calc.getByRole('button', { name: 'High', pressed: true }).count()) === 1 && /From Lalvin EC-1118/.test(await text(calc))), "the batch's EC-1118 sets it to high");
     const og = await calc.getByLabel('Original gravity').inputValue();
     ok(og === '1.114', 'its OG filled in: ' + og);
@@ -99,7 +101,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     // A planned batch: its schedule counts from the planned start, then from when it really starts
     await p.goto(BASE + '/#/'); await p.getByRole('link', { name: /Strawberry Sunrise/ }).first().click(); await p.waitForSelector('.hero');
     const plannedUrl = p.url();
-    await p.getByRole('link', { name: 'Calculators' }).click(); await p.waitForSelector('#calc-nutrients');
+    await p.getByRole('link', { name: 'Calculators' }).click(); await p.waitForSelector('#calc-nutrients'); await openAll();
     if (!(await calc.getByLabel('Original gravity').inputValue())) await calc.getByLabel('Original gravity').fill('1.100');
     ok(await until(async () => /Dose 1: 24 hours after pitching/.test(await text(calc.getByRole('list', { name: 'Doses' })))), 'Dose 1: 24 hours after pitching, with a colon');
     const plannedPitch = await calc.getByLabel('Pitched').inputValue();

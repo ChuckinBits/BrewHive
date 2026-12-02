@@ -1,19 +1,19 @@
 // Calculators: quick brewing math. Opened from More they start empty; opened from a batch they start
 // with its OG and latest gravity, and a corrected reading can go on its timeline.
 
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Field, Segmented, Stat, TopBar, toast } from '../components/ui.tsx';
 import { batches, events, ingredients, useQuery, useSettings } from '../db/store.ts';
-import { NITROGEN_NEEDS, type Batch, type BatchEvent, type IngredientLine, type IngredientStage, type LibraryIngredient, type NitrogenNeed } from '../db/types.ts';
+import { CARB_LEVELS, NITROGEN_NEEDS, PRIMING_SUGARS, type Batch, type CarbLevel, type BatchEvent, type IngredientLine, type IngredientStage, type LibraryIngredient, type NitrogenNeed } from '../db/types.ts';
 import { DOSE_HOURS, addHours, fermaidOGrams, goFerm, nitrogenNeedOf, sugarBreak, yanTarget, yeastGramsOf } from '../lib/nutrients.ts';
 import { goBack } from '../lib/router.tsx';
 import { currentCost } from '../components/CostCard.tsx';
 import { HONEY, SUGARS, fermentableOf, gravityFromSugar, sugarForGravity, sugarToRaise, waterFor, waterToLower, type Fermentable } from '../lib/sugar.ts';
 import { joinAmount } from '../lib/stages.ts';
-import { Icon } from '../icons/Icon.tsx';
+import { Icon, type IconName } from '../icons/Icon.tsx';
 import { L_PER_GAL, abv, attenuation, brixToSg, cToF, fToC, hydrometerCorrection, refractometerFG, sgToBrix } from '../lib/calc.ts';
 import { batchAbv, currentGravity, originalGravity } from '../lib/batch.ts';
-import { SWEETNESS, abvAfterSpirit, spiritToAdd, sweetnessOf } from '../lib/finishing.ts';
+import { CARB_VOLUMES, SWEETNESS, abvAfterSpirit, primingGrams, residualCO2, spiritToAdd, sweetnessOf } from '../lib/finishing.ts';
 import { fmtDateTime, fmtPercent, fmtSG, newId, nowLocal, parseNum } from '../lib/format.ts';
 
 /** A gravity typed as 1.050, or as 1050. */
@@ -26,6 +26,40 @@ function parseGravity(text: string): number | null {
 
 const gravityText = (sg: number | null | undefined) => (sg == null ? '' : sg.toFixed(3));
 
+/** Which calculators are open: each is a tile until its title is tapped. */
+const OpenCalcs = createContext<{ isOpen: (id: string) => boolean; toggle: (id: string) => void }>({ isOpen: () => true, toggle: () => {} });
+
+/**
+ * A calculator as a tile: its title and what it does. Tapping the title opens it, and tapping it again
+ * closes it. Closed, it keeps what was typed in it.
+ */
+function CalcCard({ id, icon, title, summary, detail, children }: { id: string; icon: IconName; title: string; summary: string; detail?: string; children: ReactNode }) {
+  const { isOpen, toggle } = useContext(OpenCalcs);
+  const open = isOpen(id);
+  return (
+    <section className={`card calc${open ? ' calc-open' : ''}`} aria-labelledby={`calc-${id}`}>
+      <h2 id={`calc-${id}`} className="calc-title">
+        <button type="button" className="calc-toggle" aria-expanded={open} aria-controls={`calc-${id}-body`} onClick={() => toggle(id)}>
+          <span className="calc-icon" aria-hidden="true">
+            <Icon name={icon} size={20} />
+          </span>
+          <span className="calc-name">
+            <span>{title}</span>
+            {!open && <span className="calc-summary">{summary}</span>}
+          </span>
+          <span className="calc-chevron" aria-hidden="true">
+            <Icon name="chevron" size={18} />
+          </span>
+        </button>
+      </h2>
+      <div id={`calc-${id}-body`} className="calc-body" hidden={!open}>
+        {detail && <p className="muted">{detail}</p>}
+        {children}
+      </div>
+    </section>
+  );
+}
+
 export function CalculatorsScreen({ batchId, show }: { batchId?: string; /** A calculator to scroll to, such as nutrients. */ show?: string }) {
   const data = useQuery(async () => {
     if (!batchId) return { batch: null, events: [] as BatchEvent[] };
@@ -33,6 +67,14 @@ export function CalculatorsScreen({ batchId, show }: { batchId?: string; /** A c
     const all = batch ? (await events.list()).filter((e) => e.batchId === batch.id && !e.deletedAt) : [];
     return { batch, events: all };
   }, [batchId]);
+  // Each calculator is a tile that opens when its title is tapped; one asked for starts open.
+  const [open, setOpen] = useState<Set<string>>(() => new Set(show ? [show] : []));
+  const toggle = (id: string) => setOpen((now) => {
+    const next = new Set(now);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    return next;
+  });
   // Opened to one calculator: scroll to it once it's there.
   useEffect(() => {
     if (show && data) document.getElementById(`calc-${show}`)?.scrollIntoView({ block: 'start' });
@@ -43,13 +85,16 @@ export function CalculatorsScreen({ batchId, show }: { batchId?: string; /** A c
     <>
       <TopBar title="Calculators" back={batch ? `/batches/${batch.id}` : '/more'} />
       {batch && <p className="muted calc-for">For {batch.name}: its gravity is filled in.</p>}
-      <AbvCalculator batch={batch} timeline={data?.events ?? []} />
-      <HoneyCalculator batch={batch} timeline={data?.events ?? []} />
-      <NutrientCalculator batch={batch} timeline={data?.events ?? []} />
-      <BacksweetenCalculator batch={batch} timeline={data?.events ?? []} />
-      <FortifyCalculator batch={batch} timeline={data?.events ?? []} />
-      <HydrometerCalculator batch={batch} />
-      <RefractometerCalculator batch={batch} timeline={data?.events ?? []} />
+      <OpenCalcs.Provider value={{ isOpen: (id: string) => open.has(id), toggle }}>
+        <AbvCalculator batch={batch} timeline={data?.events ?? []} />
+        <HydrometerCalculator batch={batch} />
+        <RefractometerCalculator batch={batch} timeline={data?.events ?? []} />
+        <HoneyCalculator batch={batch} timeline={data?.events ?? []} />
+        <NutrientCalculator batch={batch} timeline={data?.events ?? []} />
+        <BacksweetenCalculator batch={batch} timeline={data?.events ?? []} />
+        <PrimingCalculator batch={batch} />
+        <FortifyCalculator batch={batch} timeline={data?.events ?? []} />
+      </OpenCalcs.Provider>
     </>
   );
 }
@@ -61,10 +106,7 @@ function AbvCalculator({ batch, timeline }: { batch: Batch | null; timeline: Bat
   const f = parseGravity(fg);
   const ok = o != null && f != null;
   return (
-    <section className="card calc" aria-labelledby="calc-abv">
-      <h2 id="calc-abv">
-        <Icon name="glass" size={20} /> ABV
-      </h2>
+    <CalcCard id="abv" icon="glass" title="ABV" summary="ABV and attenuation from two gravities.">
       <div className="form-pair">
         <Field label="Original gravity">
           <input type="text" inputMode="decimal" placeholder="1.100" value={og} onChange={(e) => setOg(e.target.value)} />
@@ -78,7 +120,7 @@ function AbvCalculator({ batch, timeline }: { batch: Batch | null; timeline: Bat
         <Stat label="Attenuation" value={ok ? fmtPercent(attenuation(o, f), 0) : '–'} />
         <Stat label="OG in Brix" value={o != null ? `${sgToBrix(o).toFixed(1)}°` : '–'} />
       </div>
-    </section>
+    </CalcCard>
   );
 }
 
@@ -110,11 +152,7 @@ function HydrometerCalculator({ batch }: { batch: Batch | null }) {
   };
 
   return (
-    <section className="card calc" aria-labelledby="calc-hydrometer">
-      <h2 id="calc-hydrometer">
-        <Icon name="thermometer" size={20} /> Hydrometer temperature
-      </h2>
-      <p className="muted">A warm sample reads low and a cold one high. This corrects a reading to your hydrometer's calibration temperature.</p>
+    <CalcCard id="hydrometer" icon="thermometer" title="Hydrometer temperature" summary="Correct a reading taken warm or cold." detail="A warm sample reads low and a cold one high. This corrects a reading to your hydrometer's calibration temperature.">
       <div className="form-pair">
         <Field label="Reading">
           <input type="text" inputMode="decimal" placeholder="1.050" value={reading} onChange={(e) => setReading(e.target.value)} />
@@ -146,7 +184,7 @@ function HydrometerCalculator({ batch }: { batch: Batch | null }) {
           Add {fmtSG(corrected)} as a gravity reading
         </button>
       )}
-    </section>
+    </CalcCard>
   );
 }
 
@@ -179,11 +217,7 @@ function RefractometerCalculator({ batch, timeline }: { batch: Batch | null; tim
   };
 
   return (
-    <section className="card calc" aria-labelledby="calc-refractometer">
-      <h2 id="calc-refractometer">
-        <Icon name="droplet" size={20} /> Refractometer
-      </h2>
-      <p className="muted">Brix to gravity. Once fermentation starts, alcohol makes a refractometer read high, so it needs the Brix you started at too.</p>
+    <CalcCard id="refractometer" icon="droplet" title="Refractometer" summary="Brix to gravity, before and during fermentation." detail="Once fermentation starts, alcohol makes a refractometer read high, so it needs the Brix you started at too.">
       <Field label="Reading (°Brix)">
         <input type="text" inputMode="decimal" placeholder="24" value={brix} onChange={(e) => setBrix(e.target.value)} />
       </Field>
@@ -220,7 +254,7 @@ function RefractometerCalculator({ batch, timeline }: { batch: Batch | null; tim
           Add {fmtSG(sg)} as a gravity reading
         </button>
       )}
-    </section>
+    </CalcCard>
   );
 }
 
@@ -335,10 +369,7 @@ function HoneyCalculator({ batch, timeline }: { batch: Batch | null; timeline: B
   };
 
   return (
-    <section className="card calc" aria-labelledby="calc-honey">
-      <h2 id="calc-honey">
-        <Icon name="honey" size={20} /> Honey and sugar
-      </h2>
+    <CalcCard id="honey" icon="honey" title="Honey and sugar" summary="How much for a gravity, to raise or lower one, or what an amount gives.">
       <Segmented
         label="What to work out"
         value={mode}
@@ -415,7 +446,7 @@ function HoneyCalculator({ batch, timeline }: { batch: Batch | null; timeline: B
           Add {fmtW(pounds)} {choice.name} to the ingredients
         </button>
       )}
-    </section>
+    </CalcCard>
   );
 }
 
@@ -487,11 +518,7 @@ function NutrientCalculator({ batch, timeline }: { batch: Batch | null; timeline
   };
 
   return (
-    <section className="card calc" aria-labelledby="calc-nutrients">
-      <h2 id="calc-nutrients">
-        <Icon name="nutrient" size={20} /> Nutrients (TOSNA)
-      </h2>
-      <p className="muted">Fermaid-O in four equal doses: 24, 48 and 72 hours after pitching, and at the 1/3 sugar break or day 7, whichever comes first.</p>
+    <CalcCard id="nutrients" icon="nutrient" title="Nutrients (TOSNA)" summary="A TOSNA Fermaid-O schedule, with Go-Ferm." detail="Fermaid-O in four equal doses: 24, 48 and 72 hours after pitching, and at the 1/3 sugar break or day 7, whichever comes first.">
       <div className="form-pair">
         <Field label={`Volume (${volUnit})`}>
           <input type="text" inputMode="decimal" placeholder={us ? '1' : '4'} value={volume} onChange={(e) => setVolume(e.target.value)} />
@@ -551,7 +578,7 @@ function NutrientCalculator({ batch, timeline }: { batch: Batch | null; timeline
           <p className="field-hint">Each dose goes in the ingredients, and the batch shows when it's due.</p>
         </>
       )}
-    </section>
+    </CalcCard>
   );
 }
 
@@ -580,11 +607,7 @@ function BacksweetenCalculator({ batch, timeline }: { batch: Batch | null; timel
   const stabilized = timeline.some((e) => e.type === 'stabilize' && !e.deletedAt);
 
   return (
-    <section className="card calc" aria-labelledby="calc-backsweeten">
-      <h2 id="calc-backsweeten">
-        <Icon name="honey" size={20} /> Backsweetening
-      </h2>
-      <p className="muted">How much honey or sugar takes a finished batch to the sweetness you want.</p>
+    <CalcCard id="backsweeten" icon="honey" title="Backsweetening" summary="Honey or sugar for the sweetness you want." detail="How much honey or sugar takes a finished batch to the sweetness you want.">
       <div className="field">
         <span className="field-label">Sweetness</span>
         <Segmented label="Sweetness" value={preset} onChange={(id) => setTarget(gravityText(SWEETNESS.find((p) => p.id === id)!.target))} options={SWEETNESS.map((p) => ({ id: p.id, label: p.label }))} />
@@ -627,7 +650,7 @@ function BacksweetenCalculator({ batch, timeline }: { batch: Batch | null; timel
           Add {amount(r.pounds).quantity} {amount(r.pounds).unit} {choice.name} to the ingredients
         </button>
       )}
-    </section>
+    </CalcCard>
   );
 }
 
@@ -668,11 +691,7 @@ function FortifyCalculator({ batch, timeline }: { batch: Batch | null; timeline:
   };
 
   return (
-    <section className="card calc" aria-labelledby="calc-fortify">
-      <h2 id="calc-fortify">
-        <Icon name="glass" size={20} /> Fortification
-      </h2>
-      <p className="muted">How much spirit, like brandy, takes a batch to a stronger ABV.</p>
+    <CalcCard id="fortify" icon="glass" title="Fortification" summary="Spirit for a stronger ABV." detail="How much spirit, like brandy, takes a batch to a stronger ABV.">
       <div className="form-pair">
         <Field label={`Volume (${volUnit})`}>
           <input type="text" inputMode="decimal" placeholder={us ? '1' : '4'} value={volume} onChange={(e) => setVolume(e.target.value)} />
@@ -714,6 +733,56 @@ function FortifyCalculator({ batch, timeline }: { batch: Batch | null; timeline:
           </button>
         </>
       )}
-    </section>
+    </CalcCard>
+  );
+}
+
+/** Priming sugar: how much to carbonate in the bottle, also offered while bottling. */
+function PrimingCalculator({ batch }: { batch: Batch | null }) {
+  const settings = useSettings();
+  const us = settings.units !== 'metric';
+  const unit = settings.tempUnit;
+  const volUnit = us ? 'gal' : 'L';
+  const [volume, setVolume] = useState(() => (batch?.volumeL ? String(Number((us ? batch.volumeL / L_PER_GAL : batch.volumeL).toFixed(2))) : ''));
+  const [level, setLevel] = useState<CarbLevel>('sparkling');
+  const [primer, setPrimer] = useState(PRIMING_SUGARS[0]);
+  const [temp, setTemp] = useState(unit === 'F' ? '68' : '20');
+  const v = parseNum(volume);
+  const liters = v == null || v <= 0 ? null : us ? v * L_PER_GAL : v;
+  const t = parseNum(temp);
+  const tempF = t == null ? null : unit === 'F' ? t : cToF(t);
+  const grams = liters != null && tempF != null ? primingGrams(liters, CARB_VOLUMES[level], tempF, primer) : null;
+  const perBottle = grams != null && liters ? (grams / liters) * 0.75 : null;
+  return (
+    <CalcCard id="priming" icon="fizz" title="Priming sugar" summary="Sugar to carbonate in the bottle." detail="How much honey or sugar to add at bottling for the fizz you want. Bottle this batch suggests it too.">
+      <div className="field">
+        <span className="field-label">How fizzy</span>
+        <Segmented label="How fizzy" value={level} options={CARB_LEVELS} onChange={setLevel} />
+        <span className="field-hint">Petillant is about {CARB_VOLUMES.petillant} volumes of CO₂, sparkling about {CARB_VOLUMES.sparkling}. Use bottles made for pressure.</span>
+      </div>
+      <div className="form-pair">
+        <Field label={`Volume (${volUnit})`}>
+          <input type="text" inputMode="decimal" placeholder={us ? '1' : '4'} value={volume} onChange={(e) => setVolume(e.target.value)} />
+        </Field>
+        <Field label="Primed with">
+          <select value={primer} onChange={(e) => setPrimer(e.target.value)}>
+            {PRIMING_SUGARS.filter((p) => p !== 'Other').map((p) => (
+              <option key={p} value={p}>
+                {p}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </div>
+      <Field label={`Warmest since fermenting (°${unit})`} hint="Warmer mead holds less CO₂ from fermentation, so takes more primer.">
+        <input type="text" inputMode="decimal" value={temp} onChange={(e) => setTemp(e.target.value)} />
+      </Field>
+      <div className="stats stats-3" aria-live="polite">
+        <Stat label={primer} value={grams == null ? '–' : `${Math.round(grams)} g`} highlight />
+        <Stat label={us ? 'In ounces' : 'Per liter'} value={grams == null ? '–' : us ? `${(grams / 28.3495).toFixed(1)} oz` : `${(grams / liters!).toFixed(1)} g`} />
+        <Stat label="Per 750 mL bottle" value={perBottle == null ? '–' : `${perBottle.toFixed(1)} g`} />
+      </div>
+      {tempF != null && <p className="field-hint">It already holds about {residualCO2(tempF).toFixed(2)} volumes of CO₂ from fermenting. Dissolve the primer in a little boiled water and stir it in gently before bottling.</p>}
+    </CalcCard>
   );
 }
