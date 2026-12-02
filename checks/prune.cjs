@@ -44,7 +44,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(after, `the list drops to ${before.length - shown}`);
   const kept = ['Grandma\'s spice blend', 'Hibiscus', 'Spring water', 'Oranges', 'Wildflower honey', 'Clover honey', 'Lalvin 71B', 'Oak cubes', 'Blackberries'];
   ok(kept.every((n) => after.includes(n)), 'kept: mine, an edited starter, the samples\' own, and starters with prices, stock or uses');
-  ok(!after.includes('Go-Ferm') && !after.includes('Buckwheat honey'), 'gone: untouched starters nobody uses (Go-Ferm, Buckwheat honey)');
+  ok(!after.includes('Fermaid K') && !after.includes('Buckwheat honey'), 'gone: untouched starters nobody uses (Fermaid K, Buckwheat honey)');
   await p.screenshot({ path: out + '/prune-after.png', fullPage: true });
 
   // Nothing left to remove

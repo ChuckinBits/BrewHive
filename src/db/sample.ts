@@ -7,6 +7,7 @@ import type { Batch, BatchEvent, BatchStatus, CellarEntry, Equipment, EventType,
 import { L_PER_GAL } from '../lib/calc.ts';
 import { costOf } from '../lib/cost.ts';
 import { daysFromToday, newId } from '../lib/format.ts';
+import { addHours, fermaidOGrams, goFerm } from '../lib/nutrients.ts';
 import { entryFromLine, joinAmount } from '../lib/stages.ts';
 import { planSplit } from '../lib/split.ts';
 
@@ -27,6 +28,7 @@ const SAMPLE_PRICES: Record<string, IngredientCost> = {
   'Lalvin EC-1118': { price: 1.29, quantity: 1, unit: 'packet' },
   'Lalvin D47': { price: 1.49, quantity: 1, unit: 'packet' },
   'Fermaid O': { price: 14.99, quantity: 100, unit: 'g' },
+  'Go-Ferm': { price: 9.99, quantity: 50, unit: 'g' },
   'Pectic enzyme': { price: 3.99, quantity: 24, unit: 'tsp' },
   'Cinnamon sticks': { price: 5.99, quantity: 12, unit: '' },
   'Oak cubes': { price: 7.99, quantity: 3, unit: 'oz' },
@@ -64,6 +66,24 @@ const priced = (from: IngredientLine[]): IngredientLine[] =>
   });
 
 const at = (daysAgo: number, hour = 18) => `${daysFromToday(-daysAgo)}T${String(hour).padStart(2, '0')}:00:00`;
+
+/** A local yyyy-mm-ddThh:mm some hours from now, for a schedule that's always partway through. */
+const hoursFromNow = (hours: number) => {
+  const d = new Date(Date.now() + hours * 3_600_000);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
+/**
+ * A TOSNA nutrient schedule, as the Nutrients calculator makes one: Go-Ferm for a 5 g packet of
+ * yeast, and the Fermaid-O in four doses, each a line, with the plan on the batch.
+ */
+const tosna = (og: number, gallons: number, need: 'low' | 'medium' | 'high', pitchedAt: string) => {
+  const dose = String(Math.round((fermaidOGrams(og, gallons, need) / 4) * 10) / 10);
+  const goFermLine = line('Go-Ferm', String(Math.round(goFerm(5).grams * 10) / 10), 'g');
+  const doses = [1, 2, 3, 4].map(() => line('Fermaid O', dose, 'g'));
+  return { lines: [goFermLine, ...doses], plan: { pitchedAt, og, need, lineIds: doses.map((d) => d.id), goFermLineId: goFermLine.id } };
+};
 
 export async function loadSampleData(): Promise<void> {
   // The samples use the starter ingredients, plus a few of their own.
@@ -200,6 +220,8 @@ export async function loadSampleData(): Promise<void> {
     rating: 8.5,
     notes: 'Go easy on the cloves next time.',
   });
+  // Planned with a nutrient schedule, counting from its planned start.
+  const sunriseNutrients = tosna(1.11, 5, 'medium', `${daysFromToday(7)}T18:00`);
   const b4 = batch({
     name: 'Strawberry Sunrise',
     recipeId: null,
@@ -211,12 +233,34 @@ export async function loadSampleData(): Promise<void> {
     og: null,
     targetFG: 1.0,
     ingredients: priced(
-      lines(['Clover honey', '12', 'lb'], ['Strawberries', '15', 'lb', 'frozen, then thawed'], ['Spring water', '4', 'gal', 'topped up'], ['Pectic enzyme', '2.5', 'tsp'], ['Fermaid O', '10', 'g', 'split in 3'], ['Lalvin 71B', '1', 'packet']),
+      [...lines(['Clover honey', '12', 'lb'], ['Strawberries', '15', 'lb', 'frozen, then thawed'], ['Spring water', '4', 'gal', 'topped up'], ['Pectic enzyme', '2.5', 'tsp'], ['Lalvin 71B', '1', 'packet']), ...sunriseNutrients.lines],
     ),
+    nutrientPlan: sunriseNutrients.plan,
     icon: 'strawberry',
     color: '#E5646A',
     rating: null,
     notes: 'A big batch for summer. Freezing the berries first helps them give up their juice.',
+  });
+  // Two days in, on a TOSNA schedule: Go-Ferm and the first dose in, the second due now.
+  const pitched = hoursFromNow(-50);
+  const blossomNutrients = tosna(1.105, 1, 'low', pitched);
+  const b7 = batch({
+    name: 'Orange Blossom Traditional',
+    recipeId: null,
+    beverageType: 'mead',
+    style: 'Traditional',
+    status: 'primary',
+    startDate: pitched.slice(0, 10),
+    volumeL: L_PER_GAL,
+    og: 1.105,
+    targetFG: 1.01,
+    ingredients: priced([...lines(['Orange blossom honey', '3', 'lb'], ['Spring water', '1', 'gal', 'topped up'], ['Lalvin D47', '1', 'packet']), ...blossomNutrients.lines]),
+    icon: 'traditional',
+    extraIcons: ['orange'],
+    color: '#E8B04B',
+    rating: null,
+    notes: 'D47 needs little nitrogen, so its Fermaid-O doses are small. Keep it under 68 °F.',
+    nutrientPlan: blossomNutrients.plan,
   });
   const b5 = batch({
     name: 'First Traditional',
@@ -342,7 +386,13 @@ export async function loadSampleData(): Promise<void> {
   const yeastOf = (b: Batch) => b.ingredients.filter((l) => l.name.startsWith('Lalvin')).map((l) => l.name);
   const mustOf = (b: Batch) => b.ingredients.filter((l) => (l.stage ?? 'primary') === 'primary' && !l.name.startsWith('Lalvin')).map((l) => l.name);
 
+  const [goFermLineId, dose1] = [blossomNutrients.plan.goFermLineId, blossomNutrients.plan.lineIds[0]];
   const sampleEvents: BatchEvent[] = [
+    ...logged(b7, addHours(pitched, -1), ['Orange blossom honey', 'Spring water']),
+    ...logged(b7, pitched, yeastOf(b7)),
+    ...b7.ingredients.filter((l) => l.id === goFermLineId).map((l) => ({ ...event(b7.id, 'ingredient', pitched, null, 'Rehydrated the yeast in it'), ...entryFromLine(l), ingredientLineId: l.id })),
+    ...b7.ingredients.filter((l) => l.id === dose1).map((l) => ({ ...event(b7.id, 'ingredient', addHours(pitched, 25), null, 'Dose 1'), ...entryFromLine(l), ingredientLineId: l.id })),
+    event(b7.id, 'gravity', addHours(pitched, 42), 1.094, 'Krausen on top, smells of orange blossom'),
     // The pectic enzyme isn't logged yet: its + Add shows how ingredients are ticked off.
     ...logged(b1, at(9, 17), mustOf(b1).filter((n) => !n.startsWith('Pectic') && n !== 'Fermaid O')),
     ...logged(b1, at(9), yeastOf(b1), 'Rehydrated first'),
@@ -505,7 +555,7 @@ export async function loadSampleData(): Promise<void> {
     gear('sample-ph', 'pH meter', 'ph', 24.99, 'Calibrate with the 4.0 and 7.0 buffers'),
     gear('sample-airlocks', 'Airlocks', 'airlock', 1.49, 'Three-piece', 6),
   ]);
-  await putMany('batches', [b0, b1, b2, b3, b4, b5, b6, ciderSplit, ciderA, ciderB]);
+  await putMany('batches', [b0, b1, b2, b3, b4, b5, b6, b7, ciderSplit, ciderA, ciderB]);
   await putMany('events', sampleEvents);
   await putMany('cellar', [c1, c2]);
   await putMany('pours', samplePours);
