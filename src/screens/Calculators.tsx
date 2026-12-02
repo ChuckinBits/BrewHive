@@ -3,12 +3,15 @@
 
 import { useState } from 'react';
 import { Field, Segmented, Stat, TopBar, toast } from '../components/ui.tsx';
-import { batches, events, useQuery, useSettings } from '../db/store.ts';
-import type { Batch, BatchEvent } from '../db/types.ts';
+import { batches, events, ingredients, useQuery, useSettings } from '../db/store.ts';
+import type { Batch, BatchEvent, IngredientLine, IngredientStage, LibraryIngredient } from '../db/types.ts';
+import { currentCost } from '../components/CostCard.tsx';
+import { HONEY, SUGARS, fermentableOf, gravityFromSugar, sugarForGravity, sugarToRaise, waterFor, waterToLower, type Fermentable } from '../lib/sugar.ts';
+import { joinAmount } from '../lib/stages.ts';
 import { Icon } from '../icons/Icon.tsx';
-import { abv, attenuation, brixToSg, cToF, fToC, hydrometerCorrection, refractometerFG, sgToBrix } from '../lib/calc.ts';
+import { L_PER_GAL, abv, attenuation, brixToSg, cToF, fToC, hydrometerCorrection, refractometerFG, sgToBrix } from '../lib/calc.ts';
 import { currentGravity, originalGravity } from '../lib/batch.ts';
-import { fmtPercent, fmtSG, nowLocal, parseNum } from '../lib/format.ts';
+import { fmtPercent, fmtSG, newId, nowLocal, parseNum } from '../lib/format.ts';
 
 /** A gravity typed as 1.050, or as 1050. */
 function parseGravity(text: string): number | null {
@@ -34,6 +37,7 @@ export function CalculatorsScreen({ batchId }: { batchId?: string }) {
       <TopBar title="Calculators" back={batch ? `/batches/${batch.id}` : '/more'} />
       {batch && <p className="muted calc-for">For {batch.name}: its gravity is filled in.</p>}
       <AbvCalculator batch={batch} timeline={data?.events ?? []} />
+      <HoneyCalculator batch={batch} timeline={data?.events ?? []} />
       <HydrometerCalculator batch={batch} />
       <RefractometerCalculator batch={batch} timeline={data?.events ?? []} />
     </>
@@ -204,6 +208,197 @@ function RefractometerCalculator({ batch, timeline }: { batch: Batch | null; tim
         <button type="button" className="btn btn-block" onClick={() => void log()}>
           <Icon name="plus" size={20} />
           Add {fmtSG(sg)} as a gravity reading
+        </button>
+      )}
+    </section>
+  );
+}
+
+const KG_PER_LB = 0.45359237;
+
+/** What the honey and sugar calculator can work with: the batch's own, then your library's, then plain ones. */
+interface SugarChoice {
+  key: string;
+  name: string;
+  ingredientId?: string;
+  sugar: Fermentable;
+}
+
+function sugarChoices(batch: Batch | null, library: LibraryIngredient[]): SugarChoice[] {
+  const out: SugarChoice[] = [];
+  const add = (c: SugarChoice) => !out.some((o) => o.name.toLowerCase() === c.name.toLowerCase()) && out.push(c);
+  for (const line of batch?.ingredients ?? []) {
+    const item = library.find((i) => i.id === line.ingredientId);
+    const sugar = fermentableOf({ name: line.name, category: item?.category ?? '' });
+    if (sugar) add({ key: 'line-' + line.id, name: line.name, ingredientId: line.ingredientId, sugar });
+  }
+  for (const item of library) {
+    const sugar = fermentableOf(item);
+    if (sugar) add({ key: item.id, name: item.name, ingredientId: item.id, sugar });
+  }
+  for (const [key, sugar] of Object.entries(SUGARS)) if (!out.some((o) => o.sugar === sugar)) add({ key, name: sugar.label, sugar });
+  return out;
+}
+
+type HoneyMode = 'make' | 'adjust' | 'amount';
+
+/** The stage an ingredient added now goes in: the batch's own, or Primary before then. */
+function stageNow(batch: Batch): IngredientStage {
+  return batch.status === 'secondary' || batch.status === 'aging' ? batch.status : 'primary';
+}
+
+function HoneyCalculator({ batch, timeline }: { batch: Batch | null; timeline: BatchEvent[] }) {
+  const settings = useSettings();
+  const us = settings.units !== 'metric';
+  const volUnit = us ? 'gal' : 'L';
+  const wtUnit = us ? 'lb' : 'kg';
+  const library = useQuery(() => ingredients.list());
+  const choices = sugarChoices(batch, library ?? []);
+  const [choiceKey, setChoiceKey] = useState('');
+  const choice = choices.find((c) => c.key === choiceKey) ?? choices[0];
+  const sugar = choice?.sugar ?? HONEY;
+  // A planned batch, or one without readings, is a must to make; one under way is adjusted.
+  const now = batch ? currentGravity(batch, timeline) : null;
+  const [mode, setMode] = useState<HoneyMode>(() => (batch && batch.status !== 'planned' && now != null ? 'adjust' : 'make'));
+  const [volume, setVolume] = useState(() => (batch?.volumeL ? String(Number((us ? batch.volumeL / L_PER_GAL : batch.volumeL).toFixed(2))) : ''));
+  const [target, setTarget] = useState(() => gravityText(batch && mode === 'make' ? originalGravity(batch, timeline) : null));
+  const [gravityNow, setGravityNow] = useState(() => gravityText(now));
+  const [amount, setAmount] = useState('');
+
+  const v = parseNum(volume);
+  const gallons = v == null || v <= 0 ? null : us ? v : v / L_PER_GAL;
+  const t = parseGravity(target);
+  const g = parseGravity(gravityNow);
+  const a = parseNum(amount);
+  const toWeight = (lb: number) => (us ? lb : lb * KG_PER_LB);
+  const toVolume = (gal: number) => (us ? gal : gal * L_PER_GAL);
+  const fmtW = (lb: number) => `${Number(toWeight(lb).toFixed(2))} ${wtUnit}`;
+  const fmtV = (gal: number) => `${Number(toVolume(gal).toFixed(2))} ${volUnit}`;
+
+  // What to add, when there's something to add.
+  let pounds: number | null = null;
+  let result: { label: string; value: string }[] = [];
+  if (gallons != null && mode === 'make' && t != null) {
+    pounds = sugarForGravity(gallons, t, sugar);
+    result = [
+      { label: choice.name, value: fmtW(pounds) },
+      { label: 'Water, about', value: fmtV(waterFor(gallons, pounds, sugar)) },
+      { label: 'Potential ABV', value: fmtPercent(abv(t, 1)) },
+    ];
+  } else if (gallons != null && mode === 'adjust' && t != null && g != null) {
+    if (t >= g) {
+      const r = sugarToRaise(gallons, g, t, sugar);
+      pounds = r.pounds;
+      result = [
+        { label: `${choice.name} to add`, value: fmtW(r.pounds) },
+        { label: 'Volume after', value: fmtV(r.gallons) },
+        { label: 'Potential ABV', value: fmtPercent(abv(t, 1)) },
+      ];
+    } else {
+      const r = waterToLower(gallons, g, t);
+      result = [
+        { label: 'Water to add', value: fmtV(r.water) },
+        { label: 'Volume after', value: fmtV(r.gallons) },
+        { label: 'Potential ABV', value: fmtPercent(abv(t, 1)) },
+      ];
+    }
+  } else if (gallons != null && mode === 'amount' && a != null && a > 0) {
+    const sg = gravityFromSugar(gallons, us ? a : a / KG_PER_LB, sugar);
+    result = [
+      { label: 'Gravity', value: fmtSG(sg) },
+      { label: 'Brix', value: `${sgToBrix(sg).toFixed(1)}°` },
+      { label: 'Potential ABV', value: fmtPercent(abv(sg, 1)) },
+    ];
+  }
+
+  const addToBatch = async () => {
+    if (!batch || pounds == null || pounds <= 0) return;
+    const quantity = String(Number(toWeight(pounds).toFixed(2)));
+    const line: IngredientLine = { id: newId(), name: choice.name, quantity, unit: wtUnit, amount: joinAmount(quantity, wtUnit), stage: stageNow(batch), ...(choice.ingredientId ? { ingredientId: choice.ingredientId } : {}) };
+    const cost = currentCost(line, library ?? []);
+    await batches.save({ ...batch, ingredients: [...batch.ingredients, cost ? { ...line, cost } : line] });
+    toast(`${quantity} ${wtUnit} ${choice.name} added to ${batch.name}'s ingredients`);
+  };
+
+  return (
+    <section className="card calc" aria-labelledby="calc-honey">
+      <h2 id="calc-honey">
+        <Icon name="honey" size={20} /> Honey and sugar
+      </h2>
+      <Segmented
+        label="What to work out"
+        value={mode}
+        onChange={setMode}
+        options={[
+          { id: 'make', label: 'New must' },
+          { id: 'adjust', label: 'Adjust' },
+          { id: 'amount', label: 'From an amount' },
+        ]}
+      />
+      <p className="muted">
+        {mode === 'make'
+          ? 'How much for a must of this volume and gravity, honey included.'
+          : mode === 'adjust'
+            ? 'To raise a must to a gravity, how much more; to lower it, how much water.'
+            : 'The gravity this much gives a must of this volume.'}
+      </p>
+      <Field label="Honey or sugar">
+        <select value={choice?.key ?? ''} onChange={(e) => setChoiceKey(e.target.value)}>
+          {choices.map((c) => (
+            <option key={c.key} value={c.key}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </Field>
+      {(() => {
+        const volumeField = (
+          <Field label={`${mode === 'adjust' ? 'Volume now' : 'Volume'} (${volUnit})`}>
+            <input type="text" inputMode="decimal" placeholder={us ? '1' : '4'} value={volume} onChange={(e) => setVolume(e.target.value)} />
+          </Field>
+        );
+        const targetField = (
+          <Field label="Target gravity">
+            <input type="text" inputMode="decimal" placeholder="1.100" value={target} onChange={(e) => setTarget(e.target.value)} />
+          </Field>
+        );
+        if (mode === 'adjust')
+          return (
+            <>
+              {volumeField}
+              <div className="form-pair">
+                <Field label="Gravity now">
+                  <input type="text" inputMode="decimal" placeholder="1.080" value={gravityNow} onChange={(e) => setGravityNow(e.target.value)} />
+                </Field>
+                {targetField}
+              </div>
+            </>
+          );
+        return (
+          <div className="form-pair">
+            {volumeField}
+            {mode === 'amount' ? (
+              <Field label={`Amount (${wtUnit})`}>
+                <input type="text" inputMode="decimal" placeholder={us ? '3' : '1.4'} value={amount} onChange={(e) => setAmount(e.target.value)} />
+              </Field>
+            ) : (
+              targetField
+            )}
+          </div>
+        );
+      })()}
+      <div className="stats stats-3" aria-live="polite">
+        {(result.length ? result : [{ label: mode === 'amount' ? 'Gravity' : 'Amount', value: '–' }, { label: mode === 'make' ? 'Water, about' : 'Volume after', value: '–' }, { label: 'Potential ABV', value: '–' }]).map((r, i) => (
+          <Stat key={r.label} label={r.label} value={r.value} highlight={i === 0} />
+        ))}
+      </div>
+      <p className="field-hint">
+        {sugar.label} adds about {us ? `${sugar.ppg} points per pound in a gallon` : `${Math.round((sugar.ppg / KG_PER_LB) * L_PER_GAL)} points per kilogram in a liter`}. Honeys vary, so check with a reading.
+      </p>
+      {batch && pounds != null && pounds > 0 && (
+        <button type="button" className="btn btn-block" onClick={() => void addToBatch()}>
+          <Icon name="plus" size={20} />
+          Add {fmtW(pounds)} {choice.name} to the ingredients
         </button>
       )}
     </section>

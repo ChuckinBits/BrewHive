@@ -16,9 +16,16 @@ a milestone.
   - **Refractometer**: Brix to gravity, and once fermentation has started,
     corrected for alcohol from the Brix you started at, with a
     correction factor.
+  - **Honey and sugar**: how much honey or sugar for a new must of a
+    volume and gravity (and about how much water), how much more to raise
+    a must to a gravity, or how much water to lower it, and the gravity a
+    given amount makes. Honey counts as 35 points per pound in a gallon,
+    cane sugar 46, corn sugar 42 and maple syrup 30; your honeys and
+    sugars from Ingredients are listed by name.
 - **From a batch**, its OG and latest gravity are filled in, and a corrected
   reading can be added to its timeline as a gravity reading, noting how it
-  was corrected.
+  was corrected. Honey or sugar it works out can be added to its
+  ingredients, at the stage it's in.
 
 ### Fixes
 
