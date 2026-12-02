@@ -73,6 +73,14 @@ a milestone.
   page; it sets how much Fermaid-O a schedule uses. Lalvin D47 and QA23
   start at low, from Lallemand's data; the rest at medium.
 
+### Sample data
+
+- **The sample shows nutrient schedules.** A new Orange Blossom Traditional
+  is two days into a TOSNA schedule with D47, a low-nitrogen yeast: Go-Ferm
+  and the first dose are in and the second is due, so the batch list shows
+  Nutrients due. Strawberry Sunrise, still planned, has its schedule
+  waiting for its start date. Go-Ferm gets a sample price.
+
 ### Fixes
 
 - **Bottles that need no closure take none.** Picking bottles marked No

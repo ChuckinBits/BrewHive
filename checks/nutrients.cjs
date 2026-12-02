@@ -25,6 +25,16 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   try {
     await p.goto(BASE + '/'); await p.getByRole('button', { name: 'Load sample data' }).click(); await p.waitForSelector('.chips');
 
+    // The sample: a batch two days into a TOSNA schedule, with its second dose due
+    ok(await until(async () => /Nutrients due/.test(await text(p.locator('.shelf-item').filter({ hasText: 'Orange Blossom Traditional' })))), 'the sample Orange Blossom Traditional says Nutrients due');
+    await p.getByRole('link', { name: /Orange Blossom Traditional/ }).first().click(); await p.waitForSelector('.nutrient-card');
+    const sampleCard = p.locator('.nutrient-card');
+    const rows = await sampleCard.locator('.dose').allTextContents();
+    ok(rows.length === 5 && /^Go-Ferm: 6\.3 g.*Added/.test(rows[0]) && /^Dose 1: .*Added/.test(rows[1]) && /^Dose 2: .*Due/.test(rows[2]) && !/Due|Added/.test(rows[3]), 'Go-Ferm and dose 1 in, dose 2 due, dose 3 to come: ' + rows.join(' / '));
+    ok(/low nitrogen/.test(await text(sampleCard)), 'D47: low nitrogen');
+    await p.goto(BASE + '/#/'); await p.getByRole('link', { name: /Strawberry Sunrise/ }).first().click(); await p.waitForSelector('.hero');
+    ok(await until(async () => (await p.locator('.nutrient-card .dose').count()) === 5 && !/due/i.test(await text(p.locator('.nutrient-card .card-head')))), 'the planned Strawberry Sunrise has its schedule waiting, nothing due');
+
     // From More: the numbers
     await p.goto(BASE + '/#/calculators'); await p.waitForSelector('#calc-nutrients'); await openAll();
     await calc.getByLabel('Volume (gal)').fill('1'); await calc.getByLabel('Original gravity').fill('1.100');
@@ -110,7 +120,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     const plannedDay = new Date(plannedStart + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
     ok(plannedPitch.startsWith(plannedStart), 'pitched on the planned start date: ' + plannedPitch);
     ok(/^Go-Ferm: at pitching/.test(await text(calc.getByRole('list', { name: 'Doses' }).locator('li').first())), 'Go-Ferm listed first, at pitching');
-    await calc.getByRole('button', { name: /Add this schedule/ }).click();
+    await calc.getByRole('button', { name: /Add this schedule|Update the nutrient schedule/ }).click();
     ok(await until(async () => p.url() === plannedUrl && (await card.count()) === 1), 'added to the planned batch');
     ok((await text(card.locator('.dose').first())).includes(`At pitching, ${plannedDay}`), `Go-Ferm at pitching, ${plannedDay}`);
     await p.getByRole('group', { name: 'Status' }).getByRole('button', { name: 'Primary' }).click();
