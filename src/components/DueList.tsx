@@ -7,7 +7,7 @@ import { reminders } from '../db/store.ts';
 import type { Reminder } from '../db/types.ts';
 import { Icon, type IconName } from '../icons/Icon.tsx';
 import { fmtDateTime, nowLocal } from '../lib/format.ts';
-import { doneNow, reminderTitle, snoozed, type DueItem } from '../lib/reminders.ts';
+import { canSnooze, doneNow, reminderTitle, snoozed, type DueItem } from '../lib/reminders.ts';
 import type { BatchAction } from '../lib/pendingAction.ts';
 
 const KIND_ICON: Record<string, IconName> = { reading: 'droplet', rack: 'rack', stabilize: 'check', bottle: 'cellar', taste: 'glass', other: 'note', dose: 'nutrient' };
@@ -83,7 +83,8 @@ export function DueList({
             >
               Mark done
             </button>
-            {[1, 3].map((days) => (
+            {/* Snooze is for what's due today or tomorrow; one further off can be edited instead. */}
+            {canSnooze(menu, now) && [1, 3].map((days) => (
               <button
                 key={days}
                 type="button"

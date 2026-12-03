@@ -283,6 +283,7 @@ export function cleanSettings(incoming: unknown, current: Settings): Settings {
   }
   if (isText(incoming.currency) && /^[A-Z]{3}$/.test(incoming.currency)) out.currency = incoming.currency;
   if (typeof incoming.hideIngredientAdd === 'boolean') out.hideIngredientAdd = incoming.hideIngredientAdd;
+  if (typeof incoming.suggestReminders === 'boolean') out.suggestReminders = incoming.suggestReminders;
   if (oneOf(incoming.vesselSort, ['type', 'size', 'name', 'free'])) out.vesselSort = incoming.vesselSort as Settings['vesselSort'];
   return out;
 }

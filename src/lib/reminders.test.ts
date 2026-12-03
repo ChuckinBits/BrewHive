@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Batch, BatchEvent, Reminder } from '../db/types.ts';
-import { closedBy, daysAhead, doneNow, dueBadge, dueFor, dueItems, kindOfEntry, nextTime, reminderTitle, snoozed, tickedBy } from './reminders.ts';
+import { canSnooze, closedBy, daysAhead, doneNow, dueBadge, dueFor, dueItems, kindOfEntry, nextTime, reminderTitle, snoozed, tickedBy } from './reminders.ts';
 
 const r = (over: Partial<Reminder> = {}): Reminder =>
   ({ id: 'r' + Math.random(), batchId: 'b', kind: 'reading', text: '', dueAt: '2026-12-02T18:00', repeat: 'none', note: '', doneAt: null, createdAt: '', updatedAt: '', deletedAt: null, ...over }) as Reminder;
@@ -37,6 +37,10 @@ test('times: 6 pm a few days on, repeats, snoozing', () => {
   assert.equal(late.dueAt, '2027-01-01T18:00');
   assert.equal(late.doneAt, null);
   assert.equal(snoozed(r(), '2026-12-02T19:00', 1).dueAt, '2026-12-03T19:00');
+  // a reading due Dec 6, snoozed a day: Dec 7, never earlier
+  assert.equal(snoozed(r({ dueAt: '2026-12-06T18:00' }), '2026-12-02T19:00', 1).dueAt, '2026-12-07T18:00');
+  assert.equal(canSnooze(r({ dueAt: '2026-12-03T18:00' }), '2026-12-02T19:00'), true);
+  assert.equal(canSnooze(r({ dueAt: '2026-12-06T18:00' }), '2026-12-02T19:00'), false);
 });
 
 test('due and coming up, with nutrient doses', () => {
@@ -48,4 +52,21 @@ test('due and coming up, with nutrient doses', () => {
   assert.equal(dueBadge(dueFor('b', items.due)), '2 due');
   assert.equal(dueBadge(dueFor('b', items.due.filter((i) => i.kind === 'dose'))), 'Nutrients due');
   assert.equal(dueBadge(dueFor('none', items.due)), undefined);
+});
+
+test('suggestions after entries', async () => {
+  const { suggestAfter } = await import('./reminders.ts');
+  const b = batch({ status: 'primary' });
+  const g = (id: string, date: string, value: number) => ev({ id, type: 'gravity', date, value });
+  const t = [g('1', '2026-11-28T18:00', 1.1), g('2', '2026-12-01T18:00', 1.08)];
+  assert.equal(suggestAfter(t[1], b, t, [])?.prompt, 'Take another reading in 3 days?');
+  const steady = [...t, g('3', '2026-12-04T18:00', 1.0805)];
+  assert.equal(suggestAfter(steady[2], b, steady, [])?.kind, 'rack');
+  // already reminded: nothing
+  assert.equal(suggestAfter(t[1], b, t, [r({ kind: 'reading' })]), null);
+  assert.equal(suggestAfter(ev({ type: 'status', toStatus: 'aging' }), batch({ status: 'aging' }), [], [])?.repeat, 'monthly');
+  assert.equal(suggestAfter(ev({ type: 'stabilize' }), b, [], [])?.days, 2);
+  assert.equal(suggestAfter(ev({ type: 'ingredient', ingredient: 'Oak cubes' }), b, [], [])?.text, 'Taste the oak');
+  assert.equal(suggestAfter(ev({ type: 'status', toStatus: 'primary' }), batch({ nutrientPlan: { pitchedAt: 'x', og: 1.1, need: 'low', lineIds: [] } }), [], []), null);
+  assert.equal(suggestAfter(ev({ type: 'note' }), b, [], []), null);
 });

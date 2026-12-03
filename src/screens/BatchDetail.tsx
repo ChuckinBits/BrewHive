@@ -16,7 +16,7 @@ import { BATCH_STATUSES, eventTitle, statusLabel, type Batch, type BatchEvent, t
 import { DueList } from '../components/DueList.tsx';
 import { CollapsibleCard } from '../components/CollapsibleCard.tsx';
 import { ReminderSheet } from './ReminderSheet.tsx';
-import { openReminders } from '../lib/reminders.ts';
+import { daysAhead, openReminders, reminderTitle, suggestAfter, type Suggestion } from '../lib/reminders.ts';
 import { takePendingAction, type BatchAction } from '../lib/pendingAction.ts';
 import { GravityChart } from '../components/GravityChart.tsx';
 import { LoggableIngredients, anyToLog, type StockNote } from '../components/StagedIngredients.tsx';
@@ -51,7 +51,7 @@ import {
   targetReached,
 } from '../lib/batch.ts';
 import { addedLines, currentIngredientStage, splitAmount, timelineSections } from '../lib/stages.ts';
-import { fmtDate, fmtDateShort, fmtPercent, fmtSG, fmtVolume, fmtVolumeBoth, nowLocal, parseNum, plural, today } from '../lib/format.ts';
+import { fmtDate, fmtDateShort, fmtDateTime, fmtPercent, fmtSG, fmtVolume, fmtVolumeBoth, nowLocal, parseNum, plural, today } from '../lib/format.ts';
 import { Link, navigate } from '../lib/router.tsx';
 import { BatchArt, batchSubtitle } from './Batches.tsx';
 import { EVENT_ICONS, entryCategory, eventValue, isBottledEntry, newestFirst } from './batch/entries.ts';
@@ -121,10 +121,25 @@ export function BatchDetailScreen({ id }: { id: string }) {
   const [entryType, setEntryType] = useState<EventType>('gravity');
   // Reminders: adding (true) or editing one.
   const [reminding, setReminding] = useState<Reminder | true | null>(null);
+  // Change on a suggestion: the reminder sheet starts from it.
+  const [suggestedStart, setSuggestedStart] = useState<Suggestion | null>(null);
   const allReminders = useQuery(() => reminders.list()) ?? [];
+  // A reminder suggested after something's logged here: the entry, and what to suggest.
+  const [openedAt] = useState(() => new Date().toISOString());
+  const prompted = useRef(new Set<string>());
+  const [suggested, setSuggested] = useState<{ entry: BatchEvent; s: Suggestion } | null>(null);
   // Done on a reminder in Due came here to open its entry: done once the batch is shown.
   const [pendingAct, setPendingAct] = useState(() => takePendingAction(id));
   const actRef = useRef<(action: BatchAction) => void>(() => {});
+  // Something new on the timeline since the page opened, from any sheet or button: suggest once.
+  useEffect(() => {
+    if (!data?.batch || settings.suggestReminders === false) return;
+    const fresh = data.events.filter((e) => e.createdAt >= openedAt && !prompted.current.has(e.id)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    if (fresh.length === 0) return;
+    for (const e of fresh) prompted.current.add(e.id);
+    const s = suggestAfter(fresh[0], data.batch, data.events, allReminders);
+    if (s) setSuggested({ entry: fresh[0], s });
+  }, [data?.events, data?.batch?.status]);
   useEffect(() => {
     if (!pendingAct || !data?.batch) return;
     actRef.current(pendingAct);
@@ -630,7 +645,39 @@ export function BatchDetailScreen({ id }: { id: string }) {
       )}
 
       {savingRecipe && <RecipeSheet batch={batch} events={data.events} recipe={data.recipe} settings={settings} onClose={() => setSavingRecipe(false)} />}
-      {reminding && <ReminderSheet batch={batch} existing={reminding === true ? null : reminding} onClose={() => setReminding(null)} />}
+      {reminding && <ReminderSheet batch={batch} existing={reminding === true ? null : reminding} start={suggestedStart ?? undefined} onClose={() => { setReminding(null); setSuggestedStart(null); }} />}
+      {suggested && !reminding && (
+        <div className="suggest-bar" role="status">
+          <Icon name="bell" size={18} />
+          <span className="suggest-text">{suggested.s.prompt}</span>
+          <button
+            type="button"
+            className="btn btn-small btn-primary"
+            onClick={async () => {
+              const s = suggested.s;
+              const saved = await reminders.save({ batchId: batch.id, kind: s.kind, text: s.text ?? '', dueAt: daysAhead(nowLocal(), s.days), repeat: s.repeat ?? 'none', note: '', doneAt: null });
+              setSuggested(null);
+              toast(`${reminderTitle(saved)}: ${fmtDateTime(saved.dueAt)}`);
+            }}
+          >
+            Add
+          </button>
+          <button
+            type="button"
+            className="btn btn-small"
+            onClick={() => {
+              setSuggestedStart(suggested.s);
+              setSuggested(null);
+              setReminding(true);
+            }}
+          >
+            Change
+          </button>
+          <button type="button" className="icon-btn suggest-skip" aria-label="Skip" onClick={() => setSuggested(null)}>
+            <Icon name="close" size={18} />
+          </button>
+        </div>
+      )}
       {entry && (
         <EventSheet batch={batch} settings={settings} existing={entry === 'new' ? null : entry} startType={entryType} onClose={() => setEntry(null)} onLogged={offerPrimary} onRestart={() => setRestarting(true)} onStabilized={() => setFinishing('stabilized')} onSecondary={() => hasVessels && setRacking(true)} onSeveral={(fills, date) => setSplitting({ fills, date })} />
       )}

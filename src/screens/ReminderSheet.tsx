@@ -26,13 +26,16 @@ export function ReminderSheet({
   batches?: Batch[];
   existing?: Reminder | null;
   /** What to start with, such as a reading in 3 days. */
-  start?: { kind: ReminderKind; days: number; repeat?: ReminderRepeat };
+  start?: { kind: ReminderKind; days: number; repeat?: ReminderRepeat; text?: string };
   onClose: () => void;
 }) {
   const now = nowLocal();
   const [kind, setKind] = useState<ReminderKind>(existing?.kind ?? start?.kind ?? 'reading');
-  const [text, setText] = useState(existing?.text ?? '');
-  const startPick = WHEN_PICKS.find((p) => p.days === (start?.days ?? 3))?.id ?? '3d';
+  const [text, setText] = useState(existing?.text ?? start?.text ?? '');
+  // Its own words, when it came with some ("Taste the oak"): they can be changed or cleared.
+  const [ownWords] = useState(() => !!(existing?.text || start?.text));
+  // A start that isn't a quick pick (2 days) shows as a picked time.
+  const startPick = WHEN_PICKS.find((p) => p.days === (start?.days ?? 3))?.id ?? 'pick';
   const [pick, setPick] = useState<string>(existing ? 'pick' : startPick);
   const [dueAt, setDueAt] = useState(existing?.dueAt ?? daysAhead(now, start?.days ?? 3));
   const [repeat, setRepeat] = useState<ReminderRepeat>(existing?.repeat ?? start?.repeat ?? 'none');
@@ -53,7 +56,7 @@ export function ReminderSheet({
       ...(existing ?? {}),
       batchId: forBatch?.id ?? null,
       kind: kindNow,
-      text: kindNow === 'other' ? text.trim() : '',
+      text: text.trim(),
       dueAt: when.slice(0, 16),
       repeat,
       note: note.trim(),
@@ -96,8 +99,8 @@ export function ReminderSheet({
             </div>
           </div>
         )}
-        {kindNow === 'other' && (
-          <Field label="What to do">
+        {(kindNow === 'other' || ownWords) && (
+          <Field label={kindNow === 'other' ? 'What to do' : 'Say it as (optional)'}>
             <input type="text" value={text} placeholder="Order more Fermaid O" onChange={(e) => setText(e.target.value)} />
           </Field>
         )}
