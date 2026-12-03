@@ -3,11 +3,12 @@
 
 import { useEffect, useState } from 'react';
 import { getAll, getOne, putMany, subscribe, type StoreName } from './idb.ts';
-import { DEFAULT_CATEGORIES, type Base, type Batch, type BatchEvent, type CellarEntry, type Equipment, type IngredientCategory, type LibraryIngredient, type Pour, type Recipe, type Settings, type PackagingEntry, type ShoppingItem, type StockEntry, type ViewMode } from './types.ts';
+import { DEFAULT_CATEGORIES, type Base, type Batch, type BatchEvent, type CellarEntry, type Equipment, type IngredientCategory, type LibraryIngredient, type Pour, type Recipe, type Settings, type PackagingEntry, type Reminder, type ShoppingItem, type StockEntry, type ViewMode } from './types.ts';
 import { starterIngredients } from './starterIngredients.ts';
 import { upgradeSettings } from '../lib/units.ts';
 import { localeCurrency } from '../lib/cost.ts';
-import { newId } from '../lib/format.ts';
+import { newId, nowLocal } from '../lib/format.ts';
+import { closedBy, doneNow, tickedBy } from '../lib/reminders.ts';
 import { unusedIngredients } from '../lib/library.ts';
 
 function collection<T extends Base>(store: StoreName) {
@@ -45,7 +46,16 @@ function collection<T extends Base>(store: StoreName) {
 
 export const recipes = collection<Recipe>('recipes');
 export const batches = collection<Batch>('batches');
-export const events = collection<BatchEvent>('events');
+const eventStore = collection<BatchEvent>('events');
+/** Timeline entries. Saving one ticks off the reminders it does, and bottling or archiving closes a batch's. */
+export const events = {
+  ...eventStore,
+  async save(data: Parameters<typeof eventStore.save>[0]): Promise<BatchEvent> {
+    const saved = await eventStore.save(data);
+    await afterEntry(saved);
+    return saved;
+  },
+};
 export const cellar = collection<CellarEntry>('cellar');
 export const pours = collection<Pour>('pours');
 export const ingredients = collection<LibraryIngredient>('ingredients');
@@ -53,6 +63,7 @@ export const equipment = collection<Equipment>('equipment');
 export const stock = collection<StockEntry>('stock');
 export const shopping = collection<ShoppingItem>('shopping');
 export const packaging = collection<PackagingEntry>('packaging');
+export const reminders = collection<Reminder>('reminders');
 
 /** The currency for costs: the chosen one, or the locale's. */
 export function currencyOf(settings: Settings): string {
@@ -270,4 +281,14 @@ export function usePrefs(screen: string, defaultSort: string) {
     setView: (view: ViewMode) => saveSettings({ views: { ...settings.views, [screen]: view } }),
     setSort: (sort: string) => saveSettings({ sorts: { ...settings.sorts, [screen]: sort } }),
   };
+}
+
+/** An entry was logged: reminders it does are done (a repeat moves on), and a bottled or archived batch's close. */
+async function afterEntry(entry: BatchEvent): Promise<void> {
+  const open = (await reminders.list()).filter((r) => !r.doneAt);
+  if (open.length === 0) return;
+  const now = nowLocal();
+  const ticked = tickedBy(entry, open);
+  for (const r of ticked) await reminders.save(doneNow(r, now));
+  for (const r of closedBy(entry, open)) if (!ticked.includes(r)) await reminders.save({ ...r, doneAt: now });
 }

@@ -2,9 +2,9 @@
 
 import { useState } from 'react';
 import { timelineOf } from '../lib/split.ts';
-import { batches, equipment, events, usePrefs, useQuery } from '../db/store.ts';
+import { batches, equipment, events, reminders, usePrefs, useQuery } from '../db/store.ts';
 import { loadSampleData } from '../db/sample.ts';
-import { BATCH_STATUSES, type Batch, type BatchEvent, type Equipment } from '../db/types.ts';
+import { BATCH_STATUSES, type Batch, type BatchEvent, type Equipment, type Reminder } from '../db/types.ts';
 import { Book, Carboy, VesselArt, shapeFor } from '../components/Vessels.tsx';
 import { vesselsOf } from '../lib/equipment.ts';
 import { carbonationOf } from '../lib/carbonation.ts';
@@ -13,9 +13,12 @@ import { EmptyState, Fab, TopBar, toast } from '../components/ui.tsx';
 import { abvEstimate, batchAbv, fillLevel, isActive } from '../lib/batch.ts';
 import { daysBetween } from '../lib/calc.ts';
 import { fmtDateShort, fmtPercent, nowLocal, today } from '../lib/format.ts';
-import { dosesDue } from '../lib/nutrients.ts';
+import { dueBadge, dueFor, dueItems, type DueItem } from '../lib/reminders.ts';
+import { setPendingAction, type BatchAction } from '../lib/pendingAction.ts';
+import { DueBell, DueSection } from '../components/DueSection.tsx';
+import { ReminderSheet } from './ReminderSheet.tsx';
 import { iconsOf } from '../icons/FlavorIcon.tsx';
-import { Link } from '../lib/router.tsx';
+import { Link, navigate } from '../lib/router.tsx';
 
 type Filter = 'active' | 'bottled' | 'archived' | 'all';
 
@@ -55,7 +58,8 @@ export function batchSubtitle(batch: Batch): string {
 export function BatchesScreen() {
   const { view, sort, setView, setSort } = usePrefs('batches', 'newest');
   const [filter, setFilter] = useState<Filter>('active');
-  const data = useQuery(async () => ({ batches: await batches.list(), events: await events.list(), equipment: await equipment.list() }));
+  const data = useQuery(async () => ({ batches: await batches.list(), events: await events.list(), equipment: await equipment.list(), reminders: await reminders.list() }));
+  const [reminding, setReminding] = useState<Reminder | true | null>(null);
 
   if (!data) return <TopBar title="Batches" />;
 
@@ -90,6 +94,13 @@ export function BatchesScreen() {
     });
 
   const now = nowLocal();
+  const { due, comingUp } = dueItems(data.reminders, data.batches, data.events, now);
+  // Done in Due: open what it's for on its batch, such as the reading form.
+  const act = (item: DueItem, action: BatchAction) => {
+    if (!item.batch) return;
+    setPendingAction(item.batch.id, action);
+    navigate(`/batches/${item.batch.id}`);
+  };
   const items: ShelfEntry[] = visible.map((batch) => {
     const timeline = eventsByBatch.get(batch.id) ?? [];
     const abv = batchAbv(batch, timeline);
@@ -103,13 +114,16 @@ export function BatchesScreen() {
       subtitle: batchSubtitle(batch),
       meta: abv != null && batch.status !== 'planned' ? `${estimated ? '≈ ' : ''}${fmtPercent(abv)}` : undefined,
       rating: batch.rating,
-      flag: dosesDue(batch, timeline, now) > 0 ? 'Nutrients due' : undefined,
+      flag: dueBadge(dueFor(batch.id, due)),
     };
   });
 
   return (
     <>
-      <TopBar title="Batches">{counts.all > 0 && <ViewToggle value={view} onChange={setView} />}</TopBar>
+      <TopBar title="Batches">
+        {counts.all > 0 && <DueBell count={due.length} />}
+        {counts.all > 0 && <ViewToggle value={view} onChange={setView} />}
+      </TopBar>
 
       {counts.all === 0 ? (
         <EmptyState art={<Carboy icon="traditional" color="#E8A33A" level={0.9} fermenting size={132} />} title="Your shelf is empty">
@@ -132,6 +146,8 @@ export function BatchesScreen() {
         </EmptyState>
       ) : (
         <>
+          <DueSection due={due} comingUp={comingUp} onAct={act} onEdit={(r) => setReminding(r)} onAdd={() => setReminding(true)} />
+          {reminding && <ReminderSheet batches={data.batches.filter((b) => isActive(b.status))} existing={reminding === true ? null : reminding} onClose={() => setReminding(null)} />}
           <div className="toolbar">
             <div className="chips" role="group" aria-label="Filter batches">
               {(['active', 'bottled', 'archived', 'all'] as const).map((id) => (

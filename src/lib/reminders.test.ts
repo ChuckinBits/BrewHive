@@ -1,0 +1,51 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import type { Batch, BatchEvent, Reminder } from '../db/types.ts';
+import { closedBy, daysAhead, doneNow, dueBadge, dueFor, dueItems, kindOfEntry, nextTime, reminderTitle, snoozed, tickedBy } from './reminders.ts';
+
+const r = (over: Partial<Reminder> = {}): Reminder =>
+  ({ id: 'r' + Math.random(), batchId: 'b', kind: 'reading', text: '', dueAt: '2026-12-02T18:00', repeat: 'none', note: '', doneAt: null, createdAt: '', updatedAt: '', deletedAt: null, ...over }) as Reminder;
+const ev = (over: Partial<BatchEvent>) => ({ id: 'e', batchId: 'b', date: '2026-12-02T09:00', note: '', value: null, ...over }) as BatchEvent;
+const batch = (over: Partial<Batch> = {}) => ({ id: 'b', name: 'B', status: 'primary', ingredients: [], deletedAt: null, ...over }) as Batch;
+
+test('titles', () => {
+  assert.equal(reminderTitle(r()), 'Take a reading');
+  assert.equal(reminderTitle(r({ kind: 'other', text: 'Order more Fermaid O' })), 'Order more Fermaid O');
+});
+
+test('entries that tick reminders off', () => {
+  assert.equal(kindOfEntry(ev({ type: 'gravity', value: 1.05 })), 'reading');
+  assert.equal(kindOfEntry(ev({ type: 'gravity', og: true })), null);
+  assert.equal(kindOfEntry(ev({ type: 'status', toStatus: 'secondary' })), 'rack');
+  assert.equal(kindOfEntry(ev({ type: 'status', toStatus: 'bottled' })), 'bottle');
+  assert.equal(kindOfEntry(ev({ type: 'tasting' })), 'taste');
+  assert.equal(kindOfEntry(ev({ type: 'note' })), null);
+  const open = [r(), r({ dueAt: '2026-12-09T18:00' }), r({ kind: 'taste' }), r({ batchId: 'other' })];
+  // logged today: the reading due today, not next week's, not a tasting, not another batch's
+  assert.deepEqual(tickedBy(ev({ type: 'gravity', value: 1.04 }), open), [open[0]]);
+  assert.deepEqual(closedBy(ev({ type: 'status', toStatus: 'bottled' }), open).length, 3);
+});
+
+test('times: 6 pm a few days on, repeats, snoozing', () => {
+  assert.equal(daysAhead('2026-12-02T09:30', 3), '2026-12-05T18:00');
+  assert.equal(nextTime('2026-12-02T18:00', 'weekly'), '2026-12-09T18:00');
+  assert.equal(nextTime('2026-01-31T18:00', 'monthly'), '2026-02-28T18:00');
+  assert.equal(nextTime('2026-12-15T18:00', 'monthly'), '2027-01-15T18:00');
+  assert.equal(doneNow(r(), '2026-12-02T19:00').doneAt, '2026-12-02T19:00');
+  // a monthly tasting two months late moves on past now, once
+  const late = doneNow(r({ repeat: 'monthly', dueAt: '2026-10-01T18:00' }), '2026-12-02T19:00');
+  assert.equal(late.dueAt, '2027-01-01T18:00');
+  assert.equal(late.doneAt, null);
+  assert.equal(snoozed(r(), '2026-12-02T19:00', 1).dueAt, '2026-12-03T19:00');
+});
+
+test('due and coming up, with nutrient doses', () => {
+  const b = batch({ ingredients: [{ id: 'd1', name: 'Fermaid O', amount: '1 g' }], nutrientPlan: { pitchedAt: '2026-12-01T09:00', og: 1.1, need: 'medium', lineIds: ['d1'] } });
+  const items = dueItems([r(), r({ dueAt: '2026-12-05T18:00' }), r({ dueAt: '2026-12-20T18:00' }), r({ doneAt: 'x' })], [b], [], '2026-12-02T19:00');
+  assert.equal(items.due.length, 2);
+  assert.deepEqual(items.due.map((i) => i.kind), ['dose', 'reminder']);
+  assert.equal(items.comingUp.length, 1);
+  assert.equal(dueBadge(dueFor('b', items.due)), '2 due');
+  assert.equal(dueBadge(dueFor('b', items.due.filter((i) => i.kind === 'dose'))), 'Nutrients due');
+  assert.equal(dueBadge(dueFor('none', items.due)), undefined);
+});

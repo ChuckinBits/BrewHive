@@ -5,6 +5,32 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 phone apps, 0.5 sync, 0.6 community) and patch versions are releases within
 a milestone.
 
+## Unreleased
+
+### Reminders
+
+- **Reminders for a batch.** Add reminder on a batch: a reading, racking,
+  stabilizing, bottling, a tasting or anything else, tomorrow, in 3 days,
+  a week, two weeks, a month or when you pick, once, weekly or monthly,
+  with a note. The batch shows them in a Reminders card.
+- **A bell on Batches** opens Reminders, with how many are due.
+- **Due, one line at the top of Batches**, only when something is due
+  now: "2 due: Dose 2 for Orange Blossom Traditional, +1 more". Tap it for
+  the list, with Done, what's coming up this week, and Add reminder; it's
+  folded again each time Batches opens. The batch list shows Due (or 2
+  due) on a batch with something due, and Nutrients due when that's all
+  it is.
+- **Done opens what it's for.** A reading opens the reading form, a
+  tasting a tasting, Stabilize its entry, Bottle the bottling sheet, and
+  Rack moves a batch in Primary to Secondary (or logs a racking later
+  on). Saving it ticks the reminder off; logging the same thing the usual
+  way does too. A monthly or weekly one moves on to its next time.
+- **Mark done, Snooze (1 or 3 days), Edit and Delete** from a reminder's
+  menu. Bottling or archiving a batch closes its open reminders.
+- **Reminders of your own**, for no batch, such as Order more Fermaid O.
+  More has a Reminders page with everything due and later.
+- Reminders are in backups.
+
 ## v0.3.11 – 2026-12-02
 
 ### Calculators

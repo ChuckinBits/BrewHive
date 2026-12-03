@@ -36,6 +36,8 @@ interface EventSheetProps {
   settings: Settings;
   /** The entry being edited, or null to add a new one. */
   existing: BatchEvent | null;
+  /** A new entry's type to start at, such as a reading for a reminder's Done. */
+  startType?: EventType;
   onClose: () => void;
   /** Called after a backsweetening ticked to ferment is added to a batch that is past fermentation. */
   onRestart: () => void;
@@ -83,13 +85,13 @@ const GRID_LABELS: Partial<Record<EventType, string>> = { status: 'Stage change'
 const ENTRY_CHOICES = ENTRY_ORDER.map((id) => ({ id, label: GRID_LABELS[id] ?? EVENT_TYPES.find((t) => t.id === id)?.label ?? id }));
 
 /** Adds a timeline entry, or edits one: its kind, date, reading and note. */
-export function EventSheet({ batch, settings, existing, onClose, onRestart, onLogged, onStabilized, onSecondary, onSeveral }: EventSheetProps) {
+export function EventSheet({ batch, settings, existing, startType, onClose, onRestart, onLogged, onStabilized, onSecondary, onSeveral }: EventSheetProps) {
   const isStage = existing?.type === 'status';
   // "Batch rating" entries come from the rating slider; they are edited, not added, here.
   const isReview = existing?.type === 'review';
   // The OG's entry: its value is the batch's OG, so it stays a gravity reading and is never the final one.
   const isOg = existing?.type === 'gravity' && existing.og === true;
-  const [type, setType] = useState<EventType>(existing?.type ?? 'gravity');
+  const [type, setType] = useState<EventType>(existing?.type ?? startType ?? 'gravity');
   // A new stage change starts on the stage after the timeline's latest (see below), unless one is picked.
   const [pickedStage, setStage] = useState<BatchStatus | null>(existing ? (existing.toStatus ?? stageFromNote(existing.note ?? '') ?? batch.status) : null);
   const [date, setDate] = useState(existing ? existing.date.slice(0, 16) : nowLocal());

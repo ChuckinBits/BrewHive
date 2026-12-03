@@ -33,7 +33,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await d.getByRole('button', { name: 'Add another size' }).click();
   ok(await until(async () => (await count(2).inputValue() === '0')), 'another size starts at 0');
   await unit(2).selectOption('ml'); await size(2).fill('375');
-  ok((await count(1).inputValue()) === '5', 'a size alone changes nothing: still 5 × 750 mL');
+  ok(await until(async () => (await count(1).inputValue()) === '5'), 'a size alone changes nothing: still 5 × 750 mL');
   await count(2).fill('2');
   ok(await until(async () => (await count(1).inputValue() === '4')), '2 × 375 mL: the 750s go from 5 to 4');
   ok(await autoBox.isChecked(), 'and Auto-calculate stays ticked');

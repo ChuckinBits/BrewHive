@@ -764,3 +764,32 @@ export interface Settings {
   /** How the Equipment screen orders its vessel lines. */
   vesselSort?: VesselSort;
 }
+
+/** What a reminder is for. Each but Other matches an entry that ticks it off when it's logged. */
+export type ReminderKind = 'reading' | 'rack' | 'stabilize' | 'bottle' | 'taste' | 'other';
+export const REMINDER_KINDS: { id: ReminderKind; label: string; title: string }[] = [
+  { id: 'reading', label: 'Reading', title: 'Take a reading' },
+  { id: 'rack', label: 'Rack', title: 'Rack' },
+  { id: 'stabilize', label: 'Stabilize', title: 'Stabilize' },
+  { id: 'bottle', label: 'Bottle', title: 'Bottle' },
+  { id: 'taste', label: 'Taste', title: 'Taste' },
+  { id: 'other', label: 'Other', title: 'Reminder' },
+];
+export type ReminderRepeat = 'none' | 'weekly' | 'monthly';
+
+/**
+ * Something to do at a time: for a batch, or on its own. It shows in Due when it's due. Done, a
+ * one-off is closed (doneAt); a repeating one moves on to its next time.
+ */
+export interface Reminder extends Base {
+  batchId: string | null;
+  kind: ReminderKind;
+  /** What to do, for Other; for the rest, an optional label in place of the kind's. */
+  text: string;
+  /** When it's due, yyyy-mm-ddThh:mm local. */
+  dueAt: string;
+  repeat: ReminderRepeat;
+  note: string;
+  /** When it was done, or closed with its batch; null while open. */
+  doneAt: string | null;
+}
