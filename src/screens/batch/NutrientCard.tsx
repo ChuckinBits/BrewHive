@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { ConfirmSheet, toast } from '../../components/ui.tsx';
+import { CollapsibleCard } from '../../components/CollapsibleCard.tsx';
 import { batches } from '../../db/store.ts';
 import type { Batch, BatchEvent, IngredientLine } from '../../db/types.ts';
 import { Icon } from '../../icons/Icon.tsx';
@@ -20,6 +21,7 @@ export function NutrientCard({ batch, timeline, onLog }: { batch: Batch; timelin
   const done = doses.every((d) => d.state === 'logged');
   const due = doses.filter((d) => d.state === 'due').length;
   const closed = batch.status === 'bottled' || batch.status === 'archived';
+  const next = doses.find((d) => d.state !== 'logged');
 
   const remove = async () => {
     // The doses not logged yet go with it; logged ones stay, as they're on the timeline.
@@ -31,11 +33,13 @@ export function NutrientCard({ batch, timeline, onLog }: { batch: Batch; timelin
   };
 
   return (
-    <section className="card nutrient-card" aria-labelledby="nutrient-schedule">
-      <div className="card-head">
-        <h2 id="nutrient-schedule">Nutrient schedule</h2>
-        {due > 0 && !closed && <span className="due-badge">{due === 1 ? 'Dose due' : `${due} doses due`}</span>}
-      </div>
+    <CollapsibleCard
+      id="nutrient-schedule"
+      title="Nutrient schedule"
+      className="nutrient-card"
+      badge={due > 0 && !closed ? <span className="due-badge">{due === 1 ? 'Dose due' : `${due} doses due`}</span> : undefined}
+      summary={done ? 'All in' : next ? `Next: ${next.index < 0 ? next.line.name : `Dose ${next.index + 1}`}, ${fmtDateTime(next.dueAt)}` : undefined}
+    >
       <p className="muted">
         TOSNA · {planTotal(batch).toFixed(1)} g {doses.find((d) => d.index >= 0)?.line.name ?? 'Fermaid O'} · {NEED_LABEL[plan.need]} nitrogen
         {done && ' · all in'}
@@ -87,6 +91,6 @@ export function NutrientCard({ batch, timeline, onLog }: { batch: Batch; timelin
           onConfirm={remove}
         />
       )}
-    </section>
+    </CollapsibleCard>
   );
 }

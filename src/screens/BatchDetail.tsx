@@ -14,6 +14,7 @@ import { fillsOf, fmtHeadspace, headspace, listNames, rackedInto, vesselsOf, ves
 import { batches, categoriesOf, equipment, events, ingredients, recipes, reminders, saveSettings, useQuery, useSettings } from '../db/store.ts';
 import { BATCH_STATUSES, eventTitle, statusLabel, type Batch, type BatchEvent, type Equipment, type BatchStatus, type IngredientLine, type IngredientStage, type Reminder, type EventType, type VesselFill, type VolumeUnit } from '../db/types.ts';
 import { DueList } from '../components/DueList.tsx';
+import { CollapsibleCard } from '../components/CollapsibleCard.tsx';
 import { ReminderSheet } from './ReminderSheet.tsx';
 import { openReminders } from '../lib/reminders.ts';
 import { takePendingAction, type BatchAction } from '../lib/pendingAction.ts';
@@ -378,8 +379,11 @@ export function BatchDetailScreen({ id }: { id: string }) {
 
       <RatingCard value={batch.rating} name={batch.name} onChange={(rating) => setBatchRating(batch, rating)} />
 
-      <section className="card">
-        <h2>Details</h2>
+      <CollapsibleCard
+        id="details"
+        title="Details"
+        summary={[batch.volumeL != null ? fmtVolumeBoth(batch.volumeL, batch.volumeUnit, volumeUnitOf(settings)) : null, inVessels.map(({ vessel }) => vessel.name).join(', ') || null, `${batch.status === 'planned' ? 'Planned start' : 'Started'} ${fmtDate(batch.startDate)}`].filter(Boolean).join(' · ')}
+      >
         <dl className="facts">
           {batch.volumeL != null && (
             <>
@@ -442,12 +446,14 @@ export function BatchDetailScreen({ id }: { id: string }) {
           )}
           <CostFacts lines={batch.ingredients} volumeL={batch.volumeL} batchId={batch.id} />
         </dl>
-      </section>
+      </CollapsibleCard>
 
       {batch.ingredients.length > 0 && (
-        <section className="card">
-          <div className="card-head">
-            <h2>Ingredients</h2>
+        <CollapsibleCard
+          id="ingredients"
+          title="Ingredients"
+          summary={[plural(batch.ingredients.length, 'ingredient'), shortCount > 0 ? `${shortCount} short` : null].filter(Boolean).join(' · ')}
+          actions={
             <div className="card-head-actions">
               <Link to={`/batches/${batch.id}/edit?section=ingredients`} className="btn btn-quiet btn-small" aria-label="Edit ingredients">
                 Edit
@@ -464,7 +470,8 @@ export function BatchDetailScreen({ id }: { id: string }) {
                 </button>
               )}
             </div>
-          </div>
+          }
+        >
           {toLog && !settings.hideIngredientAdd && (
             <p className="field-hint">Tap an ingredient when it goes in, to log it on the timeline.</p>
           )}
@@ -479,14 +486,13 @@ export function BatchDetailScreen({ id }: { id: string }) {
             onMoveTo={batch.status === 'archived' ? undefined : (stage) => void setStatus(STATUS_FOR_STAGE[stage])}
           />
           {shortCount > 0 && <ShoppingLink label={`${plural(shortCount, 'ingredient')} short`} />}
-        </section>
+        </CollapsibleCard>
       )}
 
       {batch.notes && (
-        <section className="card">
-          <h2>Notes</h2>
+        <CollapsibleCard id="notes" title="Notes" summary={batch.notes.split('\n')[0]}>
           <p className="prose">{batch.notes}</p>
-        </section>
+        </CollapsibleCard>
       )}
 
       <section className="card">

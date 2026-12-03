@@ -7,6 +7,14 @@ a milestone.
 
 ## Unreleased
 
+### Batch page
+
+- **Cards that fold.** Tap Nutrient schedule, Details, Ingredients or Notes
+  on a batch to fold it to its title and a short summary (the next dose,
+  the volume and start, how many ingredients, the first line of notes),
+  and tap again to open it. A folded card stays folded on every batch
+  until you open it; Nutrient schedule still says when a dose is due.
+
 ### Reminders
 
 - **Reminders for a batch.** Add reminder on a batch: a reading, racking,
