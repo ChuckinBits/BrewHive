@@ -69,7 +69,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
 
   // 4: pH once
   await open('ph'); await p.getByRole('textbox', { name: 'pH' }).fill('3.6'); await save();
-  const ph = (await titles()).find(t => t.startsWith('pH'));
+  const ph = await until(async () => (await titles()).find(t => t.startsWith('pH')));
   ok(ph === 'pH 3.60', '4: pH entry reads "pH 3.60", not "pH pH 3.60": ' + ph);
 
   // 5: stabilized method
