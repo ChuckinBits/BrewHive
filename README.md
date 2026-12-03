@@ -6,7 +6,7 @@ BrewHive is an open source, private-by-default brew log that makes tracking brew
 
 **Use it at [brewhive.app](https://brewhive.app).** It runs in any modern browser and can be installed to your home screen or desktop from there.
 
-The latest release is **v0.3.11**: a complete local brew log that installs as an app from the browser, with an ingredient library and stock, a shopping list, bottles and supplies, calculators and TOSNA nutrient schedules, batch costs, your equipment, and batches you can rack into several vessels or split into sub-batches. The rest of **v0.3** adds photos, reminders and more. See the [roadmap](#roadmap) and the [changelog](CHANGELOG.md).
+The latest release is **v0.3.12**: a complete local brew log that installs as an app from the browser, with an ingredient library and stock, a shopping list, bottles and supplies, calculators and TOSNA nutrient schedules, reminders, batch costs, your equipment, and batches you can rack into several vessels or split into sub-batches. The rest of **v0.3** adds photos and Simple / Advanced mode. See the [roadmap](#roadmap) and the [changelog](CHANGELOG.md).
 
 ## What it does today
 
@@ -21,6 +21,8 @@ The latest release is **v0.3.11**: a complete local brew log that installs as an
 - **Bottles and supplies** *(v0.3.9)*. Empty bottles, corks, caps and capsules in Equipment, with their counts, average price and history. Bottling takes them, the empties you keep from a pour come back, and their price goes into what a bottle costs. Bottling in several sizes works out the counts that fill the batch *(v0.3.10)*. Plan bottling shows what a batch would take and adds what's short to the shopping list.
 - **Calculators** *(v0.3.11)*. ABV, hydrometer temperature correction, refractometer readings (corrected for alcohol once fermenting), honey and sugar for a gravity, backsweetening, priming sugar and fortification. Open them from a batch and its numbers are filled in, with what they work out added to its ingredients or timeline. Tap an amount to see it in pounds, ounces, grams, cups and more.
 - **Nutrient schedules** *(v0.3.11)*. TOSNA 3.0 with Fermaid-O, from the batch's sugar, volume and its yeast's nitrogen need: Go-Ferm at pitching and four doses, each with when it's due. The batch list shows Nutrients due, and logging a dose ticks it off.
+- **Reminders** *(v0.3.12)*. Remind yourself to take a reading, rack, stabilize, bottle or taste a batch, or anything of your own, once, weekly or monthly. A bell on Batches says how many are due, and a line at the top opens what's due. Done opens the right form, and logging it ticks the reminder off. After you log something, BrewHive suggests what usually comes next (turn that off in More).
+- **Cards that fold** *(v0.3.12)*. Fold a batch's Nutrient schedule, Details, Ingredients or Notes to a one-line summary.
 - **Splitting batches** *(v0.3)*. Rack a batch into several vessels and keep it one batch, or split it into sub-batches that share its history and go their own way from there.
 - **Equipment** *(v0.3)*. Your vessels (carboys, buckets, jugs, kegs, barrels) with their capacity, and the rest of your gear with notes and prices. Pick a vessel when you start a batch; moving to Secondary asks which vessel it was racked into, and the timeline records each move. See which vessels are free, and how much headspace a batch has.
 - **Cellar.** Bottling a batch adds it to the cellar, in as many bottle sizes as you filled. Log each bottle you drink, gift or enter in a competition, and edit or remove pours.
@@ -111,7 +113,7 @@ The app has only two runtime dependencies, React and React DOM. Volumes are stor
 | --- | --- |
 | **v0.1** (released) | Local PWA: recipes, batches, timeline, cellar, shelf views, icons, ratings, backup |
 | **v0.2** (released, latest v0.2.9) | Ingredient library: categories, icons, 100 starter ingredients, costs and batch totals |
-| **v0.3** (in progress, latest v0.3.11) | Equipment screen (vessels and gear, in v0.3.0), splitting batches across vessels (v0.3.1), ingredient inventory (v0.3.7), shopping list (v0.3.8), bottles and supplies (v0.3.9), calculators and nutrient schedules (v0.3.11), photos, reminders, Simple / Advanced mode |
+| **v0.3** (in progress, latest v0.3.12) | Equipment screen (vessels and gear, in v0.3.0), splitting batches across vessels (v0.3.1), ingredient inventory (v0.3.7), shopping list (v0.3.8), bottles and supplies (v0.3.9), calculators and nutrient schedules (v0.3.11), reminders (v0.3.12), photos, Simple / Advanced mode |
 | v0.4 | iOS and Android apps with Capacitor |
 | v0.5 | Optional sync through a self-hosted server |
 | v0.6 | Community recipes on Nostr, with zaps |
