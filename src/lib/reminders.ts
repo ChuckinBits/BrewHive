@@ -55,9 +55,14 @@ export function doneNow(r: Reminder, now: string): Reminder {
   return { ...r, dueAt: next };
 }
 
-/** Snoozed: due again this many days from now, at the same time of day. */
+/** Snoozed: this many days later, from now if it's due, or from when it's due if that's still to come. */
 export function snoozed(r: Reminder, now: string, days: number): Reminder {
-  return { ...r, dueAt: addHours(now, days * 24) };
+  return { ...r, dueAt: addHours(r.dueAt > now ? r.dueAt : now, days * 24) };
+}
+
+/** Snooze is for what's due now or soon: today or tomorrow. */
+export function canSnooze(r: Reminder, now: string): boolean {
+  return r.dueAt.slice(0, 10) <= addHours(`${now.slice(0, 10)}T12:00`, 24).slice(0, 10);
 }
 
 /** Reminders an entry ticks off: open ones for its batch, of its kind, due by the end of the day it's logged. */

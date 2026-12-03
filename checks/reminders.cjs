@@ -103,6 +103,16 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     await sheet().getByRole('button', { name: 'Delete' }).click();
     ok(await until(async () => (await order.count()) === 0), 'and deleted');
 
+    // A reminder a week off: no Snooze, as it isn't due yet; Edit moves it instead
+    await openBatch('Winter Spice');
+    await p.getByRole('button', { name: 'Add reminder' }).first().click();
+    await sheet().getByRole('group', { name: 'What' }).getByRole('button', { name: 'Reading' }).click();
+    await sheet().getByRole('button', { name: '1 week' }).click();
+    await sheet().getByRole('button', { name: 'Add reminder' }).click(); await sheet().waitFor({ state: 'detached' });
+    await p.locator('.reminders-card .due-item').filter({ hasText: 'Take a reading' }).getByRole('button', { name: /More for/ }).click();
+    ok((await sheet().getByRole('button', { name: /Snooze/ }).count()) === 0 && (await sheet().getByRole('button', { name: 'Edit' }).count()) === 1, 'a week off: no Snooze, just Edit and the rest');
+    await sheet().getByRole('button', { name: 'Delete' }).click();
+
     // The dose: Done opens its log, as of now
     await p.goto(BASE + '/#/'); await openDue();
     await due.locator('.due-item').filter({ hasText: 'Dose 2' }).getByRole('button', { name: 'Done' }).click();

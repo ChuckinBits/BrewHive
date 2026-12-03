@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Batch, BatchEvent, Reminder } from '../db/types.ts';
-import { closedBy, daysAhead, doneNow, dueBadge, dueFor, dueItems, kindOfEntry, nextTime, reminderTitle, snoozed, tickedBy } from './reminders.ts';
+import { canSnooze, closedBy, daysAhead, doneNow, dueBadge, dueFor, dueItems, kindOfEntry, nextTime, reminderTitle, snoozed, tickedBy } from './reminders.ts';
 
 const r = (over: Partial<Reminder> = {}): Reminder =>
   ({ id: 'r' + Math.random(), batchId: 'b', kind: 'reading', text: '', dueAt: '2026-12-02T18:00', repeat: 'none', note: '', doneAt: null, createdAt: '', updatedAt: '', deletedAt: null, ...over }) as Reminder;
@@ -37,6 +37,10 @@ test('times: 6 pm a few days on, repeats, snoozing', () => {
   assert.equal(late.dueAt, '2027-01-01T18:00');
   assert.equal(late.doneAt, null);
   assert.equal(snoozed(r(), '2026-12-02T19:00', 1).dueAt, '2026-12-03T19:00');
+  // a reading due Dec 6, snoozed a day: Dec 7, never earlier
+  assert.equal(snoozed(r({ dueAt: '2026-12-06T18:00' }), '2026-12-02T19:00', 1).dueAt, '2026-12-07T18:00');
+  assert.equal(canSnooze(r({ dueAt: '2026-12-03T18:00' }), '2026-12-02T19:00'), true);
+  assert.equal(canSnooze(r({ dueAt: '2026-12-06T18:00' }), '2026-12-02T19:00'), false);
 });
 
 test('due and coming up, with nutrient doses', () => {

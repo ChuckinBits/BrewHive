@@ -34,7 +34,8 @@ a milestone.
   on). Saving it ticks the reminder off; logging the same thing the usual
   way does too. A monthly or weekly one moves on to its next time.
 - **Mark done, Snooze (1 or 3 days), Edit and Delete** from a reminder's
-  menu. Bottling or archiving a batch closes its open reminders.
+  menu. Snooze is there for what's due today or tomorrow, and always
+  moves a reminder later. Bottling or archiving a batch closes its open reminders.
 - **Reminders of your own**, for no batch, such as Order more Fermaid O.
   More has a Reminders page with everything due and later.
 - **Suggested reminders.** After you log something on a batch, a prompt
