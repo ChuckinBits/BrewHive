@@ -5,7 +5,7 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 phone apps, 0.5 sync, 0.6 community) and patch versions are releases within
 a milestone.
 
-## Unreleased
+## v0.3.12 – 2026-12-03
 
 ### Batch page
 
@@ -56,6 +56,12 @@ a milestone.
   due, so Due and the bell show when the sample loads; Orchard Cyser has
   Rack off the lees in six days; and Order more Fermaid O is one with no
   batch, due tomorrow.
+
+**Updating from v0.3.11:** nothing to do. BrewHive makes room for
+reminders the first time it opens; your data stays as it is. Suggested
+reminders are on; turn them off in More, under Reminders. Folded cards
+are remembered on this device only. The sample reminders appear only when
+sample data is loaded.
 
 ## v0.3.11 – 2026-12-02
 
