@@ -3893,3 +3893,43 @@ p.stock-on-list {
 .fold-card-folded .card-head {
   margin-bottom: 4px;
 }
+
+/* A reminder suggested after logging: above the tab bar, until added or skipped. */
+.suggest-bar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(520px, calc(100vw - 24px));
+  padding: 10px 6px 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+  transform: translateX(-50%);
+  animation: slide-up 0.2s ease;
+}
+
+.suggest-bar > svg {
+  flex: none;
+  color: var(--accent-ink);
+}
+
+.suggest-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.suggest-bar .btn {
+  flex: none;
+}
+
+.suggest-skip {
+  width: 36px;
+  height: 36px;
+}

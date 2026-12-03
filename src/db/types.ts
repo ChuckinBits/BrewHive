@@ -763,6 +763,8 @@ export interface Settings {
   hideIngredientAdd?: boolean;
   /** How the Equipment screen orders its vessel lines. */
   vesselSort?: VesselSort;
+  /** Off: no reminder suggested after logging. Missing means on. */
+  suggestReminders?: boolean;
 }
 
 /** What a reminder is for. Each but Other matches an entry that ticks it off when it's logged. */

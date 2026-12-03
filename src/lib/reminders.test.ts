@@ -49,3 +49,20 @@ test('due and coming up, with nutrient doses', () => {
   assert.equal(dueBadge(dueFor('b', items.due.filter((i) => i.kind === 'dose'))), 'Nutrients due');
   assert.equal(dueBadge(dueFor('none', items.due)), undefined);
 });
+
+test('suggestions after entries', async () => {
+  const { suggestAfter } = await import('./reminders.ts');
+  const b = batch({ status: 'primary' });
+  const g = (id: string, date: string, value: number) => ev({ id, type: 'gravity', date, value });
+  const t = [g('1', '2026-11-28T18:00', 1.1), g('2', '2026-12-01T18:00', 1.08)];
+  assert.equal(suggestAfter(t[1], b, t, [])?.prompt, 'Take another reading in 3 days?');
+  const steady = [...t, g('3', '2026-12-04T18:00', 1.0805)];
+  assert.equal(suggestAfter(steady[2], b, steady, [])?.kind, 'rack');
+  // already reminded: nothing
+  assert.equal(suggestAfter(t[1], b, t, [r({ kind: 'reading' })]), null);
+  assert.equal(suggestAfter(ev({ type: 'status', toStatus: 'aging' }), batch({ status: 'aging' }), [], [])?.repeat, 'monthly');
+  assert.equal(suggestAfter(ev({ type: 'stabilize' }), b, [], [])?.days, 2);
+  assert.equal(suggestAfter(ev({ type: 'ingredient', ingredient: 'Oak cubes' }), b, [], [])?.text, 'Taste the oak');
+  assert.equal(suggestAfter(ev({ type: 'status', toStatus: 'primary' }), batch({ nutrientPlan: { pitchedAt: 'x', og: 1.1, need: 'low', lineIds: [] } }), [], []), null);
+  assert.equal(suggestAfter(ev({ type: 'note' }), b, [], []), null);
+});

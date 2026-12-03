@@ -165,6 +165,23 @@ export function MoreScreen() {
       </section>
 
       <section className="card">
+        <h2>Reminders</h2>
+        <div className="settings-row">
+          <span>Suggest reminders after logging</span>
+          <Segmented
+            label="Suggest reminders after logging"
+            value={settings.suggestReminders === false ? 'off' : 'on'}
+            onChange={(v) => saveSettings({ suggestReminders: v === 'on' })}
+            options={[
+              { id: 'on', label: 'On' },
+              { id: 'off', label: 'Off' },
+            ]}
+          />
+        </div>
+        <p className="field-hint">Such as another reading in 3 days while it's still dropping, or a monthly tasting once it's aging. Each one is a prompt you can add or skip.</p>
+      </section>
+
+      <section className="card">
         <h2>Your data</h2>
         <p className="muted">Everything is stored on this device only. Nothing is sent anywhere. Save a backup now and then, especially before clearing your browser data.</p>
         <button type="button" className="btn" onClick={exportBackup}>

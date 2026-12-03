@@ -122,3 +122,61 @@ export function dueBadge(due: { count: number; onlyDoses: boolean }): string | u
   if (due.onlyDoses) return 'Nutrients due';
   return due.count === 1 ? 'Due' : `${due.count} due`;
 }
+
+/** A reminder worth suggesting after an entry: what, in how many days, and how to say it. */
+export interface Suggestion {
+  kind: ReminderKind;
+  days: number;
+  repeat?: ReminderRepeat;
+  /** Its own words, where the kind's title isn't enough ("Check for refermentation"). */
+  text?: string;
+  /** The prompt: "Take another reading in 3 days?" */
+  prompt: string;
+}
+
+const isOak = (name: string) => /\boak\b/i.test(name);
+
+/**
+ * What to suggest after an entry, if anything, from the usual mead timings: another reading while
+ * it's still dropping, racking once it's steady, tasting what went in for flavor, and so on. Nothing
+ * when the batch already has an open reminder of that kind.
+ */
+export function suggestAfter(entry: BatchEvent, batch: Batch, timeline: BatchEvent[], open: Reminder[]): Suggestion | null {
+  const s = suggestion(entry, batch, timeline);
+  if (!s) return null;
+  if (open.some((r) => !r.doneAt && !r.deletedAt && r.batchId === batch.id && r.kind === s.kind)) return null;
+  return s;
+}
+
+/** The suggestion for an entry, whatever reminders there are: for Remind me… on an entry. */
+export function suggestion(entry: BatchEvent, batch: Batch, timeline: BatchEvent[]): Suggestion | null {
+  const status = entry.type === 'status' ? entry.toStatus : null;
+  // Pitched, or moved to Primary: the first reading, unless a nutrient schedule is already keeping watch.
+  if ((entry.type === 'pitch' || status === 'primary') && !batch.nutrientPlan) return { kind: 'reading', days: 3, prompt: 'Take a reading in 3 days?' };
+  if (entry.type === 'gravity' && !entry.og && entry.value != null && batch.status === 'primary') {
+    const before = timeline
+      .filter((e) => e.id !== entry.id && !e.deletedAt && e.type === 'gravity' && e.value != null && e.date < entry.date)
+      .sort((a, b) => b.date.localeCompare(a.date))[0];
+    if (!before || before.value == null) return { kind: 'reading', days: 3, prompt: 'Take another reading in 3 days?' };
+    const days = (Date.parse(entry.date) - Date.parse(before.date)) / 86_400_000;
+    // The same a few days apart: done fermenting.
+    if (Math.abs(entry.value - before.value) <= 0.001 && days >= 2) return { kind: 'rack', days: 7, prompt: 'Fermentation looks done. Rack in a week?' };
+    if (entry.value < before.value) return { kind: 'reading', days: 3, prompt: 'Take another reading in 3 days?' };
+    return null;
+  }
+  if (status === 'secondary' || (entry.type === 'rack' && batch.status === 'secondary')) return { kind: 'reading', days: 28, text: 'Check it', prompt: 'Check it in 4 weeks?' };
+  if (entry.type === 'ingredient' && entry.ingredient) {
+    if (isOak(entry.ingredient)) return { kind: 'taste', days: 14, text: 'Taste the oak', prompt: 'Taste the oak in 2 weeks?' };
+    const line = batch.ingredients.find((l) => l.id === entry.ingredientLineId);
+    if ((line?.stage ?? (batch.status === 'secondary' ? 'secondary' : 'primary')) === 'secondary') return { kind: 'taste', days: 7, prompt: `Taste in a week, to see how the ${entry.ingredient.toLowerCase()} is coming through?` };
+    return null;
+  }
+  if (entry.type === 'stabilize') return { kind: 'bottle', days: 2, text: 'Backsweeten or bottle', prompt: 'Backsweeten or bottle in 2 days, once the sorbate has worked?' };
+  if (entry.type === 'backsweeten') return { kind: 'reading', days: 14, text: 'Check for refermentation', prompt: 'Check for refermentation in 2 weeks?' };
+  if (status === 'aging') return { kind: 'taste', days: 30, repeat: 'monthly', prompt: 'Taste it monthly while it ages?' };
+  if (status === 'bottled') {
+    const primed = timeline.some((e) => !e.deletedAt && e.type === 'carbonate' && e.carbMethod === 'natural');
+    return primed ? { kind: 'taste', days: 14, text: "Check a bottle's fizz", prompt: "Check a bottle's fizz in 2 weeks?" } : { kind: 'taste', days: 90, text: 'Try a bottle', prompt: 'Try a bottle in 3 months?' };
+  }
+  return null;
+}

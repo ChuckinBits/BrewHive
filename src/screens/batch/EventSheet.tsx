@@ -15,6 +15,8 @@ import { EVENT_ICONS, isBottledEntry } from './entries.ts';
 import { bottlingCellarEntries } from '../../lib/bottling.ts';
 import { VesselField } from '../../components/VesselField.tsx';
 import { fillsAfterRemovingRack, fillsOf, isLatestRack, normalizeFills, rackedFrom, rackedInto, sameFills } from '../../lib/equipment.ts';
+import { ReminderSheet } from '../ReminderSheet.tsx';
+import { kindOfEntry, suggestion } from '../../lib/reminders.ts';
 import { backToPlannedPatch, startedPatch, withVessels } from '../../db/actions.ts';
 import { volumeUnitOf } from '../../lib/units.ts';
 
@@ -92,6 +94,7 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
   // The OG's entry: its value is the batch's OG, so it stays a gravity reading and is never the final one.
   const isOg = existing?.type === 'gravity' && existing.og === true;
   const [type, setType] = useState<EventType>(existing?.type ?? startType ?? 'gravity');
+  const [reminding, setReminding] = useState(false);
   // A new stage change starts on the stage after the timeline's latest (see below), unless one is picked.
   const [pickedStage, setStage] = useState<BatchStatus | null>(existing ? (existing.toStatus ?? stageFromNote(existing.note ?? '') ?? batch.status) : null);
   const [date, setDate] = useState(existing ? existing.date.slice(0, 16) : nowLocal());
@@ -663,6 +666,13 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
         <button type="submit" className="btn btn-primary btn-block">
           {existing ? 'Save changes' : 'Save entry'}
         </button>
+        {/* A reminder that follows from this entry, such as another reading in 3 days. */}
+        {existing && !isReview && batch.status !== 'archived' && (
+          <button type="button" className="btn btn-block" onClick={() => setReminding(true)}>
+            <Icon name="bell" size={20} />
+            Remind me…
+          </button>
+        )}
         {existing &&
           (confirmingDelete ? (
             <div className="confirm-inline" role="group" aria-label="Confirm removal">
@@ -718,6 +728,16 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
           ))}
       </form>
       {kind === 'ingredient' && ingredient.sheet}
+      {reminding && existing && (
+        <ReminderSheet
+          batch={batch}
+          start={(() => {
+            const s = suggestion(existing, batch, []);
+            return s ? { kind: s.kind, days: s.days, repeat: s.repeat, text: s.text } : { kind: kindOfEntry(existing) ?? 'other', days: 3 };
+          })()}
+          onClose={() => setReminding(false)}
+        />
+      )}
     </Sheet>
   );
 }

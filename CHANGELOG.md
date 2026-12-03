@@ -37,6 +37,16 @@ a milestone.
   menu. Bottling or archiving a batch closes its open reminders.
 - **Reminders of your own**, for no batch, such as Order more Fermaid O.
   More has a Reminders page with everything due and later.
+- **Suggested reminders.** After you log something on a batch, a prompt
+  above the tab bar suggests what usually comes next, to Add, Change or
+  Skip: another reading in 3 days while it's still dropping, racking in a
+  week once two readings match, checking it 4 weeks after racking, tasting
+  what went in for flavor (oak in 2 weeks), backsweetening or bottling 2
+  days after stabilizing, checking for refermentation after
+  backsweetening, a monthly tasting once it's aging, and a bottle's fizz
+  or a first taste after bottling. Never when that batch already has a
+  reminder of the kind. Turn them off in More, under Reminders.
+- **Remind me…** on any timeline entry starts a reminder from it.
 - Reminders are in backups.
 
 ## v0.3.11 – 2026-12-02
