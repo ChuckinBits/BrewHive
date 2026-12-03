@@ -60,7 +60,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const p2 = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage();
   await p2.goto(BASE + '/'); await p2.waitForSelector('.empty');
   await p2.getByRole('button', { name: 'Load sample data' }).click(); await p2.waitForSelector('.shelf-item');
-  await p2.getByText('Winter Spice').first().click(); await p2.waitForSelector('.hero');
+  await p2.locator('.shelf-item', { hasText: 'Winter Spice' }).first().click(); await p2.waitForSelector('.hero');
   const batchId = p2.url().split('/').pop();
   await p2.evaluate(async (batchId) => {
     const db = await new Promise((r) => { const q = indexedDB.open('brewhive'); q.onsuccess = () => r(q.result); });

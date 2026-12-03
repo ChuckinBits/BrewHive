@@ -98,12 +98,16 @@ const day = (offset) => { const d = new Date(); d.setDate(d.getDate() + offset);
   ok(await until(async () => (await stat('OG') === '–' && await ogRow().count() === 0)), 'and the OG is gone');
 
   // Older data: batches with an OG but no entry get one at start
-  await p.goto(BASE + '/#/more'); await p.getByRole('button', { name: 'Add sample data' }).click(); await p.waitForTimeout(900);
-  const sampleOgs = (await storedOg()).length;
-  const withOg = await p.evaluate(async () => {
+  await p.goto(BASE + '/#/more');
+  const batchesWithOg = () => p.evaluate(async () => {
     const db = await new Promise((r) => { const q = indexedDB.open('brewhive'); q.onsuccess = () => r(q.result); });
-    return new Promise((r) => { const q = db.transaction('batches').objectStore('batches').getAll(); q.onsuccess = () => r(q.result.filter((b) => b.og != null && !b.deletedAt && !b.parentId).length); });
+    return new Promise((r) => { const q = db.transaction('batches').objectStore('batches').getAll(); q.onsuccess = () => { r(q.result.filter((b) => b.og != null && !b.deletedAt && !b.parentId).length); db.close(); }; });
   });
+  const before = await batchesWithOg();
+  await p.getByRole('button', { name: 'Add sample data' }).click();
+  // Loading takes a moment: wait for the samples, then for their OG entries to catch up.
+  let sampleOgs = 0, withOg = -1;
+  await until(async () => { withOg = await batchesWithOg(); sampleOgs = (await storedOg()).length; return withOg > before && sampleOgs === withOg; });
   // Sub-batches share the OG entry of the batch they were split from.
   ok(sampleOgs === withOg, 'every batch with an OG has an OG entry (' + sampleOgs + ' of ' + withOg + ')');
   await p.evaluate(async () => {

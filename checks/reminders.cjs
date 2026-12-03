@@ -36,6 +36,18 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   try {
     await p.goto(BASE + '/'); await p.getByRole('button', { name: 'Load sample data' }).click(); await p.waitForSelector('.chips');
 
+    // The sample's own reminders: a monthly taste that's due, a racking next week and one with no batch
+    ok(await until(async () => /^2 due/.test(await text(due.locator('.due-bar-toggle')))), 'the sample starts with 2 due');
+    ok((await p.getByRole('link', { name: 'Reminders, 2 due' }).count()) === 1, 'and the bell says 2 due');
+    await openDue();
+    ok(/Taste\s*Winter Spice/.test(await text(due)) && /Dose 2/.test(await text(due)), 'Taste Winter Spice and Dose 2 are due');
+    await due.getByRole('button', { name: /Coming up/ }).click();
+    ok(await until(async () => /Rack off the lees\s*Orchard Cyser/.test(await text(due)) && /Order more Fermaid O/.test(await text(due))), 'coming up: Rack off the lees for Orchard Cyser, and Order more Fermaid O');
+    ok(/Due/.test(await text(shelf('Winter Spice'))), 'Winter Spice says Due');
+    // Clear them, so the rest starts from the nutrient dose alone
+    await p.evaluate(() => new Promise((done, fail) => { const r = indexedDB.open('brewhive'); r.onerror = fail; r.onsuccess = () => { const tx = r.result.transaction('reminders', 'readwrite'); tx.objectStore('reminders').clear(); tx.oncomplete = () => { r.result.close(); done(); }; tx.onerror = fail; }; }));
+    await p.reload(); await p.waitForSelector('.chips');
+
     // Due starts with the sample's nutrient dose
     ok(await until(async () => /^1 due\s*Dose 2 for Orange Blossom Traditional/.test(await text(due.locator('.due-bar-toggle')))), "one line at the top of Batches: 1 due, Dose 2 for Orange Blossom Traditional");
     ok((await due.locator('.due-list').count()) === 0, 'folded to start');
