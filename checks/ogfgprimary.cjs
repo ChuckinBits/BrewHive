@@ -62,7 +62,7 @@ const day = (o) => { const d = new Date(); d.setDate(d.getDate() + o); return `$
   const p2 = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage();
   await p2.goto(BASE + '/'); await p2.waitForSelector('.empty');
   await p2.getByRole('button', { name: 'Load sample data' }).click(); await p2.waitForSelector('.shelf-item');
-  await p2.getByText('Winter Spice').first().click(); await p2.waitForSelector('.hero');
+  await p2.locator('.shelf-item', { hasText: 'Winter Spice' }).first().click(); await p2.waitForSelector('.hero');
   const ws = await p2.locator('.timeline-sections .stage-divider').evaluateAll((hs) => hs.map((h) => h.textContent.replace(/Now$/, '').trim()));
   ok(JSON.stringify(ws) === JSON.stringify(['Aging', 'Secondary', 'Primary']), 'Winter Spice sections: ' + ws.join(' | '));
   const wsPrimary = (await p2.locator('.timeline-sections section', { has: p2.locator('.stage-divider', { hasText: 'Primary' }) }).locator('.timeline-title').allTextContents()).join(' | ');

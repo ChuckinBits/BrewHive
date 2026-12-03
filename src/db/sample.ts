@@ -3,7 +3,7 @@
 
 import { putMany } from './idb.ts';
 import { ensureOgEntries, ensureStarterIngredients, equipment, ingredients, packaging, shopping, stock } from './store.ts';
-import type { Batch, BatchEvent, BatchStatus, CellarEntry, Equipment, EventType, GearIcon, IngredientCost, IngredientLine, IngredientStage, LibraryIngredient, PackagingEntry, Pour, Recipe, StockEntry, VesselType } from './types.ts';
+import type { Batch, BatchEvent, BatchStatus, CellarEntry, Equipment, EventType, GearIcon, IngredientCost, IngredientLine, IngredientStage, LibraryIngredient, PackagingEntry, Pour, Recipe, Reminder, StockEntry, VesselType } from './types.ts';
 import { L_PER_GAL } from '../lib/calc.ts';
 import { costOf } from '../lib/cost.ts';
 import { daysFromToday, newId } from '../lib/format.ts';
@@ -557,6 +557,13 @@ export async function loadSampleData(): Promise<void> {
   ]);
   await putMany('batches', [b0, b1, b2, b3, b4, b5, b6, b7, ciderSplit, ciderA, ciderB]);
   await putMany('events', sampleEvents);
+  // A few reminders: a monthly taste that's due, a racking in six days, and one not tied to a batch.
+  const reminder = (r: Pick<Reminder, 'batchId' | 'kind' | 'text' | 'dueAt' | 'repeat'>): Reminder => ({ id: newId(), ...stamp(), note: '', doneAt: null, ...r });
+  await putMany('reminders', [
+    reminder({ batchId: b3.id, kind: 'taste', text: '', dueAt: hoursFromNow(-2), repeat: 'monthly' }),
+    reminder({ batchId: b2.id, kind: 'rack', text: 'Rack off the lees', dueAt: at(-6).slice(0, 16), repeat: 'none' }),
+    reminder({ batchId: null, kind: 'other', text: 'Order more Fermaid O', dueAt: at(-1, 10).slice(0, 16), repeat: 'none' }),
+  ]);
   await putMany('cellar', [c1, c2]);
   await putMany('pours', samplePours);
   // Each sample batch's OG on its timeline.

@@ -50,6 +50,13 @@ a milestone.
 - **Remind me…** on any timeline entry starts a reminder from it.
 - Reminders are in backups.
 
+### Sample data
+
+- **The sample has reminders.** Winter Spice has a monthly tasting that's
+  due, so Due and the bell show when the sample loads; Orchard Cyser has
+  Rack off the lees in six days; and Order more Fermaid O is one with no
+  batch, due tomorrow.
+
 ## v0.3.11 – 2026-12-02
 
 ### Calculators
