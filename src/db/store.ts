@@ -66,16 +66,43 @@ export const shopping = collection<ShoppingItem>('shopping');
 export const packaging = collection<PackagingEntry>('packaging');
 export const reminders = collection<Reminder>('reminders');
 const photoStore = collection<Photo>('photos');
-/** Photos. Deleting one lets go of its bytes; the record stays, flagged, like everything else. */
+/**
+ * Photos. Deleting one lets go of its bytes; the record stays, flagged, like everything else. A
+ * photo a recipe has as its cover isn't deleted from a batch: it leaves the batch and stays the cover.
+ */
 export const photos = {
   ...photoStore,
   async remove(id: string): Promise<void> {
     const record = await getOne<Photo>('photos', id);
     if (!record) return;
     const now = new Date().toISOString();
+    const coverOf = (await recipes.list()).find((r) => r.coverPhotoId === id);
+    if (coverOf && (record.batchId || record.eventId || record.cellarId)) {
+      await putMany('photos', [{ ...record, batchId: null, eventId: null, cellarId: null, recipeId: coverOf.id, updatedAt: now }]);
+      return;
+    }
     await putMany('photos', [{ ...record, blob: null, thumb: null, bytes: 0, deletedAt: now, updatedAt: now }]);
   },
 };
+
+/**
+ * Photos when what they belong to is deleted: a batch's go (but a bottle's label stays on the
+ * bottle, and a recipe's cover stays the cover), a recipe's own cover goes, and a bottle's label
+ * stays with its batch's photos.
+ */
+export async function releasePhotos(of: { batchId?: string; recipeId?: string; cellarId?: string }): Promise<void> {
+  for (const p of await photos.list()) {
+    if (of.batchId && p.batchId === of.batchId) {
+      if (p.cellarId) await photos.save({ ...p, batchId: null, eventId: null });
+      else await photos.remove(p.id);
+    }
+    else if (of.recipeId && p.recipeId === of.recipeId && !p.batchId) await photos.remove(p.id);
+    else if (of.cellarId && p.cellarId === of.cellarId) {
+      if (p.batchId) await photos.save({ ...p, cellarId: null });
+      else await photos.remove(p.id);
+    }
+  }
+}
 
 /** Thumbnails for photos that have none, such as after a restore. One at a time, so it's gentle on a phone. */
 export async function ensureThumbs(): Promise<void> {

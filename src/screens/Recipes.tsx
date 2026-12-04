@@ -2,7 +2,9 @@
 
 import { useState } from 'react';
 import { volumeUnitOf } from '../lib/units.ts';
-import { batches, loadSettings, recipes, usePrefs, useQuery, useSettings } from '../db/store.ts';
+import { batches, loadSettings, photos, recipes, releasePhotos, usePrefs, useQuery, useSettings } from '../db/store.ts';
+import { coverChoices, coverPhoto } from '../lib/photoLinks.ts';
+import { CoverSheet } from '../components/CoverSheet.tsx';
 import { BEVERAGE_TYPES, type BeverageType, type IngredientLine, type Recipe, type Settings, type TargetMode, type VolumeUnit } from '../db/types.ts';
 import { IconPicker } from '../components/IconPicker.tsx';
 import { TargetField, targetError, targetValues } from '../components/TargetField.tsx';
@@ -33,6 +35,7 @@ const estimatedAbv = (recipe: Recipe) =>
 export function RecipesScreen() {
   const { view, sort, setView, setSort } = usePrefs('recipes', 'name');
   const list = useQuery(() => recipes.list());
+  const allPhotos = useQuery(() => photos.list()) ?? [];
   if (!list) return <TopBar title="Recipes" />;
 
   const sorted = [...list].sort((a, b) => {
@@ -43,10 +46,12 @@ export function RecipesScreen() {
 
   const items: ShelfEntry[] = sorted.map((recipe) => {
     const est = estimatedAbv(recipe);
+    const cover = coverPhoto(recipe, allPhotos);
     return {
       key: recipe.id,
       to: `/recipes/${recipe.id}`,
-      visual: <Book icon={recipe.icon} extraIcons={recipe.extraIcons} color={recipe.color} />,
+      visual: <Book icon={recipe.icon} extraIcons={recipe.extraIcons} color={recipe.color} photo={cover} />,
+      photo: cover,
       icons: iconsOf(recipe),
       title: recipe.name,
       subtitle: recipe.style || 'Mead',
@@ -87,9 +92,10 @@ export function RecipeDetailScreen({ id }: { id: string }) {
     const recipe = (await recipes.get(id)) ?? null;
     const made = recipe ? (await batches.list()).filter((b) => b.recipeId === id).sort((a, b) => b.startDate.localeCompare(a.startDate)) : [];
     const source = recipe?.updatedFromBatchId ? ((await batches.get(recipe.updatedFromBatchId)) ?? null) : null;
-    return { recipe, made, source };
+    return { recipe, made, source, photos: await photos.list() };
   }, [id]);
   const [deleting, setDeleting] = useState(false);
+  const [coverOpen, setCoverOpen] = useState(false);
 
   if (!data) return <TopBar title="Recipe" back="/recipes" />;
   const { recipe } = data;
@@ -106,6 +112,9 @@ export function RecipeDetailScreen({ id }: { id: string }) {
   return (
     <>
       <TopBar title={recipe.name} back="/recipes">
+        <button type="button" className="icon-btn" aria-label="Cover photo" onClick={() => setCoverOpen(true)}>
+          <Icon name="camera" />
+        </button>
         <Link to={`/recipes/${recipe.id}/edit`} className="icon-btn" aria-label="Edit recipe">
           <Icon name="edit" />
         </Link>
@@ -113,7 +122,9 @@ export function RecipeDetailScreen({ id }: { id: string }) {
 
       <section className="hero">
         <RatingBadge rating={recipe.rating} reserve />
-        <Book icon={recipe.icon} extraIcons={recipe.extraIcons} color={recipe.color} size={168} />
+        <button type="button" className="hero-art-btn" aria-label={coverPhoto(recipe, data.photos) ? 'Change cover photo' : 'Add a cover photo'} onClick={() => setCoverOpen(true)}>
+          <Book icon={recipe.icon} extraIcons={recipe.extraIcons} color={recipe.color} size={168} photo={coverPhoto(recipe, data.photos)} />
+        </button>
         <p className="hero-sub">
           {recipe.style || 'Mead'}
           {recipe.batchSizeL != null && ` · ${fmtVolumeBoth(recipe.batchSizeL, recipe.volumeUnit, volumeUnitOf(settings))}`}
@@ -197,6 +208,14 @@ export function RecipeDetailScreen({ id }: { id: string }) {
         </button>
       </div>
 
+      {coverOpen && (
+        <CoverSheet
+          recipe={recipe}
+          choices={coverChoices(recipe.id, data.made.map((b) => b.id), data.photos)}
+          batchNames={new Map(data.made.map((b) => [b.id, b.name]))}
+          onClose={() => setCoverOpen(false)}
+        />
+      )}
       {deleting && (
         <ConfirmSheet
           title="Delete this recipe?"
@@ -205,6 +224,7 @@ export function RecipeDetailScreen({ id }: { id: string }) {
           onClose={() => setDeleting(false)}
           onConfirm={async () => {
             await recipes.remove(recipe.id);
+            await releasePhotos({ recipeId: recipe.id });
             toast('Recipe deleted');
             navigate('/recipes', { replace: true });
           }}
