@@ -5,7 +5,8 @@ import type { ReactNode } from 'react';
 import { FlavorIcons } from '../icons/FlavorIcon.tsx';
 import { Icon } from '../icons/Icon.tsx';
 import { Link } from '../lib/router.tsx';
-import type { ViewMode } from '../db/types.ts';
+import type { Photo, ViewMode } from '../db/types.ts';
+import { PhotoImg } from './PhotoImg.tsx';
 import { RatingBadge, Segmented, useWidth } from './ui.tsx';
 
 export interface ShelfEntry {
@@ -24,6 +25,8 @@ export interface ShelfEntry {
   glow?: boolean;
   /** Something that needs doing, shown as a badge: "Nutrients due". */
   flag?: string;
+  /** A photo for the list's tile, in place of the icon: a recipe's cover, a bottle's label. */
+  photo?: Photo | null;
 }
 
 const MIN_CELL = 104;
@@ -70,8 +73,8 @@ export function ItemList({ items }: { items: ShelfEntry[] }) {
       {items.map((item) => (
         <li key={item.key}>
           <Link to={item.to} className="item-row">
-            <span className="icon-tile">
-              <FlavorIcons icons={item.icons} size={38} />
+            <span className={item.photo ? 'icon-tile icon-tile-photo' : 'icon-tile'}>
+              {item.photo ? <PhotoImg photo={item.photo} alt="" /> : <FlavorIcons icons={item.icons} size={38} />}
             </span>
             <span className="item-text">
               <strong>{item.title}</strong>
