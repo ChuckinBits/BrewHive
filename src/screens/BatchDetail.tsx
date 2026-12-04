@@ -11,7 +11,9 @@ import { SplitSheet } from './batch/SplitSheet.tsx';
 import { VesselField } from '../components/VesselField.tsx';
 import { getAll } from '../db/idb.ts';
 import { fillsOf, fmtHeadspace, headspace, listNames, rackedInto, vesselsOf, vesselTypeLabel } from '../lib/equipment.ts';
-import { batches, categoriesOf, equipment, events, ingredients, recipes, reminders, saveSettings, useQuery, useSettings } from '../db/store.ts';
+import { batches, categoriesOf, equipment, events, ingredients, photos as photoStore, recipes, reminders, saveSettings, useQuery, useSettings } from '../db/store.ts';
+import { PhotoStrip, photosNewestFirst } from '../components/PhotoStrip.tsx';
+import { AddPhotoButton } from '../components/PhotoSheet.tsx';
 import { BATCH_STATUSES, eventTitle, statusLabel, type Batch, type BatchEvent, type Equipment, type BatchStatus, type IngredientLine, type IngredientStage, type Reminder, type EventType, type VesselFill, type VolumeUnit } from '../db/types.ts';
 import { DueList } from '../components/DueList.tsx';
 import { CollapsibleCard } from '../components/CollapsibleCard.tsx';
@@ -124,6 +126,8 @@ export function BatchDetailScreen({ id }: { id: string }) {
   // Change on a suggestion: the reminder sheet starts from it.
   const [suggestedStart, setSuggestedStart] = useState<Suggestion | null>(null);
   const allReminders = useQuery(() => reminders.list()) ?? [];
+  // This batch's photos: of the batch, its timeline entries and its bottles' labels.
+  const batchPhotos = photosNewestFirst((useQuery(() => photoStore.list()) ?? []).filter((p) => p.batchId === id && p.blob));
   // A reminder suggested after something's logged here: the entry, and what to suggest.
   const [openedAt] = useState(() => new Date().toISOString());
   const prompted = useRef(new Set<string>());
@@ -263,6 +267,11 @@ export function BatchDetailScreen({ id }: { id: string }) {
   return (
     <>
       <TopBar title={batch.name} back="/">
+        {batchPhotos.length === 0 && (
+          <AddPhotoButton target={{ batchId: batch.id }} className="icon-btn" label="Add photos">
+            <Icon name="camera" />
+          </AddPhotoButton>
+        )}
         <Link to={`/batches/${batch.id}/edit`} className="icon-btn" aria-label="Edit batch">
           <Icon name="edit" />
         </Link>
@@ -275,6 +284,18 @@ export function BatchDetailScreen({ id }: { id: string }) {
           {batch.style || 'Mead'} · {batchSubtitle(batch)}
         </p>
       </section>
+
+      {batchPhotos.length > 0 && (
+        <PhotoStrip
+          photos={batchPhotos}
+          target={{ batchId: batch.id }}
+          label="Photos"
+          describe={(p) => {
+            const entry = p.eventId ? data.events.find((e) => e.id === p.eventId) : undefined;
+            return entry ? `${titleOf(entry)} · ${fmtDateShort(entry.date.slice(0, 10))}` : null;
+          }}
+        />
+      )}
 
       {parentBatch && (
         <p className="split-from muted">

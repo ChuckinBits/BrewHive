@@ -45,13 +45,17 @@ export interface BackupSize {
   photoBytes: number;
   /** The rest, as JSON, in bytes. */
   dataBytes: number;
+  /** Photo bytes by quality, to see what's using the space. */
+  byQuality: Record<string, number>;
 }
 
 /** How big a backup would be, with and without photos. */
 export async function backupSize(): Promise<BackupSize> {
   const kept = (await getAll<Photo>('photos')).filter((p) => !p.deletedAt && p.blob);
   const dataBytes = new Blob([JSON.stringify(await createBackup(), null, 2)]).size;
-  return { photos: kept.length, photoBytes: kept.reduce((n, p) => n + (p.blob?.size ?? 0), 0), dataBytes };
+  const byQuality: Record<string, number> = {};
+  for (const p of kept) byQuality[p.quality] = (byQuality[p.quality] ?? 0) + (p.blob?.size ?? 0);
+  return { photos: kept.length, photoBytes: kept.reduce((n, p) => n + (p.blob?.size ?? 0), 0), dataBytes, byQuality };
 }
 
 /**
