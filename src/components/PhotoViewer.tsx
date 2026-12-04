@@ -2,7 +2,7 @@
 // kept, write a caption, or delete it.
 
 import { useEffect, useRef, useState } from 'react';
-import { photos as photoStore } from '../db/store.ts';
+import { photos as photoStore, recipes, useQuery } from '../db/store.ts';
 import { PHOTO_QUALITIES, type Photo } from '../db/types.ts';
 import { formatBytes } from '../lib/photos.ts';
 import { Icon } from '../icons/Icon.tsx';
@@ -28,6 +28,8 @@ export function PhotoViewer({ photos, start, onClose, describe, deleteMessage, o
   const [caption, setCaption] = useState(photo?.caption ?? '');
   const ref = useRef<HTMLDivElement>(null);
   const swipe = useRef<number | null>(null);
+  // A recipe's cover isn't deleted from a batch: it leaves the batch and stays the cover.
+  const allRecipes = useQuery(() => recipes.list()) ?? [];
 
   useEffect(() => setCaption(photo?.caption ?? ''), [photo?.id, photo?.caption]);
   useEffect(() => {
@@ -119,7 +121,13 @@ export function PhotoViewer({ photos, start, onClose, describe, deleteMessage, o
       {deleting && (
         <ConfirmSheet
           title="Delete this photo?"
-          message={deleteMessage?.(photo) ?? 'It is removed from this device. A backup you saved before still has it.'}
+          message={
+            deleteMessage?.(photo) ??
+            ((cover) =>
+              cover && (photo.batchId || photo.eventId || photo.cellarId)
+                ? `It's taken off here, and stays the cover of ${cover.name}.`
+                : 'It is removed from this device. A backup you saved before still has it.')(allRecipes.find((r) => r.coverPhotoId === photo.id))
+          }
           confirmLabel="Delete"
           onClose={() => setDeleting(false)}
           onConfirm={async () => {

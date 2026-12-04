@@ -1,7 +1,9 @@
 // The cellar: bottled brews waiting to be enjoyed, with a pour log.
 
 import { useState } from 'react';
-import { batches, cellar, packaging, pours, usePrefs, useQuery } from '../db/store.ts';
+import { batches, cellar, packaging, photos, pours, releasePhotos, usePrefs, useQuery } from '../db/store.ts';
+import { labelPhoto } from '../lib/photoLinks.ts';
+import { LabelSheet } from '../components/LabelSheet.tsx';
 import { usePackaging } from '../lib/usePackaging.ts';
 import { CARB_LEVELS, POUR_TYPES, type Batch, type CarbLevel, type CellarEntry, type Pour, type PourType } from '../db/types.ts';
 import { carbLevelLabel } from '../lib/carbonation.ts';
@@ -37,7 +39,9 @@ export function CellarScreen() {
   const list = useQuery(() => cellar.list());
   // Always opens on what is still in the cellar.
   const [filter, setFilter] = useState<CellarFilter>('in');
+  const allPhotos = useQuery(() => photos.list()) ?? [];
   if (!list) return <TopBar title="Cellar" />;
+  const labelOf = (entry: CellarEntry) => labelPhoto(entry.id, allPhotos);
 
   const counts = Object.fromEntries(CELLAR_FILTERS.map((f) => [f.id, list.filter((e) => inCellarFilter(e, f.id)).length])) as Record<CellarFilter, number>;
 
@@ -55,7 +59,8 @@ export function CellarScreen() {
   const items: ShelfEntry[] = sorted.map((entry) => ({
     key: entry.id,
     to: `/cellar/${entry.id}`,
-    visual: <Bottle icon={entry.icon} extraIcons={entry.extraIcons} color={entry.color} empty={entry.count === 0} carbonation={entry.carbonation} />,
+    visual: <Bottle icon={entry.icon} extraIcons={entry.extraIcons} color={entry.color} empty={entry.count === 0} carbonation={entry.carbonation} photo={labelOf(entry)} />,
+    photo: labelOf(entry),
     icons: iconsOf(entry),
     title: entry.name,
     subtitle: view === 'shelf' ? `${entry.count} × ${fmtBottle(entry.bottleSizeMl)}` : `${fmtBottle(entry.bottleSizeMl)} · ${readiness(entry)}`,
@@ -117,13 +122,15 @@ export function CellarScreen() {
 export function CellarDetailScreen({ id }: { id: string }) {
   const data = useQuery(async () => {
     const entry = (await cellar.get(id)) ?? null;
-    if (!entry) return { entry: null, pours: [], batch: null };
+    if (!entry) return { entry: null, pours: [], batch: null, label: null };
     return {
       entry,
       pours: (await pours.list()).filter((p) => p.cellarEntryId === id).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)),
       batch: entry.batchId ? ((await batches.get(entry.batchId)) ?? null) : null,
+      label: labelPhoto(id, await photos.list()),
     };
   }, [id]);
+  const [labelOpen, setLabelOpen] = useState(false);
   const [pouring, setPouring] = useState(false);
   const [editingPour, setEditingPour] = useState<Pour | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -143,6 +150,9 @@ export function CellarDetailScreen({ id }: { id: string }) {
   return (
     <>
       <TopBar title={entry.name} back="/cellar">
+        <button type="button" className="icon-btn" aria-label="Label photo" onClick={() => setLabelOpen(true)}>
+          <Icon name="camera" />
+        </button>
         <Link to={`/cellar/${entry.id}/edit`} className="icon-btn" aria-label="Edit cellar entry">
           <Icon name="edit" />
         </Link>
@@ -150,9 +160,9 @@ export function CellarDetailScreen({ id }: { id: string }) {
 
       <section className="hero">
         <RatingBadge rating={entry.rating} reserve />
-        <span className={isReady(entry) ? 'shelf-glow' : undefined}>
-          <Bottle icon={entry.icon} extraIcons={entry.extraIcons} color={entry.color} empty={entry.count === 0} carbonation={entry.carbonation} size={168} />
-        </span>
+        <button type="button" className={isReady(entry) ? 'hero-art-btn shelf-glow' : 'hero-art-btn'} aria-label={data.label ? 'Change label photo' : 'Add a label photo'} onClick={() => setLabelOpen(true)}>
+          <Bottle icon={entry.icon} extraIcons={entry.extraIcons} color={entry.color} empty={entry.count === 0} carbonation={entry.carbonation} size={168} photo={data.label} />
+        </button>
         <p className="hero-sub">
           {entry.style || 'Mead'} · {readiness(entry)}
         </p>
@@ -266,6 +276,7 @@ export function CellarDetailScreen({ id }: { id: string }) {
           }}
         />
       )}
+      {labelOpen && <LabelSheet entry={entry} label={data.label} onClose={() => setLabelOpen(false)} />}
       {deleting && (
         <ConfirmSheet
           title="Remove from the cellar?"
@@ -274,6 +285,7 @@ export function CellarDetailScreen({ id }: { id: string }) {
           onClose={() => setDeleting(false)}
           onConfirm={async () => {
             await cellar.remove(entry.id);
+            await releasePhotos({ cellarId: entry.id });
             toast('Removed from the cellar');
             navigate('/cellar', { replace: true });
           }}
