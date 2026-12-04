@@ -209,3 +209,26 @@ test('cellar: packaging is kept in shape', () => {
   assert.deepEqual(kept.packaging, { bottleId: 'b', closureIds: ['c'], each: 1.35, parts: [{ name: 'Bottle', each: 1.2 }, { name: 'Cork', each: null }] });
   assert.equal(cleanRecord('cellar', { ...entry, packaging: 'yes' })!.packaging, null);
 });
+
+test('photos need their JPEG, unless deleted', () => {
+  const stamp = { createdAt: '2026-12-01T10:00:00Z', updatedAt: '2026-12-01T10:00:00Z' };
+  const jpeg = new Blob([new Uint8Array(1234)], { type: 'image/jpeg' });
+  const kept = cleanRecord('photos', { id: 'p', ...stamp, batchId: 'b', eventId: 5, blob: jpeg, thumb: 'x', quality: 'huge', width: '9', caption: null })!;
+  assert.equal(kept.bytes, 1234, 'its size is the JPEG it has');
+  assert.equal(kept.eventId, null);
+  assert.equal(kept.cellarId, null);
+  assert.equal(kept.thumb, null);
+  assert.equal(kept.quality, 'standard');
+  assert.equal(kept.width, 0);
+  assert.equal(kept.caption, '');
+  assert.equal(kept.takenAt, '2026-12-01T10:00');
+  assert.equal(cleanRecord('photos', { id: 'p', ...stamp, blob: null }), null, 'no JPEG: skipped');
+  const gone = cleanRecord('photos', { id: 'p', ...stamp, deletedAt: '2026-12-02T00:00:00Z', blob: jpeg })!;
+  assert.equal(gone.blob, null, 'a deleted photo keeps no bytes');
+});
+
+test('a recipe cover is an id or nothing', () => {
+  const stamp = { createdAt: '', updatedAt: '' };
+  assert.equal(cleanRecord('recipes', { id: 'r', ...stamp, name: 'R', coverPhotoId: 7 })!.coverPhotoId, null);
+  assert.equal(cleanRecord('recipes', { id: 'r', ...stamp, name: 'R', coverPhotoId: 'p1' })!.coverPhotoId, 'p1');
+});
