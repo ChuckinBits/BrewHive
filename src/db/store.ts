@@ -3,13 +3,14 @@
 
 import { useEffect, useState } from 'react';
 import { getAll, getOne, putMany, subscribe, type StoreName } from './idb.ts';
-import { DEFAULT_CATEGORIES, type Base, type Batch, type BatchEvent, type CellarEntry, type Equipment, type IngredientCategory, type LibraryIngredient, type Pour, type Recipe, type Settings, type PackagingEntry, type Reminder, type ShoppingItem, type StockEntry, type ViewMode } from './types.ts';
+import { DEFAULT_CATEGORIES, type Base, type Batch, type BatchEvent, type CellarEntry, type Equipment, type IngredientCategory, type LibraryIngredient, type Pour, type Recipe, type Settings, type PackagingEntry, type Photo, type Reminder, type ShoppingItem, type StockEntry, type ViewMode } from './types.ts';
 import { starterIngredients } from './starterIngredients.ts';
 import { upgradeSettings } from '../lib/units.ts';
 import { localeCurrency } from '../lib/cost.ts';
 import { newId, nowLocal } from '../lib/format.ts';
 import { closedBy, doneNow, tickedBy } from '../lib/reminders.ts';
 import { unusedIngredients } from '../lib/library.ts';
+import { thumbnailOf } from '../lib/photos.ts';
 
 function collection<T extends Base>(store: StoreName) {
   return {
@@ -64,6 +65,29 @@ export const stock = collection<StockEntry>('stock');
 export const shopping = collection<ShoppingItem>('shopping');
 export const packaging = collection<PackagingEntry>('packaging');
 export const reminders = collection<Reminder>('reminders');
+const photoStore = collection<Photo>('photos');
+/** Photos. Deleting one lets go of its bytes; the record stays, flagged, like everything else. */
+export const photos = {
+  ...photoStore,
+  async remove(id: string): Promise<void> {
+    const record = await getOne<Photo>('photos', id);
+    if (!record) return;
+    const now = new Date().toISOString();
+    await putMany('photos', [{ ...record, blob: null, thumb: null, bytes: 0, deletedAt: now, updatedAt: now }]);
+  },
+};
+
+/** Thumbnails for photos that have none, such as after a restore. One at a time, so it's gentle on a phone. */
+export async function ensureThumbs(): Promise<void> {
+  const missing = (await getAll<Photo>('photos')).filter((p) => !p.deletedAt && p.blob && !p.thumb);
+  for (const p of missing) {
+    try {
+      await putMany('photos', [{ ...p, thumb: await thumbnailOf(p.blob as Blob) }]);
+    } catch {
+      // Not readable here: lists show the photo itself.
+    }
+  }
+}
 
 /** The currency for costs: the chosen one, or the locale's. */
 export function currencyOf(settings: Settings): string {
