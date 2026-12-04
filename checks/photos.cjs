@@ -1,0 +1,121 @@
+const { chromium } = require('playwright');
+const BASE = process.env.BREWHIVE_URL || 'http://localhost:4173';
+// Adding photos to a batch: pick two, see them zoomed in, compare Standard, Sharp and Full with
+// their real sizes, use Sharp for both, add. The batch shows them in a strip; tapping one opens it
+// full screen, with a caption, stepping to the next, and Delete. The next photo starts at Sharp.
+const fs = require('fs');
+const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok  ' + m); };
+const until = async (read, ms = Number(process.env.CHECK_WAIT || 8000)) => {
+  const end = Date.now() + ms;
+  for (;;) { const v = await read(); if (v || Date.now() > end) return v; await new Promise((r) => setTimeout(r, 100)); }
+};
+(async () => {
+  const out = process.argv[2];
+  const b = await chromium.launch();
+  const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })).newPage();
+  const errors = []; p.on('pageerror', (e) => errors.push(e.message));
+  const text = async (loc) => ((await loc.textContent()) ?? '').replace(/\s+/g, ' ').trim();
+  const sheet = p.getByRole('dialog').last();
+
+  await p.goto(BASE + '/'); await p.getByRole('button', { name: 'Load sample data' }).click(); await p.waitForSelector('.shelf-item');
+  // Two phone-sized photos, drawn in the page and saved to disk: one landscape, one portrait.
+  const photo = async (name, w, h, seed) => {
+    const b64 = await p.evaluate(async ([w, h, seed]) => {
+      const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d');
+      for (let i = 0; i < 6000; i++) { x.fillStyle = `hsl(${(i * 37 + seed) % 360},60%,${25 + (i % 50)}%)`; x.fillRect((i * 53) % w, (i * 97) % h, 20 + (i % 60), 20 + (i % 40)); }
+      x.fillStyle = '#000'; x.font = '28px sans-serif'; for (let y = 60; y < h; y += 90) x.fillText('OG 1.112 · FG 1.004 · Lalvin 71B · bottled Dec 2', 40, y);
+      const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.92));
+      const bytes = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (const v of bytes) s += String.fromCharCode(v); return btoa(s);
+    }, [w, h, seed]);
+    const file = `${out}/${name}`; fs.writeFileSync(file, Buffer.from(b64, 'base64')); return file;
+  };
+  const landscape = await photo('landscape.jpg', 4032, 3024, 10);
+  const portrait = await photo('portrait.jpg', 3024, 4032, 200);
+  const broken = `${out}/broken.jpg`; fs.writeFileSync(broken, 'not a picture');
+
+  await p.locator('.shelf-item', { hasText: 'Winter Spice' }).first().click(); await p.waitForSelector('.hero');
+  ok((await p.locator('.photo-strip').count()) === 0, 'a batch with no photos has no strip');
+  const [chooser] = await Promise.all([p.waitForEvent('filechooser'), p.getByRole('button', { name: 'Add photos' }).click()]);
+  ok(chooser.isMultiple(), 'the camera button picks several photos');
+  await chooser.setFiles([landscape, portrait]);
+  await sheet.waitFor();
+  ok(/Add photos/.test(await text(sheet.locator('h2'))), 'the Add photos sheet opens');
+  ok((await sheet.getByRole('group', { name: 'Photos' }).getByRole('button').count()) === 2, 'with both photos to pick between');
+  const radio = (name) => sheet.getByRole('radiogroup', { name: 'Quality' }).getByRole('radio', { name: new RegExp('^' + name) });
+  ok(await until(async () => /^Standard ?1600 px · \d+ KB$/.test(await text(radio('Standard'))) && /^Sharp ?2048 px · \d+ KB$/.test(await text(radio('Sharp'))) && /^Full ?4032 px · [\d.]+ (KB|MB)$/.test(await text(radio('Full')))),
+    'each quality shows its real size: ' + [await text(radio('Standard')), await text(radio('Sharp')), await text(radio('Full'))].join(' | '));
+  ok((await radio('Standard').getAttribute('aria-checked')) === 'true', 'Standard to start');
+  const zoomImg = sheet.locator('.photo-zoom img');
+  ok(await until(async () => (await zoomImg.count()) === 1), 'the preview shows');
+  const box = await zoomImg.evaluate((img) => ({ w: img.getBoundingClientRect().width, natural: img.naturalWidth, scroll: img.parentElement.scrollLeft, view: img.parentElement.clientWidth }));
+  ok(box.w === 2016 && box.natural === 1600 && box.scroll > 0, `zoomed in: drawn at Full's size (2016 px at 2×), not fitted, and centered: ${JSON.stringify(box)}`);
+  const sizes = {};
+  for (const q of ['Standard', 'Sharp', 'Full']) sizes[q] = await text(radio(q));
+  await radio('Sharp').click();
+  ok(await until(async () => (await zoomImg.evaluate((img) => img.naturalWidth)) === 2048), 'Sharp swaps the preview to the 2048 px photo');
+  ok((await zoomImg.evaluate((img) => img.getBoundingClientRect().width)) === 2016, 'at the same zoom, so the same spot compares');
+  ok(/small label print/.test(await text(sheet)), 'with a hint for Sharp');
+  await p.screenshot({ path: out + '/photos-sheet.png' });
+  ok((await sheet.getByRole('checkbox', { name: 'Use for all 2 photos' }).isChecked()), 'Use for all 2 photos is ticked');
+  await sheet.getByRole('group', { name: 'Photos' }).getByRole('button', { name: 'Photo 2 of 2' }).click();
+  ok(await until(async () => (await radio('Sharp').getAttribute('aria-checked')) === 'true'), 'the second photo is Sharp too');
+  ok(await until(async () => /^Full ?4032 px/.test(await text(radio('Full')))), 'its sizes show too (portrait, so 4032 px tall)');
+  await sheet.getByRole('button', { name: 'Add 2 photos' }).click();
+  await sheet.waitFor({ state: 'detached' });
+  ok(await until(async () => (await p.locator('.photo-strip .photo-tile:not(.photo-add)').count()) === 2), 'the batch shows both photos in a strip');
+  ok((await p.getByRole('button', { name: 'Add photos' }).count()) === 1, 'the camera button moves into the strip as Add');
+  const stored = await p.evaluate(async () => {
+    const db = await new Promise((r) => { const q = indexedDB.open('brewhive'); q.onsuccess = () => r(q.result); });
+    const all = await new Promise((r) => { const q = db.transaction('photos').objectStore('photos').getAll(); q.onsuccess = () => r(q.result); });
+    const settings = await new Promise((r) => { const q = db.transaction('settings').objectStore('settings').get('app'); q.onsuccess = () => r(q.result); });
+    db.close();
+    return { photos: all.map((x) => ({ q: x.quality, w: x.width, h: x.height, bytes: x.bytes, type: x.blob.type, thumb: x.thumb.size, batch: !!x.batchId })), quality: settings.photoQuality };
+  });
+  ok(stored.photos.every((x) => x.q === 'sharp' && x.type === 'image/jpeg' && x.batch && x.thumb > 0 && x.thumb < x.bytes), 'kept as Sharp JPEGs, each with a thumbnail, on the batch');
+  ok(stored.photos.some((x) => x.w === 2048 && x.h === 1536) && stored.photos.some((x) => x.w === 1536 && x.h === 2048), 'at 2048 px on the long side: ' + JSON.stringify(stored.photos.map((x) => `${x.w}×${x.h}`)));
+  ok(stored.quality === 'sharp', 'and Sharp is where the next photo starts');
+  await p.screenshot({ path: out + '/photos-strip.png' });
+
+  // Full screen: caption, next, delete
+  await p.locator('.photo-strip .photo-tile').first().click();
+  const viewer = p.getByRole('dialog', { name: 'Photo' });
+  await viewer.waitFor();
+  ok(/1 of 2/.test(await text(viewer)) && /Sharp · \d+ KB · \d+ × \d+/.test(await text(viewer)), 'opens full screen: 1 of 2, Sharp, its size');
+  await viewer.getByRole('textbox', { name: 'Caption' }).fill('Racked and clearing');
+  await viewer.getByRole('textbox', { name: 'Caption' }).press('Enter');
+  await viewer.getByRole('button', { name: 'Next photo' }).click();
+  ok(await until(async () => /2 of 2/.test(await text(viewer))), 'Next goes to 2 of 2');
+  await viewer.getByRole('button', { name: 'Previous photo' }).click();
+  ok(await until(async () => (await viewer.getByRole('textbox', { name: 'Caption' }).inputValue()) === 'Racked and clearing'), 'the caption was kept');
+  await p.screenshot({ path: out + '/photos-viewer.png' });
+  await viewer.getByRole('button', { name: 'Delete photo' }).click();
+  await p.getByRole('dialog', { name: 'Delete this photo?' }).getByRole('button', { name: 'Delete' }).click();
+  ok(await until(async () => /1 of 1/.test(await text(viewer))), 'Delete leaves 1 of 1');
+  await viewer.getByRole('button', { name: 'Close' }).click();
+  ok(await until(async () => (await p.locator('.photo-strip .photo-tile:not(.photo-add)').count()) === 1), 'and the strip has 1');
+
+  // The next one starts at Sharp; a file that isn't a picture says so
+  const [chooser2] = await Promise.all([p.waitForEvent('filechooser'), p.getByRole('button', { name: 'Add photos' }).click()]);
+  await chooser2.setFiles([broken]);
+  await sheet.waitFor();
+  ok((await radio('Sharp').getAttribute('aria-checked')) === 'true', 'the next photo starts at Sharp');
+  ok(await until(async () => /can't be opened in this browser/.test(await text(sheet.getByRole('alert')))), "a file that isn't a picture says it can't be opened");
+  ok(await sheet.getByRole('button', { name: /Add photo/ }).isDisabled(), 'and there is nothing to add');
+  await sheet.getByRole('button', { name: 'Close' }).click();
+
+  // More: the backup counts it
+  await p.goto(BASE + '/#/more');
+  ok(await until(async () => /1 photo\b/.test(await text(p.getByRole('button', { name: /^Save a backup file/ })))), 'the backup counts 1 photo');
+  ok((await p.getByRole('group', { name: 'New photos start at' }).getByRole('button', { name: 'Sharp' }).getAttribute('aria-pressed')) === 'true', 'More: new photos start at Sharp');
+  ok(/Photos use [\d.]+ (KB|MB) on this device \(1 photo\): Sharp [\d.]+ (KB|MB)\./.test(await text(p.locator('section', { has: p.getByRole('heading', { name: 'Photos' }) }))), 'and says how much space photos use, by quality');
+  await p.getByRole('group', { name: 'New photos start at' }).getByRole('button', { name: 'Standard' }).click();
+  ok(await until(async () => (await p.getByRole('group', { name: 'New photos start at' }).getByRole('button', { name: 'Standard' }).getAttribute('aria-pressed')) === 'true'), 'set back to Standard');
+  await p.goto(BASE + '/'); await p.locator('.shelf-item', { hasText: 'Winter Spice' }).first().click(); await p.waitForSelector('.hero');
+  const [chooser3] = await Promise.all([p.waitForEvent('filechooser'), p.getByRole('button', { name: 'Add photos' }).click()]);
+  await chooser3.setFiles([landscape]); await sheet.waitFor();
+  ok(await until(async () => (await radio('Standard').getAttribute('aria-checked')) === 'true'), 'set back to Standard in More, the next photo starts there');
+  ok((await sheet.getByRole('checkbox').count()) === 0 && (await sheet.getByRole('button', { name: 'Add photo', exact: true }).count()) === 1, 'one photo: no "use for all", and Add photo');
+
+  ok(errors.length === 0, 'no page errors ' + errors.join(' | '));
+  await b.close();
+})().catch((e) => { console.error(e.message); process.exit(1); });
