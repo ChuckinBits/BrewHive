@@ -41,25 +41,39 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 8000)) => {
   await sheet.waitFor();
   ok(/Add photos/.test(await text(sheet.locator('h2'))), 'the Add photos sheet opens');
   ok((await sheet.getByRole('group', { name: 'Photos' }).getByRole('button').count()) === 2, 'with both photos to pick between');
-  const radio = (name) => sheet.getByRole('radiogroup', { name: 'Quality' }).getByRole('radio', { name: new RegExp('^' + name) });
-  ok(await until(async () => /^Standard ?1600 px · \d+ KB$/.test(await text(radio('Standard'))) && /^Sharp ?2048 px · \d+ KB$/.test(await text(radio('Sharp'))) && /^Full ?4032 px · [\d.]+ (KB|MB)$/.test(await text(radio('Full')))),
-    'each quality shows its real size: ' + [await text(radio('Standard')), await text(radio('Sharp')), await text(radio('Full'))].join(' | '));
-  ok((await radio('Standard').getAttribute('aria-checked')) === 'true', 'Standard to start');
-  const zoomImg = sheet.locator('.photo-zoom img');
-  ok(await until(async () => (await zoomImg.count()) === 1), 'the preview shows');
-  const box = await zoomImg.evaluate((img) => ({ w: img.getBoundingClientRect().width, natural: img.naturalWidth, scroll: img.parentElement.scrollLeft, view: img.parentElement.clientWidth }));
+  const whole = sheet.locator('.photo-whole img');
+  ok(await until(async () => (await whole.count()) === 1 && (await whole.evaluate((img) => img.complete && img.naturalWidth === 4032))), 'the whole photo shows straight away, as picked: ' + JSON.stringify(await whole.evaluateAll((l) => l.map((img) => [img.complete, img.naturalWidth, img.src.slice(0, 30)]))));
+  const line = sheet.locator('.photo-quality-line');
+  ok(await until(async () => /^Standard · \d+ KB/.test(await text(line))), 'with Standard and its size: ' + await text(line));
+  await p.screenshot({ path: out + '/photos-add.png' });
+
+  // Compare qualities: one at a time, Standard first
+  await line.getByRole('button', { name: 'Compare qualities' }).click();
+  const compare = p.getByRole('dialog', { name: 'Compare qualities' }); await compare.waitFor();
+  const radio = (name) => compare.getByRole('radiogroup', { name: 'Quality' }).getByRole('radio', { name: new RegExp('^' + name) });
+  ok((await radio('Standard').getAttribute('aria-checked')) === 'true', 'it opens on Standard');
+  ok(await until(async () => /^Standard ?1600 px · \d+ KB$/.test(await text(radio('Standard')))), 'Standard shows its size: ' + await text(radio('Standard')));
+  ok(/^Sharp ?2048 px$/.test(await text(radio('Sharp'))) && /^Full ?As taken$/.test(await text(radio('Full'))), "Sharp and Full aren't made until they're looked at: " + await text(radio('Sharp')) + ' | ' + await text(radio('Full')));
+  const zoomImg = compare.locator('.photo-zoom img');
+  ok(await until(async () => (await zoomImg.count()) === 1), 'the zoomed preview shows');
+  const box = await zoomImg.evaluate((img) => ({ w: img.getBoundingClientRect().width, natural: img.naturalWidth, scroll: img.parentElement.scrollLeft }));
   ok(box.w === 2016 && box.natural === 1600 && box.scroll > 0, `zoomed in: drawn at Full's size (2016 px at 2×), not fitted, and centered: ${JSON.stringify(box)}`);
-  const sizes = {};
-  for (const q of ['Standard', 'Sharp', 'Full']) sizes[q] = await text(radio(q));
   await radio('Sharp').click();
-  ok(await until(async () => (await zoomImg.evaluate((img) => img.naturalWidth)) === 2048), 'Sharp swaps the preview to the 2048 px photo');
+  ok(await until(async () => (await zoomImg.count()) === 1 && (await zoomImg.evaluate((img) => img.naturalWidth)) === 2048), 'tapping Sharp makes it and shows the 2048 px photo');
+  ok(await until(async () => /^Sharp ?2048 px · \d+ KB$/.test(await text(radio('Sharp')))), 'with its size');
   ok((await zoomImg.evaluate((img) => img.getBoundingClientRect().width)) === 2016, 'at the same zoom, so the same spot compares');
-  ok(/small label print/.test(await text(sheet)), 'with a hint for Sharp');
+  ok(/^Full ?As taken$/.test(await text(radio('Full'))), 'Full still not made');
+  ok(/small label print/.test(await text(compare)), 'with a hint for Sharp');
   await p.screenshot({ path: out + '/photos-sheet.png' });
-  ok((await sheet.getByRole('checkbox', { name: 'Use for all 2 photos' }).isChecked()), 'Use for all 2 photos is ticked');
+  await radio('Full').click();
+  ok(await until(async () => /^Full ?4032 px · [\d.]+ (KB|MB)$/.test(await text(radio('Full')))), 'tapping Full makes it: ' + await text(radio('Full')));
+  await radio('Sharp').click();
+  await compare.getByRole('button', { name: 'Use Sharp' }).click();
+  await compare.waitFor({ state: 'detached' });
+  ok(/^Sharp · \d+ KB/.test(await text(line)), 'Use Sharp: the sheet says Sharp and its size');
+  ok((await sheet.getByRole('checkbox', { name: 'Use Sharp for all 2 photos' }).isChecked()), 'Use Sharp for all 2 photos is ticked');
   await sheet.getByRole('group', { name: 'Photos' }).getByRole('button', { name: 'Photo 2 of 2' }).click();
-  ok(await until(async () => (await radio('Sharp').getAttribute('aria-checked')) === 'true'), 'the second photo is Sharp too');
-  ok(await until(async () => /^Full ?4032 px/.test(await text(radio('Full')))), 'its sizes show too (portrait, so 4032 px tall)');
+  ok(await until(async () => /^Sharp · \d+ KB/.test(await text(line))), 'the second photo is Sharp too, with its size');
   await sheet.getByRole('button', { name: 'Add 2 photos' }).click();
   await sheet.waitFor({ state: 'detached' });
   ok(await until(async () => (await p.locator('.photo-strip .photo-tile:not(.photo-add)').count()) === 2), 'the batch shows both photos in a strip');
@@ -96,11 +110,12 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 8000)) => {
 
   // The next one starts at Sharp; a file that isn't a picture says so
   const [chooser2] = await Promise.all([p.waitForEvent('filechooser'), p.getByRole('button', { name: 'Add photos' }).click()]);
-  await chooser2.setFiles([broken]);
+  await chooser2.setFiles([landscape, broken]);
   await sheet.waitFor();
-  ok((await radio('Sharp').getAttribute('aria-checked')) === 'true', 'the next photo starts at Sharp');
+  ok(await until(async () => /^Sharp · \d+ KB/.test(await text(line))), 'the next photo starts at Sharp');
+  await sheet.getByRole('group', { name: 'Photos' }).getByRole('button', { name: 'Photo 2 of 2' }).click();
   ok(await until(async () => /can't be opened in this browser/.test(await text(sheet.getByRole('alert')))), "a file that isn't a picture says it can't be opened");
-  ok(await sheet.getByRole('button', { name: /Add photo/ }).isDisabled(), 'and there is nothing to add');
+  ok(await until(async () => (await sheet.getByRole('button', { name: 'Add photo', exact: true }).count()) === 1), 'and only the other one would be added');
   await sheet.getByRole('button', { name: 'Close' }).click();
 
   // More: the backup counts it
@@ -113,7 +128,7 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 8000)) => {
   await p.goto(BASE + '/'); await p.locator('.shelf-item', { hasText: 'Winter Spice' }).first().click(); await p.waitForSelector('.hero');
   const [chooser3] = await Promise.all([p.waitForEvent('filechooser'), p.getByRole('button', { name: 'Add photos' }).click()]);
   await chooser3.setFiles([landscape]); await sheet.waitFor();
-  ok(await until(async () => (await radio('Standard').getAttribute('aria-checked')) === 'true'), 'set back to Standard in More, the next photo starts there');
+  ok(await until(async () => /^Standard · \d+ KB/.test(await text(line))), 'set back to Standard in More, the next photo starts there');
   ok((await sheet.getByRole('checkbox').count()) === 0 && (await sheet.getByRole('button', { name: 'Add photo', exact: true }).count()) === 1, 'one photo: no "use for all", and Add photo');
 
   ok(errors.length === 0, 'no page errors ' + errors.join(' | '));
