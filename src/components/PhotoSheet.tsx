@@ -1,11 +1,13 @@
-// Adding photos: pick one or more (on a phone, take one or choose from the library), see the
-// chosen quality zoomed in to real pixels, where Standard, Sharp and Full actually differ, and add.
+// Adding photos: pick one or more (on a phone, take one or choose from the library), see each one
+// whole, crop it if you like, compare the qualities zoomed in to real pixels (where Standard,
+// Sharp and Full actually differ), and add.
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { photos as photoStore, saveSettings, useSettings } from '../db/store.ts';
 import { PHOTO_QUALITIES, type Photo, type PhotoQuality } from '../db/types.ts';
 import { nowLocal, plural } from '../lib/format.ts';
-import { fitSize, formatBytes, keepStorage, loadImage, shrinkPhoto } from '../lib/photos.ts';
+import { WHOLE, fitInBox, fitSize, formatBytes, isWhole, keepStorage, loadImage, shrinkPhoto, type Crop, type CropShape } from '../lib/photos.ts';
+import { CropSheet } from './CropSheet.tsx';
 import { Icon } from '../icons/Icon.tsx';
 import { Sheet, toast } from './ui.tsx';
 
@@ -56,19 +58,64 @@ const HINTS: Record<PhotoQuality, string> = {
 const qualityLabel = (q: PhotoQuality) => PHOTO_QUALITIES.find((x) => x.id === q)?.label ?? 'Standard';
 
 type Version = ReadyPhoto & { url: string };
-interface Picked {
+export interface Picked {
   file: File;
   img?: HTMLImageElement;
+  /** The photo's size as picked, the right way up. */
+  dims?: { w: number; h: number };
+  /** The part to keep, and the shape it was cropped to. */
+  crop: Crop | null;
+  shape: CropShape;
+  /** Goes up with each new crop, so versions of an older crop are let go. */
+  gen: number;
   versions: Partial<Record<PhotoQuality, Version>>;
   error?: string;
 }
 
+/** An element's size on screen, kept up to date. */
+function useBoxSize<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const read = () => setSize({ w: el.clientWidth, h: el.clientHeight });
+    read();
+    if (typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(read);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  return [ref, size] as const;
+}
+
+/** A photo as picked, cropped, fitted whole into its box. */
+function CroppedView({ url, dims, crop, alt }: { url: string; dims: { w: number; h: number }; crop: Crop | null; alt: string }) {
+  const [box, size] = useBoxSize<HTMLDivElement>();
+  const c = crop ?? WHOLE;
+  const shown = size.w ? fitInBox(dims.w * c.w, dims.h * c.h, size.w, size.h) : null;
+  return (
+    <div className="photo-whole" ref={box}>
+      {shown && (
+        <div className="photo-crop-window" style={{ width: shown.w, height: shown.h }}>
+          <img
+            src={url}
+            alt={alt}
+            draggable={false}
+            style={{ width: shown.w / c.w, height: shown.h / c.h, left: (-c.x * shown.w) / c.w, top: (-c.y * shown.h) / c.h }}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
- * The photos picked and their versions, each made only when it's wanted and only once: Standard
- * as a photo is shown, the others when they're compared or added.
+ * The photos picked and their versions, each made only when it's wanted and only once: the chosen
+ * quality as a photo is shown, the others when they're compared or added. A new crop starts over.
  */
 function usePicked(files: File[]) {
-  const [picked, setPicked] = useState<Picked[]>(() => files.map((file) => ({ file, versions: {} })));
+  const [picked, setPicked] = useState<Picked[]>(() => files.map((file) => ({ file, crop: null, shape: 'original', gen: 0, versions: {} })));
   const live = useRef(picked);
   live.current = picked;
   const making = useRef(new Map<string, Promise<Version | null>>());
@@ -89,20 +136,32 @@ function usePicked(files: File[]) {
   }, [files]);
 
   const update = (i: number, change: (p: Picked) => Picked) => setPicked((all) => all.map((x, n) => (n === i ? change(x) : x)));
+  const setDims = (i: number, w: number, h: number) => {
+    if (w && h && !live.current[i].dims) update(i, (x) => ({ ...x, dims: { w, h } }));
+  };
+  const setCrop = (i: number, crop: Crop | null, shape: CropShape) =>
+    update(i, (x) => ({ ...x, crop: isWhole(crop) ? null : crop, shape, gen: x.gen + 1, versions: {} }));
+
   const make = (i: number, q: PhotoQuality): Promise<Version | null> => {
-    const have = live.current[i]?.versions[q];
+    const { gen, crop } = live.current[i];
+    const have = live.current[i].versions[q];
     if (have) return Promise.resolve(have);
-    const key = `${i}:${q}`;
+    const key = `${i}:${q}:${gen}`;
     const pending = making.current.get(key);
     if (pending) return pending;
     const job = (async () => {
       try {
         const img = live.current[i].img ?? (await loadImage(live.current[i].file));
-        const made = await shrinkPhoto(img, q);
+        const made = await shrinkPhoto(img, q, crop);
         const url = URL.createObjectURL(made.blob);
         urls.current.push(url);
         const version = { ...made, quality: q, url };
-        update(i, (x) => ({ ...x, img, versions: { ...x.versions, [q]: version } }));
+        update(i, (x) => ({
+          ...x,
+          img,
+          dims: x.dims ?? { w: img.naturalWidth, h: img.naturalHeight },
+          versions: x.gen === gen ? { ...x.versions, [q]: version } : x.versions,
+        }));
         return version;
       } catch (error) {
         update(i, (x) => ({ ...x, error: error instanceof Error ? error.message : "This photo can't be opened." }));
@@ -114,7 +173,7 @@ function usePicked(files: File[]) {
     making.current.set(key, job);
     return job;
   };
-  return { picked, previews, make };
+  return { picked, previews, make, setDims, setCrop };
 }
 
 const sizeOf = (v: Version | undefined) => (v ? formatBytes(v.blob.size) : null);
@@ -128,15 +187,16 @@ interface Props {
   verb?: string;
 }
 
-/** The sheet itself, for photos already picked: the whole photo, its quality, and Compare qualities. */
+/** The sheet itself, for photos already picked: the whole photo, its quality, Crop and Compare qualities. */
 export function PhotoSheet({ files, onReady, onClose, verb = 'Add' }: Props) {
   const settings = useSettings();
   const start = settings.photoQuality ?? 'standard';
-  const { picked, previews, make } = usePicked(files);
+  const { picked, previews, make, setDims, setCrop } = usePicked(files);
   const [current, setCurrent] = useState(0);
   const [qualities, setQualities] = useState<PhotoQuality[]>(() => files.map(() => start));
   const [forAll, setForAll] = useState(true);
   const [comparing, setComparing] = useState(false);
+  const [cropping, setCropping] = useState(false);
   const [saving, setSaving] = useState(false);
   // Settings may load a moment after the sheet opens: start from them until a quality is picked.
   const [touched, setTouched] = useState(false);
@@ -150,7 +210,7 @@ export function PhotoSheet({ files, onReady, onClose, verb = 'Add' }: Props) {
   useEffect(() => {
     void make(current, quality);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [current, quality]);
+  }, [current, quality, shown.gen]);
 
   const choose = (q: PhotoQuality) => {
     setTouched(true);
@@ -178,6 +238,7 @@ export function PhotoSheet({ files, onReady, onClose, verb = 'Add' }: Props) {
   };
 
   const size = sizeOf(shown.versions[quality]);
+  const url = previews[current];
   return (
     <Sheet title={files.length === 1 ? 'Add photo' : 'Add photos'} onClose={onClose}>
       {picked.length > 1 && (
@@ -197,15 +258,20 @@ export function PhotoSheet({ files, onReady, onClose, verb = 'Add' }: Props) {
         </div>
       )}
 
-      <div className="photo-whole">
-        {shown.error ? (
+      {shown.error ? (
+        <div className="photo-whole">
           <p className="photo-zoom-note" role="alert">
             {shown.error}
           </p>
-        ) : previews[current] ? (
-          <img src={previews[current]} alt={`Photo ${current + 1}`} draggable={false} />
-        ) : null}
-      </div>
+        </div>
+      ) : url && shown.dims ? (
+        <CroppedView url={url} dims={shown.dims} crop={shown.crop} alt={`Photo ${current + 1}${shown.crop ? ', cropped' : ''}`} />
+      ) : (
+        <div className="photo-whole">
+          {/* Read the photo's size as it loads; it shows fitted, then cropped, once known. */}
+          {url && <img src={url} alt="" className="photo-measure" onLoad={(e: { currentTarget: HTMLImageElement }) => setDims(current, e.currentTarget.naturalWidth, e.currentTarget.naturalHeight)} />}
+        </div>
+      )}
 
       {!shown.error && (
         <div className="photo-quality-line">
@@ -213,9 +279,14 @@ export function PhotoSheet({ files, onReady, onClose, verb = 'Add' }: Props) {
             <strong>{qualityLabel(quality)}</strong>
             <span className="muted"> · {size ?? 'working out its size…'}</span>
           </span>
-          <button type="button" className="btn btn-small" onClick={() => setComparing(true)}>
-            Compare qualities
-          </button>
+          <span className="photo-tools">
+            <button type="button" className="btn btn-small" disabled={!shown.dims} onClick={() => setCropping(true)}>
+              {shown.crop ? 'Crop ✓' : 'Crop'}
+            </button>
+            <button type="button" className="btn btn-small" onClick={() => setComparing(true)}>
+              Compare
+            </button>
+          </span>
         </div>
       )}
 
@@ -250,6 +321,19 @@ export function PhotoSheet({ files, onReady, onClose, verb = 'Add' }: Props) {
           }}
         />
       )}
+      {cropping && url && shown.dims && (
+        <CropSheet
+          url={url}
+          dims={shown.dims}
+          crop={shown.crop}
+          shape={shown.shape}
+          onClose={() => setCropping(false)}
+          onDone={(crop, shape) => {
+            setCrop(current, crop, shape);
+            setCropping(false);
+          }}
+        />
+      )}
     </Sheet>
   );
 }
@@ -257,7 +341,8 @@ export function PhotoSheet({ files, onReady, onClose, verb = 'Add' }: Props) {
 /**
  * Comparing qualities: the photo zoomed in to real size, where they differ. Every quality is drawn
  * at the size Full would be (one image pixel to a screen pixel), so switching compares the same
- * spot. Each quality is made when it's tapped, one at a time.
+ * spot. Each quality is made when it's tapped, one at a time; until it's ready, the one before
+ * stays, so the spot you're looking at stays put.
  */
 function CompareSheet({ photo, index, make, quality, onClose, onUse }: {
   photo: Picked;
@@ -268,22 +353,26 @@ function CompareSheet({ photo, index, make, quality, onClose, onUse }: {
   onUse: (q: PhotoQuality) => void;
 }) {
   const [looking, setLooking] = useState<PhotoQuality>(quality);
+  const [displayed, setDisplayed] = useState<Version | undefined>(photo.versions[quality]);
   const zoom = useRef<HTMLDivElement>(null);
   const centered = useRef(false);
   useEffect(() => {
     void make(index, looking);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [looking]);
+  const ready = photo.versions[looking];
+  useEffect(() => {
+    if (ready) setDisplayed(ready);
+  }, [ready]);
 
-  const version = photo.versions[looking];
-  const img = photo.img;
+  const c = photo.crop ?? WHOLE;
   const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-  const displayWidth = img ? Math.round(fitSize(img.naturalWidth, img.naturalHeight, null).width / dpr) : undefined;
+  const displayWidth = photo.dims ? Math.round(fitSize(photo.dims.w * c.w, photo.dims.h * c.h, null).width / dpr) : undefined;
 
   // Start in the middle of the photo, once it's drawn at that size.
   useEffect(() => {
     const box = zoom.current;
-    if (!box || !displayWidth || !version || centered.current) return;
+    if (!box || !displayWidth || !displayed || centered.current) return;
     const center = () => {
       centered.current = true;
       box.scrollLeft = (box.scrollWidth - box.clientWidth) / 2;
@@ -292,19 +381,26 @@ function CompareSheet({ photo, index, make, quality, onClose, onUse }: {
     const image = box.querySelector('img');
     if (image && !image.complete) image.addEventListener('load', center, { once: true });
     else center();
-  }, [displayWidth, version]);
+  }, [displayWidth, displayed]);
 
   return (
     <Sheet title="Compare qualities" onClose={onClose}>
-      <div className="photo-zoom" ref={zoom}>
-        {photo.error ? (
-          <p className="photo-zoom-note" role="alert">
-            {photo.error}
-          </p>
-        ) : version && displayWidth ? (
-          <img src={version.url} alt={`${qualityLabel(looking)}, zoomed in`} style={{ width: displayWidth, maxWidth: 'none' }} draggable={false} />
-        ) : (
-          <p className="photo-zoom-note">Making {qualityLabel(looking)}…</p>
+      <div className="photo-zoom-wrap">
+        <div className="photo-zoom" ref={zoom}>
+          {photo.error ? (
+            <p className="photo-zoom-note" role="alert">
+              {photo.error}
+            </p>
+          ) : displayed && displayWidth ? (
+            <img src={displayed.url} alt={`${qualityLabel(displayed.quality)}, zoomed in`} style={{ width: displayWidth, maxWidth: 'none' }} draggable={false} />
+          ) : (
+            <p className="photo-zoom-note">Making {qualityLabel(looking)}…</p>
+          )}
+        </div>
+        {displayed && displayed.quality !== looking && (
+          <span className="photo-zoom-making" role="status">
+            Making {qualityLabel(looking)}…
+          </span>
         )}
       </div>
       <p className="field-hint photo-zoom-hint">Zoomed in to real size. Drag to look around.</p>

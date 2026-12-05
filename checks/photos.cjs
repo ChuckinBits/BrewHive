@@ -41,14 +41,21 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 8000)) => {
   await sheet.waitFor();
   ok(/Add photos/.test(await text(sheet.locator('h2'))), 'the Add photos sheet opens');
   ok((await sheet.getByRole('group', { name: 'Photos' }).getByRole('button').count()) === 2, 'with both photos to pick between');
-  const whole = sheet.locator('.photo-whole img');
-  ok(await until(async () => (await whole.count()) === 1 && (await whole.evaluate((img) => img.complete && img.naturalWidth === 4032))), 'the whole photo shows straight away, as picked: ' + JSON.stringify(await whole.evaluateAll((l) => l.map((img) => [img.complete, img.naturalWidth, img.src.slice(0, 30)]))));
+  const whole = sheet.locator('.photo-whole');
+  const shownRect = async () => whole.evaluate((box) => {
+    const win = box.querySelector('.photo-crop-window'); const img = win && win.querySelector('img');
+    if (!img || !img.complete || !img.naturalWidth) return null;
+    const b = box.getBoundingClientRect(), w = win.getBoundingClientRect();
+    return { box: [Math.round(b.width), Math.round(b.height)], win: [Math.round(w.width), Math.round(w.height)], inside: w.left >= b.left - 0.5 && w.right <= b.right + 0.5 && w.top >= b.top - 0.5 && w.bottom <= b.bottom + 0.5 };
+  });
+  let r1 = null;
+  ok(await until(async () => (r1 = await shownRect()) && r1.inside && (r1.win[0] === r1.box[0] || r1.win[1] === r1.box[1]) && Math.abs(r1.win[1] - r1.win[0] * 0.75) <= 1), 'the whole photo shows straight away, fitted, nothing cut off: ' + JSON.stringify(r1));
   const line = sheet.locator('.photo-quality-line');
   ok(await until(async () => /^Standard · \d+ KB/.test(await text(line))), 'with Standard and its size: ' + await text(line));
   await p.screenshot({ path: out + '/photos-add.png' });
 
   // Compare qualities: one at a time, Standard first
-  await line.getByRole('button', { name: 'Compare qualities' }).click();
+  await line.getByRole('button', { name: 'Compare' }).click();
   const compare = p.getByRole('dialog', { name: 'Compare qualities' }); await compare.waitFor();
   const radio = (name) => compare.getByRole('radiogroup', { name: 'Quality' }).getByRole('radio', { name: new RegExp('^' + name) });
   ok((await radio('Standard').getAttribute('aria-checked')) === 'true', 'it opens on Standard');
@@ -58,8 +65,14 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 8000)) => {
   ok(await until(async () => (await zoomImg.count()) === 1), 'the zoomed preview shows');
   const box = await zoomImg.evaluate((img) => ({ w: img.getBoundingClientRect().width, natural: img.naturalWidth, scroll: img.parentElement.scrollLeft }));
   ok(box.w === 2016 && box.natural === 1600 && box.scroll > 0, `zoomed in: drawn at Full's size (2016 px at 2×), not fitted, and centered: ${JSON.stringify(box)}`);
+  // Look at a spot, then switch: the spot stays while Sharp is made, and after
+  await zoomImg.evaluate((img) => { img.parentElement.scrollLeft = 300; img.parentElement.scrollTop = 120; });
+  const spot = () => zoomImg.evaluate((img) => [Math.round(img.parentElement.scrollLeft), Math.round(img.parentElement.scrollTop)].join(','));
   await radio('Sharp').click();
+  ok(await spot() === '300,120', 'switching to Sharp keeps the spot while it is made: ' + await spot());
   ok(await until(async () => (await zoomImg.count()) === 1 && (await zoomImg.evaluate((img) => img.naturalWidth)) === 2048), 'tapping Sharp makes it and shows the 2048 px photo');
+  ok(await spot() === '300,120', 'and once it shows: ' + await spot());
+  ok((await compare.getByRole('status').filter({ hasText: 'Making' }).count()) === 0, 'the "Making" label goes once it is ready');
   ok(await until(async () => /^Sharp ?2048 px · \d+ KB$/.test(await text(radio('Sharp')))), 'with its size');
   ok((await zoomImg.evaluate((img) => img.getBoundingClientRect().width)) === 2016, 'at the same zoom, so the same spot compares');
   ok(/^Full ?As taken$/.test(await text(radio('Full'))), 'Full still not made');
@@ -67,6 +80,7 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 8000)) => {
   await p.screenshot({ path: out + '/photos-sheet.png' });
   await radio('Full').click();
   ok(await until(async () => /^Full ?4032 px · [\d.]+ (KB|MB)$/.test(await text(radio('Full')))), 'tapping Full makes it: ' + await text(radio('Full')));
+  ok(await until(async () => (await zoomImg.evaluate((img) => img.naturalWidth)) === 4032) && (await spot()) === '300,120', 'Full shows at the same spot');
   await radio('Sharp').click();
   await compare.getByRole('button', { name: 'Use Sharp' }).click();
   await compare.waitFor({ state: 'detached' });
@@ -74,6 +88,33 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 8000)) => {
   ok((await sheet.getByRole('checkbox', { name: 'Use Sharp for all 2 photos' }).isChecked()), 'Use Sharp for all 2 photos is ticked');
   await sheet.getByRole('group', { name: 'Photos' }).getByRole('button', { name: 'Photo 2 of 2' }).click();
   ok(await until(async () => /^Sharp · \d+ KB/.test(await text(line))), 'the second photo is Sharp too, with its size');
+
+  // Crop the second (portrait) photo to a square, a little smaller
+  const sizeBefore = await text(line);
+  await line.getByRole('button', { name: 'Crop' }).click();
+  const crop = p.getByRole('dialog', { name: 'Crop' }); await crop.waitFor();
+  const cropBox = crop.getByRole('group', { name: /^Crop area/ });
+  ok(/3024 × 4032 pixels/.test(await cropBox.getAttribute('aria-label')), 'Crop starts with the whole photo: ' + await cropBox.getAttribute('aria-label'));
+  ok((await crop.locator('.crop-handle').count()) === 4, 'Original keeps its shape: corners only');
+  await crop.getByRole('group', { name: 'Shape' }).getByRole('button', { name: 'Square' }).click();
+  ok(/3024 × 3024 pixels/.test(await cropBox.getAttribute('aria-label')), 'Square: the biggest square in the middle');
+  const se = crop.locator('.crop-handle-se'); const hb = await se.boundingBox();
+  await p.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2); await p.mouse.down();
+  await p.mouse.move(hb.x + hb.width / 2 - 60, hb.y + hb.height / 2 - 20, { steps: 5 }); await p.mouse.up();
+  const label = await cropBox.getAttribute('aria-label');
+  const [cw, ch] = label.match(/(\d+) × (\d+)/).slice(1).map(Number);
+  ok(cw === ch && cw < 3024 && cw > 2000, 'dragging a corner keeps it square, smaller: ' + label);
+  await crop.getByRole('group', { name: 'Shape' }).getByRole('button', { name: 'Free' }).click();
+  ok((await crop.locator('.crop-handle').count()) === 8, 'Free has edges too');
+  await crop.getByRole('group', { name: 'Shape' }).getByRole('button', { name: 'Square' }).click();
+  await se.boundingBox().then(async (h) => { await p.mouse.move(h.x + h.width / 2, h.y + h.height / 2); await p.mouse.down(); await p.mouse.move(h.x + h.width / 2 - 60, h.y + h.height / 2 - 20, { steps: 5 }); await p.mouse.up(); });
+  await cropBox.focus(); await p.keyboard.press('ArrowDown');
+  await p.screenshot({ path: out + '/photos-crop.png' });
+  await crop.getByRole('button', { name: 'Use crop' }).click(); await crop.waitFor({ state: 'detached' });
+  let r2 = null;
+  ok(await until(async () => (r2 = await shownRect()) && r2.inside && r2.win[0] === r2.win[1]), 'the preview shows the square crop, whole: ' + JSON.stringify(r2));
+  ok(await until(async () => /^Sharp · \d+ KB/.test(await text(line)) && (await text(line)) !== sizeBefore), 'its size is worked out again: ' + await text(line));
+  ok(/Crop ✓/.test(await text(line)), 'Crop shows it is cropped');
   await sheet.getByRole('button', { name: 'Add 2 photos' }).click();
   await sheet.waitFor({ state: 'detached' });
   ok(await until(async () => (await p.locator('.photo-strip .photo-tile:not(.photo-add)').count()) === 2), 'the batch shows both photos in a strip');
@@ -86,7 +127,7 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 8000)) => {
     return { photos: all.map((x) => ({ q: x.quality, w: x.width, h: x.height, bytes: x.bytes, type: x.blob.type, thumb: x.thumb.size, batch: !!x.batchId })), quality: settings.photoQuality };
   });
   ok(stored.photos.every((x) => x.q === 'sharp' && x.type === 'image/jpeg' && x.batch && x.thumb > 0 && x.thumb < x.bytes), 'kept as Sharp JPEGs, each with a thumbnail, on the batch');
-  ok(stored.photos.some((x) => x.w === 2048 && x.h === 1536) && stored.photos.some((x) => x.w === 1536 && x.h === 2048), 'at 2048 px on the long side: ' + JSON.stringify(stored.photos.map((x) => `${x.w}×${x.h}`)));
+  ok(stored.photos.some((x) => x.w === 2048 && x.h === 1536) && stored.photos.some((x) => x.w === x.h && x.w === 2048), 'at 2048 px on the long side, the cropped one square: ' + JSON.stringify(stored.photos.map((x) => `${x.w}×${x.h}`)));
   ok(stored.quality === 'sharp', 'and Sharp is where the next photo starts');
   await p.screenshot({ path: out + '/photos-strip.png' });
 

@@ -11,11 +11,14 @@ a milestone.
 
 - **Photos of a batch.** The camera on a batch adds photos: take one or
   choose several. The sheet shows the whole photo straight away, with the
-  quality it will be kept at and its size ("Standard · 240 KB"). Compare
-  qualities shows it zoomed in to real size, where they differ: Standard
-  (1600 px), Sharp (2048 px, for small print) and Full (as taken), each
-  made when you tap it, with its size. Pick one for all of them or for
-  each. The batch shows its photos in a strip under its picture; tap one
+  quality it will be kept at and its size ("Standard · 240 KB"). Crop
+  cuts it down before it's saved: drag the box, its corners and edges,
+  and keep it to a shape (Original, Square, 4:3, 3:4 or Free). The crop
+  comes from the photo as taken, so a close crop keeps more detail.
+  Compare shows it zoomed in to real size, where the qualities differ:
+  Standard (1600 px), Sharp (2048 px, for small print) and Full (as
+  taken), each made when you tap it, with its size, at the same spot.
+  Pick one for all of them or for each. The batch shows its photos in a strip under its picture; tap one
   to see it full screen, step through them, add a caption or delete it.
   Photos are drawn again as they're saved, which leaves out where they
   were taken and turns a sideways photo the right way up.
