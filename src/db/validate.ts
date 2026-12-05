@@ -3,7 +3,7 @@
 // skipped, and loose ends (a missing note, a number saved as text) are tidied up, rather than
 // letting one bad record break a page.
 
-import { BATCH_STATUSES, BEVERAGE_TYPES, CARB_LEVELS, CLOSURE_KINDS, CARB_METHODS, EVENT_TYPES, INGREDIENT_STAGES, GEAR_ICONS, POUR_TYPES, VESSEL_TYPES, type Settings } from './types.ts';
+import { BATCH_STATUSES, BEVERAGE_TYPES, CARB_LEVELS, CLOSURE_KINDS, CARB_METHODS, EVENT_TYPES, INGREDIENT_STAGES, GEAR_ICONS, POUR_TYPES, VESSEL_TYPES, MAX_FRAME_ZOOM, type Settings } from './types.ts';
 import type { StoreName } from './idb.ts';
 
 type Rec = Record<string, unknown>;
@@ -247,6 +247,11 @@ const CHECKS: Record<string, (r: Rec) => boolean> = {
     r.bytes = r.blob instanceof Blob ? r.blob.size : 0;
     text(r, 'caption');
     if (!isText(r.takenAt) || !r.takenAt) r.takenAt = isText(r.createdAt) ? r.createdAt.slice(0, 16) : '';
+    const f = r.frame as Record<string, unknown> | null | undefined;
+    r.frame =
+      f && typeof f === 'object' && isNumber(f.x) && isNumber(f.y) && isNumber(f.zoom)
+        ? { x: Math.min(1, Math.max(0, f.x as number)), y: Math.min(1, Math.max(0, f.y as number)), zoom: Math.min(MAX_FRAME_ZOOM, Math.max(1, f.zoom as number)) }
+        : null;
     return true;
   },
   packaging: (r) => {

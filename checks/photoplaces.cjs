@@ -84,6 +84,31 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 8000)) => {
   ok((await cover.getByRole('radio').count()) === 2, 'both of them');
   await cover.getByRole('radio').first().click(); await cover.waitFor({ state: 'detached' });
   ok(await until(async () => (await p.locator('.hero svg image').count()) === 1), "the cover shows in the book's label");
+  // Position it in the round label: drag, zoom, save
+  const imageBox = async () => p.locator('.hero svg image').evaluate((i) => ['x', 'y', 'width', 'height'].map((k) => Number(i.getAttribute(k))));
+  const before = await imageBox();
+  await p.getByRole('button', { name: 'Change cover photo' }).click(); await cover.waitFor();
+  await cover.getByRole('button', { name: 'Position' }).click();
+  const pos = p.getByRole('dialog', { name: 'Position' }); await pos.waitFor();
+  const shape = pos.getByRole('group', { name: /round label/ });
+  await pos.getByRole('slider', { name: 'Zoom' }).fill('2');
+  const sb = await shape.boundingBox();
+  await p.mouse.move(sb.x + sb.width / 2, sb.y + sb.height / 2); await p.mouse.down();
+  await p.mouse.move(sb.x + sb.width / 2 - 50, sb.y + sb.height / 2 + 30, { steps: 5 }); await p.mouse.up();
+  await p.screenshot({ path: out + '/place-position.png' });
+  await pos.getByRole('button', { name: 'Save position' }).click(); await pos.waitFor({ state: 'detached' });
+  await cover.getByRole('button', { name: 'Close' }).click();
+  const framed = (await p.evaluate(async () => {
+    const db = await new Promise((r) => { const q = indexedDB.open('brewhive'); q.onsuccess = () => r(q.result); });
+    const recipes = await new Promise((r) => { const q = db.transaction('recipes').objectStore('recipes').getAll(); q.onsuccess = () => r(q.result); });
+    const id = recipes.find((x) => x.name === 'Orchard Cyser').coverPhotoId;
+    const photo = await new Promise((r) => { const q = db.transaction('photos').objectStore('photos').get(id); q.onsuccess = () => r(q.result); });
+    db.close(); return photo.frame;
+  }));
+  ok(framed && Math.abs(framed.zoom - 2) < 0.01 && framed.x > 0.5 && framed.y < 0.5, 'the position is saved on the photo: ' + JSON.stringify(framed));
+  let after = [];
+  ok(await until(async () => { after = await imageBox(); return Math.abs(after[2] - before[2] * 2) < 0.01; }), 'the label shows it zoomed in, twice the size: ' + before + ' → ' + after);
+  ok(after[0] < before[0], 'moved to show more of the right');
   await p.screenshot({ path: out + '/place-recipe.png' });
   await p.goto(BASE + '/#/recipes');
   ok(await until(async () => (await p.locator('.shelf-item', { hasText: 'Orchard Cyser' }).locator('svg image').count()) === 1), 'and on the shelf');
@@ -139,6 +164,18 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 8000)) => {
   await pick(label.getByRole('button', { name: 'Take or choose a photo' }), [one]);
   ok(await until(async () => (await p.locator('.hero svg image').count()) === 1), "the label photo shows in the bottle's label: " + cellarName);
   const labelRec = (await stored()).find((x) => x.cellarId && x.kept);
+  await label.getByRole('button', { name: 'Position' }).click();
+  const lpos = p.getByRole('dialog', { name: 'Position' }); await lpos.waitFor();
+  ok((await lpos.getByRole('group', { name: /bottle's label/ }).count()) === 1, "positioning a label uses the bottle's label shape");
+  await lpos.getByRole('slider', { name: 'Zoom' }).fill('3');
+  await lpos.getByRole('group', { name: /bottle's label/ }).focus(); await p.keyboard.press('ArrowLeft');
+  await lpos.getByRole('button', { name: 'Save position' }).click(); await lpos.waitFor({ state: 'detached' });
+  await label.getByRole('button', { name: 'Close' }).click();
+  ok(await until(async () => (await p.evaluate(async (id) => {
+    const db = await new Promise((r) => { const q = indexedDB.open('brewhive'); q.onsuccess = () => r(q.result); });
+    const photo = await new Promise((r) => { const q = db.transaction('photos').objectStore('photos').get(id); q.onsuccess = () => r(q.result); });
+    db.close(); return photo.frame && Math.abs(photo.frame.zoom - 3) < 0.01 && photo.frame.x < 0.5;
+  }, labelRec.id))), 'the label keeps its position (zoom 3, moved with the arrow keys)');
   ok(labelRec && labelRec.batchId, 'the label photo is on its batch too');
   await p.screenshot({ path: out + '/place-cellar.png' });
   await p.goto(BASE + '/#/cellar');

@@ -7,8 +7,11 @@ import { Icon } from '../icons/Icon.tsx';
 import { AddPhotoButton } from './PhotoSheet.tsx';
 import { PhotoImg } from './PhotoImg.tsx';
 import { Sheet, toast } from './ui.tsx';
+import { PositionSheet } from './PositionSheet.tsx';
+import { useState } from 'react';
 
 export function LabelSheet({ entry, label, onClose }: { entry: CellarEntry; label: Photo | null; onClose: () => void }) {
+  const [positioning, setPositioning] = useState(false);
   return (
     <Sheet title="Label photo" onClose={onClose}>
       {label ? <PhotoImg photo={label} full alt={`The label of ${entry.name}`} className="label-sheet-img" /> : <p className="muted">A photo of the label shows on the bottle in the cellar, in place of its icon.</p>}
@@ -17,6 +20,11 @@ export function LabelSheet({ entry, label, onClose }: { entry: CellarEntry; labe
           <Icon name="camera" size={20} />
           {label ? 'Change photo' : 'Take or choose a photo'}
         </AddPhotoButton>
+        {label && (
+          <button type="button" className="btn" onClick={() => setPositioning(true)}>
+            Position
+          </button>
+        )}
         {label && (
           <button
             type="button"
@@ -33,6 +41,7 @@ export function LabelSheet({ entry, label, onClose }: { entry: CellarEntry; labe
           </button>
         )}
       </div>
+      {positioning && label && <PositionSheet photo={label} shape="label" onClose={() => setPositioning(false)} />}
     </Sheet>
   );
 }

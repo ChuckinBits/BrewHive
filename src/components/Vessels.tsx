@@ -7,6 +7,13 @@ import { useId, type CSSProperties, type ReactNode } from 'react';
 import { FlavorStack } from '../icons/FlavorIcon.tsx';
 import type { CarbLevel, Photo } from '../db/types.ts';
 import { useBlobUrl } from './PhotoImg.tsx';
+import { framePlacement } from '../lib/photoLinks.ts';
+
+/** A photo filling a label's box, placed by its frame. */
+function LabelImage({ url, photo, x, y, w, h, clip }: { url: string; photo: Photo; x: number; y: number; w: number; h: number; clip: string }) {
+  const at = framePlacement(w, h, photo.width, photo.height, photo.frame);
+  return <image href={url} x={x + at.x} y={y + at.y} width={at.w} height={at.h} preserveAspectRatio="none" clipPath={`url(#${clip})`} className="label-photo" />;
+}
 
 const W = 96;
 const H = 132;
@@ -292,7 +299,7 @@ export function Book({ icon, extraIcons = [], color, size = 118, photo }: Common
       <path d="M18 18h5v106h-5a4 4 0 0 1-4-4V22a4 4 0 0 1 4-4z" fill="#000000" opacity="0.2" />
       {url ? (
         <>
-          <image href={url} x="26" y="39" width="42" height="42" preserveAspectRatio="xMidYMid slice" clipPath={`url(#${clip})`} className="label-photo" />
+          <LabelImage url={url} photo={photo as Photo} x={26} y={39} w={42} h={42} clip={clip} />
           <circle cx="47" cy="60" r="21" fill="none" stroke={LABEL_INK} strokeWidth="1.5" />
         </>
       ) : (
@@ -342,7 +349,7 @@ export function Bottle({ icon, extraIcons = [], color, empty = false, carbonatio
       <path d="M35 62V84" stroke="#FFFFFF" strokeOpacity="0.5" strokeWidth="2.5" strokeLinecap="round" fill="none" />
       {url ? (
         <>
-          <image href={url} x="31.5" y="68" width="33" height="38" preserveAspectRatio="xMidYMid slice" clipPath={`url(#${labelClip})`} className="label-photo" />
+          <LabelImage url={url} photo={photo as Photo} x={31.5} y={68} w={33} h={38} clip={labelClip} />
           <rect x="31.5" y="68" width="33" height="38" rx="5" fill="none" stroke={LABEL_INK} strokeWidth="1.5" />
         </>
       ) : (

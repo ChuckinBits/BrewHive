@@ -8,6 +8,8 @@ import { Icon } from '../icons/Icon.tsx';
 import { AddPhotoButton, savePhotos } from './PhotoSheet.tsx';
 import { PhotoImg } from './PhotoImg.tsx';
 import { Sheet, toast } from './ui.tsx';
+import { PositionSheet } from './PositionSheet.tsx';
+import { useState } from 'react';
 
 interface Props {
   recipe: Recipe;
@@ -20,6 +22,7 @@ interface Props {
 
 export function CoverSheet({ recipe, choices, batchNames, onClose }: Props) {
   const current = choices.find((p) => p.id === recipe.coverPhotoId) ?? null;
+  const [positioning, setPositioning] = useState(false);
   const setCover = async (photo: Photo | null) => {
     const old = current;
     await recipes.save({ ...recipe, coverPhotoId: photo?.id ?? null });
@@ -69,11 +72,17 @@ export function CoverSheet({ recipe, choices, batchNames, onClose }: Props) {
       {current && (
         <div className="cover-foot">
           <span className="muted">{[from(current), fmtDateShort(current.takenAt)].filter(Boolean).join(' · ')}</span>
-          <button type="button" className="btn btn-small btn-danger-quiet" onClick={() => void setCover(null)}>
-            Remove cover
-          </button>
+          <span className="photo-tools">
+            <button type="button" className="btn btn-small" onClick={() => setPositioning(true)}>
+              Position
+            </button>
+            <button type="button" className="btn btn-small btn-danger-quiet" onClick={() => void setCover(null)}>
+              Remove cover
+            </button>
+          </span>
         </div>
       )}
+      {positioning && current && <PositionSheet photo={current} shape="round" onClose={() => setPositioning(false)} />}
     </Sheet>
   );
 }

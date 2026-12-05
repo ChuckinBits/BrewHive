@@ -6,7 +6,7 @@ import { FlavorIcons } from '../icons/FlavorIcon.tsx';
 import { Icon } from '../icons/Icon.tsx';
 import { Link } from '../lib/router.tsx';
 import type { Photo, ViewMode } from '../db/types.ts';
-import { PhotoImg } from './PhotoImg.tsx';
+import { FramedPhoto } from './PhotoImg.tsx';
 import { RatingBadge, Segmented, useWidth } from './ui.tsx';
 
 export interface ShelfEntry {
@@ -74,7 +74,7 @@ export function ItemList({ items }: { items: ShelfEntry[] }) {
         <li key={item.key}>
           <Link to={item.to} className="item-row">
             <span className={item.photo ? 'icon-tile icon-tile-photo' : 'icon-tile'}>
-              {item.photo ? <PhotoImg photo={item.photo} alt="" /> : <FlavorIcons icons={item.icons} size={38} />}
+              {item.photo ? <FramedPhoto photo={item.photo} alt="" /> : <FlavorIcons icons={item.icons} size={38} />}
             </span>
             <span className="item-text">
               <strong>{item.title}</strong>

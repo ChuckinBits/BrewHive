@@ -37,6 +37,10 @@ a milestone.
   of batches made from it, or take or choose a new one. The cover shows
   in the book's label and the list. A batch photo used as a cover isn't
   copied, and deleting it from the batch keeps it as the cover.
+- **Position a cover or label photo.** Position, in Cover photo or Label
+  photo: drag the photo and pinch (or use the slider) to zoom, to choose
+  what shows in the round label or the bottle's label, and in lists. Only
+  the position is kept; the photo stays whole for full screen.
 - Deleting a batch deletes its photos (a bottle's label and a recipe's
   cover stay); deleting a recipe or bottles lets go of photos taken only
   for them.

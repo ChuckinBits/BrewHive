@@ -815,7 +815,21 @@ export interface Photo extends Base {
   caption: string;
   /** When it was added, local yyyy-mm-ddThh:mm. */
   takenAt: string;
+  /** Where it sits in a label or a tile (a recipe's round label, a bottle's label): see PhotoFrame. */
+  frame?: PhotoFrame | null;
 }
+
+/**
+ * How a photo fills a shape it doesn't match: the point of the photo (fractions of its width and
+ * height) at the middle of the shape, and how far it's zoomed in (1: the photo just covers the shape).
+ */
+export interface PhotoFrame {
+  x: number;
+  y: number;
+  zoom: number;
+}
+/** As far as a photo zooms in a label. */
+export const MAX_FRAME_ZOOM = 4;
 
 /**
  * Something to do at a time: for a batch, or on its own. It shows in Due when it's due. Done, a
