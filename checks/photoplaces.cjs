@@ -22,7 +22,7 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 8000)) => {
     await chooser.setFiles(files);
     const add = p.getByRole('dialog', { name: /^Add photos?$/ });
     await add.waitFor();
-    await until(async () => /\d+ KB/.test(await text(add.getByRole('radiogroup', { name: 'Quality' }))));
+    await until(async () => /\d+ KB/.test(await text(add.locator('.photo-quality-line'))));
     await add.getByRole('button', { name: /^(Add|Use) (\d+ )?photos?$/ }).click();
     await add.waitFor({ state: 'detached' });
   };
