@@ -25,6 +25,21 @@ a milestone.
 - **Adding several photos** counts as it goes ("Adding 3 of 10…"). If
   the device runs out of space part-way, the photos already added stay,
   the rest stay in the sheet to try again, and a message says what to do.
+- **Photos on timeline entries.** Add photo in an entry's form, such as
+  the hydrometer with today's reading. The entry shows them on the
+  timeline, and they're among the batch's photos, where full screen says
+  which entry each is from.
+- **A label photo for bottles in the cellar.** Tap the bottle (or the
+  camera) to take or choose one. It shows in the bottle's label on the
+  shelf and the page, and in place of the icon in the list. It's also one
+  of its batch's photos; Remove takes it off the label and keeps it there.
+- **A cover photo for recipes.** Tap the book to pick one from the photos
+  of batches made from it, or take or choose a new one. The cover shows
+  in the book's label and the list. A batch photo used as a cover isn't
+  copied, and deleting it from the batch keeps it as the cover.
+- Deleting a batch deletes its photos (a bottle's label and a recipe's
+  cover stay); deleting a recipe or bottles lets go of photos taken only
+  for them.
 - **New photos start at** the quality you picked last, or the one set in
   More, under Photos, which also says how much space photos use.
 - **Backups with photos.** With photos, Save a backup file saves a zip:
