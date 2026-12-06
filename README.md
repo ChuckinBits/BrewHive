@@ -6,7 +6,7 @@ BrewHive is an open source, private-by-default brew log that makes tracking brew
 
 **Use it at [brewhive.app](https://brewhive.app).** It runs in any modern browser and can be installed to your home screen or desktop from there.
 
-The latest release is **v0.3.12**: a complete local brew log that installs as an app from the browser, with an ingredient library and stock, a shopping list, bottles and supplies, calculators and TOSNA nutrient schedules, reminders, batch costs, your equipment, and batches you can rack into several vessels or split into sub-batches. The rest of **v0.3** adds photos and Simple / Advanced mode. See the [roadmap](#roadmap) and the [changelog](CHANGELOG.md).
+The latest release is **v0.3.13**: a complete local brew log that installs as an app from the browser, with an ingredient library and stock, a shopping list, bottles and supplies, calculators and TOSNA nutrient schedules, reminders, photos, batch costs, your equipment, and batches you can rack into several vessels or split into sub-batches. The rest of **v0.3** adds Simple / Advanced mode. See the [roadmap](#roadmap) and the [changelog](CHANGELOG.md).
 
 ## What it does today
 
@@ -23,12 +23,13 @@ The latest release is **v0.3.12**: a complete local brew log that installs as an
 - **Nutrient schedules** *(v0.3.11)*. TOSNA 3.0 with Fermaid-O, from the batch's sugar, volume and its yeast's nitrogen need: Go-Ferm at pitching and four doses, each with when it's due. The batch list shows Nutrients due, and logging a dose ticks it off.
 - **Reminders** *(v0.3.12)*. Remind yourself to take a reading, rack, stabilize, bottle or taste a batch, or anything of your own, once, weekly or monthly. A bell on Batches says how many are due, and a line at the top opens what's due. Done opens the right form, and logging it ticks the reminder off. After you log something, BrewHive suggests what usually comes next (turn that off in More).
 - **Cards that fold** *(v0.3.12)*. Fold a batch's Nutrient schedule, Details, Ingredients or Notes to a one-line summary.
+- **Photos** *(v0.3.13)*. Take or choose photos of a batch and its timeline entries, a label photo for bottles in the cellar, and a cover for each recipe, shown in the book's label. Crop a photo as you add it, and keep it at Standard (1600 px), Sharp (2048 px, for small print) or Full size, comparing them zoomed in first. Position a cover or label photo in its label. Photos are saved without where they were taken.
 - **Splitting batches** *(v0.3)*. Rack a batch into several vessels and keep it one batch, or split it into sub-batches that share its history and go their own way from there.
 - **Equipment** *(v0.3)*. Your vessels (carboys, buckets, jugs, kegs, barrels) with their capacity, and the rest of your gear with notes and prices. Pick a vessel when you start a batch; moving to Secondary asks which vessel it was racked into, and the timeline records each move. See which vessels are free, and how much headspace a batch has.
 - **Cellar.** Bottling a batch adds it to the cellar, in as many bottle sizes as you filled. Log each bottle you drink, gift or enter in a competition, and edit or remove pours.
 - **Shelf view.** Every collection can be shown as a list or as a shelf: carboys for batches, books for recipes and archived batches, and bottles for the cellar. Carboys bubble while a batch is in primary.
 - **Icons and ratings.** Give anything up to three of 30 flavor icons, any color, and a 0 to 10 rating. Picking an icon suggests a name and a style for the type of brew.
-- **Backup.** Save everything to one JSON file and restore it on any device.
+- **Backup.** Save everything to one JSON file and restore it on any device. With photos, the backup is a zip of that file and the photos *(v0.3.13)*.
 - **Works offline.** After the first visit the app loads without a connection, and it can be installed to the home screen on iOS, Android and desktop.
 - **Light and dark themes**, gallons or liters and °F or °C (per batch too), and your currency.
 
@@ -113,7 +114,7 @@ The app has only two runtime dependencies, React and React DOM. Volumes are stor
 | --- | --- |
 | **v0.1** (released) | Local PWA: recipes, batches, timeline, cellar, shelf views, icons, ratings, backup |
 | **v0.2** (released, latest v0.2.9) | Ingredient library: categories, icons, 100 starter ingredients, costs and batch totals |
-| **v0.3** (in progress, latest v0.3.12) | Equipment screen (vessels and gear, in v0.3.0), splitting batches across vessels (v0.3.1), ingredient inventory (v0.3.7), shopping list (v0.3.8), bottles and supplies (v0.3.9), calculators and nutrient schedules (v0.3.11), reminders (v0.3.12), photos, Simple / Advanced mode |
+| **v0.3** (in progress, latest v0.3.13) | Equipment screen (vessels and gear, in v0.3.0), splitting batches across vessels (v0.3.1), ingredient inventory (v0.3.7), shopping list (v0.3.8), bottles and supplies (v0.3.9), calculators and nutrient schedules (v0.3.11), reminders (v0.3.12), photos (v0.3.13), Simple / Advanced mode |
 | v0.4 | iOS and Android apps with Capacitor |
 | v0.5 | Optional sync through a self-hosted server |
 | v0.6 | Community recipes on Nostr, with zaps |
