@@ -7,6 +7,7 @@ import { clearAll } from '../db/idb.ts';
 import { loadSampleData } from '../db/sample.ts';
 import { currencyOf, ensureStarterIngredients, ensureThumbs, rememberTheme, saveSettings, useQuery, useSettings } from '../db/store.ts';
 import { formatBytes } from '../lib/photos.ts';
+import { PHOTO_QUALITIES } from '../db/types.ts';
 import { CURRENCIES } from '../lib/cost.ts';
 import { ConfirmSheet, Segmented, TopBar, toast } from '../components/ui.tsx';
 import { Icon, type IconName } from '../icons/Icon.tsx';
@@ -186,6 +187,26 @@ export function MoreScreen() {
           />
         </div>
         <p className="field-hint">Such as another reading in 3 days while it's still dropping, or a monthly tasting once it's aging. Each one is a prompt you can add or skip.</p>
+      </section>
+
+      <section className="card">
+        <h2>Photos</h2>
+        <div className="settings-row">
+          <span>New photos start at</span>
+          <Segmented
+            label="New photos start at"
+            value={settings.photoQuality ?? 'standard'}
+            onChange={(v) => saveSettings({ photoQuality: v })}
+            options={PHOTO_QUALITIES.map((q) => ({ id: q.id, label: q.label }))}
+          />
+        </div>
+        <p className="field-hint">Standard (1600 px) suits most photos; Sharp (2048 px) keeps small print readable; Full keeps every pixel. You can pick for each photo as you add it.</p>
+        {withPhotos && size && (
+          <p className="field-hint">
+            Photos use {formatBytes(size.photoBytes)} on this device ({plural(size.photos, 'photo')}):{' '}
+            {PHOTO_QUALITIES.filter((q) => size.byQuality[q.id]).map((q) => `${q.label} ${formatBytes(size.byQuality[q.id])}`).join(' · ')}.
+          </p>
+        )}
       </section>
 
       <section className="card">

@@ -3941,3 +3941,406 @@ p.stock-on-list {
   font-size: 0.85rem;
   color: var(--muted);
 }
+
+/* --- Photos ---------------------------------------------------------------- */
+
+.photo-strip-wrap {
+  margin: 4px 0 14px;
+}
+.photo-strip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 2px 6px;
+  scroll-snap-type: x proximity;
+}
+.photo-tile {
+  flex: none;
+  width: 92px;
+  height: 92px;
+  padding: 0;
+  border: none;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface-2);
+  cursor: pointer;
+  scroll-snap-align: start;
+}
+.photo-tile img,
+.photo-tile .photo-missing {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.photo-add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 1.5px dashed var(--line);
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.photo-missing {
+  display: inline-block;
+  background: var(--surface-2);
+}
+
+/* Adding: a strip of the photos picked, the zoomed preview, and the qualities. */
+.photo-picks {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  margin-bottom: 10px;
+}
+.photo-pick {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface-2);
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+}
+.photo-pick img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.photo-pick-on {
+  border-color: var(--accent);
+}
+.photo-zoom {
+  height: 240px;
+  overflow: auto;
+  border-radius: 14px;
+  background: #111;
+  touch-action: pan-x pan-y;
+  overscroll-behavior: contain;
+}
+.photo-zoom img {
+  display: block;
+  user-select: none;
+}
+.photo-zoom-note {
+  margin: 0;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  color: #ddd;
+  text-align: center;
+}
+.photo-zoom-hint {
+  margin: 6px 0 12px;
+}
+.photo-qualities {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+.photo-quality {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 4px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+.photo-quality small {
+  font-weight: 400;
+  font-size: 0.75rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.photo-quality-on {
+  background: var(--surface);
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+
+/* Full screen. */
+.photo-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  background: #0b0907;
+  color: #eee;
+  outline: none;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+.photo-viewer .icon-btn {
+  color: #eee;
+}
+.photo-viewer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px;
+  font-size: 0.9rem;
+}
+.photo-viewer-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  touch-action: pan-y pinch-zoom;
+}
+/* Always the whole photo, fitted to the screen, whatever its shape. */
+.photo-viewer-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+}
+.photo-step {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.photo-step-prev {
+  left: 8px;
+}
+.photo-step-next {
+  right: 8px;
+}
+.photo-viewer-foot {
+  padding: 10px 16px 14px;
+}
+.photo-viewer-from {
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+.photo-caption {
+  width: 100%;
+  padding: 8px 0;
+  border: none;
+  border-bottom: 1px solid #444;
+  background: transparent;
+  color: #eee;
+  font: inherit;
+}
+.photo-caption::placeholder {
+  color: #999;
+}
+.photo-viewer-meta {
+  margin: 6px 0 0;
+  color: #aaa;
+  font-size: 0.8rem;
+}
+
+/* Adding: the whole photo, then its quality and Compare qualities. */
+.photo-whole {
+  position: relative;
+  height: 260px;
+  border-radius: 14px;
+  background: #111;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.photo-crop-window {
+  position: relative;
+  overflow: hidden;
+}
+.photo-crop-window img {
+  position: absolute;
+  max-width: none;
+  display: block;
+  user-select: none;
+}
+/* Only there to read the photo's size as it loads. */
+.photo-measure {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.photo-tools {
+  display: flex;
+  gap: 6px;
+}
+.photo-zoom-wrap {
+  position: relative;
+}
+.photo-zoom-making {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Making a photo: a spinning circle, and a bar that fills over about as long as it should take. */
+.making {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 170px;
+}
+.making-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.making-spin {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: making-spin 0.8s linear infinite;
+}
+.making-bar {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: color-mix(in srgb, currentColor 22%, transparent);
+}
+.making-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+  transform: scaleX(0.03);
+  animation: making-fill cubic-bezier(0.15, 0.65, 0.35, 1) forwards;
+}
+.making-inline {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.making-dark {
+  color: #ddd;
+}
+.making-adding {
+  display: flex;
+  margin-bottom: 10px;
+}
+.photo-pick {
+  position: relative;
+}
+.photo-pick-done {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+}
+@keyframes making-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes making-fill {
+  to {
+    transform: scaleX(0.97);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .making-spin {
+    animation-duration: 2.4s;
+  }
+}
+
+/* Cropping. */
+.crop-stage {
+  position: relative;
+  height: min(56dvh, 380px);
+  margin: 12px 0 6px;
+  border-radius: 14px;
+  background: #111;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+}
+.crop-stage > img {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+}
+.crop-box {
+  position: absolute;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.55);
+  outline: 2px solid #fff;
+  cursor: move;
+  touch-action: none;
+}
+.crop-box:focus-visible {
+  outline: 3px solid var(--accent);
+}
+.crop-thirds {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(to right, transparent calc(33.33% - 0.5px), rgba(255, 255, 255, 0.45) calc(33.33% - 0.5px), rgba(255, 255, 255, 0.45) calc(33.33% + 0.5px), transparent calc(33.33% + 0.5px), transparent calc(66.66% - 0.5px), rgba(255, 255, 255, 0.45) calc(66.66% - 0.5px), rgba(255, 255, 255, 0.45) calc(66.66% + 0.5px), transparent calc(66.66% + 0.5px)),
+    linear-gradient(to bottom, transparent calc(33.33% - 0.5px), rgba(255, 255, 255, 0.45) calc(33.33% - 0.5px), rgba(255, 255, 255, 0.45) calc(33.33% + 0.5px), transparent calc(33.33% + 0.5px), transparent calc(66.66% - 0.5px), rgba(255, 255, 255, 0.45) calc(66.66% - 0.5px), rgba(255, 255, 255, 0.45) calc(66.66% + 0.5px), transparent calc(66.66% + 0.5px));
+}
+/* Handles: big enough to catch with a thumb, drawn small. */
+.crop-handle {
+  position: absolute;
+  width: 36px;
+  height: 36px;
+  touch-action: none;
+}
+.crop-handle::after {
+  content: '';
+  position: absolute;
+  inset: 11px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+.crop-handle-nw { left: -18px; top: -18px; cursor: nwse-resize; }
+.crop-handle-ne { right: -18px; top: -18px; cursor: nesw-resize; }
+.crop-handle-sw { left: -18px; bottom: -18px; cursor: nesw-resize; }
+.crop-handle-se { right: -18px; bottom: -18px; cursor: nwse-resize; }
+.crop-handle-n { left: calc(50% - 18px); top: -18px; cursor: ns-resize; }
+.crop-handle-s { left: calc(50% - 18px); bottom: -18px; cursor: ns-resize; }
+.crop-handle-e { right: -18px; top: calc(50% - 18px); cursor: ew-resize; }
+.crop-handle-w { left: -18px; top: calc(50% - 18px); cursor: ew-resize; }
+.photo-quality-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 0 12px;
+}

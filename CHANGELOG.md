@@ -9,6 +9,24 @@ a milestone.
 
 ### Photos
 
+- **Photos of a batch.** The camera on a batch adds photos: take one or
+  choose several. The sheet shows the whole photo straight away, with the
+  quality it will be kept at and its size ("Standard · 240 KB"). Crop
+  cuts it down before it's saved: drag the box, its corners and edges,
+  and keep it to a shape (Original, Square, 4:3, 3:4 or Free). The crop
+  comes from the photo as taken, so a close crop keeps more detail.
+  Compare shows it zoomed in to real size, where the qualities differ:
+  Standard (1600 px), Sharp (2048 px, for small print) and Full (as
+  taken), each made when you tap it, with its size, at the same spot.
+  Pick one for all of them or for each. The batch shows its photos in a strip under its picture; tap one
+  to see it full screen, step through them, add a caption or delete it.
+  Photos are drawn again as they're saved, which leaves out where they
+  were taken and turns a sideways photo the right way up.
+- **Adding several photos** counts as it goes ("Adding 3 of 10…"). If
+  the device runs out of space part-way, the photos already added stay,
+  the rest stay in the sheet to try again, and a message says what to do.
+- **New photos start at** the quality you picked last, or the one set in
+  More, under Photos, which also says how much space photos use.
 - **Backups with photos.** With photos, Save a backup file saves a zip:
   the same JSON backup as before, and the photos as JPEGs in a photos
   folder, which any zip tool opens. The button says how big it is and how
