@@ -533,9 +533,13 @@ interface PickerProps {
 /** A button that picks photos (on a phone: take one, or choose) and opens the sheet for them. */
 /**
  * Phones and tablets: a choice of taking a photo or choosing some, since Android's photo picker
- * doesn't offer the camera when several photos may be picked. A computer goes straight to its files.
+ * doesn't offer the camera when several photos may be picked. An iPhone or iPad asks that itself
+ * (Photo Library, Take Photo, Choose File), so it goes straight there, as a computer goes straight
+ * to its files.
  */
-const offersCamera = () => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
+const isApple = () =>
+  typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+const offersCamera = () => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches && !isApple();
 
 export function AddPhotoButton({ target, onReady, single = false, verb, className = 'btn', label, children }: PickerProps) {
   const library = useRef<HTMLInputElement>(null);

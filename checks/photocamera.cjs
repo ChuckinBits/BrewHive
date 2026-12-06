@@ -41,5 +41,14 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(true, 'and opens Add photos with them');
 
   ok(errors.length === 0, 'no page errors ' + errors.join(' | '));
+
+  // An iPhone asks Photo Library, Take Photo or Choose File itself: straight there, no second menu
+  const ip = await (await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true,
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1' })).newPage();
+  await ip.goto(BASE + '/'); await ip.getByRole('button', { name: 'Load sample data' }).click(); await ip.waitForSelector('.shelf-item');
+  await ip.locator('.shelf-item', { hasText: 'Winter Spice' }).first().tap(); await ip.waitForSelector('.hero');
+  const [iosPick] = await Promise.all([ip.waitForEvent('filechooser'), ip.getByRole('button', { name: 'Add photos' }).tap()]);
+  ok(iosPick.isMultiple() && !(await iosPick.element().getAttribute('capture')), "an iPhone goes straight to its own menu (no choice of ours first), for several");
+  ok((await ip.getByRole('dialog', { name: 'Take or choose photos' }).count()) === 0, 'with no Take or choose sheet');
   await b.close();
 })().catch((e) => { console.error(e.message); process.exit(1); });
