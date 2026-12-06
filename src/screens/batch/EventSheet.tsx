@@ -4,10 +4,10 @@ import { useState } from 'react';
 import { batches, cellar, events, ingredients, photos as photoStore, syncOgEntry, useQuery } from '../../db/store.ts';
 import { AddPhotoButton, savePhotos, type ReadyPhoto } from '../../components/PhotoSheet.tsx';
 import { PhotoImg, useBlobUrl } from '../../components/PhotoImg.tsx';
-import { BATCH_STATUSES, CARB_LEVELS, CARB_METHODS, EVENT_TYPES, PRIMING_SUGARS, type CarbLevel, type CarbMethod, eventLabel, INGREDIENT_STAGES, STABILIZE_METHODS, statusLabel, type Batch, type BatchEvent, type BatchStatus, type EventType, type IngredientLine, type IngredientStage, type Settings, type TempUnit, type VesselFill } from '../../db/types.ts';
+import { BATCH_STATUSES, CARB_LEVELS, CARB_METHODS, EVENT_TYPES, PRIMING_SUGARS, type CarbLevel, type CarbMethod, eventLabel, INGREDIENT_STAGES, STABILIZE_METHODS, statusLabel, type Batch, type BatchEvent, type BatchStatus, type EventType, type IngredientLine, type IngredientStage, type Photo, type Settings, type TempUnit, type VesselFill } from '../../db/types.ts';
 import { useIngredientFields } from '../../components/StagedIngredients.tsx';
 import { currentCost } from '../../components/CostCard.tsx';
-import { Field, RatingInput, Segmented, Sheet, TEMP_UNITS, UnitField, toast } from '../../components/ui.tsx';
+import { ConfirmSheet, Field, RatingInput, Segmented, Sheet, TEMP_UNITS, UnitField, toast } from '../../components/ui.tsx';
 import { Icon } from '../../icons/Icon.tsx';
 import { batchAbv, finalReading, markedFinals, sweetnessOf, isFermentationComplete } from '../../lib/batch.ts';
 import { ingredientStageAt, lineFromEntry, stageAfterRemoving } from '../../lib/stages.ts';
@@ -194,6 +194,7 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
   const [entryId] = useState(() => newId());
   const [pendingPhotos, setPendingPhotos] = useState<ReadyPhoto[]>([]);
   const entryPhotos = (useQuery(() => photoStore.list()) ?? []).filter((p) => !!existing && p.eventId === existing.id && !!p.blob);
+  const [deletingPhoto, setDeletingPhoto] = useState<Photo | null>(null);
 
   const save = async () => {
     let parsed: number | null = null;
@@ -667,7 +668,12 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
         </Field>
         <div className="entry-photos" role="group" aria-label="Photos">
           {entryPhotos.map((p) => (
-            <PhotoImg key={p.id} photo={p} alt={p.caption || 'Photo'} className="entry-photo" />
+            <button key={p.id} type="button" className="entry-photo" aria-label={`Delete this photo${p.caption ? `: ${p.caption}` : ''}`} onClick={() => setDeletingPhoto(p)}>
+              <PhotoImg photo={p} alt="" />
+              <span className="entry-photo-x">
+                <Icon name="close" size={14} />
+              </span>
+            </button>
           ))}
           {pendingPhotos.map((p, n) => (
             <PendingThumb key={n} photo={p} onRemove={() => setPendingPhotos((all) => all.filter((_, i) => i !== n))} />
@@ -684,6 +690,20 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
             Add photo
           </AddPhotoButton>
         </div>
+        {deletingPhoto && (
+          <ConfirmSheet
+            title="Delete this photo?"
+            message="It is removed from this entry and the batch's photos. A backup you saved before still has it."
+            confirmLabel="Delete"
+            onClose={() => setDeletingPhoto(null)}
+            onConfirm={async () => {
+              const photo = deletingPhoto;
+              setDeletingPhoto(null);
+              await photoStore.remove(photo.id);
+              toast('Photo deleted');
+            }}
+          />
+        )}
         {isStage && existing?.auto && (
           <p className="field-hint">Saving changes here keeps this entry, even if you tap another stage later today.</p>
         )}

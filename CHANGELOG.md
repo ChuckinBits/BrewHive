@@ -28,7 +28,8 @@ a milestone.
 - **Photos on timeline entries.** Add photo in an entry's form, such as
   the hydrometer with today's reading. The entry shows them on the
   timeline, and they're among the batch's photos, where full screen says
-  which entry each is from.
+  which entry each is from. Delete one from the entry's form, or from
+  full screen.
 - **A label photo for bottles in the cellar.** Tap the bottle (or the
   camera) to take or choose one. It shows in the bottle's label on the
   shelf and the page, and in place of the icon in the list. It's also one

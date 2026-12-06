@@ -186,8 +186,23 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 8000)) => {
   ok(await until(async () => (await p.locator('.hero svg image').count()) === 0), 'Remove takes it off the label');
   ok(await until(async () => { const x = (await stored()).find((r) => r.id === labelRec.id); return x.kept && !x.cellarId && x.batchId === labelRec.batchId; }), 'and it stays among its batch\'s photos');
 
-  // Deleting a batch lets go of its photos
+  // A saved entry's photo can be deleted from its form
   await p.goto(batchUrl); await p.waitForSelector('.hero');
+  const row = p.locator('.timeline li', { hasText: 'Lees settling nicely' });
+  await row.getByRole('button', { name: /^Edit Note/ }).click(); await sheet.waitFor();
+  await pick(sheet.getByRole('group', { name: 'Photos' }).getByRole('button', { name: 'Add photo' }), [three]);
+  await until(async () => (await row.locator('.timeline-photo').count()) >= 2);
+  const inRow = await row.locator('.timeline-photo').count();
+  ok(await until(async () => (await sheet.getByRole('group', { name: 'Photos' }).getByRole('button', { name: /^Delete this photo/ }).count()) === inRow), "the entry's form has a delete button on each of its photos");
+  await sheet.getByRole('group', { name: 'Photos' }).getByRole('button', { name: /^Delete this photo/ }).first().click();
+  const confirmDel = p.getByRole('dialog', { name: 'Delete this photo?' });
+  ok(/removed from this entry and the batch's photos/.test(await text(confirmDel)), 'it asks first');
+  await confirmDel.getByRole('button', { name: 'Delete' }).click();
+  ok(await until(async () => (await sheet.getByRole('group', { name: 'Photos' }).getByRole('button', { name: /^Delete this photo/ }).count()) === inRow - 1), 'and it goes from the form');
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  ok(await until(async () => (await row.locator('.timeline-photo').count()) === inRow - 1), 'and from the timeline');
+
+  // Deleting a batch lets go of its photos
   await p.getByRole('button', { name: 'Delete', exact: true }).click();
   const del = p.getByRole('dialog', { name: 'Delete this batch?' });
   ok(/its timeline and photos will be deleted/.test(await text(del)), 'deleting the batch says its photos go too');
