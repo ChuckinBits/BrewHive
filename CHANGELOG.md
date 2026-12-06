@@ -5,7 +5,19 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 phone apps, 0.5 sync, 0.6 community) and patch versions are releases within
 a milestone.
 
-## v0.3.12 – 2026-12-03
+## Unreleased
+
+### Photos
+
+- **Backups with photos.** With photos, Save a backup file saves a zip:
+  the same JSON backup as before, and the photos as JPEGs in a photos
+  folder, which any zip tool opens. The button says how big it is and how
+  many photos it holds, and past 50 MB a note says it may be slow to
+  restore on a phone. Save a backup without photos saves the JSON alone,
+  small and quick. Restore takes both zips and JSON backups, old ones
+  included; photos come back exactly as they were.
+
+## v0.3.12 – 2026-12-02
 
 ### Batch page
 

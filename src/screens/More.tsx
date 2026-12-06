@@ -2,10 +2,11 @@
 
 import { ShoppingBadges } from '../components/ShoppingBadges.tsx';
 import { useRef, useState } from 'react';
-import { createBackup, downloadBackup, restoreBackup } from '../db/backup.ts';
+import { LARGE_BACKUP_BYTES, backupFile, backupSize, downloadFile, restoreFile } from '../db/backup.ts';
 import { clearAll } from '../db/idb.ts';
 import { loadSampleData } from '../db/sample.ts';
-import { currencyOf, ensureStarterIngredients, rememberTheme, saveSettings, useSettings } from '../db/store.ts';
+import { currencyOf, ensureStarterIngredients, ensureThumbs, rememberTheme, saveSettings, useQuery, useSettings } from '../db/store.ts';
+import { formatBytes } from '../lib/photos.ts';
 import { CURRENCIES } from '../lib/cost.ts';
 import { ConfirmSheet, Segmented, TopBar, toast } from '../components/ui.tsx';
 import { Icon, type IconName } from '../icons/Icon.tsx';
@@ -26,11 +27,15 @@ export function MoreScreen() {
   const fileInput = useRef<HTMLInputElement>(null);
   const [erasing, setErasing] = useState(false);
 
-  const exportBackup = async () => {
+  const size = useQuery(backupSize);
+  const withPhotos = (size?.photos ?? 0) > 0;
+  const fullSize = size ? size.photoBytes + size.dataBytes : 0;
+
+  const exportBackup = async (photos: boolean) => {
     // Hosted previews cannot save files to the device.
     if (isDemo()) return toast('Backups are switched off in this preview');
     try {
-      downloadBackup(await createBackup());
+      downloadFile(await backupFile(photos));
       toast('Backup saved to your downloads');
     } catch (error) {
       console.error(error);
@@ -41,10 +46,12 @@ export function MoreScreen() {
   const importBackup = async (file: File | undefined) => {
     if (!file) return;
     try {
-      const { written, skipped } = await restoreBackup(JSON.parse(await file.text()));
+      const { written, skipped } = await restoreFile(file);
       toast(`Backup restored: ${plural(written, 'record')}${skipped ? `. Skipped ${plural(skipped, 'record')} that couldn't be read.` : ''}`);
+      // Photos come back without their small copies for lists: make them now, quietly.
+      void ensureThumbs();
     } catch (error) {
-      toast(error instanceof SyntaxError ? 'That file is not a BrewHive backup.' : error instanceof Error ? error.message : 'The backup could not be read.');
+      toast(error instanceof Error ? error.message : 'The backup could not be read.');
     }
     if (fileInput.current) fileInput.current.value = '';
   };
@@ -184,15 +191,28 @@ export function MoreScreen() {
       <section className="card">
         <h2>Your data</h2>
         <p className="muted">Everything is stored on this device only. Nothing is sent anywhere. Save a backup now and then, especially before clearing your browser data.</p>
-        <button type="button" className="btn" onClick={exportBackup}>
+        <button type="button" className="btn backup-btn" onClick={() => exportBackup(true)}>
           <Icon name="download" size={20} />
           Save a backup file
+          {withPhotos && <span className="backup-size">about {formatBytes(fullSize)} · {plural(size?.photos ?? 0, 'photo')}</span>}
         </button>
+        {withPhotos && fullSize > LARGE_BACKUP_BYTES && (
+          <p className="warning" role="note">
+            This backup is large and may be slow to restore on a phone. Save one without photos for a quick backup.
+          </p>
+        )}
+        {withPhotos && (
+          <button type="button" className="btn backup-btn" onClick={() => exportBackup(false)}>
+            <Icon name="download" size={20} />
+            Save a backup without photos
+            <span className="backup-size">about {formatBytes(size?.dataBytes ?? 0)}</span>
+          </button>
+        )}
         <button type="button" className="btn" onClick={() => fileInput.current?.click()}>
           <Icon name="upload" size={20} />
           Restore from a backup file
         </button>
-        <input ref={fileInput} type="file" accept="application/json,.json" className="visually-hidden" tabIndex={-1} aria-label="Backup file" onChange={(e) => importBackup(e.target.files?.[0])} />
+        <input ref={fileInput} type="file" accept="application/json,.json,application/zip,.zip" className="visually-hidden" tabIndex={-1} aria-label="Backup file" onChange={(e) => importBackup(e.target.files?.[0])} />
         <button
           type="button"
           className="btn"

@@ -70,6 +70,7 @@ const CHECKS: Record<string, (r: Rec) => boolean> = {
     r.ingredients = cleanLines(r.ingredients);
     r.steps = Array.isArray(r.steps) ? r.steps.filter(isText) : [];
     for (const key of ['batchSizeL', 'targetOG', 'targetFG', 'targetAbv']) numberOrNull(r, key);
+    idOrNull(r, 'coverPhotoId');
     return true;
   },
   batches: (r) => {
@@ -233,6 +234,21 @@ const CHECKS: Record<string, (r: Rec) => boolean> = {
     if (!isText(r.doneAt) || !r.doneAt) r.doneAt = null;
     return true;
   },
+  photos: (r) => {
+    // A deleted photo keeps no bytes; any other needs its JPEG.
+    if (r.deletedAt) {
+      r.blob = null;
+      r.thumb = null;
+    } else if (!(typeof Blob !== 'undefined' && r.blob instanceof Blob)) return false;
+    if (!(typeof Blob !== 'undefined' && r.thumb instanceof Blob)) r.thumb = null;
+    for (const key of ['batchId', 'eventId', 'cellarId', 'recipeId']) if (!isText(r[key]) || !r[key]) r[key] = null;
+    if (!oneOf(r.quality, ['standard', 'sharp', 'full'])) r.quality = 'standard';
+    for (const key of ['width', 'height']) if (!isNumber(r[key]) || (r[key] as number) < 0) r[key] = 0;
+    r.bytes = r.blob instanceof Blob ? r.blob.size : 0;
+    text(r, 'caption');
+    if (!isText(r.takenAt) || !r.takenAt) r.takenAt = isText(r.createdAt) ? r.createdAt.slice(0, 16) : '';
+    return true;
+  },
   packaging: (r) => {
     if (!isText(r.equipmentId) || !r.equipmentId || !isText(r.date) || !r.date) return false;
     if (!['bought', 'added', 'removed', 'counted', 'bottled', 'returned'].includes(r.kind as string)) return false;
@@ -284,6 +300,7 @@ export function cleanSettings(incoming: unknown, current: Settings): Settings {
   if (isText(incoming.currency) && /^[A-Z]{3}$/.test(incoming.currency)) out.currency = incoming.currency;
   if (typeof incoming.hideIngredientAdd === 'boolean') out.hideIngredientAdd = incoming.hideIngredientAdd;
   if (typeof incoming.suggestReminders === 'boolean') out.suggestReminders = incoming.suggestReminders;
+  if (oneOf(incoming.photoQuality, ['standard', 'sharp', 'full'])) out.photoQuality = incoming.photoQuality as Settings['photoQuality'];
   if (oneOf(incoming.vesselSort, ['type', 'size', 'name', 'free'])) out.vesselSort = incoming.vesselSort as Settings['vesselSort'];
   return out;
 }

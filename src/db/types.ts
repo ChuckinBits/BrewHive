@@ -550,6 +550,8 @@ export interface Recipe extends Base {
   updatedFromBatchId?: string | null;
   /** When that was, as an ISO moment. */
   updatedFromAt?: string | null;
+  /** The photo on the cover, usually one from a batch made from it. */
+  coverPhotoId?: string | null;
 }
 
 export interface Batch extends Base {
@@ -765,6 +767,8 @@ export interface Settings {
   vesselSort?: VesselSort;
   /** Off: no reminder suggested after logging. Missing means on. */
   suggestReminders?: boolean;
+  /** The quality a new photo starts at. Missing means Standard. */
+  photoQuality?: PhotoQuality;
 }
 
 /** What a reminder is for. Each but Other matches an entry that ticks it off when it's logged. */
@@ -778,6 +782,40 @@ export const REMINDER_KINDS: { id: ReminderKind; label: string; title: string }[
   { id: 'other', label: 'Other', title: 'Reminder' },
 ];
 export type ReminderRepeat = 'none' | 'weekly' | 'monthly';
+
+/** How big a photo is kept: Standard 1600 px, Sharp 2048 px, Full as taken. */
+export type PhotoQuality = 'standard' | 'sharp' | 'full';
+export const PHOTO_QUALITIES: { id: PhotoQuality; label: string; longEdge: number | null }[] = [
+  { id: 'standard', label: 'Standard', longEdge: 1600 },
+  { id: 'sharp', label: 'Sharp', longEdge: 2048 },
+  { id: 'full', label: 'Full', longEdge: null },
+];
+
+/**
+ * A photo: of a batch (and maybe one of its timeline entries), a bottle's label, or a recipe's
+ * cover. A batch's gallery is every photo with its batchId. Deleting one lets go of its bytes.
+ */
+export interface Photo extends Base {
+  batchId: string | null;
+  /** The timeline entry it was taken for. */
+  eventId: string | null;
+  /** The cellar bottles whose label it is. */
+  cellarId: string | null;
+  /** The recipe it was taken for, as its cover (a batch photo used as a cover keeps its batch). */
+  recipeId: string | null;
+  /** The JPEG, null once deleted. */
+  blob: Blob | null;
+  /** A 400 px JPEG for lists and strips; null until made (after a restore, say). */
+  thumb: Blob | null;
+  width: number;
+  height: number;
+  /** The JPEG's size in bytes. */
+  bytes: number;
+  quality: PhotoQuality;
+  caption: string;
+  /** When it was added, local yyyy-mm-ddThh:mm. */
+  takenAt: string;
+}
 
 /**
  * Something to do at a time: for a batch, or on its own. It shows in Due when it's due. Done, a
