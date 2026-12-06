@@ -2,8 +2,8 @@
 // save / remove functions; nothing else touches IndexedDB directly.
 
 import { useEffect, useState } from 'react';
-import { getAll, getOne, putMany, subscribe, type StoreName } from './idb.ts';
-import { DEFAULT_CATEGORIES, type Base, type Batch, type BatchEvent, type CellarEntry, type Equipment, type IngredientCategory, type LibraryIngredient, type Pour, type Recipe, type Settings, type PackagingEntry, type Photo, type Reminder, type ShoppingItem, type StockEntry, type ViewMode } from './types.ts';
+import { getAll, getOne, putMany, subscribe, writeTogether, type StoreName } from './idb.ts';
+import { DEFAULT_CATEGORIES, type Base, type Batch, type BatchEvent, type CellarEntry, type Equipment, type IngredientCategory, type LibraryIngredient, type Pour, type Recipe, type Settings, type PackagingEntry, type Photo, type PhotoFile, type Reminder, type ShoppingItem, type StockEntry, type ViewMode } from './types.ts';
 import { starterIngredients } from './starterIngredients.ts';
 import { upgradeSettings } from '../lib/units.ts';
 import { localeCurrency } from '../lib/cost.ts';
@@ -66,12 +66,79 @@ export const shopping = collection<ShoppingItem>('shopping');
 export const packaging = collection<PackagingEntry>('packaging');
 export const reminders = collection<Reminder>('reminders');
 const photoStore = collection<Photo>('photos');
+/** A photo's JPEG and its small copy, as files to show. */
+export interface PhotoBytes {
+  full: Blob;
+  thumb: Blob | null;
+}
+
+// Photos read lately, so a strip or a list doesn't read them again on every change. Small: a few
+// dozen thumbnails, and full photos only while they're being looked at.
+const recentFiles = new Map<string, Promise<PhotoBytes | null>>();
+const RECENT_LIMIT = 80;
+const forget = (id: string) => recentFiles.delete(id);
+const asBlob = (bytes: ArrayBuffer | Blob | null | undefined) => (bytes ? (bytes instanceof Blob ? bytes : new Blob([bytes], { type: 'image/jpeg' })) : null);
+const asBytes = async (blob: Blob | ArrayBuffer | null) => (blob ? (blob instanceof Blob ? await blob.arrayBuffer() : blob) : null);
+
 /**
- * Photos. Deleting one lets go of its bytes; the record stays, flagged, like everything else. A
+ * Photos. Their records list like everything else; their bytes are kept apart (see PhotoFile), read
+ * with file(). Deleting one lets go of its bytes; the record stays, flagged, like everything else. A
  * photo a recipe has as its cover isn't deleted from a batch: it leaves the batch and stays the cover.
  */
 export const photos = {
   ...photoStore,
+  /** Adds a photo and its bytes together: both, or (if space runs out) neither. */
+  async add(record: Omit<Photo, keyof Base | 'bytes'> & Partial<Base>, full: Blob, thumb: Blob | null): Promise<Photo> {
+    // Read the bytes before the database is opened for writing: it won't wait for them.
+    const fullBytes = (await asBytes(full)) as ArrayBuffer;
+    const thumbBytes = await asBytes(thumb);
+    const now = new Date().toISOString();
+    const photo = { ...record, id: record.id ?? newId(), createdAt: record.createdAt ?? now, updatedAt: now, deletedAt: record.deletedAt ?? null, bytes: fullBytes.byteLength } as Photo;
+    const file: PhotoFile = { id: photo.id, full: fullBytes, thumb: thumbBytes };
+    forget(photo.id);
+    await writeTogether([
+      { store: 'photos', put: [photo] },
+      { store: 'photoFiles', put: [file] },
+    ]);
+    return photo;
+  },
+  /** A photo from a backup, as it was (its dates kept), with its JPEG if it has one. */
+  async restore(record: Photo, full: Blob | null): Promise<void> {
+    forget(record.id);
+    const bytes = await asBytes(full);
+    await writeTogether([
+      { store: 'photos', put: [{ ...record, bytes: bytes ? bytes.byteLength : 0 }] },
+      bytes ? { store: 'photoFiles', put: [{ id: record.id, full: bytes, thumb: null } satisfies PhotoFile] } : { store: 'photoFiles', remove: [record.id] },
+    ]);
+  },
+  /** A photo's JPEG and small copy, or null if it has none (deleted, or not restored). */
+  file(id: string): Promise<PhotoBytes | null> {
+    const known = recentFiles.get(id);
+    if (known) {
+      // Most recently used goes last, so the oldest is let go first.
+      recentFiles.delete(id);
+      recentFiles.set(id, known);
+      return known;
+    }
+    const reading = getOne<PhotoFile>('photoFiles', id).then((f) => {
+      const full = asBlob(f?.full);
+      return full ? { full, thumb: asBlob(f?.thumb) } : null;
+    });
+    reading.catch(() => forget(id));
+    recentFiles.set(id, reading);
+    while (recentFiles.size > RECENT_LIMIT) forget(recentFiles.keys().next().value as string);
+    return reading;
+  },
+  /** A photo's bytes as kept, without filling the cache (for a backup). */
+  async rawFile(id: string): Promise<PhotoFile | undefined> {
+    return getOne<PhotoFile>('photoFiles', id);
+  },
+  async setThumb(id: string, thumb: Blob): Promise<void> {
+    const f = await getOne<PhotoFile>('photoFiles', id);
+    if (!f) return;
+    forget(id);
+    await putMany('photoFiles', [{ ...f, thumb: await asBytes(thumb) }]);
+  },
   async remove(id: string): Promise<void> {
     const record = await getOne<Photo>('photos', id);
     if (!record) return;
@@ -81,7 +148,11 @@ export const photos = {
       await putMany('photos', [{ ...record, batchId: null, eventId: null, cellarId: null, recipeId: coverOf.id, updatedAt: now }]);
       return;
     }
-    await putMany('photos', [{ ...record, blob: null, thumb: null, bytes: 0, deletedAt: now, updatedAt: now }]);
+    forget(id);
+    await writeTogether([
+      { store: 'photos', put: [{ ...record, bytes: 0, deletedAt: now, updatedAt: now }] },
+      { store: 'photoFiles', remove: [id] },
+    ]);
   },
 };
 
@@ -106,10 +177,11 @@ export async function releasePhotos(of: { batchId?: string; recipeId?: string; c
 
 /** Thumbnails for photos that have none, such as after a restore. One at a time, so it's gentle on a phone. */
 export async function ensureThumbs(): Promise<void> {
-  const missing = (await getAll<Photo>('photos')).filter((p) => !p.deletedAt && p.blob && !p.thumb);
-  for (const p of missing) {
+  for (const p of await photos.list()) {
     try {
-      await putMany('photos', [{ ...p, thumb: await thumbnailOf(p.blob as Blob) }]);
+      const f = await photos.rawFile(p.id);
+      if (!f || f.thumb) continue;
+      await photos.setThumb(p.id, await thumbnailOf(new Blob([f.full], { type: 'image/jpeg' })));
     } catch {
       // Not readable here: lists show the photo itself.
     }

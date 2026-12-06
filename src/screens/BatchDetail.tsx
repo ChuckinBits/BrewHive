@@ -129,7 +129,7 @@ export function BatchDetailScreen({ id }: { id: string }) {
   const [suggestedStart, setSuggestedStart] = useState<Suggestion | null>(null);
   const allReminders = useQuery(() => reminders.list()) ?? [];
   // This batch's photos: of the batch, its timeline entries and its bottles' labels.
-  const batchPhotos = photosNewestFirst((useQuery(() => photoStore.list()) ?? []).filter((p) => p.batchId === id && p.blob));
+  const batchPhotos = photosNewestFirst((useQuery(() => photoStore.list()) ?? []).filter((p) => p.batchId === id && p.bytes > 0));
   const photosOf = (eventId: string) => batchPhotos.filter((p) => p.eventId === eventId).reverse();
   // A timeline entry's photo, open full screen among the batch's photos.
   const [photoOpen, setPhotoOpen] = useState<number | null>(null);

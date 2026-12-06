@@ -6,7 +6,7 @@
 import { useId, type CSSProperties, type ReactNode } from 'react';
 import { FlavorStack } from '../icons/FlavorIcon.tsx';
 import type { CarbLevel, Photo } from '../db/types.ts';
-import { useBlobUrl } from './PhotoImg.tsx';
+import { usePhotoUrl } from './PhotoImg.tsx';
 import { framePlacement } from '../lib/photoLinks.ts';
 
 /** A photo filling a label's box, placed by its frame. */
@@ -283,7 +283,7 @@ export function Carboy(props: Omit<VesselProps, 'shape'>) {
 
 export function Book({ icon, extraIcons = [], color, size = 118, photo }: Common) {
   const clip = useId();
-  const url = useBlobUrl(photo ? (photo.thumb ?? photo.blob) : null);
+  const url = usePhotoUrl(photo);
   return (
     <svg className="vessel" width={(size * W) / H} height={size} viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
       <defs>
@@ -326,7 +326,7 @@ interface BottleProps extends Common {
 export function Bottle({ icon, extraIcons = [], color, empty = false, carbonation, size = 118, photo }: BottleProps) {
   const clip = useId();
   const labelClip = useId();
-  const url = useBlobUrl(photo ? (photo.thumb ?? photo.blob) : null);
+  const url = usePhotoUrl(photo);
   return (
     <svg className="vessel" width={(size * W) / H} height={size} viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
       <defs>

@@ -235,16 +235,17 @@ const CHECKS: Record<string, (r: Rec) => boolean> = {
     return true;
   },
   photos: (r) => {
-    // A deleted photo keeps no bytes; any other needs its JPEG.
-    if (r.deletedAt) {
-      r.blob = null;
-      r.thumb = null;
-    } else if (!(typeof Blob !== 'undefined' && r.blob instanceof Blob)) return false;
-    if (!(typeof Blob !== 'undefined' && r.thumb instanceof Blob)) r.thumb = null;
+    // A deleted photo keeps no bytes; any other needs its JPEG, given as `blob` (it's kept apart, as
+    // a PhotoFile, so it's taken off the record here).
+    const jpeg = typeof Blob !== 'undefined' && r.blob instanceof Blob ? r.blob : null;
+    if (!r.deletedAt && !jpeg) return false;
+    delete r.blob;
+    delete r.thumb;
+    delete r.file;
     for (const key of ['batchId', 'eventId', 'cellarId', 'recipeId']) if (!isText(r[key]) || !r[key]) r[key] = null;
     if (!oneOf(r.quality, ['standard', 'sharp', 'full'])) r.quality = 'standard';
     for (const key of ['width', 'height']) if (!isNumber(r[key]) || (r[key] as number) < 0) r[key] = 0;
-    r.bytes = r.blob instanceof Blob ? r.blob.size : 0;
+    r.bytes = r.deletedAt || !jpeg ? 0 : jpeg.size;
     text(r, 'caption');
     if (!isText(r.takenAt) || !r.takenAt) r.takenAt = isText(r.createdAt) ? r.createdAt.slice(0, 16) : '';
     const f = r.frame as Record<string, unknown> | null | undefined;

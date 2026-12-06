@@ -32,7 +32,7 @@ export function moveFrame(frame: PhotoFrame | null | undefined, boxW: number, bo
   return { x: (boxW / 2 - placed.x) / placed.w, y: (boxH / 2 - placed.y) / placed.h, zoom: z };
 }
 
-const kept = (p: Photo) => !p.deletedAt && !!p.blob;
+const kept = (p: Photo) => !p.deletedAt && p.bytes > 0;
 
 /** The cellar bottles' label: the newest photo taken for them. */
 export function labelPhoto(cellarId: string, all: Photo[]): Photo | null {

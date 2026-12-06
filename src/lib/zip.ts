@@ -22,7 +22,8 @@ export function crc32(bytes: Uint8Array, crc = 0): number {
 
 export interface ZipInput {
   name: string;
-  data: Blob | Uint8Array<ArrayBuffer> | string;
+  /** The file's contents, or a function that reads them when it's their turn (so they aren't all read at once). */
+  data: Blob | Uint8Array<ArrayBuffer> | string | (() => Promise<Uint8Array<ArrayBuffer>>);
 }
 
 const encoder = new TextEncoder();
@@ -37,7 +38,7 @@ function dosTime(d: Date): { time: number; date: number } {
 }
 
 const bytesOf = async (data: ZipInput['data']): Promise<Uint8Array<ArrayBuffer>> =>
-  typeof data === 'string' ? (encoder.encode(data) as Uint8Array<ArrayBuffer>) : data instanceof Uint8Array ? data : new Uint8Array(await data.arrayBuffer());
+  typeof data === 'function' ? data() : typeof data === 'string' ? (encoder.encode(data) as Uint8Array<ArrayBuffer>) : data instanceof Uint8Array ? data : new Uint8Array(await data.arrayBuffer());
 
 /** A zip file holding the files given, stored as they are. Read one file at a time, so big photos don't pile up in memory. */
 export async function makeZip(files: ZipInput[], when = new Date()): Promise<Blob> {

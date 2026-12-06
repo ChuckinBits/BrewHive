@@ -59,20 +59,21 @@ export async function savePhotos(ready: ReadyPhoto[], target: PhotoTarget): Prom
 
   async function savePhoto(p: ReadyPhoto) {
     saved.push(
-      await photoStore.save({
-        batchId: target.batchId ?? null,
-        eventId: target.eventId ?? null,
-        cellarId: target.cellarId ?? null,
-        recipeId: target.recipeId ?? null,
-        blob: p.blob,
-        thumb: p.thumb,
-        width: p.width,
-        height: p.height,
-        bytes: p.blob.size,
-        quality: p.quality,
-        caption: '',
-        takenAt: nowLocal(),
-      }),
+      await photoStore.add(
+        {
+          batchId: target.batchId ?? null,
+          eventId: target.eventId ?? null,
+          cellarId: target.cellarId ?? null,
+          recipeId: target.recipeId ?? null,
+          width: p.width,
+          height: p.height,
+          quality: p.quality,
+          caption: '',
+          takenAt: nowLocal(),
+        },
+        p.blob,
+        p.thumb,
+      ),
     );
   }
 }

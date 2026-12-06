@@ -193,7 +193,7 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
   // Photos: a new entry's wait until it's saved (under the id it will have); an entry's own show here.
   const [entryId] = useState(() => newId());
   const [pendingPhotos, setPendingPhotos] = useState<ReadyPhoto[]>([]);
-  const entryPhotos = (useQuery(() => photoStore.list()) ?? []).filter((p) => !!existing && p.eventId === existing.id && !!p.blob);
+  const entryPhotos = (useQuery(() => photoStore.list()) ?? []).filter((p) => !!existing && p.eventId === existing.id && p.bytes > 0);
   const [deletingPhoto, setDeletingPhoto] = useState<Photo | null>(null);
 
   const save = async () => {

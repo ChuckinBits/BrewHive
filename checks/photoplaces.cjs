@@ -29,8 +29,9 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 8000)) => {
   const stored = () => p.evaluate(async () => {
     const db = await new Promise((r) => { const q = indexedDB.open('brewhive'); q.onsuccess = () => r(q.result); });
     const all = await new Promise((r) => { const q = db.transaction('photos').objectStore('photos').getAll(); q.onsuccess = () => r(q.result); });
+    const files = await new Promise((r) => { const q = db.transaction('photoFiles').objectStore('photoFiles').getAll(); q.onsuccess = () => r(q.result); });
     db.close();
-    return all.map((x) => ({ id: x.id, batchId: x.batchId, eventId: x.eventId, cellarId: x.cellarId, recipeId: x.recipeId, kept: !!x.blob && !x.deletedAt }));
+    return all.map((x) => ({ id: x.id, batchId: x.batchId, eventId: x.eventId, cellarId: x.cellarId, recipeId: x.recipeId, kept: x.bytes > 0 && !x.deletedAt && files.some((f) => f.id === x.id) }));
   });
 
   await p.goto(BASE + '/'); await p.getByRole('button', { name: 'Load sample data' }).click(); await p.waitForSelector('.shelf-item');
