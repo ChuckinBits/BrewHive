@@ -4249,6 +4249,21 @@ p.stock-on-list {
 .making-dark {
   color: #ddd;
 }
+.making-adding {
+  display: flex;
+  margin-bottom: 10px;
+}
+.photo-pick {
+  position: relative;
+}
+.photo-pick-done {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+}
 @keyframes making-spin {
   to {
     transform: rotate(360deg);

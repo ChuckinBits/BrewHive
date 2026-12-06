@@ -22,6 +22,9 @@ a milestone.
   to see it full screen, step through them, add a caption or delete it.
   Photos are drawn again as they're saved, which leaves out where they
   were taken and turns a sideways photo the right way up.
+- **Adding several photos** counts as it goes ("Adding 3 of 10…"). If
+  the device runs out of space part-way, the photos already added stay,
+  the rest stay in the sheet to try again, and a message says what to do.
 - **New photos start at** the quality you picked last, or the one set in
   More, under Photos, which also says how much space photos use.
 - **Backups with photos.** With photos, Save a backup file saves a zip:

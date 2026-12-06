@@ -23,10 +23,41 @@ export interface ReadyPhoto {
 /** What new photos belong to. */
 export type PhotoTarget = Partial<Pick<Photo, 'batchId' | 'eventId' | 'cellarId' | 'recipeId'>>;
 
+/** Whether saving failed because the device is out of space for BrewHive. */
+export function isOutOfSpace(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const { name, code, message } = error as { name?: string; code?: number; message?: string };
+  return name === 'QuotaExceededError' || name === 'NS_ERROR_DOM_QUOTA_REACHED' || code === 22 || /quota/i.test(message ?? '');
+}
+
+/** Out of space part-way through: how many photos were saved before it ran out. */
+export class PhotoSpaceError extends Error {
+  saved: Photo[];
+  constructor(saved: Photo[], total: number) {
+    super(
+      (saved.length ? `Added ${saved.length} of ${total} photos. ` : '') +
+        `There isn't enough space on this device for ${saved.length ? 'the rest' : total === 1 ? 'this photo' : 'these photos'}. Delete some photos, or save a backup and free up space, then try again.`,
+    );
+    this.saved = saved;
+  }
+}
+
 /** Saves photos made ready in the sheet, for what they belong to. Returns the saved records. */
 export async function savePhotos(ready: ReadyPhoto[], target: PhotoTarget): Promise<Photo[]> {
   const saved: Photo[] = [];
   for (const p of ready) {
+    try {
+      await savePhoto(p);
+    } catch (error) {
+      if (isOutOfSpace(error)) throw new PhotoSpaceError(saved, ready.length);
+      throw error;
+    }
+  }
+  // The first photo: ask the browser to keep BrewHive's data when space runs low.
+  void keepStorage();
+  return saved;
+
+  async function savePhoto(p: ReadyPhoto) {
     saved.push(
       await photoStore.save({
         batchId: target.batchId ?? null,
@@ -44,9 +75,6 @@ export async function savePhotos(ready: ReadyPhoto[], target: PhotoTarget): Prom
       }),
     );
   }
-  // The first photo: ask the browser to keep BrewHive's data when space runs low.
-  void keepStorage();
-  return saved;
 }
 
 const HINTS: Record<PhotoQuality, string> = {
@@ -70,6 +98,8 @@ export interface Picked {
   gen: number;
   versions: Partial<Record<PhotoQuality, Version>>;
   error?: string;
+  /** Added already (when space ran out part-way through): left out of the next try. */
+  done?: boolean;
 }
 
 /** An element's size on screen, kept up to date. */
@@ -187,7 +217,8 @@ function usePicked(files: File[]) {
     // Before anything is made: a cautious guess for a phone.
     return Math.max(400, mp * (msPerMegapixel.current ?? 350));
   };
-  return { picked, previews, make, setDims, setCrop, estimate };
+  const markDone = (indexes: number[]) => setPicked((all) => all.map((x, n) => (indexes.includes(n) ? { ...x, done: true } : x)));
+  return { picked, previews, make, setDims, setCrop, estimate, markDone };
 }
 
 /**
@@ -225,7 +256,8 @@ interface Props {
 export function PhotoSheet({ files, onReady, onClose, verb = 'Add' }: Props) {
   const settings = useSettings();
   const start = settings.photoQuality ?? 'standard';
-  const { picked, previews, make, setDims, setCrop, estimate } = usePicked(files);
+  const { picked, previews, make, setDims, setCrop, estimate, markDone } = usePicked(files);
+  const [adding, setAdding] = useState<{ n: number; total: number; ms: number } | null>(null);
   const [current, setCurrent] = useState(0);
   const [qualities, setQualities] = useState<PhotoQuality[]>(() => files.map(() => start));
   const [forAll, setForAll] = useState(true);
@@ -250,24 +282,37 @@ export function PhotoSheet({ files, onReady, onClose, verb = 'Add' }: Props) {
     setTouched(true);
     setQualities((all) => all.map((old, n) => (forAll || n === current ? q : old)));
   };
-  const usable = picked.filter((p) => !p.error).length;
+  const usable = picked.filter((p) => !p.error && !p.done).length;
 
   const add = async () => {
     setSaving(true);
+    const sent: number[] = [];
     try {
       const ready: ReadyPhoto[] = [];
-      for (const [n, p] of picked.entries()) {
-        if (p.error) continue;
+      const todo = picked.map((p, n) => ({ p, n })).filter(({ p }) => !p.error && !p.done);
+      for (const [k, { p, n }] of todo.entries()) {
+        // Making each one can take a moment: say which, with its own progress.
+        setAdding({ n: k + 1, total: todo.length, ms: p.versions[qualities[n]] ? 300 : estimate(n, qualities[n]) });
         const made = await make(n, qualities[n]);
-        if (made) ready.push({ blob: made.blob, thumb: made.thumb, width: made.width, height: made.height, quality: made.quality });
+        if (!made) continue;
+        ready.push({ blob: made.blob, thumb: made.thumb, width: made.width, height: made.height, quality: made.quality });
+        sent.push(n);
       }
       // The quality chosen last is where new photos start.
       if (qualities[current] !== start) await saveSettings({ photoQuality: qualities[current] });
       await onReady(ready);
       onClose();
     } catch (error) {
+      if (error instanceof PhotoSpaceError && error.saved.length) {
+        // Those saved before space ran out stay added; the rest stay here to try again.
+        const doneNow = sent.slice(0, error.saved.length);
+        markDone(doneNow);
+        const left = picked.findIndex((p, n) => !p.error && !p.done && !doneNow.includes(n));
+        if (left >= 0) setCurrent(left);
+      }
       toast(error instanceof Error ? error.message : "The photos couldn't be added.");
       setSaving(false);
+      setAdding(null);
     }
   };
 
@@ -287,6 +332,11 @@ export function PhotoSheet({ files, onReady, onClose, verb = 'Add' }: Props) {
               onClick={() => setCurrent(n)}
             >
               {p.error || !previews[n] ? <Icon name="camera" size={20} /> : <img src={previews[n]} alt="" />}
+              {p.done && (
+                <span className="photo-pick-done" aria-label="added">
+                  <Icon name="check" size={14} />
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -342,6 +392,7 @@ export function PhotoSheet({ files, onReady, onClose, verb = 'Add' }: Props) {
         </label>
       )}
 
+      {adding && adding.total > 1 && <Making key={adding.n} label={`Adding ${adding.n} of ${adding.total}…`} ms={adding.ms} className="making-inline making-adding" />}
       <button type="button" className="btn btn-primary" disabled={saving || usable === 0} onClick={add}>
         {saving ? 'Adding…' : usable <= 1 ? `${verb} photo` : `${verb} ${plural(usable, 'photo')}`}
       </button>

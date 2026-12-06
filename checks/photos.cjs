@@ -202,6 +202,48 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 8000)) => {
   await chooser3.setFiles([landscape]); await sheet.waitFor();
   ok(await until(async () => /^Standard · \d+ KB/.test(await text(line))), 'set back to Standard in More, the next photo starts there');
   ok((await sheet.getByRole('checkbox').count()) === 0 && (await sheet.getByRole('button', { name: 'Add photo', exact: true }).count()) === 1, 'one photo: no "use for all", and Add photo');
+  await sheet.getByRole('button', { name: 'Close' }).click(); await sheet.waitFor({ state: 'detached' });
+
+  // Adding several: "Adding 2 of 3…" as each is made. Out of space part-way: those saved stay
+  // added, the rest stay in the sheet, with a message that says what to do.
+  const tiles = () => p.locator('.photo-strip .photo-tile:not(.photo-add)').count();
+  const before = await tiles();
+  const [chooser4] = await Promise.all([p.waitForEvent('filechooser'), p.getByRole('button', { name: 'Add photos' }).click()]);
+  await chooser4.setFiles([landscape, portrait, landscape]); await sheet.waitFor();
+  await until(async () => /KB/.test(await text(line)));
+  await p.evaluate(() => {
+    window.__adding = [];
+    new MutationObserver(() => { const m = [...document.querySelectorAll('.making')].map((el) => el.textContent).find((t) => /^Adding \d of \d/.test(t)); if (m && !window.__adding.includes(m)) window.__adding.push(m); }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    // One photo fits; then the device is full.
+    window.__room = 1;
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value, key) {
+      if (this.name === 'photos' && window.__room !== null && window.__room-- <= 0) throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+      return put.call(this, value, key);
+    };
+  });
+  await sheet.getByRole('button', { name: 'Add 3 photos' }).click();
+  const toastText = async () => text(p.locator('.toast').last());
+  ok(await until(async () => /^Added 1 of 3 photos\. There isn't enough space on this device for the rest\. Delete some photos, or save a backup and free up space, then try again\./.test(await toastText())), 'out of space part-way: it says how many were added, and what to do: ' + await toastText());
+  const counted = await p.evaluate(() => window.__adding);
+  ok(counted.some((t) => /Adding 2 of 3/.test(t)) && counted.some((t) => /Adding 3 of 3/.test(t)), "while adding it counted: " + counted.join(' | '));
+  ok((await sheet.count()) === 1 && (await sheet.getByRole('button', { name: 'Add 2 photos' }).count()) === 1, 'the sheet stays, to add the other 2');
+  ok((await sheet.getByRole('group', { name: 'Photos' }).getByLabel('added').count()) === 1, 'the one added is ticked');
+  ok(await until(async () => (await tiles()) === before + 1), 'and it shows on the batch');
+  await p.evaluate(() => { window.__room = null; });
+  await sheet.getByRole('button', { name: 'Add 2 photos' }).click(); await sheet.waitFor({ state: 'detached' });
+  ok(await until(async () => (await tiles()) === before + 3), 'with space again, the other 2 are added (none twice)');
+
+  // Out of space for one photo
+  await p.evaluate(() => { window.__room = 0; });
+  const [chooser5] = await Promise.all([p.waitForEvent('filechooser'), p.getByRole('button', { name: 'Add photos' }).click()]);
+  await chooser5.setFiles([landscape]); await sheet.waitFor();
+  await until(async () => /KB/.test(await text(line)));
+  await sheet.getByRole('button', { name: 'Add photo', exact: true }).click();
+  ok(await until(async () => /^There isn't enough space on this device for this photo\./.test(await toastText())), 'one photo: "There isn\'t enough space on this device for this photo"');
+  ok((await sheet.count()) === 1, 'and the sheet stays');
+  await p.evaluate(() => { window.__room = null; });
+  await sheet.getByRole('button', { name: 'Close' }).click();
 
   ok(errors.length === 0, 'no page errors ' + errors.join(' | '));
   await b.close();
