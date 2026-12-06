@@ -531,28 +531,60 @@ interface PickerProps {
 }
 
 /** A button that picks photos (on a phone: take one, or choose) and opens the sheet for them. */
+/**
+ * Phones and tablets: a choice of taking a photo or choosing some, since Android's photo picker
+ * doesn't offer the camera when several photos may be picked. A computer goes straight to its files.
+ */
+const offersCamera = () => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
+
 export function AddPhotoButton({ target, onReady, single = false, verb, className = 'btn', label, children }: PickerProps) {
-  const input = useRef<HTMLInputElement>(null);
+  const library = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[] | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const picked = (list: File[]) => {
+    if (list.length) setFiles(single ? list.slice(0, 1) : list);
+  };
+  const read = (e: { target: HTMLInputElement }) => {
+    const list: File[] = Array.from(e.target.files ?? []) as File[];
+    e.target.value = '';
+    picked(list);
+  };
   return (
     <>
-      <button type="button" className={className} aria-label={label} onClick={() => input.current?.click()}>
+      <button type="button" className={className} aria-label={label} onClick={() => (offersCamera() ? setChoosing(true) : library.current?.click())}>
         {children}
       </button>
-      <input
-        ref={input}
-        type="file"
-        accept="image/*"
-        multiple={!single}
-        className="visually-hidden"
-        tabIndex={-1}
-        aria-label={single ? 'Photo' : 'Photos'}
-        onChange={(e) => {
-          const list: File[] = Array.from(e.target.files ?? []) as File[];
-          e.target.value = '';
-          if (list.length) setFiles(single ? list.slice(0, 1) : list);
-        }}
-      />
+      <input ref={library} type="file" accept="image/*" multiple={!single} className="visually-hidden" tabIndex={-1} aria-label={single ? 'Photo' : 'Photos'} onChange={read} />
+      <input ref={camera} type="file" accept="image/*" capture="environment" className="visually-hidden" tabIndex={-1} aria-label="Take a photo" onChange={read} />
+      {choosing && (
+        <Sheet title={single ? 'Take or choose a photo' : 'Take or choose photos'} onClose={() => setChoosing(false)}>
+          <div className="photo-source">
+            <button
+              type="button"
+              className="btn photo-source-btn"
+              onClick={() => {
+                setChoosing(false);
+                camera.current?.click();
+              }}
+            >
+              <Icon name="camera" size={26} />
+              Take photo
+            </button>
+            <button
+              type="button"
+              className="btn photo-source-btn"
+              onClick={() => {
+                setChoosing(false);
+                library.current?.click();
+              }}
+            >
+              <Icon name="photos" size={26} />
+              {single ? 'Choose a photo' : 'Choose photos'}
+            </button>
+          </div>
+        </Sheet>
+      )}
       {files && (
         <PhotoSheet
           files={files}

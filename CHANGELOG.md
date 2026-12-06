@@ -45,6 +45,10 @@ a milestone.
 - Deleting a batch deletes its photos (a bottle's label and a recipe's
   cover stay); deleting a recipe or bottles lets go of photos taken only
   for them.
+- **Take photo or Choose photos.** On a phone or tablet, adding photos
+  asks which: Take photo opens the camera, and Choose photos the library
+  (Android's photo picker doesn't offer the camera when several photos
+  can be picked). A computer goes straight to its files.
 - **New photos start at** the quality you picked last, or the one set in
   More, under Photos, which also says how much space photos use.
 - **Backups with photos.** With photos, Save a backup file saves a zip:
