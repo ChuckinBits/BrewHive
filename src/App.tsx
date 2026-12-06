@@ -2,6 +2,7 @@
 // tab bar.
 
 import { Welcome } from './components/Welcome.tsx';
+import { Coach } from './components/Coach.tsx';
 import { PackagingScreen } from './screens/Packaging.tsx';
 import { ShoppingScreen } from './screens/Shopping.tsx';
 import { CalculatorsScreen } from './screens/Calculators.tsx';
@@ -150,7 +151,7 @@ export function App() {
         <nav className="tabbar" aria-label="Main">
           <div className="tabbar-inner">
             {TABS.map((tab) => (
-              <Link key={tab.to} to={tab.to} className={tab.to === current ? 'tab tab-on' : 'tab'} aria-current={tab.to === current ? 'page' : undefined}>
+              <Link key={tab.to} to={tab.to} data-tour={`tab-${tab.label.toLowerCase()}`} className={tab.to === current ? 'tab tab-on' : 'tab'} aria-current={tab.to === current ? 'page' : undefined}>
                 <span className="tab-pill">
                   <Icon name={tab.icon} />
                 </span>
@@ -160,6 +161,7 @@ export function App() {
           </div>
         </nav>
       )}
+      <Coach />
       <Toaster />
     </>
   );

@@ -773,8 +773,8 @@ export interface Settings {
   mode?: 'simple' | 'advanced';
   /** Set once the welcome has been seen, so it shows only on a first visit. */
   welcomed?: boolean;
-  /** The Get started checklist, while it's on: when it started (only what's done after counts) and the screens seen. */
-  tour?: { startedAt: string; seen: string[] } | null;
+  /** Lessons: those done, the one going on and its step, and whether Get started was closed on Batches. */
+  lessons?: { done: string[]; active: { id: string; step: number } | null; closed?: boolean } | null;
   /** The sample data loaded, by store, so Clear the sample data takes away just that. */
   sample?: { loadedAt: string; ids: Record<string, string[]> } | null;
   /** In Advanced, features switched off under Customize. Missing means on. */

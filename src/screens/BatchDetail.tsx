@@ -16,7 +16,6 @@ import { PhotoStrip, photosNewestFirst } from '../components/PhotoStrip.tsx';
 import { AddPhotoButton } from '../components/PhotoSheet.tsx';
 import { PhotoImg } from '../components/PhotoImg.tsx';
 import { PhotoViewer } from '../components/PhotoViewer.tsx';
-import { markTourSeen } from '../components/Checklist.tsx';
 import { BATCH_STATUSES, eventTitle, statusLabel, type Batch, type BatchEvent, type Equipment, type BatchStatus, type Photo, type IngredientLine, type IngredientStage, type Reminder, type EventType, type VesselFill, type VolumeUnit } from '../db/types.ts';
 import { DueList } from '../components/DueList.tsx';
 import { CollapsibleCard } from '../components/CollapsibleCard.tsx';
@@ -146,10 +145,6 @@ export function BatchDetailScreen({ id }: { id: string }) {
   // Done on a reminder in Due came here to open its entry: done once the batch is shown.
   const [pendingAct, setPendingAct] = useState(() => takePendingAction(id));
   const actRef = useRef<(action: BatchAction) => void>(() => {});
-  // Get started: opening Strawberry Sunrise ticks off its first step.
-  useEffect(() => {
-    if (data?.batch?.name === 'Strawberry Sunrise' && settings.tour) void markTourSeen('open', settings);
-  }, [data?.batch?.name, !!settings.tour]);
   // Something new on the timeline since the page opened, from any sheet or button: suggest once.
   useEffect(() => {
     if (!data?.batch || !features.suggestReminders) return;

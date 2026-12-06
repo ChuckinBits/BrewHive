@@ -22,12 +22,15 @@ a milestone.
 - **A welcome on a first visit** to an empty BrewHive asks Simple or
   Advanced, and offers to show you around. If you already have batches,
   recipes or bottles, there's no welcome: you're in Advanced.
-- **Get started**, at the top of Batches: a short checklist to try with
-  the sample batches (open one, log a reading, move it to Primary, add a
-  photo, set a reminder, bottle one; Advanced adds a nutrient dose and a
-  stock purchase). Each step ticks itself off when you do it, and tapping
-  one says where. When it's done it offers to clear the sample data, and
-  goes for good. More, under Get started, starts it again.
+- **Lessons.** Short guided lessons, in Get started at the top of
+  Batches and under Lessons in More, taken in any order, as often as you
+  like. A glowing ring shows what to tap, a tip above the tab bar says
+  what it is and stays put as you scroll, and an arrow points the way when
+  what to tap is above or below the screen (tap it to scroll there). A
+  step you do moves on by itself; others have Next. Lesson 1, Getting
+  around: Batches, Shelf and List, Recipes, the Cellar, then More, where
+  you set your units, currency and appearance, and find backups. Show me
+  around, on the welcome, starts it with the sample batches.
 - **Clear the sample data**, in the checklist and in More: the sample
   batches, recipes, bottles and supplies go, with anything you added to
   them. Your own batches and your ingredient library stay.

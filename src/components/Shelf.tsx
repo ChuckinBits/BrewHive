@@ -101,6 +101,7 @@ export function ViewToggle({ value, onChange }: { value: ViewMode; onChange: (va
   return (
     <Segmented
       label="View"
+      tour="view"
       value={value}
       onChange={onChange}
       iconsOnly

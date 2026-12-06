@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { loadSampleData } from '../db/sample.ts';
 import { saveSettings } from '../db/store.ts';
 import type { Mode } from '../lib/features.ts';
+import { LESSONS } from '../lib/lessons.ts';
 import { Carboy } from './Vessels.tsx';
 
 export function Welcome({ onDone }: { onDone: () => void }) {
@@ -15,7 +16,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
   const start = async () => {
     setStarting(true);
     if (tour) await loadSampleData();
-    await saveSettings({ mode, welcomed: true, tour: tour ? { startedAt: new Date().toISOString(), seen: [] } : null });
+    await saveSettings({ mode, welcomed: true, lessons: { done: [], active: tour ? { id: LESSONS[0].id, step: 0 } : null } });
     onDone();
   };
 
@@ -41,7 +42,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
         <input type="checkbox" checked={tour} onChange={(e) => setTour(e.target.checked)} />
         <span>
           <strong>Show me around</strong>
-          <span className="field-hint">A short checklist to try with sample batches, which you can clear when you're done.</span>
+          <span className="field-hint">Short lessons, using sample batches you can clear when you're done. The first takes about two minutes.</span>
         </span>
       </label>
       <button type="button" className="btn btn-primary btn-block" disabled={starting} onClick={() => void start()}>

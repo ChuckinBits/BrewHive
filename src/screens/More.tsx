@@ -5,7 +5,7 @@ import { useRef, useState } from 'react';
 import { LARGE_BACKUP_BYTES, backupFile, backupSize, downloadFile, restoreFile } from '../db/backup.ts';
 import { clearAll } from '../db/idb.ts';
 import { hasSampleData, loadSampleData } from '../db/sample.ts';
-import { ClearSampleSheet, restartTour } from '../components/Checklist.tsx';
+import { ClearSampleSheet, LessonList } from '../components/Lessons.tsx';
 import { currencyOf, ensureStarterIngredients, ensureThumbs, rememberTheme, saveSettings, useQuery, useSettings } from '../db/store.ts';
 import { formatBytes } from '../lib/photos.ts';
 import { PHOTO_QUALITIES } from '../db/types.ts';
@@ -64,7 +64,7 @@ export function MoreScreen() {
     <>
       <TopBar title="More" />
 
-      <section className="card mode-card">
+      <section className="card mode-card" data-tour="more-mode">
         <h2>Mode</h2>
         <Segmented
           label="Mode"
@@ -166,41 +166,29 @@ export function MoreScreen() {
       )}
 
       <section className="card">
-        <h2>Get started</h2>
-        {settings.tour ? (
-          <p className="field-hint">The checklist is at the top of Batches.</p>
-        ) : (
-          <p className="field-hint">A short checklist of things to try, with sample batches.</p>
+        <h2>Lessons</h2>
+        <p className="field-hint">Short guided lessons, using sample batches. Take them in any order, as often as you like.</p>
+        <LessonList />
+        {(settings.lessons?.closed || hasSampleData(settings)) && (
+          <div className="button-row">
+            {settings.lessons?.closed && (
+              <button type="button" className="btn" onClick={() => void saveSettings({ lessons: { ...settings.lessons!, closed: false } })}>
+                Show Get started on Batches
+              </button>
+            )}
+            {hasSampleData(settings) && (
+              <button type="button" className="btn" onClick={() => setClearingSample(true)}>
+                Clear the sample data
+              </button>
+            )}
+          </div>
         )}
-        <div className="button-row">
-          {settings.tour ? (
-            <Link to="/" className="btn">
-              Open the checklist
-            </Link>
-          ) : (
-            <button
-              type="button"
-              className="btn"
-              onClick={async () => {
-                await restartTour();
-                toast('The checklist is at the top of Batches');
-              }}
-            >
-              Restart the checklist
-            </button>
-          )}
-          {hasSampleData(settings) && (
-            <button type="button" className="btn" onClick={() => setClearingSample(true)}>
-              Clear the sample data
-            </button>
-          )}
-        </div>
         {clearingSample && <ClearSampleSheet onClose={() => setClearingSample(false)} />}
       </section>
 
       <section className="card">
         <h2>Units</h2>
-        <div className="settings-row">
+        <div className="settings-row" data-tour="units-volume">
           <span>Volume &amp; weight</span>
           <Segmented
             label="Volume and weight units"
@@ -212,7 +200,7 @@ export function MoreScreen() {
             ]}
           />
         </div>
-        <div className="settings-row">
+        <div className="settings-row" data-tour="units-temp">
           <span>Temperature</span>
           <Segmented
             label="Temperature unit"
@@ -224,7 +212,7 @@ export function MoreScreen() {
             ]}
           />
         </div>
-        <div className="settings-row">
+        <div className="settings-row" data-tour="units-currency">
           <span>Currency</span>
           <select className="settings-select" aria-label="Currency" value={currencyOf(settings)} onChange={(e) => saveSettings({ currency: e.target.value })}>
             {CURRENCIES.map((c) => (
@@ -238,7 +226,7 @@ export function MoreScreen() {
 
       <section className="card">
         <h2>Appearance</h2>
-        <div className="settings-row">
+        <div className="settings-row" data-tour="appearance">
           <span>Theme</span>
           <Segmented
             label="Theme"
@@ -276,7 +264,7 @@ export function MoreScreen() {
       <section className="card">
         <h2>Your data</h2>
         <p className="muted">Everything is stored on this device only. Nothing is sent anywhere. Save a backup now and then, especially before clearing your browser data.</p>
-        <button type="button" className="btn backup-btn" onClick={() => exportBackup(true)}>
+        <button type="button" className="btn backup-btn" data-tour="backup" onClick={() => exportBackup(true)}>
           <Icon name="download" size={20} />
           Save a backup file
           {withPhotos && <span className="backup-size">about {formatBytes(fullSize)} · {plural(size?.photos ?? 0, 'photo')}</span>}

@@ -1,10 +1,10 @@
 const { chromium } = require('playwright');
 const BASE = process.env.BREWHIVE_URL || 'http://localhost:4173';
-// A first visit: the welcome asks Simple or Advanced, and offers the Get started checklist with the
-// sample batches. The checklist ticks itself off as each step is done, says where to go, and when
-// it's done offers to clear the sample data and goes for good; More starts it again. Someone with
-// batches already goes straight in, in Advanced, with no welcome.
-const fs = require('fs');
+// A first visit: the welcome asks Simple or Advanced and offers to show you around, which loads the
+// sample batches and starts Lesson 1, Getting around. A lesson rings what to tap, keeps its tip
+// above the tab bar as the page scrolls, shows an arrow when what to tap is off screen, and moves on
+// when a step's done (or with Next). Get started on Batches and Lessons in More list the lessons;
+// clearing the samples keeps your own batches. Someone with batches already gets no welcome.
 const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok  ' + m); };
 const until = async (read, ms = Number(process.env.CHECK_WAIT || 6000)) => {
   const end = Date.now() + ms;
@@ -16,112 +16,152 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 6000)) => {
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
   await ctx.addInitScript(() => { window.__brewhiveWelcome = true; });
   const p = await ctx.newPage();
-  const errors = []; p.on('pageerror', (e) => errors.push(e.message));
+  const errors = []; p.on('pageerror', (e) => errors.push(e.message)); p.on('console', (m) => m.type() === 'error' && errors.push('console: ' + m.text()));
   const text = async (loc) => ((await loc.textContent()) ?? '').replace(/\s+/g, ' ').trim();
-  const list = p.getByRole('region', { name: 'Get started' });
-  const step = (name) => list.locator('.checklist-item', { hasText: name });
-  const ticked = async (name) => (await step(name).getAttribute('class')).includes('checklist-item-done');
-  const progress = async () => Number(await list.getByRole('progressbar').getAttribute('aria-valuenow'));
+  const tip = p.getByRole('region', { name: /^Lesson: / });
+  const title = () => text(tip.locator('.coach-tip-title'));
+  const atStep = (name) => until(async () => (await tip.count()) === 1 && (await title()) === name);
+  const ring = p.locator('.coach-ring');
+  /** The ring is around the element tagged `tag`: within a few pixels of it, all round. */
+  const ringsAround = (tag) => until(async () => {
+    if ((await ring.count()) === 0) return false;
+    const r = await ring.boundingBox();
+    const t = await p.locator(`[data-tour="${tag}"]`).first().boundingBox();
+    return !!r && !!t && Math.abs(r.x + 6 - t.x) < 3 && Math.abs(r.y + 6 - t.y) < 3 && Math.abs(r.width - 12 - t.width) < 3;
+  });
+  const next = () => tip.getByRole('button', { name: /^(Next|Finish)$/ }).click();
+  /** Scrolls to it with the arrow if it's off screen, then checks the ring is round it. */
+  const reach = async (tag) => {
+    await p.waitForTimeout(250);
+    const a = p.getByRole('button', { name: /^Scroll (down|up) to it$/ });
+    if (await a.count()) await a.click();
+    return ringsAround(tag);
+  };
 
   // The welcome
   await p.goto(BASE + '/');
   await p.getByRole('heading', { name: 'Welcome to BrewHive' }).waitFor();
-  const modes = p.getByRole('radiogroup', { name: 'Mode' });
-  ok((await modes.getByRole('radio', { name: /^Simple/ }).getAttribute('aria-checked')) === 'true', 'a first visit welcomes, with Simple picked');
+  ok((await p.getByRole('radiogroup', { name: 'Mode' }).getByRole('radio', { name: /^Simple/ }).getAttribute('aria-checked')) === 'true', 'a first visit welcomes, with Simple picked');
   ok(await p.getByRole('checkbox', { name: /Show me around/ }).isChecked(), 'and Show me around ticked');
-  ok((await p.getByRole('navigation', { name: 'Main' }).count()) === 0, 'with no tabs');
   await p.screenshot({ path: out + '/welcome.png' });
   await p.getByRole('button', { name: 'Start' }).click();
-  await list.waitFor();
-  ok((await p.locator('.shelf-item').count()) > 5, 'Start loads the sample batches');
-  ok(/Get started · 0 of 6/.test(await text(list)), 'and the checklist: 0 of 6 (Simple)');
-  await p.screenshot({ path: out + '/checklist.png' });
-  await p.reload(); await list.waitFor();
-  ok((await p.getByRole('heading', { name: 'Welcome to BrewHive' }).count()) === 0, 'the welcome shows once');
 
-  // A hint says where, and goes there
-  await step('Open Strawberry Sunrise').getByRole('button').click();
-  ok(/Tap its carboy/.test(await text(list)), 'tapping a step gives a hint');
-  await list.getByRole('link', { name: 'Go there' }).click(); await p.waitForSelector('.hero');
-  ok(/Strawberry Sunrise/.test(await text(p.locator('.topbar, header').first())), 'Go there opens Strawberry Sunrise');
+  // Lesson 1, Getting around
+  ok(await atStep('Batches'), 'Start loads the samples and begins Lesson 1');
+  ok(await until(async () => (await p.locator('.shelf-item').count()) > 5), 'with the sample batches');
+  ok(/Getting around/i.test(await text(tip)) && /Step 1 of 15/.test(await text(tip)), 'the tip: Getting around, step 1 of 15 (no currency step in Simple)');
+  const tipBox = await tip.boundingBox(); const tabs = await p.getByRole('navigation', { name: 'Main' }).boundingBox();
+  ok(tipBox.y + tipBox.height <= tabs.y && tabs.y - (tipBox.y + tipBox.height) < 20, 'pinned just above the tab bar');
+  await next();
+  ok(await atStep('List view'), 'Next: List view');
+  ok(await ringsAround('view-list'), 'the ring is around List view');
+  ok(/Your turn/.test(await text(tip)) && (await tip.getByRole('button', { name: 'Next' }).count()) === 0, "a step to do has no Next: it's your turn");
+  await p.screenshot({ path: out + '/lesson-ring.png' });
+  await p.getByRole('button', { name: 'List view' }).click();
+  ok(await atStep('Shelf view'), 'tapping List view moves on by itself');
+  ok(await ringsAround('view-shelf'), 'the ring moves to Shelf view');
+  await p.getByRole('button', { name: 'Shelf view' }).click();
+  ok(await atStep('Where each batch is'), 'and Shelf view');
+  ok(await ringsAround('batch-filters'), 'the ring goes round the filters');
 
-  // Doing the steps
-  await p.getByRole('button', { name: 'Add entry' }).click();
-  const sheet = p.getByRole('dialog').last(); await sheet.waitFor();
-  await sheet.getByRole('radio', { name: 'Gravity reading', exact: true }).click();
-  await sheet.getByRole('textbox', { name: 'Specific gravity' }).fill('1.095');
-  await sheet.getByRole('button', { name: 'Save entry' }).click(); await sheet.waitFor({ state: 'detached' });
-  await p.getByRole('group', { name: 'Status' }).getByRole('button', { name: 'Primary' }).click();
-  ok(await until(async () => (await p.getByRole('group', { name: 'Status' }).getByRole('button', { name: 'Primary' }).getAttribute('aria-pressed')) === 'true'), 'moved to Primary');
-  await p.keyboard.press('Escape');
-  await p.getByRole('button', { name: 'Add reminder' }).first().click();
-  const rem = p.getByRole('dialog').last(); await rem.waitFor();
-  await rem.getByRole('button', { name: 'Add reminder' }).click(); await rem.waitFor({ state: 'detached' });
-  await p.goto(BASE + '/'); await list.waitFor();
-  ok(await until(async () => (await ticked('Open Strawberry Sunrise')) && (await ticked('Log a gravity reading')) && (await ticked('Set a reminder'))), 'opening it, a reading and a reminder tick themselves off: ' + await text(list));
-  ok(await until(async () => await ticked('Move Strawberry Sunrise to Primary')), 'and moving it to Primary');
-  ok((await progress()) === 4, '4 of 6');
+  // The tip stays put as the page scrolls; the ring follows
+  const before = await tip.boundingBox(); const ringBefore = await ring.boundingBox();
+  await p.mouse.wheel(0, 120); await p.waitForTimeout(400);
+  const afterTip = await tip.boundingBox(); const ringAfter = await ring.boundingBox();
+  ok(Math.abs(afterTip.y - before.y) < 1, 'scrolling: the tip stays where it is');
+  ok(ringAfter && ringAfter.y < ringBefore.y - 50, 'and the ring follows what it points at');
+  await p.mouse.wheel(0, -120);
+  await next();
 
-  // Advanced adds two steps
-  const pickMode = async (name) => {
-    await p.goto(BASE + '/#/more'); await p.getByRole('group', { name: 'Mode' }).getByRole('button', { name }).click();
-    await until(async () => (await p.getByRole('group', { name: 'Mode' }).getByRole('button', { name }).getAttribute('aria-pressed')) === 'true');
-  };
-  await pickMode('Advanced');
-  await p.goto(BASE + '/'); await list.waitFor();
-  ok(await until(async () => /4 of 8/.test(await text(list))), 'Advanced adds a nutrient dose and a stock purchase: 4 of 8');
-  await pickMode('Simple');
-  ok(/The checklist is at the top of Batches/.test(await text(p.locator('section', { has: p.getByRole('heading', { name: 'Get started' }) }))), 'More says where the checklist is');
+  // Tabs
+  ok(await atStep('Recipes') && await ringsAround('tab-recipes'), 'Recipes: the ring is on the Recipes tab');
+  await p.getByRole('link', { name: 'Recipes' }).click();
+  ok(await until(async () => /A recipe is a way to make/.test(await text(tip))), 'on Recipes, the tip says what they are for');
+  ok(await ringsAround('view'), 'ringing Shelf and List');
+  // Off the step's screen: the tip says where it is
+  await p.getByRole('link', { name: 'Batches' }).click();
+  ok(await until(async () => /This step is on Recipes/.test(await text(tip))), 'away from it: "This step is on Recipes"');
+  await tip.getByRole('button', { name: 'Go to Recipes' }).click();
+  ok(await until(async () => /A recipe is a way/.test(await text(tip))), 'Go to Recipes goes back');
+  await next();
+  await p.getByRole('link', { name: 'Cellar' }).click();
+  ok(await until(async () => /The cellar holds the bottles/.test(await text(tip))), 'Cellar, and what it is for');
+  await next();
+  await p.getByRole('link', { name: 'More' }).click();
+  ok(await atStep('More'), 'More');
+  await next();
+  ok(await atStep('Mode') && /You're in Simple/.test(await text(tip)), 'Mode: says which you picked');
+  await next();
 
-  // The rest, done by hand in the data (a photo and a bottling are checked elsewhere)
-  await p.evaluate(async () => {
-    const db = await new Promise((r) => { const q = indexedDB.open('brewhive'); q.onsuccess = () => r(q.result); });
-    const now = new Date().toISOString();
-    await new Promise((r) => {
-      const tx = db.transaction(['photos', 'cellar'], 'readwrite');
-      tx.objectStore('photos').put({ id: 'tour-photo', createdAt: now, updatedAt: now, deletedAt: null, batchId: null, eventId: null, cellarId: null, recipeId: null, width: 1, height: 1, bytes: 10, quality: 'standard', caption: '', takenAt: now.slice(0, 16) });
-      tx.objectStore('cellar').put({ id: 'tour-cellar', createdAt: now, updatedAt: now, deletedAt: null, batchId: null, name: 'Tour bottles', count: 1 });
-      tx.oncomplete = r;
-    });
-    db.close();
-  });
-  await p.goto(BASE + '/#/more'); await p.goto(BASE + '/'); await list.waitFor();
-  ok(await until(async () => /You're all set/.test(await text(list))), "all done: You're all set");
-  ok((await list.getByRole('button', { name: 'Clear the sample data' }).count()) === 1, 'offering to clear the sample data');
+  // Below the screen: an arrow, which scrolls to it
+  ok(await atStep('Volume and weight'), 'Volume and weight');
+  await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(200);
+  const arrow = p.getByRole('button', { name: 'Scroll down to it' });
+  ok(await until(async () => (await arrow.count()) === 1), 'it is below the screen: an arrow points down');
+  await p.screenshot({ path: out + '/lesson-arrow.png' });
+  ok((await ring.count()) === 0, 'and no ring until it shows');
+  await arrow.click();
+  ok(await ringsAround('units-volume'), 'tapping the arrow scrolls to it, and the ring shows');
+  ok((await arrow.count()) === 0, 'and the arrow goes');
+  await next(); ok(await atStep('Temperature') && await reach('units-temp'), 'Temperature');
+  await next(); ok(await atStep('Appearance') && await reach('appearance'), 'Appearance (no currency in Simple)');
+  await next(); ok(await atStep('Backups') && /no account/.test(await text(tip)), 'Backups: everything stays on this device');
+  ok(await reach('backup'), 'ringing Save a backup file');
+  ok((await tip.getByRole('button', { name: 'Finish' }).count()) === 1, 'the last step has Finish');
+  await tip.getByRole('button', { name: 'Back' }).click();
+  ok(await atStep('Appearance'), 'Back goes back a step');
+  await next(); await atStep('Backups'); await next();
+  ok(await until(async () => (await tip.count()) === 0), 'Finish ends the lesson');
 
-  // Clear the sample data: the samples go, yours stay, and the checklist goes for good
+  // Get started: the lessons, done ticked
+  await p.goto(BASE + '/');
+  const gs = p.getByRole('region', { name: 'Get started' });
+  ok(await until(async () => /You're all set · 1 of 1 lessons/.test(await text(gs))), "Get started: 1 of 1 lessons, you're all set");
+  await p.goto(BASE + '/#/more');
+  const lessons = p.locator('section', { has: p.getByRole('heading', { name: 'Lessons' }) });
+  ok((await lessons.getByRole('button', { name: 'Take again: Getting around' }).count()) === 1, 'More lists it, done, to take again');
+  await lessons.getByRole('button', { name: 'Take again: Getting around' }).click();
+  ok(await atStep('Batches'), 'Again starts it over, on Batches');
+  await tip.getByRole('button', { name: 'Stop the lesson' }).click();
+  ok(await until(async () => (await tip.count()) === 0), '× stops it');
+
+  // Advanced: a currency step
+  await p.goto(BASE + '/#/more'); await p.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Advanced' }).click();
+  await until(async () => (await p.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Advanced' }).getAttribute('aria-pressed')) === 'true');
+  await lessons.getByRole('button', { name: 'Take again: Getting around' }).click();
+  ok(await until(async () => /Step 1 of 16/.test(await text(tip))), 'in Advanced it has 16 steps, with currency');
+  await tip.getByRole('button', { name: 'Stop the lesson' }).click();
+
+  // Clear the sample data: the samples go, your own batch stays
   await p.evaluate(async () => {
     const db = await new Promise((r) => { const q = indexedDB.open('brewhive'); q.onsuccess = () => r(q.result); });
     const now = new Date().toISOString();
     await new Promise((r) => { const tx = db.transaction('batches', 'readwrite'); tx.objectStore('batches').put({ id: 'mine', name: 'My First Mead', status: 'planned', startDate: now.slice(0, 10), createdAt: now, updatedAt: now, deletedAt: null, ingredients: [], og: null, fg: null, volumeL: null, targetOG: null, targetFG: null, notes: '', icon: 'honey', extraIcons: [], color: '#e8a33a', rating: null, beverageType: 'mead', style: '' }); tx.oncomplete = r; });
     db.close();
   });
-  await p.reload(); await list.waitFor();
-  await list.getByRole('button', { name: 'Clear the sample data' }).click();
+  await p.goto(BASE + '/'); await gs.waitFor();
+  await gs.getByRole('button', { name: 'Clear the sample data' }).click();
   await p.getByRole('dialog', { name: 'Clear the sample data?' }).getByRole('button', { name: 'Clear the sample data' }).click();
-  ok(await until(async () => (await list.count()) === 0), 'the checklist goes');
-  ok(await until(async () => (await p.locator('.shelf-item').evaluateAll((l) => l.map((x) => x.textContent.trim()).filter(Boolean))).join('|') === 'My First MeadPlanned', 10000), 'the samples go, and your own batch stays: ' + (await p.locator('.shelf-item').allTextContents()).join(' | ') + ' / ' + (await p.locator('main').textContent()).slice(0, 200));
+  ok(await until(async () => (await p.locator('.shelf-item').evaluateAll((l) => l.map((x) => x.textContent.trim()).filter(Boolean))).join('|') === 'My First MeadPlanned', 10000), 'the samples go, and your own batch stays');
+  await gs.getByRole('button', { name: 'Done' }).click();
+  ok(await until(async () => (await gs.count()) === 0), 'Done closes Get started for good');
   await p.goto(BASE + '/#/recipes');
   ok(await until(async () => (await p.locator('.shelf-item').count()) === 0), 'sample recipes go too');
-  await p.goto(BASE + '/#/ingredients'); await p.waitForSelector('.library-list');
-  ok((await p.locator('.library-row').count()) > 50, 'the ingredient library stays');
-
-  // More starts it again, with the samples
   await p.goto(BASE + '/#/more');
-  ok((await p.getByRole('button', { name: 'Clear the sample data' }).count()) === 0, 'More: no samples to clear');
-  await p.getByRole('button', { name: 'Restart the checklist' }).click();
-  ok(await until(async () => (await p.getByRole('link', { name: 'Open the checklist' }).count()) === 1, 10000), 'Restart the checklist: More says it is on');
-  await p.goto(BASE + '/'); await list.waitFor();
-  ok(/0 of 6/.test(await text(list)) && (await p.locator('.shelf-item').count()) > 5, 'Restart the checklist brings it back, 0 of 6, with the samples');
-  await list.getByRole('button', { name: 'Close the checklist' }).click();
-  ok(await until(async () => (await list.count()) === 0), 'closing it removes it');
-  await p.reload(); await p.waitForSelector('.shelf-item');
-  ok((await list.count()) === 0, 'for good');
+  await p.getByRole('button', { name: 'Show Get started on Batches' }).click();
+  await until(async () => (await p.getByRole('button', { name: 'Show Get started on Batches' }).count()) === 0);
+  await p.goto(BASE + '/'); ok(await until(async () => (await gs.count()) === 1), 'More can show it again');
+  await gs.getByRole('button', { name: 'Close Get started' }).click();
+  ok(await until(async () => (await gs.count()) === 0), '× closes it');
 
-  // Someone with batches already: no welcome, Advanced
-  const p2 = await ctx.newPage();
-  await p2.goto(BASE + '/'); // same browser: has data now
-  await p2.waitForSelector('.shelf-item');
+  // A lesson brings the samples back if they've gone
+  await p.goto(BASE + '/#/more');
+  await lessons.getByRole('button', { name: 'Take again: Getting around' }).click();
+  ok(await until(async () => (await p.locator('.shelf-item').evaluateAll((l) => l.filter((x) => x.textContent.trim()).length)) > 5, 10000), 'taking a lesson loads the samples again: ' + errors.join(' | ') + ' ' + p.url() + ' ' + (await p.locator('.shelf-item').count()));
+  await tip.getByRole('button', { name: 'Stop the lesson' }).click();
+
+  // Someone with batches already: no welcome. Not shown around: an empty shelf, in the mode picked.
+  const p2 = await ctx.newPage(); await p2.goto(BASE + '/'); await p2.waitForSelector('.shelf-item');
   ok((await p2.getByRole('heading', { name: 'Welcome to BrewHive' }).count()) === 0, 'with batches already, no welcome');
   const fresh = await b.newContext({ viewport: { width: 390, height: 844 } });
   await fresh.addInitScript(() => { window.__brewhiveWelcome = true; });
@@ -130,7 +170,8 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 6000)) => {
   await p3.getByRole('radiogroup', { name: 'Mode' }).getByRole('radio', { name: /^Advanced/ }).click();
   await p3.getByRole('checkbox', { name: /Show me around/ }).uncheck();
   await p3.getByRole('button', { name: 'Start' }).click();
-  ok(await until(async () => (await p3.getByRole('button', { name: 'Load sample data' }).count()) === 1), 'no tour: an empty shelf');
+  ok(await until(async () => (await p3.getByRole('button', { name: 'Load sample data' }).count()) === 1), 'not shown around: an empty shelf');
+  ok((await p3.getByRole('region', { name: /^Lesson: / }).count()) === 0, 'and no lesson');
   await p3.goto(BASE + '/#/more');
   ok((await p3.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Advanced' }).getAttribute('aria-pressed')) === 'true', 'in the mode picked');
 

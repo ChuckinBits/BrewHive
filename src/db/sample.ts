@@ -2,7 +2,7 @@
 // Dates are set relative to today, so the samples never look stale.
 
 import { getAll, putMany, type StoreName } from './idb.ts';
-import { batches, cellar, ensureOgEntries, ensureStarterIngredients, equipment, events, ingredients, loadSettings, packaging, photos, pours, recipes, releasePhotos, reminders, saveSettings, shopping, stock } from './store.ts';
+import { cellar, ensureOgEntries, ensureStarterIngredients, equipment, ingredients, loadSettings, packaging, photos, releasePhotos, saveSettings, shopping, stock } from './store.ts';
 import type { Batch, BatchEvent, BatchStatus, CellarEntry, Equipment, EventType, GearIcon, IngredientCost, IngredientLine, IngredientStage, LibraryIngredient, PackagingEntry, Pour, Recipe, Reminder, Settings, StockEntry, VesselType } from './types.ts';
 import { L_PER_GAL } from '../lib/calc.ts';
 import { costOf } from '../lib/cost.ts';
@@ -87,7 +87,8 @@ const tosna = (og: number, gallons: number, need: 'low' | 'medium' | 'high', pit
 
 /** The stores samples go in. Ingredients aren't among them: the library is yours to keep. */
 const SAMPLE_STORES: StoreName[] = ['recipes', 'batches', 'events', 'cellar', 'pours', 'equipment', 'stock', 'shopping', 'packaging', 'reminders', 'photos'];
-const idsIn = async (store: StoreName) => new Set((await getAll<{ id: string }>(store)).map((r) => r.id));
+// Records kept (a cleared sample's are flagged deleted, and come back when it's loaded again).
+const idsIn = async (store: StoreName) => new Set((await getAll<{ id: string; deletedAt?: string | null }>(store)).filter((r) => !r.deletedAt).map((r) => r.id));
 
 /**
  * Loads the sample data, and remembers what it added (everything that wasn't there before), so
@@ -117,22 +118,22 @@ export async function clearSampleData(): Promise<void> {
   const sampleBatches = of('batches');
   const sampleCellar = new Set(of('cellar'));
   for (const c of await cellar.list()) if (c.batchId && sampleBatches.has(c.batchId)) sampleCellar.add(c.id);
-  const go = async <T extends { id: string }>(store: { list(): Promise<T[]>; remove(id: string): Promise<void> }, keep: (r: T) => boolean) => {
-    for (const r of await store.list()) if (keep(r)) await store.remove(r.id);
-  };
-  await go(events, (e) => of('events').has(e.id) || sampleBatches.has(e.batchId));
-  await go(reminders, (r) => of('reminders').has(r.id) || (!!r.batchId && sampleBatches.has(r.batchId)));
-  await go(pours, (p) => of('pours').has(p.id) || sampleCellar.has(p.cellarEntryId));
-  await go(cellar, (c) => sampleCellar.has(c.id));
+  // Photos first (a batch's go; a cover or a label in use stays), then the rest, a store at a time.
   for (const id of sampleBatches) await releasePhotos({ batchId: id });
-  await go(batches, (b) => sampleBatches.has(b.id));
   for (const id of of('recipes')) await releasePhotos({ recipeId: id });
-  await go(recipes, (r) => of('recipes').has(r.id));
-  await go(stock, (s) => of('stock').has(s.id));
-  await go(shopping, (s) => of('shopping').has(s.id));
-  await go(packaging, (e) => of('packaging').has(e.id));
-  await go(equipment, (e) => of('equipment').has(e.id));
   for (const id of of('photos')) await photos.remove(id);
+  const now = new Date().toISOString();
+  const go = async <T extends { id: string; deletedAt?: string | null }>(store: StoreName, gone: (r: T) => boolean) => {
+    const marked = (await getAll<T>(store)).filter((r) => !r.deletedAt && gone(r)).map((r) => ({ ...r, deletedAt: now, updatedAt: now }));
+    if (marked.length) await putMany(store, marked);
+  };
+  await go<BatchEvent>('events', (e) => of('events').has(e.id) || sampleBatches.has(e.batchId));
+  await go<Reminder>('reminders', (r) => of('reminders').has(r.id) || (!!r.batchId && sampleBatches.has(r.batchId)));
+  await go<Pour>('pours', (p) => of('pours').has(p.id) || sampleCellar.has(p.cellarEntryId));
+  await go<CellarEntry>('cellar', (c) => sampleCellar.has(c.id));
+  await go<Batch>('batches', (b) => sampleBatches.has(b.id));
+  await go<Recipe>('recipes', (r) => of('recipes').has(r.id));
+  for (const store of ['stock', 'shopping', 'packaging', 'equipment'] as const) await go<{ id: string }>(store, (r) => of(store).has(r.id));
   await saveSettings({ sample: null });
 }
 
