@@ -5,7 +5,7 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 phone apps, 0.5 sync, 0.6 community) and patch versions are releases within
 a milestone.
 
-## Unreleased
+## v0.3.13 – 2026-12-06
 
 ### Photos
 
@@ -18,8 +18,9 @@ a milestone.
   Compare shows it zoomed in to real size, where the qualities differ:
   Standard (1600 px), Sharp (2048 px, for small print) and Full (as
   taken), each made when you tap it, with its size, at the same spot.
-  Pick one for all of them or for each. The batch shows its photos in a strip under its picture; tap one
-  to see it full screen, step through them, add a caption or delete it.
+  Pick one for all of them or for each. The batch shows its photos in a
+  strip under its picture; tap one to see it full screen, step through
+  them, add a caption or delete it.
   Photos are drawn again as they're saved, which leaves out where they
   were taken and turns a sideways photo the right way up.
 - **Adding several photos** counts as it goes ("Adding 3 of 10…"). If
@@ -45,8 +46,8 @@ a milestone.
 - Deleting a batch deletes its photos (a bottle's label and a recipe's
   cover stay); deleting a recipe or bottles lets go of photos taken only
   for them.
-- **Take photo or Choose photos.** On an Android phone or tablet, adding photos
-  asks which: Take photo opens the camera, and Choose photos the library
+- **Take photo or Choose photos.** On an Android phone or tablet, adding
+  photos asks which: Take photo opens the camera, and Choose photos the library
   (Android's photo picker doesn't offer the camera when several photos
   can be picked). An iPhone or iPad asks that itself, and a computer goes
   straight to its files.
@@ -59,6 +60,14 @@ a milestone.
   restore on a phone. Save a backup without photos saves the JSON alone,
   small and quick. Restore takes both zips and JSON backups, old ones
   included; photos come back exactly as they were.
+
+**Updating from v0.3.12:** nothing to do. BrewHive makes room for photos
+the first time it opens; your data stays as it is. Once you have photos,
+Save a backup file saves a zip, which v0.3.12 and earlier can't restore:
+to restore on a device still running an older version, update it first,
+or use Save a backup without photos, which any version reads. BrewHive
+asks the browser to keep its data, photos included, but a backup now and
+then is still the safe way to keep them.
 
 ## v0.3.12 – 2026-12-02
 
