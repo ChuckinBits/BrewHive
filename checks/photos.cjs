@@ -68,8 +68,22 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 8000)) => {
   // Look at a spot, then switch: the spot stays while Sharp is made, and after
   await zoomImg.evaluate((img) => { img.parentElement.scrollLeft = 300; img.parentElement.scrollTop = 120; });
   const spot = () => zoomImg.evaluate((img) => [Math.round(img.parentElement.scrollLeft), Math.round(img.parentElement.scrollTop)].join(','));
+  // Watch for the progress while Sharp is made (it can be quick here)
+  await p.evaluate(() => {
+    window.__making = null;
+    const seen = () => {
+      const m = [...document.querySelectorAll('.making')].find((el) => el.textContent.includes('Making Sharp'));
+      if (!m || window.__making) return;
+      const bar = m.querySelector('.making-bar > span');
+      window.__making = { spin: !!m.querySelector('.making-spin'), role: m.getAttribute('role'), anim: getComputedStyle(bar).animationName, ms: parseFloat(getComputedStyle(bar).animationDuration) * 1000 };
+    };
+    new MutationObserver(seen).observe(document.body, { childList: true, subtree: true });
+  });
   await radio('Sharp').click();
   ok(await spot() === '300,120', 'switching to Sharp keeps the spot while it is made: ' + await spot());
+  const progress = await until(() => p.evaluate(() => window.__making));
+  ok(progress && progress.spin && progress.role === 'status', 'it says Making Sharp…, with a spinning circle: ' + JSON.stringify(progress));
+  ok(progress.anim === 'making-fill' && progress.ms >= 400, 'and a bar filling over about as long as it should take');
   ok(await until(async () => (await zoomImg.count()) === 1 && (await zoomImg.evaluate((img) => img.naturalWidth)) === 2048), 'tapping Sharp makes it and shows the 2048 px photo');
   ok(await spot() === '300,120', 'and once it shows: ' + await spot());
   ok((await compare.getByRole('status').filter({ hasText: 'Making' }).count()) === 0, 'the "Making" label goes once it is ready');
@@ -136,6 +150,14 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 8000)) => {
   const viewer = p.getByRole('dialog', { name: 'Photo' });
   await viewer.waitFor();
   ok(/1 of 2/.test(await text(viewer)) && /Sharp · \d+ KB · \d+ × \d+/.test(await text(viewer)), 'opens full screen: 1 of 2, Sharp, its size');
+  const fitted = async () => viewer.locator('.photo-viewer-img').evaluate((img) => {
+    const r = img.getBoundingClientRect(), s = img.parentElement.getBoundingClientRect();
+    return getComputedStyle(img).objectFit === 'contain' && Math.abs(r.width - s.width) < 1 && Math.abs(r.height - s.height) < 1 && r.bottom <= innerHeight;
+  });
+  ok(await until(fitted), 'the whole photo fits the screen');
+  await p.setViewportSize({ width: 1280, height: 640 });
+  ok(await until(fitted), 'on a wide, short screen too (a PC)');
+  await p.setViewportSize({ width: 390, height: 844 });
   await viewer.getByRole('textbox', { name: 'Caption' }).fill('Racked and clearing');
   await viewer.getByRole('textbox', { name: 'Caption' }).press('Enter');
   await viewer.getByRole('button', { name: 'Next photo' }).click();

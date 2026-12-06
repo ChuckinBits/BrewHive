@@ -120,6 +120,8 @@ function usePicked(files: File[]) {
   live.current = picked;
   const making = useRef(new Map<string, Promise<Version | null>>());
   const urls = useRef<string[]>([]);
+  // How long making a photo takes on this device, per megapixel, from the last one made.
+  const msPerMegapixel = useRef<number | null>(null);
   useEffect(
     () => () => {
       urls.current.forEach((u) => URL.revokeObjectURL(u));
@@ -151,8 +153,10 @@ function usePicked(files: File[]) {
     if (pending) return pending;
     const job = (async () => {
       try {
+        const began = performance.now();
         const img = live.current[i].img ?? (await loadImage(live.current[i].file));
         const made = await shrinkPhoto(img, q, crop);
+        msPerMegapixel.current = (performance.now() - began) / Math.max(0.05, (made.width * made.height) / 1e6);
         const url = URL.createObjectURL(made.blob);
         urls.current.push(url);
         const version = { ...made, quality: q, url };
@@ -173,7 +177,37 @@ function usePicked(files: File[]) {
     making.current.set(key, job);
     return job;
   };
-  return { picked, previews, make, setDims, setCrop };
+  /** About how long a quality will take to make, in ms: from how long the last one took for its size. */
+  const estimate = (i: number, q: PhotoQuality): number => {
+    const p = live.current[i];
+    const c = p.crop ?? WHOLE;
+    const edge = PHOTO_QUALITIES.find((x) => x.id === q)?.longEdge ?? null;
+    const px = p.dims ? fitSize(p.dims.w * c.w, p.dims.h * c.h, edge) : { width: 2000, height: 1500 };
+    const mp = (px.width * px.height) / 1e6;
+    // Before anything is made: a cautious guess for a phone.
+    return Math.max(400, mp * (msPerMegapixel.current ?? 350));
+  };
+  return { picked, previews, make, setDims, setCrop, estimate };
+}
+
+/**
+ * Something being made: a spinning circle, and a bar that fills over about as long as it should take
+ * (it slows near the end, and finishes when it's ready). Both are drawn by the browser on its own,
+ * so they keep moving while the photo is worked on.
+ */
+export function Making({ label, ms, className = '' }: { label: string; ms: number; className?: string }) {
+  return (
+    <span className={`making ${className}`} role="status">
+      <span className="making-text">
+        <span className="making-spin" aria-hidden="true" />
+        {label}
+      </span>
+      <span className="making-bar" aria-hidden="true">
+        {/* Runs a little past the estimate, slowing as it goes, so a slow photo doesn't sit at full. */}
+        <span style={{ animationDuration: `${Math.round(ms * 1.6)}ms` }} />
+      </span>
+    </span>
+  );
 }
 
 const sizeOf = (v: Version | undefined) => (v ? formatBytes(v.blob.size) : null);
@@ -191,7 +225,7 @@ interface Props {
 export function PhotoSheet({ files, onReady, onClose, verb = 'Add' }: Props) {
   const settings = useSettings();
   const start = settings.photoQuality ?? 'standard';
-  const { picked, previews, make, setDims, setCrop } = usePicked(files);
+  const { picked, previews, make, setDims, setCrop, estimate } = usePicked(files);
   const [current, setCurrent] = useState(0);
   const [qualities, setQualities] = useState<PhotoQuality[]>(() => files.map(() => start));
   const [forAll, setForAll] = useState(true);
@@ -275,10 +309,14 @@ export function PhotoSheet({ files, onReady, onClose, verb = 'Add' }: Props) {
 
       {!shown.error && (
         <div className="photo-quality-line">
-          <span>
-            <strong>{qualityLabel(quality)}</strong>
-            <span className="muted"> · {size ?? 'working out its size…'}</span>
-          </span>
+          {size ? (
+            <span>
+              <strong>{qualityLabel(quality)}</strong>
+              <span className="muted"> · {size}</span>
+            </span>
+          ) : (
+            <Making key={`${current}:${quality}:${shown.gen}`} label={`Making ${qualityLabel(quality)}…`} ms={estimate(current, quality)} className="making-inline" />
+          )}
           <span className="photo-tools">
             <button type="button" className="btn btn-small" disabled={!shown.dims} onClick={() => setCropping(true)}>
               {shown.crop ? 'Crop ✓' : 'Crop'}
@@ -313,6 +351,7 @@ export function PhotoSheet({ files, onReady, onClose, verb = 'Add' }: Props) {
           photo={shown}
           index={current}
           make={make}
+          estimate={estimate}
           quality={quality}
           onClose={() => setComparing(false)}
           onUse={(q) => {
@@ -344,10 +383,11 @@ export function PhotoSheet({ files, onReady, onClose, verb = 'Add' }: Props) {
  * spot. Each quality is made when it's tapped, one at a time; until it's ready, the one before
  * stays, so the spot you're looking at stays put.
  */
-function CompareSheet({ photo, index, make, quality, onClose, onUse }: {
+function CompareSheet({ photo, index, make, estimate, quality, onClose, onUse }: {
   photo: Picked;
   index: number;
   make: (i: number, q: PhotoQuality) => Promise<Version | null>;
+  estimate: (i: number, q: PhotoQuality) => number;
   quality: PhotoQuality;
   onClose: () => void;
   onUse: (q: PhotoQuality) => void;
@@ -394,14 +434,12 @@ function CompareSheet({ photo, index, make, quality, onClose, onUse }: {
           ) : displayed && displayWidth ? (
             <img src={displayed.url} alt={`${qualityLabel(displayed.quality)}, zoomed in`} style={{ width: displayWidth, maxWidth: 'none' }} draggable={false} />
           ) : (
-            <p className="photo-zoom-note">Making {qualityLabel(looking)}…</p>
+            <span className="photo-zoom-note">
+              <Making key={looking} label={`Making ${qualityLabel(looking)}…`} ms={estimate(index, looking)} className="making-dark" />
+            </span>
           )}
         </div>
-        {displayed && displayed.quality !== looking && (
-          <span className="photo-zoom-making" role="status">
-            Making {qualityLabel(looking)}…
-          </span>
-        )}
+        {displayed && displayed.quality !== looking && <Making key={looking} label={`Making ${qualityLabel(looking)}…`} ms={estimate(index, looking)} className="photo-zoom-making" />}
       </div>
       <p className="field-hint photo-zoom-hint">Zoomed in to real size. Drag to look around.</p>
 
