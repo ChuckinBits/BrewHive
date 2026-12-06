@@ -4,7 +4,7 @@
 
 import { useState } from 'react';
 import { Field } from './ui.tsx';
-import { batches, equipment, useQuery } from '../db/store.ts';
+import { batches, equipment, useFeature, useQuery } from '../db/store.ts';
 import type { Batch, VesselFill, VolumeUnit } from '../db/types.ts';
 import { fillInOrder, listNames, vesselChoices, vesselWarning } from '../lib/equipment.ts';
 import { fmtVolume, volumeFromInput, volumeToInput } from '../lib/format.ts';
@@ -34,7 +34,10 @@ export function VesselField({ label = 'Vessel', value, onChange, batch, unit, no
   const [typed, setTyped] = useState(false);
   // What's in each amount box as typed ("0.", "1/2"), so a half-typed number isn't redrawn mid-keystroke.
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  if (!data) return null;
+  // Equipment off: no vessels to pick. Splitting off: one vessel at a time.
+  const equipmentOn = useFeature('equipment');
+  const splittingOn = useFeature('splitting');
+  if (!data || !equipmentOn) return null;
   const choices = vesselChoices(data.items, data.batches, batch.id).sort((a, b) => Number(current.includes(a.vessel.id)) - Number(current.includes(b.vessel.id)));
   if (choices.length === 0) return null;
   const byId = new Map(choices.map((c) => [c.vessel.id, c]));
@@ -118,7 +121,7 @@ export function VesselField({ label = 'Vessel', value, onChange, batch, unit, no
             </div>
           );
         })}
-        {fills.length > 0 && unused.length > 0 && (
+        {fills.length > 0 && unused.length > 0 && (splittingOn || several) && (
           <button type="button" className="btn btn-small vessel-add" onClick={() => setVessels([...ids, unused[0].vessel.id], false)}>
             <Icon name="plus" size={18} />
             Add another vessel

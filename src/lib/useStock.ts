@@ -1,7 +1,7 @@
 // Stock for every ingredient that tracks it, for screens to read. Recomputed whenever the database
 // changes, so a logged entry or a new purchase shows up everywhere at once.
 
-import { batches, events, ingredients, stock, useQuery } from '../db/store.ts';
+import { batches, events, ingredients, stock, useFeature, useQuery } from '../db/store.ts';
 import type { IngredientCost, IngredientLine, LibraryIngredient } from '../db/types.ts';
 import { averageCost, ledgerFor, type Ledger } from './stock.ts';
 
@@ -23,7 +23,19 @@ export interface StockView {
   stockCost: (line: IngredientLine) => IngredientCost | null | undefined;
 }
 
-export function useStock(): StockView | undefined {
+/**
+ * With Ingredient stock switched off (Simple, or Customize), screens see no stock at all, so Have,
+ * Short and Out, amounts and stock prices don't show. Costs still price lines from stock
+ * (`forCosts`), as they did when stock was on: hiding stock doesn't change what a batch cost.
+ */
+export function useStock(forCosts = false): StockView | undefined {
+  const on = useFeature('stock');
+  const view = useAllStock();
+  if (!view || on || forCosts) return view;
+  return { ...view, ledgers: new Map(), anyTracked: false, ledgerForLine: () => undefined, stockCost: () => undefined };
+}
+
+function useAllStock(): StockView | undefined {
   return useQuery(async () => {
     const [library, entries, timeline, allBatches] = await Promise.all([ingredients.list(), stock.list(), events.list(), batches.list()]);
     const tracked = new Set(entries.map((e) => e.ingredientId));

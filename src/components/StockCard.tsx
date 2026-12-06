@@ -4,7 +4,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { ConfirmSheet, Field, Sheet, toast } from './ui.tsx';
-import { currencyOf, shopping, stock, useSettings } from '../db/store.ts';
+import { currencyOf, shopping, stock, useFeature, useSettings } from '../db/store.ts';
 import { INGREDIENT_UNITS, type LibraryIngredient, type StockEntry } from '../db/types.ts';
 import { ingredients } from '../db/store.ts';
 import { convert, fmtMoney } from '../lib/cost.ts';
@@ -25,7 +25,8 @@ export function StockCard({ item, linkBatches = true }: { item: LibraryIngredien
   const [editing, setEditing] = useState<Editing>(null);
   const [lowOpen, setLowOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
-  if (!view) return null;
+  const stockOn = useFeature('stock');
+  if (!view || !stockOn) return null;
   const ledger = view.ledgers.get(item.id);
 
   const buttons = (
@@ -98,7 +99,8 @@ export function StockCard({ item, linkBatches = true }: { item: LibraryIngredien
 function OnShoppingList({ item, canLeave }: { item: LibraryIngredient; canLeave: boolean }) {
   const view = useShopping();
   const here = useHere();
-  if (!view) return null;
+  const shoppingOn = useFeature('shopping');
+  if (!view || !shoppingOn) return null;
   const listed = view.shown.some((n) => n.ingredientId === item.id) || view.items.some((i) => !i.done && i.ingredientId === item.id);
   if (listed)
     return canLeave ? (

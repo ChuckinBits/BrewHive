@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { timelineOf } from '../lib/split.ts';
-import { batches, equipment, events, reminders, usePrefs, useQuery } from '../db/store.ts';
+import { batches, equipment, events, reminders, useFeature, usePrefs, useQuery } from '../db/store.ts';
 import { loadSampleData } from '../db/sample.ts';
 import { BATCH_STATUSES, type Batch, type BatchEvent, type Equipment, type Reminder } from '../db/types.ts';
 import { Book, Carboy, VesselArt, shapeFor } from '../components/Vessels.tsx';
@@ -60,6 +60,7 @@ export function BatchesScreen() {
   const [filter, setFilter] = useState<Filter>('active');
   const data = useQuery(async () => ({ batches: await batches.list(), events: await events.list(), equipment: await equipment.list(), reminders: await reminders.list() }));
   const [reminding, setReminding] = useState<Reminder | true | null>(null);
+  const nutrientsOn = useFeature('nutrients');
 
   if (!data) return <TopBar title="Batches" />;
 
@@ -94,7 +95,7 @@ export function BatchesScreen() {
     });
 
   const now = nowLocal();
-  const { due, comingUp } = dueItems(data.reminders, data.batches, data.events, now);
+  const { due, comingUp } = dueItems(data.reminders, data.batches, data.events, now, nutrientsOn);
   // Done in Due: open what it's for on its batch, such as the reading form.
   const act = (item: DueItem, action: BatchAction) => {
     if (!item.batch) return;

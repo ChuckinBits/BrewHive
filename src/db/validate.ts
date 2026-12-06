@@ -3,8 +3,10 @@
 // skipped, and loose ends (a missing note, a number saved as text) are tidied up, rather than
 // letting one bad record break a page.
 
+import { FEATURES } from '../lib/features.ts';
 import { BATCH_STATUSES, BEVERAGE_TYPES, CARB_LEVELS, CLOSURE_KINDS, CARB_METHODS, EVENT_TYPES, INGREDIENT_STAGES, GEAR_ICONS, POUR_TYPES, VESSEL_TYPES, MAX_FRAME_ZOOM, type Settings } from './types.ts';
 import type { StoreName } from './idb.ts';
+const FEATURE_IDS: string[] = FEATURES.map((f) => f.id);
 
 type Rec = Record<string, unknown>;
 
@@ -306,6 +308,14 @@ export function cleanSettings(incoming: unknown, current: Settings): Settings {
   if (isText(incoming.currency) && /^[A-Z]{3}$/.test(incoming.currency)) out.currency = incoming.currency;
   if (typeof incoming.hideIngredientAdd === 'boolean') out.hideIngredientAdd = incoming.hideIngredientAdd;
   if (typeof incoming.suggestReminders === 'boolean') out.suggestReminders = incoming.suggestReminders;
+  if (oneOf(incoming.mode, ['simple', 'advanced'])) out.mode = incoming.mode as Settings['mode'];
+  if (incoming.features && typeof incoming.features === 'object') {
+    const features: NonNullable<Settings['features']> = {};
+    for (const [id, on] of Object.entries(incoming.features as Record<string, unknown>)) {
+      if (typeof on === 'boolean' && FEATURE_IDS.includes(id)) features[id as keyof typeof features] = on;
+    }
+    out.features = features;
+  }
   if (oneOf(incoming.photoQuality, ['standard', 'sharp', 'full'])) out.photoQuality = incoming.photoQuality as Settings['photoQuality'];
   if (oneOf(incoming.vesselSort, ['type', 'size', 'name', 'free'])) out.vesselSort = incoming.vesselSort as Settings['vesselSort'];
   return out;

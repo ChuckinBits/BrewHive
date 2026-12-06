@@ -70,9 +70,13 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     ok(await until(async () => (await sheet().last().getByRole('button', { name: 'Bottle', pressed: true }).count()) === 1), 'Remind me… on the Stabilized entry starts at Bottle');
     await p.keyboard.press('Escape'); await p.keyboard.press('Escape');
 
-    // Off in More: no prompts
+    // Off in More, under Customize: no prompts
     await p.goto(BASE + '/#/more');
-    await p.getByRole('group', { name: 'Suggest reminders after logging' }).getByRole('button', { name: 'Off' }).click();
+    await p.getByRole('button', { name: /^Customize/ }).click();
+    const suggestSwitch = p.getByRole('switch', { name: 'Suggested reminders' });
+    ok((await suggestSwitch.getAttribute('aria-checked')) === 'true', 'Customize has Suggested reminders, on');
+    await suggestSwitch.click();
+    ok(await until(async () => (await suggestSwitch.getAttribute('aria-checked')) === 'false'), 'switched off');
     await openBatch('Winter Spice');
     await logType('Tasting');
     await p.waitForTimeout(800);

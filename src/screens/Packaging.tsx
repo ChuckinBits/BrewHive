@@ -3,7 +3,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { ConfirmSheet, Field, Segmented, Sheet, TopBar, toast } from '../components/ui.tsx';
-import { currencyOf, equipment, packaging, useSettings } from '../db/store.ts';
+import { currencyOf, equipment, packaging, useFeature, useSettings } from '../db/store.ts';
 import { CLOSURE_KINDS, type ClosureKind, type Equipment, type PackagingEntry } from '../db/types.ts';
 import { Icon } from '../icons/Icon.tsx';
 import { fmtMoney } from '../lib/cost.ts';
@@ -170,6 +170,7 @@ export function PackEntrySheet({
   extra?: ReactNode;
   onClose: () => void;
 }) {
+  const costsOn = useFeature('costs');
   const currency = currencyOf(useSettings());
   const [how, setHow] = useState<'bought' | 'added'>(entry?.kind === 'added' ? 'added' : 'bought');
   const [reason, setReason] = useState<'broken' | 'gave' | 'other'>(entry?.reason ?? 'broken');
@@ -256,26 +257,26 @@ export function PackEntrySheet({
         <Field label={kind === 'count' ? 'How many you have' : 'How many'}>
           <input type="text" inputMode="numeric" value={count} placeholder="12" autoFocus onChange={(e) => (setError(''), setCount(e.target.value))} />
         </Field>
-        {kind === 'add' && how === 'bought' && (
-          <Field label={`Price (${currency}, optional)`} hint={n != null && n > 1 && typed != null ? (priceFor === 'total' ? `${fmtMoney(typed / n, currency)} each.` : `${fmtMoney(typed * n, currency)} in all.`) : undefined}>
-            <div className="price-row">
-              <input type="text" inputMode="decimal" aria-label="Price" value={price} placeholder="12.99" onChange={(e) => (setError(''), setPrice(e.target.value))} />
-              {n != null && n > 1 && (
-                <Segmented<'each' | 'total'>
-                  label="Price for"
-                  value={priceFor}
-                  options={[
-                    { id: 'each', label: 'Each' },
-                    { id: 'total', label: 'Total' },
-                  ]}
-                  onChange={(next) => {
-                    if (next !== priceFor && typed != null) setPrice(String(Math.round((next === 'total' ? typed * n : typed / n) * 100) / 100));
-                    setPriceFor(next);
-                  }}
-                />
-              )}
-            </div>
-          </Field>
+        {kind === 'add' && how === 'bought' && costsOn && (
+            <Field label={`Price (${currency}, optional)`} hint={n != null && n > 1 && typed != null ? (priceFor === 'total' ? `${fmtMoney(typed / n, currency)} each.` : `${fmtMoney(typed * n, currency)} in all.`) : undefined}>
+              <div className="price-row">
+                <input type="text" inputMode="decimal" aria-label="Price" value={price} placeholder="12.99" onChange={(e) => (setError(''), setPrice(e.target.value))} />
+                {n != null && n > 1 && (
+                  <Segmented<'each' | 'total'>
+                    label="Price for"
+                    value={priceFor}
+                    options={[
+                      { id: 'each', label: 'Each' },
+                      { id: 'total', label: 'Total' },
+                    ]}
+                    onChange={(next) => {
+                      if (next !== priceFor && typed != null) setPrice(String(Math.round((next === 'total' ? typed * n : typed / n) * 100) / 100));
+                      setPriceFor(next);
+                    }}
+                  />
+                )}
+              </div>
+            </Field>
         )}
         <Field label="When">
           <input type="datetime-local" value={date} onChange={(e) => setDate(e.target.value)} />

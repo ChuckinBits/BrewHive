@@ -6,7 +6,7 @@ import { useId, useState } from 'react';
 import { ConfirmSheet, Field, Segmented, Sheet, TopBar, UnitField, VOLUME_UNITS, toast } from '../components/ui.tsx';
 import { StockSheet } from '../components/StockCard.tsx';
 import { useIngredientFields } from '../components/StagedIngredients.tsx';
-import { currencyOf, equipment, packaging, shopping, useQuery, useSettings } from '../db/store.ts';
+import { currencyOf, equipment, packaging, shopping, useFeature, useQuery, useSettings } from '../db/store.ts';
 import { usePackaging } from '../lib/usePackaging.ts';
 import { PackEntrySheet } from './Packaging.tsx';
 import { VESSEL_TYPES, type Equipment, type ShoppingItem, type VesselType, type VolumeUnit } from '../db/types.ts';
@@ -543,6 +543,7 @@ function GearPicker({ gear, name, pickedId, onName, onPick }: { gear: Equipment[
  * gear you have adds to its count; vessels are each their own, numbered on; new gear is added as new.
  */
 function GearBoughtSheet({ item, onClose }: { item: ShoppingItem; onClose: () => void }) {
+  const costsOn = useFeature('costs');
   const gear = useEquipment();
   const packs = usePackaging();
   const currency = currencyOf(useSettings());
@@ -606,22 +607,24 @@ function GearBoughtSheet({ item, onClose }: { item: ShoppingItem; onClose: () =>
         <Field label="How many">
           <input type="text" inputMode="numeric" value={count} autoFocus onChange={(e) => (setError(''), setCount(e.target.value))} />
         </Field>
-        <Field label={`Price (${currency}, optional)`} hint={priceHint}>
-          <div className="price-row">
-            <input type="text" inputMode="decimal" aria-label="Price" value={price} placeholder="4.99" onChange={(e) => (setError(''), setPrice(e.target.value))} />
-            {several && (
-              <Segmented<'each' | 'total'>
-                label="Price for"
-                value={priceFor}
-                options={[
-                  { id: 'each', label: 'Each' },
-                  { id: 'total', label: 'Total' },
-                ]}
-                onChange={switchPriceFor}
-              />
-            )}
-          </div>
-        </Field>
+        {costsOn && (
+          <Field label={`Price (${currency}, optional)`} hint={priceHint}>
+            <div className="price-row">
+              <input type="text" inputMode="decimal" aria-label="Price" value={price} placeholder="4.99" onChange={(e) => (setError(''), setPrice(e.target.value))} />
+              {several && (
+                <Segmented<'each' | 'total'>
+                  label="Price for"
+                  value={priceFor}
+                  options={[
+                    { id: 'each', label: 'Each' },
+                    { id: 'total', label: 'Total' },
+                  ]}
+                  onChange={switchPriceFor}
+                />
+              )}
+            </div>
+          </Field>
+        )}
         <label className="check-field">
           <input type="checkbox" checked={add} onChange={(e) => setAdd(e.target.checked)} />
           <span>Add it to your equipment</span>

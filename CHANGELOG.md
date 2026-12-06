@@ -5,6 +5,21 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 phone apps, 0.5 sync, 0.6 community) and patch versions are releases within
 a milestone.
 
+## Unreleased
+
+### Simple and Advanced
+
+- **Simple or Advanced, in More.** Simple is batches, recipes, the
+  cellar, photos and reminders: a brew log and nothing more. Advanced has
+  everything. Switching only hides things: what you entered stays, and
+  comes back as it was when you switch back. If you used BrewHive before,
+  you're in Advanced, with everything as it was.
+- **Customize**, under Advanced, switches features off one by one: costs
+  and prices, ingredient stock, the shopping list, equipment and
+  supplies, nutrient schedules, splitting batches, targets, the extra
+  calculators and suggested reminders. Suggested reminders' switch moved
+  here from its own section.
+
 ## v0.3.13 – 2026-12-06
 
 ### Photos

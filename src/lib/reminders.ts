@@ -95,9 +95,9 @@ export const COMING_UP_DAYS = 7;
 
 /**
  * Everything due now, and coming up in the next week: open reminders, and the doses of nutrient
- * schedules on batches still going. Soonest first.
+ * schedules on batches still going (unless nutrient schedules are switched off). Soonest first.
  */
-export function dueItems(all: Reminder[], batches: Batch[], timeline: BatchEvent[], now: string): { due: DueItem[]; comingUp: DueItem[] } {
+export function dueItems(all: Reminder[], batches: Batch[], timeline: BatchEvent[], now: string, withDoses = true): { due: DueItem[]; comingUp: DueItem[] } {
   const live = batches.filter((b) => !b.deletedAt);
   const items: DueItem[] = [];
   for (const r of all) {
@@ -107,7 +107,7 @@ export function dueItems(all: Reminder[], batches: Batch[], timeline: BatchEvent
     items.push({ kind: 'reminder', reminder: r, batch, dueAt: r.dueAt });
   }
   for (const batch of live) {
-    if (!batch.nutrientPlan || batch.status === 'bottled' || batch.status === 'archived') continue;
+    if (!withDoses || !batch.nutrientPlan || batch.status === 'bottled' || batch.status === 'archived') continue;
     for (const dose of dosesOf(batch, timeline.filter((e) => e.batchId === batch.id), now)) if (dose.state !== 'logged') items.push({ kind: 'dose', dose, batch, dueAt: dose.dueAt });
   }
   items.sort((a, b) => a.dueAt.localeCompare(b.dueAt));

@@ -384,3 +384,18 @@ export function useWidth<T extends HTMLElement>(): [RefObject<T | null>, number]
   }, []);
   return [ref, width];
 }
+
+/** An on / off switch, with its label beside it. */
+export function Switch({ label, hint, on, onChange }: { label: string; hint?: string; on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <div className="switch-row">
+      <span className="switch-text">
+        <span>{label}</span>
+        {hint && <span className="field-hint">{hint}</span>}
+      </span>
+      <button type="button" role="switch" aria-checked={on} aria-label={label} className={on ? 'switch switch-on' : 'switch'} onClick={() => onChange(!on)}>
+        <span className="switch-knob" />
+      </button>
+    </div>
+  );
+}

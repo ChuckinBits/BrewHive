@@ -11,6 +11,7 @@ import { newId, nowLocal } from '../lib/format.ts';
 import { closedBy, doneNow, tickedBy } from '../lib/reminders.ts';
 import { unusedIngredients } from '../lib/library.ts';
 import { thumbnailOf } from '../lib/photos.ts';
+import { FEATURES, hasFeature, type FeatureId } from '../lib/features.ts';
 
 function collection<T extends Base>(store: StoreName) {
   return {
@@ -393,6 +394,17 @@ export function useQuery<T>(read: () => Promise<T>, deps: unknown[] = []): T | u
 
 export function useSettings(): Settings {
   return useQuery(loadSettings) ?? cachedSettings ?? defaultSettings();
+}
+
+/** Every feature, and whether it shows. */
+export function useFeatures(): Record<FeatureId, boolean> {
+  const settings = useSettings();
+  return Object.fromEntries(FEATURES.map((f) => [f.id, hasFeature(settings, f.id)])) as Record<FeatureId, boolean>;
+}
+
+/** Whether a feature shows, in Simple / Advanced and Customize (see lib/features.ts). */
+export function useFeature(id: FeatureId): boolean {
+  return hasFeature(useSettings(), id);
 }
 
 /** The remembered List / Shelf view and sort order for one screen. */

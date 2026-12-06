@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ConfirmSheet, Fab, Field, Segmented, Sheet, TopBar, toast } from '../components/ui.tsx';
-import { batches, categoriesOf, currencyOf, findUnusedIngredients, ingredients, recipes, removeUnusedIngredients, restoreStarterIngredients, saveSettings, useQuery, useSettings } from '../db/store.ts';
+import { batches, categoriesOf, currencyOf, findUnusedIngredients, ingredients, recipes, removeUnusedIngredients, restoreStarterIngredients, saveSettings, useFeature, useQuery, useSettings } from '../db/store.ts';
 import { INGREDIENT_UNITS, NITROGEN_NEEDS, unitLabel, type IngredientCategory, type IngredientCost, type LibraryIngredient, type NitrogenNeed } from '../db/types.ts';
 import { categoryIcon, categoryOf, filterIngredients, lineIsIngredient, moveItem, sortCategories } from '../lib/library.ts';
 import { CategoryIcon } from '../icons/CategoryIcon.tsx';
@@ -21,7 +21,9 @@ import { StockCard } from '../components/StockCard.tsx';
  * "$2.08 / lb" when it has a cost (per its default unit if that converts), otherwise its default unit.
  * A tracked ingredient with a priced purchase shows its average instead: "$3.83 / oz avg".
  */
-function priceLabel(item: LibraryIngredient, currency: string, ledger?: Ledger): string {
+function priceLabel(item: LibraryIngredient, currency: string | null, ledger?: Ledger): string {
+  // Costs switched off: just the unit it's measured in.
+  if (currency == null) return item.defaultUnit || 'count';
   if (ledger?.average != null) return `${fmtMoney(ledger.average, currency)} / ${ledger.unit || 'each'} avg`;
   if (!item.cost) return item.defaultUnit || 'count';
   const unit = unitsCompatible(item.defaultUnit, item.cost.unit) ? item.defaultUnit : item.cost.unit;
@@ -88,6 +90,8 @@ export function IngredientsScreen() {
   const stockView = useStock();
   const ledgers = stockView?.ledgers ?? new Map<string, Ledger>();
   const anyTracked = !!stockView?.anyTracked;
+  const costs = useFeature('costs');
+  const priceIn = costs ? currencyOf(settings) : null;
   const [stockFilter, setStockFilterState] = useState(listState.stock);
   const setStockFilter = (value: typeof listState.stock) => {
     listState.stock = value;
@@ -185,14 +189,14 @@ export function IngredientsScreen() {
                           <>
                             <span className="library-text">
                               <span className="library-name">{item.name}</span>
-                              <span className="muted">{priceLabel(item, currencyOf(settings), ledgers.get(item.id))}</span>
+                              <span className="muted">{priceLabel(item, priceIn, ledgers.get(item.id))}</span>
                             </span>
                             <StockAmount ledger={ledgers.get(item.id)} />
                           </>
                         ) : (
                           <>
                             <span className="library-name">{item.name}</span>
-                            <span className="muted">{priceLabel(item, currencyOf(settings))}</span>
+                            <span className="muted">{priceLabel(item, priceIn)}</span>
                           </>
                         )}
                         <Icon name="chevron" size={18} />
@@ -479,7 +483,8 @@ export function IngredientForm({ item, all, categories, startCategory, startName
   const [error, setError] = useState('');
   const [deleting, setDeleting] = useState(false);
   // Tracked with a price: that's its price, shown in place of the Cost fields.
-  const stockLedger = useStock()?.ledgers.get(item?.id ?? '');
+  const stockLedger = useStock(true)?.ledgers.get(item?.id ?? '');
+  const costs = useFeature('costs');
   const stockPrice = stockLedger ? averageCost(stockLedger) : null;
   const units = INGREDIENT_UNITS.some((u) => u.id === defaultUnit) ? INGREDIENT_UNITS : [...INGREDIENT_UNITS, { id: defaultUnit, name: defaultUnit }];
   const duplicate = all.find((other) => other.id !== item?.id && other.name.trim().toLowerCase() === name.trim().toLowerCase());
@@ -549,7 +554,7 @@ export function IngredientForm({ item, all, categories, startCategory, startName
             </select>
           </Field>
         </div>
-        {stockPrice ? (
+        {!costs ? null : stockPrice ? (
           // Bought with a price: what it costs comes from its purchases, so there's one price.
           <div className="cost-fields cost-from-stock">
             <span className="field-label">Price</span>

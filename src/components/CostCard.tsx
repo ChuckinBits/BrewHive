@@ -1,7 +1,7 @@
 // The ingredient cost of a batch or recipe: the total, per 750 mL bottle and per gallon or liter,
 // and which ingredients aren't counted. Shown once at least one ingredient has a cost.
 
-import { cellar, currencyOf, ingredients, useQuery, useSettings } from '../db/store.ts';
+import { cellar, currencyOf, ingredients, useFeature, useQuery, useSettings } from '../db/store.ts';
 import { volumeUnitOf } from '../lib/units.ts';
 import type { CellarEntry, IngredientCost, IngredientLine, LibraryIngredient } from '../db/types.ts';
 import { costSummary, fmtMoney, type MissingReason } from '../lib/cost.ts';
@@ -55,7 +55,7 @@ interface Props {
 function useCost(lines: IngredientLine[], volumeL: number | null, useSaved: boolean) {
   const settings = useSettings();
   const library = useQuery(() => ingredients.list()) ?? [];
-  const stockView = useStock();
+  const stockView = useStock(true);
   const fromLibrary = lineCostFrom(library, useSaved);
   // A tracked ingredient with a price is costed from stock: on a batch, at the average when it was
   // logged; on a recipe, at today's average. Otherwise the line's saved price or the library's.
@@ -88,7 +88,8 @@ function useCost(lines: IngredientLine[], volumeL: number | null, useSaved: bool
 /** The cost card, under a recipe's ingredients. */
 export function CostCard({ lines, volumeL, useSaved }: Props) {
   const cost = useCost(lines, volumeL, useSaved);
-  if (!cost) return null;
+  const costs = useFeature('costs');
+  if (!cost || !costs) return null;
   return (
     <section className="card cost-card" aria-label="Ingredient cost">
       <div className="card-head">
@@ -116,7 +117,8 @@ export function CostFacts({ lines, volumeL, batchId }: { lines: IngredientLine[]
   const settings = useSettings();
   const bottled = useQuery(() => (batchId ? cellar.list().then((all) => all.filter((c) => c.batchId === batchId)) : Promise.resolve([])), [batchId]);
   const pack = packagingPerBottle(bottled ?? []);
-  if (!cost && !pack) return null;
+  const costs = useFeature('costs');
+  if ((!cost && !pack) || !costs) return null;
   const money = (n: number) => fmtMoney(n, currencyOf(settings));
   const perBottle = cost?.perBottleValue != null ? cost.perBottleValue + (pack?.each ?? 0) : null;
   return (

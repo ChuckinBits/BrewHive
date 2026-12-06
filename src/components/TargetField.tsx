@@ -1,6 +1,7 @@
 // The target in the batch and recipe forms: a final gravity (the ABV follows)
 // or an ABV (the final gravity follows), with a switch between them.
 
+import { useFeature } from '../db/store.ts';
 import type { TargetMode } from '../db/types.ts';
 import { DRIEST_FG, fmtPoints, pointsNeeded, sweetnessOf } from '../lib/batch.ts';
 import { abv } from '../lib/calc.ts';
@@ -46,6 +47,7 @@ interface Props {
 }
 
 export function TargetField({ value, onChange, og }: Props) {
+  const on = useFeature('targets');
   const isAbv = value.targetMode === 'abv';
   const fg = parseNum(value.targetFG);
   const abvTarget = parseNum(value.targetAbv.replace('%', ''));
@@ -73,6 +75,8 @@ export function TargetField({ value, onChange, og }: Props) {
   const finishFG = isAbv ? (og != null && valid(abvTarget, 0.1, 25) != null ? og - (abvTarget as number) / 131.25 : null) : valid(fg, 0.98, 1.2);
   const sweetness = finishFG != null && finishFG >= DRIEST_FG - 1e-9 ? sweetnessOf(finishFG) : null;
 
+  // Targets switched off: the field goes; what was set stays on the batch or recipe.
+  if (!on) return null;
   return (
     <UnitField
       label="Target"

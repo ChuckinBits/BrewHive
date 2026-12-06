@@ -3,7 +3,7 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Field, Segmented, Stat, TopBar, toast } from '../components/ui.tsx';
-import { batches, events, ingredients, useQuery, useSettings } from '../db/store.ts';
+import { batches, events, ingredients, useFeatures, useQuery, useSettings } from '../db/store.ts';
 import { CARB_LEVELS, NITROGEN_NEEDS, PRIMING_SUGARS, type Batch, type CarbLevel, type BatchEvent, type IngredientLine, type IngredientStage, type LibraryIngredient, type NitrogenNeed } from '../db/types.ts';
 import { DOSE_HOURS, addHours, fermaidOGrams, goFerm, nitrogenNeedOf, sugarBreak, yanTarget, yeastGramsOf } from '../lib/nutrients.ts';
 import { goBack } from '../lib/router.tsx';
@@ -97,6 +97,7 @@ function CalcCard({ id, icon, title, summary, detail, children }: { id: string; 
 }
 
 export function CalculatorsScreen({ batchId, show }: { batchId?: string; /** A calculator to scroll to, such as nutrients. */ show?: string }) {
+  const features = useFeatures();
   const data = useQuery(async () => {
     if (!batchId) return { batch: null, events: [] as BatchEvent[] };
     const batch = (await batches.get(batchId)) ?? null;
@@ -123,13 +124,13 @@ export function CalculatorsScreen({ batchId, show }: { batchId?: string; /** A c
       {batch && <p className="muted calc-for">For {batch.name}: its gravity is filled in.</p>}
       <OpenCalcs.Provider value={{ isOpen: (id: string) => open.has(id), toggle }}>
         <AbvCalculator batch={batch} timeline={data?.events ?? []} />
-        <HydrometerCalculator batch={batch} />
-        <RefractometerCalculator batch={batch} timeline={data?.events ?? []} />
+        {features.calculators && <HydrometerCalculator batch={batch} />}
+        {features.calculators && <RefractometerCalculator batch={batch} timeline={data?.events ?? []} />}
         <HoneyCalculator batch={batch} timeline={data?.events ?? []} />
-        <NutrientCalculator batch={batch} timeline={data?.events ?? []} />
+        {features.nutrients && <NutrientCalculator batch={batch} timeline={data?.events ?? []} />}
         <BacksweetenCalculator batch={batch} timeline={data?.events ?? []} />
-        <PrimingCalculator batch={batch} />
-        <FortifyCalculator batch={batch} timeline={data?.events ?? []} />
+        {features.calculators && <PrimingCalculator batch={batch} />}
+        {features.calculators && <FortifyCalculator batch={batch} timeline={data?.events ?? []} />}
       </OpenCalcs.Provider>
     </>
   );
