@@ -1,13 +1,13 @@
 // The app shell: picks the screen for the current address and draws the
 // tab bar.
 
+import { Welcome } from './components/Welcome.tsx';
 import { PackagingScreen } from './screens/Packaging.tsx';
 import { ShoppingScreen } from './screens/Shopping.tsx';
 import { CalculatorsScreen } from './screens/Calculators.tsx';
 import { RemindersScreen } from './screens/Reminders.tsx';
 import { useEffect, useState, type ReactNode } from 'react';
-import { batches, cellar, loadSettings, recipes, saveSettings, useSettings, ensureOgEntries, ensureStarterIngredients, renameJugsToJars } from './db/store.ts';
-import { loadSampleData } from './db/sample.ts';
+import { batches, cellar, loadSettings, recipes, useSettings, ensureOgEntries, ensureStarterIngredients, renameJugsToJars } from './db/store.ts';
 import type { Settings } from './db/types.ts';
 import { isDemo } from './lib/demo.ts';
 import { applyTheme } from './lib/theme.ts';
@@ -15,7 +15,7 @@ import { Toaster } from './components/ui.tsx';
 import { ErrorBoundary, ProblemScreen } from './components/ErrorBoundary.tsx';
 import { withTimeout } from './db/idb.ts';
 import { Icon, type IconName } from './icons/Icon.tsx';
-import { Link, matchPath, useRoute } from './lib/router.tsx';
+import { Link, matchPath, navigate, useRoute } from './lib/router.tsx';
 import { IngredientFormScreen, IngredientsScreen } from './screens/Ingredients.tsx';
 import { BatchDetailScreen } from './screens/BatchDetail.tsx';
 import { BatchFormScreen } from './screens/BatchForm.tsx';
@@ -65,12 +65,17 @@ function pickScreen(path: string, query: URLSearchParams): ReactNode {
   return <BatchesScreen />;
 }
 
-/** In demo mode, a first visit starts with the sample data instead of an empty shelf. */
-async function seedDemo(settings: Settings): Promise<void> {
-  if (!isDemo() || settings.demoSeeded) return;
-  const empty = (await batches.list()).length + (await recipes.list()).length + (await cellar.list()).length === 0;
-  if (empty) await loadSampleData();
-  await saveSettings({ demoSeeded: true });
+/**
+ * A first visit: no mode chosen, the welcome not seen, and nothing in BrewHive yet. Anyone with
+ * batches, recipes or bottles used it before the modes, and goes straight in (in Advanced).
+ */
+let firstVisit = false;
+async function checkFirstVisit(settings: Settings): Promise<void> {
+  if (settings.welcomed || settings.mode) return;
+  // The browser checks start from an empty BrewHive many times over: they skip the welcome,
+  // except the one that checks it (it sets __brewhiveWelcome). No one else's browser is automated.
+  if (navigator.webdriver && !(window as { __brewhiveWelcome?: boolean }).__brewhiveWelcome) return;
+  firstVisit = (await batches.list()).length + (await recipes.list()).length + (await cellar.list()).length === 0;
 }
 
 let startup: Promise<void> | null = null;
@@ -80,15 +85,19 @@ export function App() {
   const settings = useSettings();
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [problem, setProblem] = useState<unknown>(null);
+  const [welcoming, setWelcoming] = useState(false);
 
   // Open the database once before drawing any screen.
   useEffect(() => {
     // The starter ingredients go in once per device (see ensureStarterIngredients).
     // Batches from before the OG had a timeline entry get one.
     // If storage never answers, say so after a while rather than staying blank.
-    startup ??= withTimeout(loadSettings().then(seedDemo).then(ensureStarterIngredients).then(ensureOgEntries).then(renameJugsToJars), 'opening BrewHive');
+    startup ??= withTimeout(loadSettings().then(checkFirstVisit).then(ensureStarterIngredients).then(ensureOgEntries).then(renameJugsToJars), 'opening BrewHive');
     startup.then(
-      () => setState('ready'),
+      () => {
+        setWelcoming(firstVisit);
+        setState('ready');
+      },
       (error) => {
         console.error(error);
         setProblem(error);
@@ -116,6 +125,17 @@ export function App() {
       />
     );
   }
+
+  if (welcoming)
+    return (
+      <Welcome
+        onDone={() => {
+          firstVisit = false;
+          setWelcoming(false);
+          navigate('/');
+        }}
+      />
+    );
 
   const isForm = path.endsWith('/new') || path.endsWith('/edit');
   const current = activeTab(path);

@@ -771,6 +771,12 @@ export interface Settings {
   photoQuality?: PhotoQuality;
   /** Simple or Advanced (see lib/features.ts). Missing means Advanced, for people who used BrewHive before. */
   mode?: 'simple' | 'advanced';
+  /** Set once the welcome has been seen, so it shows only on a first visit. */
+  welcomed?: boolean;
+  /** The Get started checklist, while it's on: when it started (only what's done after counts) and the screens seen. */
+  tour?: { startedAt: string; seen: string[] } | null;
+  /** The sample data loaded, by store, so Clear the sample data takes away just that. */
+  sample?: { loadedAt: string; ids: Record<string, string[]> } | null;
   /** In Advanced, features switched off under Customize. Missing means on. */
   features?: Partial<Record<'costs' | 'stock' | 'shopping' | 'equipment' | 'nutrients' | 'splitting' | 'targets' | 'calculators' | 'suggestReminders', boolean>>;
 }

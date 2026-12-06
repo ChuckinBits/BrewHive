@@ -19,6 +19,20 @@ a milestone.
   supplies, nutrient schedules, splitting batches, targets, the extra
   calculators and suggested reminders. Suggested reminders' switch moved
   here from its own section.
+- **A welcome on a first visit** to an empty BrewHive asks Simple or
+  Advanced, and offers to show you around. If you already have batches,
+  recipes or bottles, there's no welcome: you're in Advanced.
+- **Get started**, at the top of Batches: a short checklist to try with
+  the sample batches (open one, log a reading, move it to Primary, add a
+  photo, set a reminder, bottle one; Advanced adds a nutrient dose and a
+  stock purchase). Each step ticks itself off when you do it, and tapping
+  one says where. When it's done it offers to clear the sample data, and
+  goes for good. More, under Get started, starts it again.
+- **Clear the sample data**, in the checklist and in More: the sample
+  batches, recipes, bottles and supplies go, with anything you added to
+  them. Your own batches and your ingredient library stay.
+- The hosted preview now starts with the welcome instead of loading the
+  sample data by itself.
 
 ## v0.3.13 – 2026-12-06
 

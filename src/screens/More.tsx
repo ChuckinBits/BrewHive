@@ -4,7 +4,8 @@ import { ShoppingBadges } from '../components/ShoppingBadges.tsx';
 import { useRef, useState } from 'react';
 import { LARGE_BACKUP_BYTES, backupFile, backupSize, downloadFile, restoreFile } from '../db/backup.ts';
 import { clearAll } from '../db/idb.ts';
-import { loadSampleData } from '../db/sample.ts';
+import { hasSampleData, loadSampleData } from '../db/sample.ts';
+import { ClearSampleSheet, restartTour } from '../components/Checklist.tsx';
 import { currencyOf, ensureStarterIngredients, ensureThumbs, rememberTheme, saveSettings, useQuery, useSettings } from '../db/store.ts';
 import { formatBytes } from '../lib/photos.ts';
 import { PHOTO_QUALITIES } from '../db/types.ts';
@@ -26,6 +27,7 @@ export function MoreScreen() {
   const settings = useSettings();
   const features = Object.fromEntries(FEATURES.map((f) => [f.id, hasFeature(settings, f.id)])) as Record<FeatureId, boolean>;
   const [customizing, setCustomizing] = useState(false);
+  const [clearingSample, setClearingSample] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const [erasing, setErasing] = useState(false);
 
@@ -162,6 +164,39 @@ export function MoreScreen() {
         <Icon name="chevron" size={18} />
       </Link>
       )}
+
+      <section className="card">
+        <h2>Get started</h2>
+        {settings.tour ? (
+          <p className="field-hint">The checklist is at the top of Batches.</p>
+        ) : (
+          <p className="field-hint">A short checklist of things to try, with sample batches.</p>
+        )}
+        <div className="button-row">
+          {settings.tour ? (
+            <Link to="/" className="btn">
+              Open the checklist
+            </Link>
+          ) : (
+            <button
+              type="button"
+              className="btn"
+              onClick={async () => {
+                await restartTour();
+                toast('The checklist is at the top of Batches');
+              }}
+            >
+              Restart the checklist
+            </button>
+          )}
+          {hasSampleData(settings) && (
+            <button type="button" className="btn" onClick={() => setClearingSample(true)}>
+              Clear the sample data
+            </button>
+          )}
+        </div>
+        {clearingSample && <ClearSampleSheet onClose={() => setClearingSample(false)} />}
+      </section>
 
       <section className="card">
         <h2>Units</h2>

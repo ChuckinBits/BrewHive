@@ -4619,3 +4619,150 @@ p.stock-on-list {
 .customize-toggle[aria-expanded='true'] svg {
   transform: rotate(90deg);
 }
+
+/* The welcome, on a first visit. */
+.welcome {
+  max-width: 520px;
+  margin: 0 auto;
+  padding-top: calc(24px + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+}
+.welcome h1 {
+  text-align: center;
+  margin: 8px 0 6px;
+}
+.welcome-art {
+  display: grid;
+  place-items: center;
+}
+.welcome-lead {
+  text-align: center;
+  color: var(--muted);
+  margin: 0 0 16px;
+}
+.welcome-modes {
+  display: grid;
+  gap: 10px;
+}
+.welcome-mode {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.welcome-mode span {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.welcome-mode-on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+.welcome-tour {
+  margin: 16px 0;
+  align-items: flex-start;
+}
+.welcome-tour > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.welcome-tour .field-hint {
+  margin: 0;
+}
+
+/* Get started, at the top of Batches. */
+.checklist {
+  padding-top: 10px;
+  padding-bottom: 12px;
+}
+.checklist-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.checklist-toggle {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.checklist-toggle svg {
+  margin-left: 6px;
+  transform: rotate(90deg);
+  transition: transform 0.15s;
+}
+.checklist-toggle[aria-expanded='false'] svg {
+  transform: none;
+}
+.checklist-bar {
+  height: 5px;
+  border-radius: 3px;
+  background: var(--surface-2);
+  overflow: hidden;
+  margin: 6px 0 8px;
+}
+.checklist-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent);
+  transition: width 0.3s;
+}
+.checklist-items {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+}
+.checklist-item-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.checklist-check {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  display: grid;
+  place-items: center;
+  color: #fff;
+}
+.checklist-item-done .checklist-check {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.checklist-item-done .checklist-item-btn > span:last-child {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.checklist-hint {
+  margin: 0 0 8px 30px;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.checklist-done {
+  margin: 4px 0 12px;
+}
