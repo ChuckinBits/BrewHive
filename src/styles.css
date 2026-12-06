@@ -4189,6 +4189,19 @@ p.stock-on-list {
   display: flex;
   gap: 6px;
 }
+/* Phones: Take photo, or Choose photos. */
+.photo-source {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.photo-source-btn {
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px 8px;
+  height: auto;
+}
 .photo-zoom-wrap {
   position: relative;
 }
@@ -4343,4 +4356,188 @@ p.stock-on-list {
   justify-content: space-between;
   gap: 8px;
   margin: 10px 0 12px;
+}
+
+/* A photo in a list's tile, in place of the icon. */
+.icon-tile-photo {
+  overflow: hidden;
+  padding: 0;
+}
+.framed-photo {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.framed-photo img {
+  position: absolute;
+  max-width: none;
+}
+
+/* The art on a recipe's page opens its cover photo. */
+.hero-art-btn {
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  line-height: 0;
+}
+.cover-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 10px 0;
+}
+.cover-choice {
+  position: relative;
+  aspect-ratio: 1;
+  max-width: 100%;
+  padding: 0;
+  border: none;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface-2);
+  cursor: pointer;
+}
+.cover-choice img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.cover-choice-on {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.cover-check {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.cover-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.label-sheet-img {
+  display: block;
+  width: 100%;
+  max-height: 50dvh;
+  object-fit: contain;
+  border-radius: 14px;
+  background: var(--surface-2);
+  margin-bottom: 12px;
+}
+
+/* Photos in the entry form. */
+.entry-photos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 12px;
+}
+.entry-photo {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  object-fit: cover;
+  overflow: hidden;
+  padding: 0;
+  border: none;
+  background: var(--surface-2);
+}
+.entry-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.entry-photo-x {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+}
+/* Photos on a timeline entry. */
+.timeline-photos {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.timeline-photo {
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface-2);
+  cursor: pointer;
+}
+.timeline-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Positioning a photo in a label. */
+.position-stage {
+  display: grid;
+  place-items: center;
+  padding: 16px 0;
+  margin: 8px 0;
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+.position-shape {
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  background: #111;
+  box-shadow: 0 0 0 3px var(--ink);
+}
+.position-shape:focus-visible {
+  box-shadow: 0 0 0 3px var(--accent);
+}
+.position-round {
+  border-radius: 50%;
+}
+.position-label {
+  border-radius: 30px;
+}
+.position-shape img {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+  user-select: none;
+}
+.position-zoom {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  font-weight: 600;
+}
+.position-zoom input {
+  flex: 1;
 }

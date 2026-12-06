@@ -3,12 +3,13 @@
 // library such as Dexie, only this file and store.ts need to change.
 
 const DB_NAME = 'brewhive';
-// 2: adds the ingredient library (v0.2). 3: adds equipment (v0.3). 7: reminders. 8: photos. Opening creates any store that's missing.
-const DB_VERSION = 8;
+// 2: adds the ingredient library (v0.2). 3: adds equipment (v0.3). 7: reminders. 8: photos. 9: photos'
+// bytes, in a store of their own. Opening creates any store that's missing.
+const DB_VERSION = 9;
 
 export const STORES = ['recipes', 'batches', 'events', 'cellar', 'pours', 'ingredients', 'equipment', 'stock',
   'shopping',
-  'packaging', 'reminders', 'photos', 'settings'] as const;
+  'packaging', 'reminders', 'photos', 'photoFiles', 'settings'] as const;
 export type StoreName = (typeof STORES)[number];
 
 let dbPromise: Promise<IDBDatabase> | null = null;
@@ -101,6 +102,22 @@ export async function putMany<T>(store: StoreName, records: T[]): Promise<void> 
   const tx = db.transaction(store, 'readwrite');
   const os = tx.objectStore(store);
   for (const record of records) os.put(record);
+  await done(tx);
+  notify();
+}
+
+/** Writes to several stores at once: all of it is saved, or none of it (if space runs out, say). */
+export async function writeTogether(writes: { store: StoreName; put?: unknown[]; remove?: string[] }[]): Promise<void> {
+  const db = await openDb();
+  const tx = db.transaction(
+    writes.map((w) => w.store),
+    'readwrite',
+  );
+  for (const w of writes) {
+    const os = tx.objectStore(w.store);
+    for (const record of w.put ?? []) os.put(record);
+    for (const id of w.remove ?? []) os.delete(id);
+  }
   await done(tx);
   notify();
 }

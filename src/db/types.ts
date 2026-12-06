@@ -803,19 +803,41 @@ export interface Photo extends Base {
   cellarId: string | null;
   /** The recipe it was taken for, as its cover (a batch photo used as a cover keeps its batch). */
   recipeId: string | null;
-  /** The JPEG, null once deleted. */
-  blob: Blob | null;
-  /** A 400 px JPEG for lists and strips; null until made (after a restore, say). */
-  thumb: Blob | null;
   width: number;
   height: number;
-  /** The JPEG's size in bytes. */
+  /** The JPEG's size in bytes: 0 once deleted. The JPEG itself is kept apart, as a PhotoFile. */
   bytes: number;
   quality: PhotoQuality;
   caption: string;
   /** When it was added, local yyyy-mm-ddThh:mm. */
   takenAt: string;
+  /** Where it sits in a label or a tile (a recipe's round label, a bottle's label): see PhotoFrame. */
+  frame?: PhotoFrame | null;
 }
+
+/**
+ * A photo's bytes: the JPEG, and a 400 px one for lists and strips (null until made, after a restore
+ * say). Kept apart from the Photo, so lists of photos don't read every photo, and as raw data rather
+ * than files: Safari can lose a file kept in the database once the app is closed, leaving the record
+ * pointing at nothing. Same id as its Photo. Not a synced record of its own: it goes with its Photo.
+ */
+export interface PhotoFile {
+  id: string;
+  full: ArrayBuffer;
+  thumb: ArrayBuffer | null;
+}
+
+/**
+ * How a photo fills a shape it doesn't match: the point of the photo (fractions of its width and
+ * height) at the middle of the shape, and how far it's zoomed in (1: the photo just covers the shape).
+ */
+export interface PhotoFrame {
+  x: number;
+  y: number;
+  zoom: number;
+}
+/** As far as a photo zooms in a label. */
+export const MAX_FRAME_ZOOM = 4;
 
 /**
  * Something to do at a time: for a batch, or on its own. It shows in Due when it's due. Done, a

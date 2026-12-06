@@ -11,10 +11,12 @@ import { SplitSheet } from './batch/SplitSheet.tsx';
 import { VesselField } from '../components/VesselField.tsx';
 import { getAll } from '../db/idb.ts';
 import { fillsOf, fmtHeadspace, headspace, listNames, rackedInto, vesselsOf, vesselTypeLabel } from '../lib/equipment.ts';
-import { batches, categoriesOf, equipment, events, ingredients, photos as photoStore, recipes, reminders, saveSettings, useQuery, useSettings } from '../db/store.ts';
+import { batches, categoriesOf, equipment, events, ingredients, photos as photoStore, recipes, releasePhotos, reminders, saveSettings, useQuery, useSettings } from '../db/store.ts';
 import { PhotoStrip, photosNewestFirst } from '../components/PhotoStrip.tsx';
 import { AddPhotoButton } from '../components/PhotoSheet.tsx';
-import { BATCH_STATUSES, eventTitle, statusLabel, type Batch, type BatchEvent, type Equipment, type BatchStatus, type IngredientLine, type IngredientStage, type Reminder, type EventType, type VesselFill, type VolumeUnit } from '../db/types.ts';
+import { PhotoImg } from '../components/PhotoImg.tsx';
+import { PhotoViewer } from '../components/PhotoViewer.tsx';
+import { BATCH_STATUSES, eventTitle, statusLabel, type Batch, type BatchEvent, type Equipment, type BatchStatus, type Photo, type IngredientLine, type IngredientStage, type Reminder, type EventType, type VesselFill, type VolumeUnit } from '../db/types.ts';
 import { DueList } from '../components/DueList.tsx';
 import { CollapsibleCard } from '../components/CollapsibleCard.tsx';
 import { ReminderSheet } from './ReminderSheet.tsx';
@@ -127,7 +129,14 @@ export function BatchDetailScreen({ id }: { id: string }) {
   const [suggestedStart, setSuggestedStart] = useState<Suggestion | null>(null);
   const allReminders = useQuery(() => reminders.list()) ?? [];
   // This batch's photos: of the batch, its timeline entries and its bottles' labels.
-  const batchPhotos = photosNewestFirst((useQuery(() => photoStore.list()) ?? []).filter((p) => p.batchId === id && p.blob));
+  const batchPhotos = photosNewestFirst((useQuery(() => photoStore.list()) ?? []).filter((p) => p.batchId === id && p.bytes > 0));
+  const photosOf = (eventId: string) => batchPhotos.filter((p) => p.eventId === eventId).reverse();
+  // A timeline entry's photo, open full screen among the batch's photos.
+  const [photoOpen, setPhotoOpen] = useState<number | null>(null);
+  const describePhoto = (p: Photo) => {
+    const entry = p.eventId ? data?.events.find((e) => e.id === p.eventId) : undefined;
+    return entry ? `${titleOf(entry)} · ${fmtDateShort(entry.date.slice(0, 10))}` : null;
+  };
   // A reminder suggested after something's logged here: the entry, and what to suggest.
   const [openedAt] = useState(() => new Date().toISOString());
   const prompted = useRef(new Set<string>());
@@ -290,12 +299,10 @@ export function BatchDetailScreen({ id }: { id: string }) {
           photos={batchPhotos}
           target={{ batchId: batch.id }}
           label="Photos"
-          describe={(p) => {
-            const entry = p.eventId ? data.events.find((e) => e.id === p.eventId) : undefined;
-            return entry ? `${titleOf(entry)} · ${fmtDateShort(entry.date.slice(0, 10))}` : null;
-          }}
+          describe={describePhoto}
         />
       )}
+      {photoOpen !== null && photoOpen >= 0 && <PhotoViewer photos={batchPhotos} start={photoOpen} onClose={() => setPhotoOpen(null)} describe={describePhoto} />}
 
       {parentBatch && (
         <p className="split-from muted">
@@ -597,6 +604,15 @@ export function BatchDetailScreen({ id }: { id: string }) {
                       <Icon name="edit" size={18} />
                     </span>
                   </button>
+                  {photosOf(event.id).length > 0 && (
+                    <div className="timeline-photos">
+                      {photosOf(event.id).map((p) => (
+                        <button key={p.id} type="button" className="timeline-photo" aria-label={`Open the photo${p.caption ? `: ${p.caption}` : ''} from ${titleOf(event)}`} onClick={() => setPhotoOpen(batchPhotos.indexOf(p))}>
+                          <PhotoImg photo={p} alt="" />
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </li>
               );
                   })}
@@ -770,11 +786,12 @@ export function BatchDetailScreen({ id }: { id: string }) {
       {deleting && (
         <ConfirmSheet
           title="Delete this batch?"
-          message={`"${batch.name}" and its timeline will be deleted. Bottles already in the cellar stay.`}
+          message={`"${batch.name}" and its timeline${batchPhotos.length ? ' and photos' : ''} will be deleted. Bottles already in the cellar stay.`}
           confirmLabel="Delete batch"
           onClose={() => setDeleting(false)}
           onConfirm={async () => {
             await batches.remove(batch.id);
+            await releasePhotos({ batchId: batch.id });
             toast('Batch deleted');
             navigate('/', { replace: true });
           }}

@@ -7,7 +7,7 @@ import type { Photo } from './types.ts';
 import { isZip, makeZip, readZip, type ZipEntry, type ZipInput } from '../lib/zip.ts';
 import { upgradeSettings } from '../lib/units.ts';
 import { today } from '../lib/format.ts';
-import { ensureOgEntries, loadSettings, rememberTheme } from './store.ts';
+import { ensureOgEntries, loadSettings, photos, rememberTheme } from './store.ts';
 import { backupWins, cleanRecord, cleanSettings } from './validate.ts';
 
 const DATA_STORES: StoreName[] = ['recipes', 'batches', 'events', 'cellar', 'pours', 'ingredients', 'equipment', 'stock', 'shopping', 'packaging', 'reminders'];
@@ -35,8 +35,8 @@ export async function createBackup(): Promise<BackupFile> {
 }
 
 /** Photos' records for the backup's JSON: everything but the bytes, which go in the zip beside it. */
-const photoRecords = (all: Photo[]) =>
-  all.map(({ blob, thumb: _thumb, ...rest }) => ({ ...rest, ...(blob && !rest.deletedAt ? { file: photoFile(rest.id) } : {}) }));
+const photoRecords = (all: Photo[]) => all.map((p) => ({ ...p, ...(isKept(p) ? { file: photoFile(p.id) } : {}) }));
+const isKept = (p: Photo) => !p.deletedAt && p.bytes > 0;
 
 export interface BackupSize {
   /** Photos kept on this device (not deleted). */
@@ -51,11 +51,11 @@ export interface BackupSize {
 
 /** How big a backup would be, with and without photos. */
 export async function backupSize(): Promise<BackupSize> {
-  const kept = (await getAll<Photo>('photos')).filter((p) => !p.deletedAt && p.blob);
+  const kept = (await getAll<Photo>('photos')).filter(isKept);
   const dataBytes = new Blob([JSON.stringify(await createBackup(), null, 2)]).size;
   const byQuality: Record<string, number> = {};
-  for (const p of kept) byQuality[p.quality] = (byQuality[p.quality] ?? 0) + (p.blob?.size ?? 0);
-  return { photos: kept.length, photoBytes: kept.reduce((n, p) => n + (p.blob?.size ?? 0), 0), dataBytes, byQuality };
+  for (const p of kept) byQuality[p.quality] = (byQuality[p.quality] ?? 0) + p.bytes;
+  return { photos: kept.length, photoBytes: kept.reduce((n, p) => n + p.bytes, 0), dataBytes, byQuality };
 }
 
 /**
@@ -72,7 +72,17 @@ export async function backupFile(withPhotos: boolean): Promise<{ blob: Blob; nam
   }
   backup.data.photos = photoRecords(all);
   const files: ZipInput[] = [{ name: BACKUP_JSON, data: JSON.stringify(backup, null, 2) }];
-  for (const p of all) if (p.blob && !p.deletedAt) files.push({ name: photoFile(p.id), data: p.blob });
+  // Each photo is read when the zip gets to it, so they aren't all in memory at once.
+  for (const p of all.filter(isKept)) {
+    files.push({
+      name: photoFile(p.id),
+      data: async () => {
+        const f = await photos.rawFile(p.id);
+        if (!f) throw new Error(`A photo couldn't be read for the backup. Try again, or save a backup without photos.`);
+        return new Uint8Array(f.full);
+      },
+    });
+  }
   return { blob: await makeZip(files), name: `${name}.zip` };
 }
 
@@ -169,13 +179,12 @@ export async function restoreBackup(input: unknown, files = new Map<string, ZipE
           blob = null;
         }
       }
-      const { file: _file, ...rest } = raw;
-      const record = cleanRecord('photos', { ...rest, blob, thumb: null });
+      const record = cleanRecord('photos', { ...raw, blob });
       if (!record) {
         skipped++;
         continue;
       }
-      await putMany('photos', [record]);
+      await photos.restore(record as unknown as Photo, blob);
       written++;
     }
   }

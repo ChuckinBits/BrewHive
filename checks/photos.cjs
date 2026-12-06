@@ -141,15 +141,24 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 8000)) => {
   await sheet.getByRole('button', { name: 'Add 2 photos' }).click();
   await sheet.waitFor({ state: 'detached' });
   ok(await until(async () => (await p.locator('.photo-strip .photo-tile:not(.photo-add)').count()) === 2), 'the batch shows both photos in a strip');
+  // Closed and opened again (a new page, as after closing the app): the photos are still there
+  const shownImages = () => p.locator('.photo-strip .photo-tile:not(.photo-add) img').evaluateAll((l) => l.filter((i) => i.complete && i.naturalWidth > 0).length);
+  const stripUrl = p.url();
+  await p.goto('about:blank'); await p.goto(stripUrl); await p.waitForSelector('.hero');
+  ok(await until(async () => (await shownImages()) === 2), 'after opening the app again, both photos show');
   ok((await p.getByRole('button', { name: 'Add photos' }).count()) === 1, 'the camera button moves into the strip as Add');
   const stored = await p.evaluate(async () => {
     const db = await new Promise((r) => { const q = indexedDB.open('brewhive'); q.onsuccess = () => r(q.result); });
     const all = await new Promise((r) => { const q = db.transaction('photos').objectStore('photos').getAll(); q.onsuccess = () => r(q.result); });
+    const files = await new Promise((r) => { const q = db.transaction('photoFiles').objectStore('photoFiles').getAll(); q.onsuccess = () => r(q.result); });
     const settings = await new Promise((r) => { const q = db.transaction('settings').objectStore('settings').get('app'); q.onsuccess = () => r(q.result); });
     db.close();
-    return { photos: all.map((x) => ({ q: x.quality, w: x.width, h: x.height, bytes: x.bytes, type: x.blob.type, thumb: x.thumb.size, batch: !!x.batchId })), quality: settings.photoQuality };
+    const fileOf = (id) => files.find((f) => f.id === id);
+    const isJpeg = (buf) => { const a = new Uint8Array(buf); return a[0] === 0xff && a[1] === 0xd8; };
+    return { photos: all.map((x) => { const f = fileOf(x.id); return { q: x.quality, w: x.width, h: x.height, bytes: x.bytes, raw: f.full instanceof ArrayBuffer && !('blob' in x), jpeg: isJpeg(f.full), size: f.full.byteLength, thumb: f.thumb ? f.thumb.byteLength : 0, batch: !!x.batchId }; }), quality: settings.photoQuality };
   });
-  ok(stored.photos.every((x) => x.q === 'sharp' && x.type === 'image/jpeg' && x.batch && x.thumb > 0 && x.thumb < x.bytes), 'kept as Sharp JPEGs, each with a thumbnail, on the batch');
+  ok(stored.photos.every((x) => x.raw && x.size === x.bytes), 'the bytes are kept as raw data, apart from the records (Safari loses files kept in the database)');
+  ok(stored.photos.every((x) => x.q === 'sharp' && x.jpeg && x.batch && x.thumb > 0 && x.thumb < x.bytes), 'kept as Sharp JPEGs, each with a thumbnail, on the batch');
   ok(stored.photos.some((x) => x.w === 2048 && x.h === 1536) && stored.photos.some((x) => x.w === x.h && x.w === 2048), 'at 2048 px on the long side, the cropped one square: ' + JSON.stringify(stored.photos.map((x) => `${x.w}×${x.h}`)));
   ok(stored.quality === 'sharp', 'and Sharp is where the next photo starts');
   await p.screenshot({ path: out + '/photos-strip.png' });

@@ -29,18 +29,23 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 5000)) => {
     for (const [i, item] of list.entries()) {
       const blob = await jpeg(i + item.seed, item.w, item.h);
       records.push({ id: item.id, createdAt: now, updatedAt: now, deletedAt: item.deleted ? now : null, batchId: batches[0].id, eventId: null, cellarId: null, recipeId: null,
-        blob: item.deleted ? null : blob, thumb: item.deleted ? null : blob, width: item.w, height: item.h, bytes: item.deleted ? 0 : blob.size, quality: 'standard', caption: item.caption || '', takenAt: now.slice(0, 16) });
+        width: item.w, height: item.h, bytes: item.deleted ? 0 : blob.size, quality: 'standard', caption: item.caption || '', takenAt: now.slice(0, 16), full: item.deleted ? null : await blob.arrayBuffer() });
     }
-    await new Promise((r) => { const tx = db.transaction('photos', 'readwrite'); for (const rec of records) tx.objectStore('photos').put(rec); tx.oncomplete = r; });
+    await new Promise((r) => {
+      const tx = db.transaction(['photos', 'photoFiles'], 'readwrite');
+      for (const { full, ...rec } of records) { tx.objectStore('photos').put(rec); if (full) tx.objectStore('photoFiles').put({ id: rec.id, full, thumb: full }); }
+      tx.oncomplete = r;
+    });
     db.close();
     return records.map((r) => r.bytes);
   }, list);
   const storedPhotos = () => p.evaluate(async () => {
     const db = await new Promise((r) => { const q = indexedDB.open('brewhive'); q.onsuccess = () => r(q.result); });
     const all = await new Promise((r) => { const q = db.transaction('photos').objectStore('photos').getAll(); q.onsuccess = () => r(q.result); });
+    const files = await new Promise((r) => { const q = db.transaction('photoFiles').objectStore('photoFiles').getAll(); q.onsuccess = () => r(q.result); });
     db.close();
-    const sum = async (blob) => { if (!blob) return null; const a = new Uint8Array(await blob.arrayBuffer()); let h = 0; for (const v of a) h = (h * 31 + v) >>> 0; return `${a.length}:${h}`; };
-    return Promise.all(all.map(async (r) => ({ id: r.id, deleted: !!r.deletedAt, blob: await sum(r.blob), thumb: r.thumb ? r.thumb.size : 0, caption: r.caption, batchId: r.batchId })));
+    const sum = (buf) => { if (!buf) return null; const a = new Uint8Array(buf); let h = 0; for (const v of a) h = (h * 31 + v) >>> 0; return `${a.length}:${h}`; };
+    return all.map((r) => { const f = files.find((x) => x.id === r.id); return { id: r.id, deleted: !!r.deletedAt, blob: sum(f && f.full), thumb: f && f.thumb ? f.thumb.byteLength : 0, caption: r.caption, batchId: r.batchId }; });
   });
 
   await p.goto(BASE + '/'); await p.getByRole('button', { name: 'Load sample data' }).click(); await p.waitForSelector('.shelf-item');
@@ -97,7 +102,16 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 5000)) => {
     // Make them big without drawing big: pad the JPEGs (the size is what counts here).
     const db = await new Promise((r) => { const q = indexedDB.open('brewhive'); q.onsuccess = () => r(q.result); });
     const all = await new Promise((r) => { const q = db.transaction('photos').objectStore('photos').getAll(); q.onsuccess = () => r(q.result); });
-    await new Promise((r) => { const tx = db.transaction('photos', 'readwrite'); for (const rec of all.filter((x) => x.id.startsWith('big-'))) { rec.blob = new Blob([rec.blob, new Uint8Array(18 * 1024 * 1024)], { type: 'image/jpeg' }); rec.bytes = rec.blob.size; tx.objectStore('photos').put(rec); } tx.oncomplete = r; });
+    const files = await new Promise((r) => { const q = db.transaction('photoFiles').objectStore('photoFiles').getAll(); q.onsuccess = () => r(q.result); });
+    await new Promise((r) => {
+      const tx = db.transaction(['photos', 'photoFiles'], 'readwrite');
+      for (const rec of all.filter((x) => x.id.startsWith('big-'))) {
+        const f = files.find((x) => x.id === rec.id);
+        const big = new Uint8Array(f.full.byteLength + 18 * 1024 * 1024); big.set(new Uint8Array(f.full));
+        rec.bytes = big.byteLength; tx.objectStore('photos').put(rec); tx.objectStore('photoFiles').put({ ...f, full: big.buffer });
+      }
+      tx.oncomplete = r;
+    });
     db.close();
   });
   await p.reload(); await save.waitFor();
