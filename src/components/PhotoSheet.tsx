@@ -393,7 +393,8 @@ function CompareSheet({ photo, index, make, estimate, quality, onClose, onUse }:
   onUse: (q: PhotoQuality) => void;
 }) {
   const [looking, setLooking] = useState<PhotoQuality>(quality);
-  const [displayed, setDisplayed] = useState<Version | undefined>(photo.versions[quality]);
+  // The last quality shown stays until the next is ready, so the spot you're looking at stays put.
+  const [lastShown, setLastShown] = useState<Version | undefined>(photo.versions[quality]);
   const zoom = useRef<HTMLDivElement>(null);
   const centered = useRef(false);
   useEffect(() => {
@@ -402,8 +403,10 @@ function CompareSheet({ photo, index, make, estimate, quality, onClose, onUse }:
   }, [looking]);
   const ready = photo.versions[looking];
   useEffect(() => {
-    if (ready) setDisplayed(ready);
+    if (ready) setLastShown(ready);
   }, [ready]);
+  // One already made shows at once, with nothing about making it.
+  const displayed = ready ?? lastShown;
 
   const c = photo.crop ?? WHOLE;
   const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
@@ -439,7 +442,7 @@ function CompareSheet({ photo, index, make, estimate, quality, onClose, onUse }:
             </span>
           )}
         </div>
-        {displayed && displayed.quality !== looking && <Making key={looking} label={`Making ${qualityLabel(looking)}…`} ms={estimate(index, looking)} className="photo-zoom-making" />}
+        {!ready && displayed && <Making key={looking} label={`Making ${qualityLabel(looking)}…`} ms={estimate(index, looking)} className="photo-zoom-making" />}
       </div>
       <p className="field-hint photo-zoom-hint">Zoomed in to real size. Drag to look around.</p>
 

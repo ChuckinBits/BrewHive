@@ -95,7 +95,16 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 8000)) => {
   await radio('Full').click();
   ok(await until(async () => /^Full ?4032 px · [\d.]+ (KB|MB)$/.test(await text(radio('Full')))), 'tapping Full makes it: ' + await text(radio('Full')));
   ok(await until(async () => (await zoomImg.evaluate((img) => img.naturalWidth)) === 4032) && (await spot()) === '300,120', 'Full shows at the same spot');
+  // Back to ones already made: straight away, never "Making"
+  await p.evaluate(() => {
+    window.__flash = 0;
+    new MutationObserver(() => { if (document.querySelector('.photo-zoom-making')) window.__flash++; }).observe(document.body, { childList: true, subtree: true });
+  });
+  await radio('Standard').click();
+  ok(await until(async () => (await zoomImg.evaluate((img) => img.naturalWidth)) === 1600), 'back to Standard: shown at once');
   await radio('Sharp').click();
+  ok(await until(async () => (await zoomImg.evaluate((img) => img.naturalWidth)) === 2048), 'and Sharp');
+  ok((await p.evaluate(() => window.__flash)) === 0, 'with no "Making" label, not even for a moment');
   await compare.getByRole('button', { name: 'Use Sharp' }).click();
   await compare.waitFor({ state: 'detached' });
   ok(/^Sharp · \d+ KB/.test(await text(line)), 'Use Sharp: the sheet says Sharp and its size');
