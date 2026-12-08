@@ -3800,55 +3800,55 @@ p.stock-on-list {
 }
 
 /* Due now on Batches: one line until it's tapped. */
-.due-bar {
-  margin: 0 0 12px;
+.due-bell-open {
+  z-index: 18; /* above the drop-down's backdrop, so tapping it again closes it */
+  background: var(--accent-soft);
+}
+
+/* The bell's drop-down: just under the top bar, over the page, scrolling inside if it's long. */
+.due-drop-anchor {
+  position: relative;
+  height: 0;
+}
+
+.due-drop-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 16;
+}
+
+.due-drop {
+  position: absolute;
+  top: -4px;
+  left: 0;
+  right: 0;
+  z-index: 17;
+  max-height: min(70vh, 560px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 12px 12px;
   border: 1px solid var(--line);
   border-radius: 14px;
   background: var(--surface);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
 }
 
-.due-bar-toggle {
+.due-drop-title {
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 100%;
-  min-height: 44px;
+  min-height: 40px;
   margin: 0;
-  padding: 0 12px;
-  border: 0;
-  background: none;
-  color: var(--ink);
-  font: inherit;
   font-size: 14px;
-  text-align: left;
-  cursor: pointer;
-}
-
-.due-bar-toggle > svg {
-  flex: none;
-  color: var(--warn);
-}
-
-.due-bar-toggle strong {
-  flex: none;
-  color: var(--warn);
-}
-
-.due-bar-summary {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
   color: var(--muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.due-bar-body {
-  padding: 0 12px 12px;
-  border-top: 1px solid var(--line);
+.due-drop-title > svg,
+.due-drop-title strong {
+  color: var(--warn);
 }
 
-.due-bar-body .button-row {
+.due-drop .button-row {
   margin-top: 10px;
 }
 

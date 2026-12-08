@@ -38,6 +38,13 @@ a milestone.
 - The hosted preview now starts with the welcome instead of loading the
   sample data by itself.
 
+### Reminders
+
+- **The bell holds what's due.** Tapping the bell on Batches drops down
+  what's due now, with Done and all, what's coming up, Add reminder and
+  All reminders (the full Reminders page). The Due card at the top of
+  Batches is gone, leaving more room for your batches.
+
 ## v0.3.13 – 2026-12-06
 
 ### Photos

@@ -1,6 +1,6 @@
 // Home screen: every batch, as carboys on a shelf or as a list.
 
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { timelineOf } from '../lib/split.ts';
 import { batches, equipment, events, reminders, useFeature, usePrefs, useQuery } from '../db/store.ts';
 import { loadSampleData } from '../db/sample.ts';
@@ -15,7 +15,7 @@ import { daysBetween } from '../lib/calc.ts';
 import { fmtDateShort, fmtPercent, nowLocal, today } from '../lib/format.ts';
 import { dueBadge, dueFor, dueItems, type DueItem } from '../lib/reminders.ts';
 import { setPendingAction, type BatchAction } from '../lib/pendingAction.ts';
-import { DueBell, DueSection } from '../components/DueSection.tsx';
+import { DueBell, DueDrop } from '../components/DueSection.tsx';
 import { ReminderSheet } from './ReminderSheet.tsx';
 import { iconsOf } from '../icons/FlavorIcon.tsx';
 import { Link, navigate } from '../lib/router.tsx';
@@ -61,6 +61,9 @@ export function BatchesScreen() {
   const [filter, setFilter] = useState<Filter>('active');
   const data = useQuery(async () => ({ batches: await batches.list(), events: await events.list(), equipment: await equipment.list(), reminders: await reminders.list() }));
   const [reminding, setReminding] = useState<Reminder | true | null>(null);
+  // The bell's drop-down, closed each time Batches opens.
+  const [dueOpen, setDueOpen] = useState(false);
+  const closeDue = useCallback(() => setDueOpen(false), []);
   const nutrientsOn = useFeature('nutrients');
 
   if (!data) return <TopBar title="Batches" />;
@@ -123,7 +126,7 @@ export function BatchesScreen() {
   return (
     <>
       <TopBar title="Batches">
-        {counts.all > 0 && <DueBell count={due.length} />}
+        {counts.all > 0 && <DueBell count={due.length} open={dueOpen} onToggle={() => setDueOpen(!dueOpen)} />}
         {counts.all > 0 && <ViewToggle value={view} onChange={setView} />}
       </TopBar>
 
@@ -148,8 +151,8 @@ export function BatchesScreen() {
         </EmptyState>
       ) : (
         <>
+          {dueOpen && <DueDrop due={due} comingUp={comingUp} onAct={act} onEdit={(r) => setReminding(r)} onAdd={() => setReminding(true)} onClose={closeDue} />}
           <GetStarted />
-          <DueSection due={due} comingUp={comingUp} onAct={act} onEdit={(r) => setReminding(r)} onAdd={() => setReminding(true)} />
           {reminding && <ReminderSheet batches={data.batches.filter((b) => isActive(b.status))} existing={reminding === true ? null : reminding} onClose={() => setReminding(null)} />}
           <div className="toolbar">
             <div className="chips" role="group" aria-label="Filter batches" data-tour="batch-filters">
