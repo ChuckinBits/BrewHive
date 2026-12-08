@@ -102,6 +102,14 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 6000)) => {
   ok((await ring.count()) === 0, 'and no ring until it shows');
   await arrow.click();
   ok(await ringsAround('units-volume'), 'tapping the arrow scrolls to it, and the ring shows');
+  // Mid-scroll, before a frame has passed, the ring is still round it: it moves with the page.
+  const drift = await p.evaluate(() => {
+    const t = document.querySelector('[data-tour="units-volume"]'); const r = document.querySelector('.coach-ring');
+    const gap = () => r.getBoundingClientRect().top - t.getBoundingClientRect().top;
+    const before = gap(); window.scrollBy(0, 60); const after = gap(); window.scrollBy(0, -60);
+    return Math.abs(after - before);
+  });
+  ok(drift < 1, 'the ring scrolls with the page, with no lag');
   ok((await arrow.count()) === 0, 'and the arrow goes');
   await next(); ok(await atStep('Temperature') && await reach('units-temp'), 'Temperature');
   await next(); ok(await atStep('Appearance') && await reach('appearance'), 'Appearance (no currency in Simple)');

@@ -1,8 +1,10 @@
 // A lesson on screen: a glowing ring around what to tap, a tip pinned above the tab bar that stays
 // as the page scrolls, and an arrow when what to tap is above or below the screen (tap it to
-// scroll there). The ring follows what it points at as the page moves; it never blocks a tap.
+// scroll there). The ring is pinned to the page, not the screen, so it scrolls (and bounces) with
+// what it points at instead of chasing it; it never blocks a tap.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useFeatures, useSettings } from '../db/store.ts';
 import { lessonById, screenName, stepsOf, type StepContext } from '../lib/lessons.ts';
 import { navigate, useRoute } from '../lib/router.tsx';
@@ -15,6 +17,8 @@ interface Box {
   width: number;
   height: number;
   radius: number;
+  /** In the tab bar, which stays put: placed on the screen rather than the page. */
+  fixed: boolean;
 }
 
 /** The first element with a data-tour tag that's showing. */
@@ -25,7 +29,7 @@ function findTarget(tag: string): HTMLElement | null {
   return null;
 }
 
-const same = (a: Box | null, b: Box | null) => !!a && !!b && a.top === b.top && a.left === b.left && a.width === b.width && a.height === b.height;
+const same = (a: Box | null, b: Box | null) => !!a && !!b && a.top === b.top && a.left === b.left && a.width === b.width && a.height === b.height && a.fixed === b.fixed;
 
 export function Coach() {
   const settings = useSettings();
@@ -84,7 +88,11 @@ export function Coach() {
         if (!fixed && r.bottom < 8) nextDir = 'up';
         else if (!fixed && r.top > bottomEdge) nextDir = 'down';
         const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 8;
-        next = { top: Math.round(r.top), left: Math.round(r.left), width: Math.round(r.width), height: Math.round(r.height), radius };
+        // Page coordinates (screen + scroll) stay the same while the page scrolls, so nothing
+        // changes here as it moves: the browser carries the ring along with the page.
+        const dy = fixed ? 0 : window.scrollY;
+        const dx = fixed ? 0 : window.scrollX;
+        next = { fixed, top: Math.round(r.top + dy), left: Math.round(r.left + dx), width: Math.round(r.width), height: Math.round(r.height), radius };
       }
       if (!same(next, current)) {
         current = next;
@@ -108,13 +116,23 @@ export function Coach() {
 
   return (
     <>
-      {box && !away && !elsewhere && (
-        <div
-          className="coach-ring"
-          aria-hidden="true"
-          style={{ top: box.top - pad, left: box.left - pad, width: box.width + pad * 2, height: box.height + pad * 2, borderRadius: box.radius + pad }}
-        />
-      )}
+      {box &&
+        !away &&
+        !elsewhere &&
+        createPortal(
+          <div
+            className={box.fixed ? 'coach-ring coach-ring-fixed' : 'coach-ring'}
+            aria-hidden="true"
+            style={{
+              top: box.top - pad,
+              left: box.left - pad,
+              width: box.width + pad * 2,
+              height: box.height + pad * 2,
+              borderRadius: box.radius + pad,
+            }}
+          />,
+          document.body,
+        )}
       {away && !elsewhere && (
         <button type="button" className={`coach-arrow coach-arrow-${away}`} aria-label={away === 'down' ? 'Scroll down to it' : 'Scroll up to it'} onClick={scrollTo}>
           {/* The arrow bobs inside a button that keeps still, so it's easy to tap. */}

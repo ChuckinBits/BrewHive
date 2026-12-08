@@ -4739,13 +4739,17 @@ p.stock-on-list {
 body.coaching .app {
   padding-bottom: calc(var(--coach-h, 0px) + 96px);
 }
+/* Pinned to the page so it scrolls with what it rings, under the tab bar and the tip. */
 .coach-ring {
-  position: fixed;
-  z-index: 30;
+  position: absolute;
+  z-index: 15;
   pointer-events: none;
   box-shadow: 0 0 0 3px var(--accent), 0 0 0 6px color-mix(in srgb, var(--accent) 35%, transparent);
   animation: coach-glow 1.6s ease-in-out infinite;
-  transition: top 0.15s, left 0.15s, width 0.15s, height 0.15s;
+}
+.coach-ring-fixed {
+  position: fixed;
+  z-index: 29;
 }
 @keyframes coach-glow {
   50% {
