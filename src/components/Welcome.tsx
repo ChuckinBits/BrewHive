@@ -1,0 +1,53 @@
+// The first visit to an empty BrewHive: Simple or Advanced, and whether to take the Get started
+// checklist with the sample batches. Shown once; both can be changed later in More.
+
+import { useState } from 'react';
+import { loadSampleData } from '../db/sample.ts';
+import { saveSettings } from '../db/store.ts';
+import type { Mode } from '../lib/features.ts';
+import { LESSONS } from '../lib/lessons.ts';
+import { Carboy } from './Vessels.tsx';
+
+export function Welcome({ onDone }: { onDone: () => void }) {
+  const [mode, setMode] = useState<Mode>('simple');
+  const [tour, setTour] = useState(true);
+  const [starting, setStarting] = useState(false);
+
+  const start = async () => {
+    setStarting(true);
+    if (tour) await loadSampleData();
+    await saveSettings({ mode, welcomed: true, lessons: { done: [], active: tour ? { id: LESSONS[0].id, step: 0 } : null } });
+    onDone();
+  };
+
+  return (
+    <main className="app app-no-tabs welcome">
+      <div className="welcome-art" aria-hidden="true">
+        <Carboy icon="honey" color="#e8a33a" size={120} level={0.8} fermenting />
+      </div>
+      <h1>Welcome to BrewHive</h1>
+      <p className="welcome-lead">A log for your meads and other brews. How much do you want to see?</p>
+      <div className="welcome-modes" role="radiogroup" aria-label="Mode">
+        <button type="button" role="radio" aria-checked={mode === 'simple'} className={mode === 'simple' ? 'welcome-mode welcome-mode-on' : 'welcome-mode'} onClick={() => setMode('simple')}>
+          <strong>Simple</strong>
+          <span>New to brewing, or just want a log. Batches, recipes, the cellar, photos and reminders.</span>
+        </button>
+        <button type="button" role="radio" aria-checked={mode === 'advanced'} className={mode === 'advanced' ? 'welcome-mode welcome-mode-on' : 'welcome-mode'} onClick={() => setMode('advanced')}>
+          <strong>Advanced</strong>
+          <span>Everything: costs, stock, a shopping list, equipment and nutrient schedules.</span>
+        </button>
+      </div>
+      <p className="field-hint">You can change this any time in More.</p>
+      <label className="check-field welcome-tour">
+        <input type="checkbox" checked={tour} onChange={(e) => setTour(e.target.checked)} />
+        <span>
+          <strong>Show me around</strong>
+          <span className="field-hint">Short lessons, using sample batches you can clear when you're done. The first takes about two minutes.</span>
+        </span>
+      </label>
+      <button type="button" className="btn btn-primary btn-block" disabled={starting} onClick={() => void start()}>
+        {starting ? 'Getting ready…' : 'Start'}
+      </button>
+    </main>
+  );
+}

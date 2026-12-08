@@ -1,9 +1,9 @@
 // Sample data so a new user can see how the app looks when it is in use.
 // Dates are set relative to today, so the samples never look stale.
 
-import { putMany } from './idb.ts';
-import { ensureOgEntries, ensureStarterIngredients, equipment, ingredients, packaging, shopping, stock } from './store.ts';
-import type { Batch, BatchEvent, BatchStatus, CellarEntry, Equipment, EventType, GearIcon, IngredientCost, IngredientLine, IngredientStage, LibraryIngredient, PackagingEntry, Pour, Recipe, Reminder, StockEntry, VesselType } from './types.ts';
+import { getAll, putMany, type StoreName } from './idb.ts';
+import { cellar, ensureOgEntries, ensureStarterIngredients, equipment, ingredients, loadSettings, packaging, photos, releasePhotos, saveSettings, shopping, stock } from './store.ts';
+import type { Batch, BatchEvent, BatchStatus, CellarEntry, Equipment, EventType, GearIcon, IngredientCost, IngredientLine, IngredientStage, LibraryIngredient, PackagingEntry, Pour, Recipe, Reminder, Settings, StockEntry, VesselType } from './types.ts';
 import { L_PER_GAL } from '../lib/calc.ts';
 import { costOf } from '../lib/cost.ts';
 import { daysFromToday, newId } from '../lib/format.ts';
@@ -85,7 +85,59 @@ const tosna = (og: number, gallons: number, need: 'low' | 'medium' | 'high', pit
   return { lines: [goFermLine, ...doses], plan: { pitchedAt, og, need, lineIds: doses.map((d) => d.id), goFermLineId: goFermLine.id } };
 };
 
+/** The stores samples go in. Ingredients aren't among them: the library is yours to keep. */
+const SAMPLE_STORES: StoreName[] = ['recipes', 'batches', 'events', 'cellar', 'pours', 'equipment', 'stock', 'shopping', 'packaging', 'reminders', 'photos'];
+// Records kept (a cleared sample's are flagged deleted, and come back when it's loaded again).
+const idsIn = async (store: StoreName) => new Set((await getAll<{ id: string; deletedAt?: string | null }>(store)).filter((r) => !r.deletedAt).map((r) => r.id));
+
+/**
+ * Loads the sample data, and remembers what it added (everything that wasn't there before), so
+ * Clear the sample data takes away just that.
+ */
 export async function loadSampleData(): Promise<void> {
+  const before = new Map<StoreName, Set<string>>();
+  for (const store of SAMPLE_STORES) before.set(store, await idsIn(store));
+  await writeSampleData();
+  const ids: Record<string, string[]> = {};
+  for (const store of SAMPLE_STORES) ids[store] = [...(await idsIn(store))].filter((id) => !before.get(store)!.has(id));
+  const earlier = (await loadSettings()).sample?.ids ?? {};
+  for (const store of SAMPLE_STORES) ids[store] = [...new Set([...(earlier[store] ?? []), ...ids[store]])];
+  await saveSettings({ sample: { loadedAt: new Date().toISOString(), ids } });
+}
+
+/** Whether sample data is loaded (and not cleared since). */
+export const hasSampleData = (settings: Pick<Settings, 'sample'>) => !!settings.sample && Object.values(settings.sample.ids).some((list) => list.length > 0);
+
+/**
+ * Takes away the sample data, and what was added to it since: entries, reminders and photos on a
+ * sample batch, bottles from one and their pours. Your own batches and the ingredient library stay.
+ */
+export async function clearSampleData(): Promise<void> {
+  const ids = (await loadSettings()).sample?.ids ?? {};
+  const of = (store: string) => new Set(ids[store] ?? []);
+  const sampleBatches = of('batches');
+  const sampleCellar = new Set(of('cellar'));
+  for (const c of await cellar.list()) if (c.batchId && sampleBatches.has(c.batchId)) sampleCellar.add(c.id);
+  // Photos first (a batch's go; a cover or a label in use stays), then the rest, a store at a time.
+  for (const id of sampleBatches) await releasePhotos({ batchId: id });
+  for (const id of of('recipes')) await releasePhotos({ recipeId: id });
+  for (const id of of('photos')) await photos.remove(id);
+  const now = new Date().toISOString();
+  const go = async <T extends { id: string; deletedAt?: string | null }>(store: StoreName, gone: (r: T) => boolean) => {
+    const marked = (await getAll<T>(store)).filter((r) => !r.deletedAt && gone(r)).map((r) => ({ ...r, deletedAt: now, updatedAt: now }));
+    if (marked.length) await putMany(store, marked);
+  };
+  await go<BatchEvent>('events', (e) => of('events').has(e.id) || sampleBatches.has(e.batchId));
+  await go<Reminder>('reminders', (r) => of('reminders').has(r.id) || (!!r.batchId && sampleBatches.has(r.batchId)));
+  await go<Pour>('pours', (p) => of('pours').has(p.id) || sampleCellar.has(p.cellarEntryId));
+  await go<CellarEntry>('cellar', (c) => sampleCellar.has(c.id));
+  await go<Batch>('batches', (b) => sampleBatches.has(b.id));
+  await go<Recipe>('recipes', (r) => of('recipes').has(r.id));
+  for (const store of ['stock', 'shopping', 'packaging', 'equipment'] as const) await go<{ id: string }>(store, (r) => of(store).has(r.id));
+  await saveSettings({ sample: null });
+}
+
+async function writeSampleData(): Promise<void> {
   // The samples use the starter ingredients, plus a few of their own.
   await ensureStarterIngredients();
   const existing = await ingredients.list();

@@ -191,14 +191,17 @@ interface SegmentedProps<T extends string> {
   onChange: (value: T) => void;
   /** Hides the option text and shows only the icons. */
   iconsOnly?: boolean;
+  /** For lessons to point at it (and each option, as `${tour}-${id}`). */
+  tour?: string;
 }
 
-export function Segmented<T extends string>({ label, value, options, onChange, iconsOnly = false }: SegmentedProps<T>) {
+export function Segmented<T extends string>({ label, value, options, onChange, iconsOnly = false, tour }: SegmentedProps<T>) {
   return (
-    <div className="segmented" role="group" aria-label={label}>
+    <div className="segmented" role="group" aria-label={label} data-tour={tour}>
       {options.map((option) => (
         <button
           key={option.id}
+          data-tour={tour ? `${tour}-${option.id}` : undefined}
           type="button"
           className={option.id === value ? 'segment segment-on' : 'segment'}
           aria-pressed={option.id === value}

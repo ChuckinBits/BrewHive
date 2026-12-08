@@ -19,6 +19,7 @@ import { DueBell, DueSection } from '../components/DueSection.tsx';
 import { ReminderSheet } from './ReminderSheet.tsx';
 import { iconsOf } from '../icons/FlavorIcon.tsx';
 import { Link, navigate } from '../lib/router.tsx';
+import { GetStarted } from '../components/Lessons.tsx';
 
 type Filter = 'active' | 'bottled' | 'archived' | 'all';
 
@@ -147,10 +148,11 @@ export function BatchesScreen() {
         </EmptyState>
       ) : (
         <>
+          <GetStarted />
           <DueSection due={due} comingUp={comingUp} onAct={act} onEdit={(r) => setReminding(r)} onAdd={() => setReminding(true)} />
           {reminding && <ReminderSheet batches={data.batches.filter((b) => isActive(b.status))} existing={reminding === true ? null : reminding} onClose={() => setReminding(null)} />}
           <div className="toolbar">
-            <div className="chips" role="group" aria-label="Filter batches">
+            <div className="chips" role="group" aria-label="Filter batches" data-tour="batch-filters">
               {(['active', 'bottled', 'archived', 'all'] as const).map((id) => (
                 <button
                   key={id}

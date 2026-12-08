@@ -771,6 +771,12 @@ export interface Settings {
   photoQuality?: PhotoQuality;
   /** Simple or Advanced (see lib/features.ts). Missing means Advanced, for people who used BrewHive before. */
   mode?: 'simple' | 'advanced';
+  /** Set once the welcome has been seen, so it shows only on a first visit. */
+  welcomed?: boolean;
+  /** Lessons: those done, the one going on and its step, and whether Get started was closed on Batches. */
+  lessons?: { done: string[]; active: { id: string; step: number } | null; closed?: boolean } | null;
+  /** The sample data loaded, by store, so Clear the sample data takes away just that. */
+  sample?: { loadedAt: string; ids: Record<string, string[]> } | null;
   /** In Advanced, features switched off under Customize. Missing means on. */
   features?: Partial<Record<'costs' | 'stock' | 'shopping' | 'equipment' | 'nutrients' | 'splitting' | 'targets' | 'calculators' | 'suggestReminders', boolean>>;
 }

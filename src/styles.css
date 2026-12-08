@@ -4619,3 +4619,271 @@ p.stock-on-list {
 .customize-toggle[aria-expanded='true'] svg {
   transform: rotate(90deg);
 }
+
+/* The welcome, on a first visit. */
+.welcome {
+  max-width: 520px;
+  margin: 0 auto;
+  padding-top: calc(24px + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+}
+.welcome h1 {
+  text-align: center;
+  margin: 8px 0 6px;
+}
+.welcome-art {
+  display: grid;
+  place-items: center;
+}
+.welcome-lead {
+  text-align: center;
+  color: var(--muted);
+  margin: 0 0 16px;
+}
+.welcome-modes {
+  display: grid;
+  gap: 10px;
+}
+.welcome-mode {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.welcome-mode span {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.welcome-mode-on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+.welcome-tour {
+  margin: 16px 0;
+  align-items: flex-start;
+}
+.welcome-tour > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.welcome-tour .field-hint {
+  margin: 0;
+}
+
+/* Get started, at the top of Batches, and the lessons (also in More). */
+.get-started {
+  padding-top: 10px;
+}
+.checklist-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.checklist-done {
+  margin: 4px 0 12px;
+}
+.lesson-list {
+  list-style: none;
+  margin: 6px 0 4px;
+  padding: 0;
+}
+.lesson {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.lesson-check {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  display: grid;
+  place-items: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+.lesson-next .lesson-check {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.lesson-check-done {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.lesson-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.lesson-text .field-hint {
+  margin: 0;
+}
+
+/* A lesson on screen: the ring, the arrow, and the tip above the tab bar. */
+/* The + button rides above the tip, so neither hides the other (folded or not). */
+body.coaching .fab {
+  bottom: calc(var(--tabbar-h, 0px) + var(--coach-h, 0px) + 20px);
+}
+body.coaching .app {
+  padding-bottom: calc(var(--coach-h, 0px) + 96px);
+}
+/* Pinned to the page so it scrolls with what it rings, under the tab bar and the tip. */
+.coach-ring {
+  position: absolute;
+  z-index: 15;
+  pointer-events: none;
+  box-shadow: 0 0 0 3px var(--accent), 0 0 0 6px color-mix(in srgb, var(--accent) 35%, transparent);
+  animation: coach-glow 1.6s ease-in-out infinite;
+}
+.coach-ring-fixed {
+  position: fixed;
+  z-index: 29;
+}
+@keyframes coach-glow {
+  50% {
+    box-shadow: 0 0 0 3px var(--accent), 0 0 0 12px color-mix(in srgb, var(--accent) 0%, transparent), 0 0 22px 6px color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+}
+.coach-tip {
+  position: fixed;
+  z-index: 30;
+  left: max(10px, env(safe-area-inset-left, 0px));
+  right: max(10px, env(safe-area-inset-right, 0px));
+  bottom: calc(var(--tabbar-h, 0px) + 10px);
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1.5px solid var(--accent);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+}
+.coach-tip-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.coach-tip-lesson {
+  font-weight: 700;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.coach-tip-count {
+  margin-left: auto;
+}
+.coach-tip-head .icon-btn {
+  width: 32px;
+  height: 32px;
+}
+.coach-tip-folded {
+  padding-block: 4px;
+}
+.coach-tip-folded-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+}
+.coach-tip-fold svg {
+  transform: rotate(90deg);
+  transition: transform 0.2s;
+}
+.coach-tip-folded .coach-tip-fold svg {
+  transform: rotate(-90deg);
+}
+.coach-tip-title {
+  margin: 2px 0 2px;
+  font-weight: 700;
+}
+.coach-tip-text {
+  margin: 0 0 10px;
+}
+.coach-tip-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+}
+.coach-tip-wait {
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.coach-arrow {
+  position: fixed;
+  z-index: 31;
+  left: 50%;
+  width: 48px;
+  height: 48px;
+  margin-left: -24px;
+  border: none;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+}
+.coach-arrow-bob {
+  display: grid;
+  place-items: center;
+}
+.coach-arrow-down {
+  bottom: calc(var(--tabbar-h, 0px) + var(--coach-h, 0px) + 22px);
+}
+.coach-arrow-down .coach-arrow-bob {
+  animation: coach-bounce-down 1.1s ease-in-out infinite;
+}
+.coach-arrow-down svg {
+  transform: rotate(-90deg);
+}
+.coach-arrow-up {
+  top: calc(env(safe-area-inset-top, 0px) + 72px);
+}
+.coach-arrow-up .coach-arrow-bob {
+  animation: coach-bounce-up 1.1s ease-in-out infinite;
+}
+.coach-arrow-up svg {
+  transform: rotate(90deg);
+}
+@keyframes coach-bounce-down {
+  50% {
+    transform: translateY(8px);
+  }
+}
+@keyframes coach-bounce-up {
+  50% {
+    transform: translateY(-8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .coach-ring,
+  .coach-arrow-bob {
+    animation: none !important;
+  }
+}

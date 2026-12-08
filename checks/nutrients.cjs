@@ -128,7 +128,10 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     ok(await until(async () => /Due at pitching/.test(await text(card.locator('.dose').first()))), 'moved to Primary: Go-Ferm is due now');
     const stored = await p.evaluate(() => new Promise((res) => { const r = indexedDB.open('brewhive'); r.onsuccess = () => { const q = r.result.transaction('batches').objectStore('batches').getAll(); q.onsuccess = () => { const bt = q.result.find((x) => x.name === 'Strawberry Sunrise'); res({ start: bt.startDate, pitched: bt.nutrientPlan.pitchedAt }); r.result.close(); }; }; }));
     ok(stored.start === today && stored.pitched.startsWith(today), `its start date and pitch time move to today (${stored.start}, ${stored.pitched})`);
-    ok(!/Dec 9/.test(await text(doseRow(1))), 'and the doses count from now: ' + (await text(doseRow(1))));
+    // Dose 1 is a day after pitching: tomorrow now, not the day after the planned start.
+    const dayAfter = (iso) => { const d = new Date(iso.slice(0, 10) + 'T12:00'); d.setDate(d.getDate() + 1); return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
+    const row1 = await text(doseRow(1));
+    ok(row1.includes(dayAfter(today)) && !row1.includes(dayAfter(plannedStart)), 'and the doses count from now: ' + row1);
 
     // Back to Planned puts the planned date back; so does removing the entry that started it
     const storedNow = () => p.evaluate(() => new Promise((res) => { const r = indexedDB.open('brewhive'); r.onsuccess = () => { const q = r.result.transaction('batches').objectStore('batches').getAll(); q.onsuccess = () => { const bt = q.result.find((x) => x.name === 'Strawberry Sunrise'); res({ start: bt.startDate, pitched: bt.nutrientPlan.pitchedAt, status: bt.status }); r.result.close(); }; }; }));
