@@ -5,7 +5,7 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 phone apps, 0.5 sync, 0.6 community) and patch versions are releases within
 a milestone.
 
-## Unreleased
+## v0.3.14 – 2026-12-08
 
 ### Simple and Advanced
 
@@ -32,7 +32,8 @@ a milestone.
   around: Batches, Shelf and List, Recipes, the Cellar, then More, where
   you set your units, currency and appearance, and find backups. Show me
   around, on the welcome, starts it with the sample batches.
-- **Clear the sample data**, in the checklist and in More: the sample
+- **Clear the sample data**, in Get started once the lessons are done
+  and in More: the sample
   batches, recipes, bottles and supplies go, with anything you added to
   them. Your own batches and your ingredient library stay.
 - The hosted preview now starts with the welcome instead of loading the
@@ -44,6 +45,11 @@ a milestone.
   what's due now, with Done and all, what's coming up, Add reminder and
   All reminders (the full Reminders page). The Due card at the top of
   Batches is gone, leaving more room for your batches.
+
+**Updating from v0.3.13:** nothing to do. You won't see the welcome: with
+batches already in BrewHive you're in Advanced, with everything as it was.
+To try Simple, or switch features off, go to More. Lesson 1 is under
+Lessons in More; more lessons are on the way.
 
 ## v0.3.13 – 2026-12-06
 
