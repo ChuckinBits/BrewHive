@@ -80,6 +80,8 @@ export function Coach() {
   const tip = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<Box | null>(null);
   const [away, setAway] = useState<'up' | 'down' | null>(null);
+  // Folded down to its top line, to see more of the screen. Kept per step: a new step opens it again.
+  const [foldedAt, setFoldedAt] = useState<string | null>(null);
   const last = steps.length - 1;
   const doneNow = !!step?.doneWhen?.(ctx);
 
@@ -155,6 +157,8 @@ export function Coach() {
     if (el) glideTo(el, tip.current?.offsetHeight ?? 0);
   };
   const pad = 6;
+  const stepKey = `${lesson.id}:${index}`;
+  const folded = foldedAt === stepKey;
 
   return (
     <>
@@ -183,36 +187,56 @@ export function Coach() {
           </span>
         </button>
       )}
-      <div className="coach-tip" ref={tip} role="region" aria-label={`Lesson: ${lesson.title}`} aria-live="polite">
+      <div className={folded ? 'coach-tip coach-tip-folded' : 'coach-tip'} ref={tip} role="region" aria-label={`Lesson: ${lesson.title}`} aria-live="polite">
         <div className="coach-tip-head">
-          <span className="coach-tip-lesson">{lesson.title}</span>
+          {folded ? (
+            // Folded, the line names the step; tapping it opens the tip again.
+            <span className="coach-tip-folded-title" onClick={() => setFoldedAt(null)}>
+              {step.title}
+            </span>
+          ) : (
+            <span className="coach-tip-lesson">{lesson.title}</span>
+          )}
           <span className="coach-tip-count">
-            Step {index + 1} of {steps.length}
+            {folded ? `${index + 1} of ${steps.length}` : `Step ${index + 1} of ${steps.length}`}
           </span>
+          <button
+            type="button"
+            className="icon-btn coach-tip-fold"
+            aria-label={folded ? 'Show the tip' : 'Fold the tip'}
+            aria-expanded={!folded}
+            onClick={() => setFoldedAt(folded ? null : stepKey)}
+          >
+            <Icon name="chevron" size={18} />
+          </button>
           <button type="button" className="icon-btn" aria-label="Stop the lesson" onClick={() => void stopLesson()}>
             <Icon name="close" size={18} />
           </button>
         </div>
-        <p className="coach-tip-title">{step.title}</p>
-        <p className="coach-tip-text">{elsewhere ? `This step is on ${screenName(step.at)}.` : text}</p>
-        <div className="coach-tip-actions">
-          {index > 0 && (
-            <button type="button" className="btn btn-small" onClick={() => void goToStep(index - 1)}>
-              Back
-            </button>
-          )}
-          {elsewhere ? (
-            <button type="button" className="btn btn-small btn-primary" onClick={() => navigate(step.at)}>
-              Go to {screenName(step.at)}
-            </button>
-          ) : step.doneWhen ? (
-            <span className="coach-tip-wait">{doneNow ? 'Done' : 'Your turn'}</span>
-          ) : (
-            <button type="button" className="btn btn-small btn-primary" onClick={() => void (index >= last ? finishLesson() : goToStep(index + 1))}>
-              {index >= last ? 'Finish' : 'Next'}
-            </button>
-          )}
-        </div>
+        {!folded && (
+          <>
+            <p className="coach-tip-title">{step.title}</p>
+            <p className="coach-tip-text">{elsewhere ? `This step is on ${screenName(step.at)}.` : text}</p>
+            <div className="coach-tip-actions">
+              {index > 0 && (
+                <button type="button" className="btn btn-small" onClick={() => void goToStep(index - 1)}>
+                  Back
+                </button>
+              )}
+              {elsewhere ? (
+                <button type="button" className="btn btn-small btn-primary" onClick={() => navigate(step.at)}>
+                  Go to {screenName(step.at)}
+                </button>
+              ) : step.doneWhen ? (
+                <span className="coach-tip-wait">{doneNow ? 'Done' : 'Your turn'}</span>
+              ) : (
+                <button type="button" className="btn btn-small btn-primary" onClick={() => void (index >= last ? finishLesson() : goToStep(index + 1))}>
+                  {index >= last ? 'Finish' : 'Next'}
+                </button>
+              )}
+            </div>
+          </>
+        )}
       </div>
     </>
   );

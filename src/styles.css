@@ -4736,6 +4736,10 @@ p.stock-on-list {
 }
 
 /* A lesson on screen: the ring, the arrow, and the tip above the tab bar. */
+/* The + button rides above the tip, so neither hides the other (folded or not). */
+body.coaching .fab {
+  bottom: calc(var(--tabbar-h, 0px) + var(--coach-h, 0px) + 20px);
+}
 body.coaching .app {
   padding-bottom: calc(var(--coach-h, 0px) + 96px);
 }
@@ -4789,6 +4793,27 @@ body.coaching .app {
 .coach-tip-head .icon-btn {
   width: 32px;
   height: 32px;
+}
+.coach-tip-folded {
+  padding-block: 4px;
+}
+.coach-tip-folded-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+}
+.coach-tip-fold svg {
+  transform: rotate(90deg);
+  transition: transform 0.2s;
+}
+.coach-tip-folded .coach-tip-fold svg {
+  transform: rotate(-90deg);
 }
 .coach-tip-title {
   margin: 2px 0 2px;

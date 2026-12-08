@@ -57,9 +57,26 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 6000)) => {
   ok(await ringsAround('view-list'), 'the ring is around List view');
   ok(/Your turn/.test(await text(tip)) && (await tip.getByRole('button', { name: 'Next' }).count()) === 0, "a step to do has no Next: it's your turn");
   await p.screenshot({ path: out + '/lesson-ring.png' });
+  // Folding the tip, to see more of the screen
+  const tall = (await tip.boundingBox()).height;
+  await tip.getByRole('button', { name: 'Fold the tip' }).click();
+  ok(await until(async () => (await tip.boundingBox()).height < tall / 2), 'the down arrow folds the tip to one line');
+  ok(/List view/.test(await text(tip)) && /2 of 15/.test(await text(tip)) && (await tip.locator('.coach-tip-text').count()) === 0, 'which still names the step');
+  const tipBottom = async () => { const b = await tip.boundingBox(); return b.y + b.height; };
+  ok(Math.abs((await tipBottom()) - tabs.y) < 20, 'and stays just above the tab bar');
+  const fab = await p.locator('.fab').boundingBox(); const folded = await tip.boundingBox();
+  ok(fab.y + fab.height <= folded.y, 'the + button sits above the tip, not under it');
+  await p.waitForTimeout(300); await p.screenshot({ path: out + '/lesson-folded.png' });
+  await tip.getByRole('button', { name: 'Show the tip' }).click();
+  ok(await until(async () => (await tip.locator('.coach-tip-text').count()) === 1), 'the up arrow opens it again');
+  await tip.getByRole('button', { name: 'Fold the tip' }).click();
+  await tip.locator('.coach-tip-folded-title').click();
+  ok(await until(async () => (await tip.locator('.coach-tip-text').count()) === 1), 'so does tapping the folded line');
+  await tip.getByRole('button', { name: 'Fold the tip' }).click();
   await p.getByRole('button', { name: 'List view' }).click();
   ok(await atStep('Shelf view'), 'tapping List view moves on by itself');
   ok(await ringsAround('view-shelf'), 'the ring moves to Shelf view');
+  ok((await tip.locator('.coach-tip-text').count()) === 1, 'a new step opens the folded tip again');
   await p.getByRole('button', { name: 'Shelf view' }).click();
   ok(await atStep('Where each batch is'), 'and Shelf view');
   ok(await ringsAround('batch-filters'), 'the ring goes round the filters');

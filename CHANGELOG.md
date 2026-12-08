@@ -27,7 +27,8 @@ a milestone.
   like. A glowing ring shows what to tap, a tip above the tab bar says
   what it is and stays put as you scroll, and an arrow points the way when
   what to tap is above or below the screen (tap it to scroll there). A
-  step you do moves on by itself; others have Next. Lesson 1, Getting
+  step you do moves on by itself; others have Next. Fold the tip down to
+  one line with its arrow to see more of the screen. Lesson 1, Getting
   around: Batches, Shelf and List, Recipes, the Cellar, then More, where
   you set your units, currency and appearance, and find backups. Show me
   around, on the welcome, starts it with the sample batches.
