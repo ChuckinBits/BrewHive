@@ -4,6 +4,7 @@
 import { Icon } from '../icons/Icon.tsx';
 import { Link, useHere, withFrom } from '../lib/router.tsx';
 import { useShopping } from '../lib/useShopping.ts';
+import { useFeature } from '../db/store.ts';
 
 export function ShoppingBadges() {
   const counts = useShopping()?.counts;
@@ -21,6 +22,7 @@ export function ShoppingBadges() {
 export function ShoppingLink({ label = 'Shopping list' }: { label?: string }) {
   // Back from the list returns here.
   const here = useHere();
+  if (!useFeature('shopping')) return null;
   return (
     <Link to={withFrom('/shopping', here)} className="shop-link">
       <Icon name="cart" size={18} />

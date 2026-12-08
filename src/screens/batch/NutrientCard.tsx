@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { ConfirmSheet, toast } from '../../components/ui.tsx';
 import { CollapsibleCard } from '../../components/CollapsibleCard.tsx';
-import { batches } from '../../db/store.ts';
+import { batches, useFeature } from '../../db/store.ts';
 import type { Batch, BatchEvent, IngredientLine } from '../../db/types.ts';
 import { Icon } from '../../icons/Icon.tsx';
 import { fmtDateTime, fmtSG, nowLocal, plural } from '../../lib/format.ts';
@@ -15,7 +15,8 @@ const NEED_LABEL = { low: 'low', medium: 'medium', high: 'high' } as const;
 export function NutrientCard({ batch, timeline, onLog }: { batch: Batch; timeline: BatchEvent[]; onLog: (line: IngredientLine) => void }) {
   const [removing, setRemoving] = useState(false);
   const plan = batch.nutrientPlan;
-  if (!plan) return null;
+  const on = useFeature('nutrients');
+  if (!plan || !on) return null;
   const doses = dosesOf(batch, timeline, nowLocal());
   if (doses.length === 0) return null;
   const done = doses.every((d) => d.state === 'logged');

@@ -5,7 +5,7 @@ import { PackStatusPill, PackagingForm, addCommonPackaging, packDetail } from '.
 import { usePackaging } from '../lib/usePackaging.ts';
 import { useState } from 'react';
 import { ConfirmSheet, Field, Segmented, Sheet, TopBar, UnitField, VOLUME_UNITS, toast } from '../components/ui.tsx';
-import { batches, currencyOf, equipment, saveSettings, useQuery, useSettings } from '../db/store.ts';
+import { batches, currencyOf, equipment, saveSettings, useFeature, useQuery, useSettings } from '../db/store.ts';
 import { GEAR_ICONS, VESSEL_TYPES, type Batch, type Equipment, type GearIcon, type VesselSort, type VesselType, type VolumeUnit } from '../db/types.ts';
 import { MAX_AT_ONCE, batchesIn, gearIcon, groupVessels, guessGearIcon, numberedNames, priceTotal, sortGroups, suggestVesselName, vesselIcon, vesselTypeLabel } from '../lib/equipment.ts';
 import { fmtMoney } from '../lib/cost.ts';
@@ -26,7 +26,7 @@ export function EquipmentScreen() {
   const data = useQuery(async () => ({ items: await equipment.list(), batches: await batches.list() }));
   const [editing, setEditing] = useState<Editing>(null);
   const [addingPack, setAddingPack] = useState(false);
-  const packs = usePackaging();
+  const packs = usePackaging(true);
   // Which groups of alike vessels are open.
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   if (!data) return <TopBar title="Equipment" back="/more" />;
@@ -239,6 +239,7 @@ interface SheetProps {
 }
 
 function EquipmentSheet({ item, kind, unit, currency, batches: all, items, onClose }: SheetProps) {
+  const costsOn = useFeature('costs');
   const isVessel = kind === 'vessel';
   const [name, setName] = useState(item?.name ?? '');
   const [vesselType, setVesselType] = useState<VesselType>(item?.vesselType ?? 'carboy');
@@ -365,22 +366,24 @@ function EquipmentSheet({ item, kind, unit, currency, batches: all, items, onClo
           </div>
         )}
         {!isVessel && countField}
-        <Field label={`Price (${currency}, optional)`} hint={priceHint}>
-          <div className="price-row">
-            <input type="text" inputMode="decimal" aria-label="Price" value={price} placeholder={isVessel ? '39.99' : '12.99'} onChange={(e) => setPrice(e.target.value)} />
-            {several && (
-              <Segmented<'each' | 'total'>
-                label="Price for"
-                value={priceFor}
-                options={[
-                  { id: 'each', label: 'Each' },
-                  { id: 'total', label: 'Total' },
-                ]}
-                onChange={switchPriceFor}
-              />
-            )}
-          </div>
-        </Field>
+        {costsOn && (
+          <Field label={`Price (${currency}, optional)`} hint={priceHint}>
+            <div className="price-row">
+              <input type="text" inputMode="decimal" aria-label="Price" value={price} placeholder={isVessel ? '39.99' : '12.99'} onChange={(e) => setPrice(e.target.value)} />
+              {several && (
+                <Segmented<'each' | 'total'>
+                  label="Price for"
+                  value={priceFor}
+                  options={[
+                    { id: 'each', label: 'Each' },
+                    { id: 'total', label: 'Total' },
+                  ]}
+                  onChange={switchPriceFor}
+                />
+              )}
+            </div>
+          </Field>
+        )}
         <Field label="Notes">
           <textarea rows={3} value={notes} placeholder={isVessel ? 'Glass, 3-piece airlock, small chip on the neck' : 'Where it lives, when it was calibrated'} onChange={(e) => setNotes(e.target.value)} />
         </Field>

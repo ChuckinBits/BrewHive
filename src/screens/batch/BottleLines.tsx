@@ -96,7 +96,7 @@ export function useBottleLines({
   const pickFor = (line: BottleLine): PackPick => withoutClosureIfNone(packs, picks[line.id] ?? (noDefaultPick ? NO_PICK : defaultPick(packs, lineBottleMl(line))));
   const untracked = (line: BottleLine) => {
     const ml = lineBottleMl(line);
-    return !!packs && ml != null && !pickFor(line).bottleId && !packs.items.some((i) => i.packaging === 'bottle' && i.bottleSizeMl != null && Math.abs(i.bottleSizeMl - ml) <= 5);
+    return !!packs && !packs.off && ml != null && !pickFor(line).bottleId && !packs.items.some((i) => i.packaging === 'bottle' && i.bottleSizeMl != null && Math.abs(i.bottleSizeMl - ml) <= 5);
   };
   const dropPick = (id: string) => setPicks((all) => Object.fromEntries(Object.entries(all).filter(([key]) => key !== id)));
 

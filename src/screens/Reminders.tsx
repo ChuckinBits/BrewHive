@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { DueList } from '../components/DueList.tsx';
 import { EmptyState, TopBar } from '../components/ui.tsx';
 import { Icon } from '../icons/Icon.tsx';
-import { batches, events, reminders, useQuery } from '../db/store.ts';
+import { batches, events, reminders, useFeature, useQuery } from '../db/store.ts';
 import type { Reminder } from '../db/types.ts';
 import { isActive } from '../lib/batch.ts';
 import { nowLocal } from '../lib/format.ts';
@@ -16,11 +16,12 @@ import { ReminderSheet } from './ReminderSheet.tsx';
 export function RemindersScreen() {
   const data = useQuery(async () => ({ batches: await batches.list(), events: await events.list(), reminders: await reminders.list() }));
   const [editing, setEditing] = useState<Reminder | true | null>(null);
+  const nutrientsOn = useFeature('nutrients');
   if (!data) return <TopBar title="Reminders" back="/more" />;
   const now = nowLocal();
   // Due now, and everything later: no horizon here, unlike Due on the batch list.
-  const { due } = dueItems(data.reminders, data.batches, data.events, now);
-  const later = dueItems(data.reminders, data.batches, data.events, '9999-12-31T23:59').due.filter((i) => i.dueAt > now);
+  const { due } = dueItems(data.reminders, data.batches, data.events, now, nutrientsOn);
+  const later = dueItems(data.reminders, data.batches, data.events, '9999-12-31T23:59', nutrientsOn).due.filter((i) => i.dueAt > now);
   const act = (item: DueItem, action: BatchAction) => {
     if (!item.batch) return;
     setPendingAction(item.batch.id, action);

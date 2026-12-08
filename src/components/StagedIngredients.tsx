@@ -5,7 +5,7 @@
 //   them on the timeline; ones already logged show when they went in.
 
 import { useEffect, useId, useState } from 'react';
-import { categoriesOf, currencyOf, ingredients, useQuery, useSettings } from '../db/store.ts';
+import { categoriesOf, currencyOf, ingredients, useFeature, useQuery, useSettings } from '../db/store.ts';
 import { costOf, fmtMoney } from '../lib/cost.ts';
 import { INGREDIENT_STAGES, INGREDIENT_UNITS, unitLabel, type BatchEvent, type IngredientCost, type IngredientLine, type IngredientStage, type LibraryIngredient } from '../db/types.ts';
 import { Icon } from '../icons/Icon.tsx';
@@ -192,6 +192,9 @@ export function useIngredientFields(
   /** The shopping list: "Item" in place of "Ingredient", and a typed name that isn't an ingredient is fine as it is. */
   options: { label?: string; placeholder?: string; anything?: boolean } = {},
 ) {
+  // Costs switched off: no "About $12" under the amount.
+  const costsOn = useFeature('costs');
+  costHint = costHint && costsOn;
   const initial = start ? splitAmount({ id: '', name: start.name, amount: start.amount, quantity: start.quantity, unit: start.unit }) : { quantity: '', unit: defaultUnit };
   const [name, setName] = useState(start?.name ?? '');
   const [quantity, setQuantity] = useState(initial.quantity);
@@ -418,6 +421,7 @@ export function IngredientSheet({ line, defaultStage, defaultUnit, logged = [], 
   const ingredient = useIngredientFields(line, defaultUnit, !pricePaid);
   const settings = useSettings();
   const currency = currencyOf(settings);
+  const costsOn = useFeature('costs');
   const match = ingredient.match;
   // Tracked and bought with a price: the batch is priced from stock unless a price is typed in for it.
   const stockView = useStock();
@@ -502,7 +506,7 @@ export function IngredientSheet({ line, defaultStage, defaultUnit, logged = [], 
             ))}
           </select>
         </Field>
-        {stockPrice && (
+        {costsOn && stockPrice && (
           <label className="check-field">
             <input type="checkbox" checked={fromStock} onChange={(e) => setFromStock(e.target.checked)} />
             <span>
@@ -511,7 +515,7 @@ export function IngredientSheet({ line, defaultStage, defaultUnit, logged = [], 
             </span>
           </label>
         )}
-        {pricePaid && !usingStock && (
+        {costsOn && pricePaid && !usingStock && (
           <fieldset className="cost-fields">
             <legend className="field-label">{stockPrice ? 'Price paid for this batch' : 'Price paid (optional)'}</legend>
             <div className="cost-row">

@@ -9,7 +9,8 @@ import { currencyOf, ensureStarterIngredients, ensureThumbs, rememberTheme, save
 import { formatBytes } from '../lib/photos.ts';
 import { PHOTO_QUALITIES } from '../db/types.ts';
 import { CURRENCIES } from '../lib/cost.ts';
-import { ConfirmSheet, Segmented, TopBar, toast } from '../components/ui.tsx';
+import { ConfirmSheet, Segmented, Switch, TopBar, toast } from '../components/ui.tsx';
+import { FEATURES, hasFeature, modeOf, switchFeature, type FeatureId } from '../lib/features.ts';
 import { Icon, type IconName } from '../icons/Icon.tsx';
 import { isDemo } from '../lib/demo.ts';
 import { plural } from '../lib/format.ts';
@@ -23,6 +24,8 @@ const ROADMAP: { icon: IconName; title: string; text: string }[] = [
 
 export function MoreScreen() {
   const settings = useSettings();
+  const features = Object.fromEntries(FEATURES.map((f) => [f.id, hasFeature(settings, f.id)])) as Record<FeatureId, boolean>;
+  const [customizing, setCustomizing] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const [erasing, setErasing] = useState(false);
 
@@ -59,6 +62,44 @@ export function MoreScreen() {
     <>
       <TopBar title="More" />
 
+      <section className="card mode-card">
+        <h2>Mode</h2>
+        <Segmented
+          label="Mode"
+          value={modeOf(settings)}
+          onChange={(mode) => saveSettings({ mode })}
+          options={[
+            { id: 'simple', label: 'Simple' },
+            { id: 'advanced', label: 'Advanced' },
+          ]}
+        />
+        {modeOf(settings) === 'simple' ? (
+          <p className="field-hint">Batches, recipes, the cellar, photos and reminders. Switching to Advanced shows everything else; nothing you've entered is lost either way.</p>
+        ) : (
+          <>
+            <p className="field-hint">Everything is on. Switch off what you don't use; it's only hidden, and comes back as it was.</p>
+            <button type="button" className="customize-toggle" aria-expanded={customizing} aria-controls="customize-list" onClick={() => setCustomizing(!customizing)}>
+              <span>
+                <strong>Customize</strong>
+                <span className="muted">
+                  {' '}
+                  · {FEATURES.filter((f) => features[f.id]).length} of {FEATURES.length} on
+                </span>
+              </span>
+              <Icon name="chevron" size={18} />
+            </button>
+            {customizing && (
+              <div className="customize-list" id="customize-list">
+                {FEATURES.map((f) => (
+                  <Switch key={f.id} label={f.label} hint={f.hint} on={features[f.id]} onChange={(on) => saveSettings(switchFeature(settings, f.id, on))} />
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </section>
+
+      {features.shopping && (
       <Link to="/shopping" className="card more-link">
         <span className="timeline-icon">
           <Icon name="cart" size={20} />
@@ -70,6 +111,7 @@ export function MoreScreen() {
         <ShoppingBadges />
         <Icon name="chevron" size={18} />
       </Link>
+      )}
 
       <Link to="/ingredients" className="card more-link">
         <span className="timeline-icon">
@@ -77,7 +119,7 @@ export function MoreScreen() {
         </span>
         <span className="more-link-text">
           <strong>Ingredients</strong>
-          <span className="muted">Your ingredient library: categories, default units and costs.</span>
+          <span className="muted">Your ingredient library: categories{features.costs ? ', default units and costs' : ' and default units'}{features.stock ? ', and stock' : ''}.</span>
         </span>
         <Icon name="chevron" size={18} />
       </Link>
@@ -99,11 +141,16 @@ export function MoreScreen() {
         </span>
         <span className="more-link-text">
           <strong>Calculators</strong>
-          <span className="muted">ABV, honey and sugar, TOSNA nutrients, backsweetening, fortification, hydrometer temperature and refractometer readings.</span>
+          <span className="muted">
+            {features.calculators
+              ? `ABV, honey and sugar, ${features.nutrients ? 'TOSNA nutrients, ' : ''}backsweetening, priming sugar, fortification, hydrometer temperature and refractometer readings.`
+              : `ABV, honey and sugar${features.nutrients ? ', TOSNA nutrients' : ''} and backsweetening.`}
+          </span>
         </span>
         <Icon name="chevron" size={18} />
       </Link>
 
+      {features.equipment && (
       <Link to="/equipment" className="card more-link">
         <span className="timeline-icon">
           <Icon name="batches" size={20} />
@@ -114,6 +161,7 @@ export function MoreScreen() {
         </span>
         <Icon name="chevron" size={18} />
       </Link>
+      )}
 
       <section className="card">
         <h2>Units</h2>
@@ -168,23 +216,6 @@ export function MoreScreen() {
             ]}
           />
         </div>
-      </section>
-
-      <section className="card">
-        <h2>Reminders</h2>
-        <div className="settings-row">
-          <span>Suggest reminders after logging</span>
-          <Segmented
-            label="Suggest reminders after logging"
-            value={settings.suggestReminders === false ? 'off' : 'on'}
-            onChange={(v) => saveSettings({ suggestReminders: v === 'on' })}
-            options={[
-              { id: 'on', label: 'On' },
-              { id: 'off', label: 'Off' },
-            ]}
-          />
-        </div>
-        <p className="field-hint">Such as another reading in 3 days while it's still dropping, or a monthly tasting once it's aging. Each one is a prompt you can add or skip.</p>
       </section>
 
       <section className="card">

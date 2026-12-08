@@ -769,6 +769,10 @@ export interface Settings {
   suggestReminders?: boolean;
   /** The quality a new photo starts at. Missing means Standard. */
   photoQuality?: PhotoQuality;
+  /** Simple or Advanced (see lib/features.ts). Missing means Advanced, for people who used BrewHive before. */
+  mode?: 'simple' | 'advanced';
+  /** In Advanced, features switched off under Customize. Missing means on. */
+  features?: Partial<Record<'costs' | 'stock' | 'shopping' | 'equipment' | 'nutrients' | 'splitting' | 'targets' | 'calculators' | 'suggestReminders', boolean>>;
 }
 
 /** What a reminder is for. Each but Other matches an entry that ticks it off when it's logged. */

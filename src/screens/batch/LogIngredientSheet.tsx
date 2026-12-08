@@ -5,7 +5,7 @@ import { type Batch, type BatchEvent, type IngredientLine } from '../../db/types
 import { Field, Sheet, toast } from '../../components/ui.tsx';
 import { entryFromLine, ingredientStageLabel, splitAmount } from '../../lib/stages.ts';
 import { nowLocal, parseNum, today } from '../../lib/format.ts';
-import { currencyOf, events, useSettings } from '../../db/store.ts';
+import { currencyOf, events, useFeature, useSettings } from '../../db/store.ts';
 import { costOf, fmtMoney } from '../../lib/cost.ts';
 import { fmtAmount, needFor } from '../../lib/stock.ts';
 import { useStock } from '../../lib/useStock.ts';
@@ -28,6 +28,7 @@ export function LogIngredientSheet({ batch, line, when, onClose, onLogged }: { b
   const currency = currencyOf(useSettings());
   // What it costs, from stock or its own price, and whether there's enough on hand.
   const stockView = useStock();
+  const costsOn = useFeature('costs');
   const { quantity, unit } = splitAmount(line);
   const amount = parseNum(quantity);
   const ledger = line.notFromStock ? undefined : stockView?.ledgerForLine(line);
@@ -53,7 +54,7 @@ export function LogIngredientSheet({ batch, line, when, onClose, onLogged }: { b
       >
         <p>
           {line.amount ? `${line.amount} of ${line.name}` : line.name}, from {ingredientStageLabel(line.stage ?? 'primary')} ingredients.
-          {cost != null && ` About ${fmtMoney(cost, currency)}.`}
+          {costsOn && cost != null && ` About ${fmtMoney(cost, currency)}.`}
         </p>
         {ledger && need && (need.kind === 'short' || need.kind === 'out') && (
           <p className="stock-warning" role="status">

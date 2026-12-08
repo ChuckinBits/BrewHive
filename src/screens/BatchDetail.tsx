@@ -11,7 +11,7 @@ import { SplitSheet } from './batch/SplitSheet.tsx';
 import { VesselField } from '../components/VesselField.tsx';
 import { getAll } from '../db/idb.ts';
 import { fillsOf, fmtHeadspace, headspace, listNames, rackedInto, vesselsOf, vesselTypeLabel } from '../lib/equipment.ts';
-import { batches, categoriesOf, equipment, events, ingredients, photos as photoStore, recipes, releasePhotos, reminders, saveSettings, useQuery, useSettings } from '../db/store.ts';
+import { batches, categoriesOf, equipment, events, ingredients, photos as photoStore, recipes, releasePhotos, reminders, saveSettings, useFeatures, useQuery, useSettings } from '../db/store.ts';
 import { PhotoStrip, photosNewestFirst } from '../components/PhotoStrip.tsx';
 import { AddPhotoButton } from '../components/PhotoSheet.tsx';
 import { PhotoImg } from '../components/PhotoImg.tsx';
@@ -71,6 +71,7 @@ const STATUS_FOR_STAGE: Record<IngredientStage, BatchStatus> = { primary: 'prima
 
 export function BatchDetailScreen({ id }: { id: string }) {
   const settings = useSettings();
+  const features = useFeatures();
   const data = useQuery(async () => {
     const batch = await batches.get(id);
     if (!batch) return { batch: null, events: [], inherited: new Set<string>(), recipe: null, equipment: [], allBatches: [] as Batch[] };
@@ -146,7 +147,7 @@ export function BatchDetailScreen({ id }: { id: string }) {
   const actRef = useRef<(action: BatchAction) => void>(() => {});
   // Something new on the timeline since the page opened, from any sheet or button: suggest once.
   useEffect(() => {
-    if (!data?.batch || settings.suggestReminders === false) return;
+    if (!data?.batch || !features.suggestReminders) return;
     const fresh = data.events.filter((e) => e.createdAt >= openedAt && !prompted.current.has(e.id)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     if (fresh.length === 0) return;
     for (const e of fresh) prompted.current.add(e.id);
@@ -201,17 +202,19 @@ export function BatchDetailScreen({ id }: { id: string }) {
   const estimated = abvEstimate(batch, data.events) != null;
   const { addedSugar } = analyzeGravity(batch, data.events);
   // Sugar added later by step feeding or backsweetening raises the potential.
-  const projected = projectedAbv(og == null ? null : og + addedSugar, batch);
+  // Targets switched off: worked out as if none were set (what was set stays, for when they're back).
+  const aimed = features.targets ? batch : { ...batch, targetFG: null, targetMode: undefined, targetAbv: null };
+  const projected = projectedAbv(og == null ? null : og + addedSugar, aimed);
   // How sweet it is: under Gravity while fermenting (where it would stop), and in its own tile after,
   // where backsweetening can take it above the FG.
   const now = gravityNow(batch, data.events);
   const final = finalReading(data.events);
   const sweetShown = sweetnessEntries(data.events);
-  const reached = targetReached(batch, data.events);
+  const reached = targetReached(aimed, data.events);
   // Progress, in Details: how far it has fermented, how fast (while fermenting), and how long to go.
   const attenuationNow = attenuation(batch, data.events);
   const rate = isFermenting(batch.status) ? fermentationRate(batch, data.events) : null;
-  const toTarget = daysToTarget(batch, data.events);
+  const toTarget = daysToTarget(aimed, data.events);
 
   const currentStage = currentIngredientStage(batch.status);
   // A planned batch can log its Primary ingredients already, as they go in before the yeast.
@@ -241,7 +244,7 @@ export function BatchDetailScreen({ id }: { id: string }) {
   };
   const shortCount = batch.ingredients.filter(shortOf).length;
 
-  const hasVessels = data.equipment.some((e) => e.kind === 'vessel');
+  const hasVessels = features.equipment && data.equipment.some((e) => e.kind === 'vessel');
   const parentBatch = batch.parentId ? data.allBatches.find((b) => b.id === batch.parentId) : undefined;
   const subBatches = batch.status === 'split' ? subBatchesOf(batch, data.allBatches) : [];
   const undoable = batch.status === 'split' && canUndoSplit(batch, subBatches, data.allEvents ?? []);
@@ -425,7 +428,7 @@ export function BatchDetailScreen({ id }: { id: string }) {
       <CollapsibleCard
         id="details"
         title="Details"
-        summary={[batch.volumeL != null ? fmtVolumeBoth(batch.volumeL, batch.volumeUnit, volumeUnitOf(settings)) : null, inVessels.map(({ vessel }) => vessel.name).join(', ') || null, `${batch.status === 'planned' ? 'Planned start' : 'Started'} ${fmtDate(batch.startDate)}`].filter(Boolean).join(' · ')}
+        summary={[batch.volumeL != null ? fmtVolumeBoth(batch.volumeL, batch.volumeUnit, volumeUnitOf(settings)) : null, features.equipment ? inVessels.map(({ vessel }) => vessel.name).join(', ') || null : null, `${batch.status === 'planned' ? 'Planned start' : 'Started'} ${fmtDate(batch.startDate)}`].filter(Boolean).join(' · ')}
       >
         <dl className="facts">
           {batch.volumeL != null && (
@@ -434,7 +437,7 @@ export function BatchDetailScreen({ id }: { id: string }) {
               <dd>{fmtVolumeBoth(batch.volumeL, batch.volumeUnit, volumeUnitOf(settings))}</dd>
             </>
           )}
-          {inVessels.length > 0 && (
+          {features.equipment && inVessels.length > 0 && (
             <>
               <dt>{inVessels.length > 1 ? 'Vessels' : 'Vessel'}</dt>
               <dd>
@@ -636,7 +639,7 @@ export function BatchDetailScreen({ id }: { id: string }) {
             Log bottling
           </button>
         )}
-        {isActive(batch.status) && (packs?.items.length ?? 0) > 0 && (
+        {features.equipment && isActive(batch.status) && (packs?.items.length ?? 0) > 0 && (
           <button type="button" className="btn" onClick={() => setPlanning(true)}>
             <Icon name="list" size={20} />
             Plan bottling
