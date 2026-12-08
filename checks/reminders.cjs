@@ -12,6 +12,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
 // Reminders: Due on the batch list (with nutrient doses), adding one to a batch and one of your own,
 // Done opening the entry it's for and logging it ticking it off, snooze, repeats, and the Reminders page.
 (async () => {
+  const out = process.argv[2];
   const b = await chromium.launch();
   const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-US' })).newPage();
   const errors = []; p.on('pageerror', e => errors.push(e.message)); p.on('console', m => m.type() === 'error' && errors.push(m.text()));
@@ -19,9 +20,12 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const pad = (n) => String(n).padStart(2, '0');
   const local = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
   const sheet = () => p.getByRole('dialog');
-  const due = p.locator('.due-bar');
-  /** Due starts as one line: open it. */
-  const openDue = async () => { await due.waitFor(); if ((await due.locator('.due-bar-toggle').getAttribute('aria-expanded')) === 'false') await due.locator('.due-bar-toggle').click(); };
+  const due = p.locator('#due-drop');
+  const bell = p.locator('.due-bell');
+  /** The bell's label says how many are due: "Reminders, 2 due". */
+  const bellSays = (n) => until(async () => (await bell.getAttribute('aria-label').catch(() => '')) === (n ? `Reminders, ${n} due` : 'Reminders'));
+  /** Due is in the bell's drop-down: open it. */
+  const openDue = async () => { await bell.waitFor(); if ((await bell.getAttribute('aria-expanded')) === 'false') await bell.click(); await due.waitFor(); };
   const shelf = (name) => p.locator('.shelf-item').filter({ hasText: name });
   const openBatch = async (name) => { await p.goto(BASE + '/#/'); await p.getByRole('link', { name: new RegExp(name) }).first().click(); await p.waitForSelector('.hero'); return p.url(); };
   /** Adds a reminder on the open batch page, due an hour ago. */
@@ -37,9 +41,11 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     await p.goto(BASE + '/'); await p.getByRole('button', { name: 'Load sample data' }).click(); await p.waitForSelector('.chips');
 
     // The sample's own reminders: a monthly taste that's due, a racking next week and one with no batch
-    ok(await until(async () => /^2 due/.test(await text(due.locator('.due-bar-toggle')))), 'the sample starts with 2 due');
-    ok((await p.getByRole('link', { name: 'Reminders, 2 due' }).count()) === 1, 'and the bell says 2 due');
+    ok(await bellSays(2), 'the sample starts with 2 due, on the bell');
+    ok((await p.locator('.due-bar').count()) === 0 && (await due.count()) === 0, 'with no Due card on Batches: the bell holds it');
     await openDue();
+    ok(/^2 due now/.test(await text(due)), 'tapping the bell drops down: 2 due now');
+    await p.screenshot({ path: out + '/bell-drop.png' });
     ok(/Taste\s*Winter Spice/.test(await text(due)) && /Dose 2/.test(await text(due)), 'Taste Winter Spice and Dose 2 are due');
     await due.getByRole('button', { name: /Coming up/ }).click();
     ok(await until(async () => /Rack off the lees\s*Orchard Cyser/.test(await text(due)) && /Order more Fermaid O/.test(await text(due))), 'coming up: Rack off the lees for Orchard Cyser, and Order more Fermaid O');
@@ -49,11 +55,16 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     await p.reload(); await p.waitForSelector('.chips');
 
     // Due starts with the sample's nutrient dose
-    ok(await until(async () => /^1 due\s*Dose 2 for Orange Blossom Traditional/.test(await text(due.locator('.due-bar-toggle')))), "one line at the top of Batches: 1 due, Dose 2 for Orange Blossom Traditional");
-    ok((await due.locator('.due-list').count()) === 0, 'folded to start');
-    ok((await p.getByRole('link', { name: 'Reminders, 1 due' }).count()) === 1, 'and the bell says 1 due');
+    ok(await bellSays(1), 'the bell says 1 due');
+    ok((await due.count()) === 0, 'closed to start');
     await openDue();
-    ok(/Dose 2: 0\.9 g Fermaid O/.test(await text(due)), 'tapped, it opens to the list');
+    ok(/^1 due now/.test(await text(due)) && /Dose 2: 0\.9 g Fermaid O/.test(await text(due)), 'tapped, it drops down the list: Dose 2');
+    await p.mouse.click(200, 700);
+    ok(await until(async () => (await due.count()) === 0), 'tapping outside closes it');
+    await openDue(); await p.keyboard.press('Escape');
+    ok(await until(async () => (await due.count()) === 0), 'so does Escape');
+    await openDue(); await bell.click();
+    ok(await until(async () => (await due.count()) === 0), 'and the bell again');
     ok(/Nutrients due/.test(await text(shelf('Orange Blossom Traditional'))), 'its batch says Nutrients due');
 
     // A reading reminder on Bramble #2
@@ -61,7 +72,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     await addDueReminder('Reading');
     ok(await until(async () => /Take a reading/.test(await text(p.locator('.reminders-card')))), 'the batch shows it in a Reminders card');
     await p.goto(BASE + '/#/'); await openDue();
-    ok(await until(async () => /^2 due/.test(await text(due.locator('.due-bar-toggle'))) && /Take a reading\s*Bramble Melomel #2/.test(await text(due))), 'Due has it too, with its batch');
+    ok(await until(async () => /^2 due now/.test(await text(due)) && /Take a reading\s*Bramble Melomel #2/.test(await text(due))), 'Due has it too, with its batch');
     ok(/Due/.test(await text(shelf('Bramble Melomel #2'))) && !/Nutrients due/.test(await text(shelf('Bramble Melomel #2'))), 'and the batch says Due');
 
     // Done opens the reading form on the batch; saving it ticks the reminder off
@@ -70,8 +81,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     await sheet().getByLabel('Specific gravity').fill('1.024');
     await sheet().getByRole('button', { name: 'Save entry' }).click(); await sheet().waitFor({ state: 'detached' });
     ok(await until(async () => (await p.locator('.reminders-card').count()) === 0), 'saving it ticks the reminder off');
-    await p.goto(BASE + '/#/'); await due.waitFor();
-    ok(await until(async () => /^1 due/.test(await text(due.locator('.due-bar-toggle'))) && !/Due/.test(await text(shelf('Bramble Melomel #2')))), 'Due and the badge drop it');
+    await p.goto(BASE + '/#/');
+    ok(await bellSays(1) && await until(async () => !/Due/.test(await text(shelf('Bramble Melomel #2')))), 'Due and the badge drop it');
 
     // Logging a reading the usual way ticks one off too
     await openBatch('Bramble Melomel #2');
@@ -101,12 +112,12 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     await sheet().getByRole('button', { name: 'Add reminder' }).click(); await sheet().waitFor({ state: 'detached' });
     await due.getByRole('button', { name: /Coming up/ }).click();
     ok(await until(async () => /Order more Fermaid O/.test(await text(due))), 'it is coming up, tomorrow');
-    await p.reload(); await due.waitFor();
-    ok((await due.locator('.due-list').count()) === 0, 'opening Batches again, Due is folded again');
+    await p.reload(); await bell.waitFor();
+    ok((await due.count()) === 0, 'opening Batches again, the drop-down is closed again');
 
     // Snooze and Delete, on the Reminders page
-    await p.getByRole('link', { name: /^Reminders/ }).click(); await p.waitForSelector('.due-card');
-    ok(/#\/reminders$/.test(p.url()), 'the bell opens Reminders');
+    await openDue(); await due.getByRole('link', { name: 'All reminders' }).click(); await p.waitForSelector('.due-card');
+    ok(/#\/reminders$/.test(p.url()), 'All reminders opens Reminders');
     const order = p.locator('.due-item').filter({ hasText: 'Order more Fermaid O' });
     await order.getByRole('button', { name: /More for/ }).click();
     await sheet().getByRole('button', { name: 'Snooze 3 days' }).click();
@@ -133,8 +144,10 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     ok(Math.abs(new Date(when) - Date.now()) < 5 * 60_000, 'as of now');
     await sheet().getByRole('button', { name: 'Add to timeline' }).click(); await sheet().waitFor({ state: 'detached' });
     await p.goto(BASE + '/#/'); await p.waitForSelector('.chips');
-    ok(await until(async () => (await due.count()) === 0), 'nothing due now: no line at all');
-    ok((await p.getByRole('link', { name: 'Reminders' , exact: true }).count()) === 1, 'just the bell, with no count');
+    ok(await bellSays(0) && (await p.locator('.due-bell-count').count()) === 0, 'nothing due now: just the bell, with no count');
+    await openDue();
+    ok(/^Nothing due right now/.test(await text(due)) && /Coming up · \d/.test(await text(due)) && /Dose 3/.test(await text(due)), 'it drops down Nothing due right now, with what is coming up open');
+    await bell.click();
     ok(!/due/i.test(await text(shelf('Orange Blossom Traditional'))), 'and no badge');
     // Rack on a batch in Primary: Done moves it to Secondary, asking which vessel, and that ticks it off
     await openBatch('Bramble Melomel #2');

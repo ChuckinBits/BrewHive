@@ -83,11 +83,11 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 6000)) => {
 
   // The tip stays put as the page scrolls; the ring follows
   const before = await tip.boundingBox(); const ringBefore = await ring.boundingBox();
-  await p.mouse.wheel(0, 120); await p.waitForTimeout(400);
+  await p.mouse.wheel(0, 50); await p.waitForTimeout(400);
   const afterTip = await tip.boundingBox(); const ringAfter = await ring.boundingBox();
   ok(Math.abs(afterTip.y - before.y) < 1, 'scrolling: the tip stays where it is');
-  ok(ringAfter && ringAfter.y < ringBefore.y - 50, 'and the ring follows what it points at');
-  await p.mouse.wheel(0, -120);
+  ok(ringAfter && ringAfter.y < ringBefore.y - 30, 'and the ring follows what it points at');
+  await p.mouse.wheel(0, -50);
   await next();
 
   // Tabs
