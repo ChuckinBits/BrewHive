@@ -31,6 +31,42 @@ function findTarget(tag: string): HTMLElement | null {
 
 const same = (a: Box | null, b: Box | null) => !!a && !!b && a.top === b.top && a.left === b.left && a.width === b.width && a.height === b.height && a.fixed === b.fixed;
 
+/**
+ * Scrolls the page so `el` sits in the middle of the clear space above the tip. It moves the page a
+ * frame at a time rather than with the browser's smooth scrolling, which some phones (Android's in
+ * particular) cut short after a few pixels; a touch or the wheel stops it.
+ */
+function glideTo(el: HTMLElement, tipHeight: number) {
+  const tabbar = document.querySelector<HTMLElement>('.tabbar')?.offsetHeight ?? 0;
+  const clear = window.innerHeight - tipHeight - tabbar;
+  const r = el.getBoundingClientRect();
+  const max = document.documentElement.scrollHeight - window.innerHeight;
+  const from = window.scrollY;
+  const to = Math.max(0, Math.min(max, Math.round(from + r.top + r.height / 2 - clear / 2)));
+  if (Math.abs(to - from) < 2) return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    window.scrollTo(0, to);
+    return;
+  }
+  const ms = Math.min(600, 250 + Math.abs(to - from) / 4);
+  const start = performance.now();
+  let stopped = false;
+  const stop = () => {
+    stopped = true;
+  };
+  const events = ['touchstart', 'wheel'] as const;
+  events.forEach((e) => window.addEventListener(e, stop, { passive: true, once: true }));
+  const step = (now: number) => {
+    if (stopped) return;
+    const t = Math.min(1, (now - start) / ms);
+    const eased = 1 - Math.pow(1 - t, 3);
+    window.scrollTo(0, Math.round(from + (to - from) * eased));
+    if (t < 1) requestAnimationFrame(step);
+    else events.forEach((e) => window.removeEventListener(e, stop));
+  };
+  requestAnimationFrame(step);
+}
+
 export function Coach() {
   const settings = useSettings();
   const features = useFeatures();
@@ -59,11 +95,14 @@ export function Coach() {
     const height = tip.current?.offsetHeight ?? 0;
     document.documentElement.style.setProperty('--coach-h', `${height}px`);
     document.documentElement.style.setProperty('--tabbar-h', `${document.querySelector<HTMLElement>('.tabbar')?.offsetHeight ?? 0}px`);
-    document.body.classList.toggle('coaching', !!step);
-    return () => {
-      document.body.classList.remove('coaching');
-    };
   });
+  // Room under the page while a lesson's on. Only added and removed when a lesson starts or ends:
+  // taking it away for a moment on every redraw could pull a page scrolled to the bottom up.
+  const coaching = !!step;
+  useLayoutEffect(() => {
+    document.body.classList.toggle('coaching', coaching);
+    return () => document.body.classList.remove('coaching');
+  }, [coaching]);
 
   // Follow what's pointed at, frame by frame, while a step is on screen.
   useEffect(() => {
@@ -111,7 +150,10 @@ export function Coach() {
   if (!lesson || !step) return null;
   const elsewhere = path !== step.at && !doneNow;
   const text = typeof step.text === 'function' ? step.text(ctx) : step.text;
-  const scrollTo = () => (step.target ? findTarget(step.target)?.scrollIntoView({ behavior: 'smooth', block: 'center' }) : undefined);
+  const scrollTo = () => {
+    const el = step.target ? findTarget(step.target) : null;
+    if (el) glideTo(el, tip.current?.offsetHeight ?? 0);
+  };
   const pad = 6;
 
   return (

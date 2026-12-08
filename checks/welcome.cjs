@@ -91,6 +91,16 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 6000)) => {
   ok(await atStep('More'), 'More');
   await next();
   ok(await atStep('Mode') && /You're in Simple/.test(await text(tip)), 'Mode: says which you picked');
+  /** What's ringed is clear of the tip, so one tap of the arrow is enough. */
+  const clearOfTip = async (tag) => {
+    const t = await p.locator(`[data-tour="${tag}"]`).first().boundingBox(); const tb = await tip.boundingBox();
+    return t.y >= 0 && t.y + t.height <= tb.y;
+  };
+  await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await p.waitForTimeout(250);
+  const up = p.getByRole('button', { name: 'Scroll up to it' });
+  ok(await until(async () => (await up.count()) === 1), 'scrolled to the bottom: an arrow points up');
+  await up.click();
+  ok(await ringsAround('more-mode') && await clearOfTip('more-mode'), 'one tap of it scrolls all the way back up, clear of the tip');
   await next();
 
   // Below the screen: an arrow, which scrolls to it
@@ -102,6 +112,7 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 6000)) => {
   ok((await ring.count()) === 0, 'and no ring until it shows');
   await arrow.click();
   ok(await ringsAround('units-volume'), 'tapping the arrow scrolls to it, and the ring shows');
+  ok(await clearOfTip('units-volume'), 'in one tap, clear of the tip');
   // Mid-scroll, before a frame has passed, the ring is still round it: it moves with the page.
   const drift = await p.evaluate(() => {
     const t = document.querySelector('[data-tour="units-volume"]'); const r = document.querySelector('.coach-ring');
