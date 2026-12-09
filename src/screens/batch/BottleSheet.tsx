@@ -1,7 +1,7 @@
 // Bottling a batch: how many bottles of which sizes, into the cellar.
 
 import { useEffect, useState } from 'react';
-import { batches, cellar, equipment, events, packaging, pours, useQuery, useSettings } from '../../db/store.ts';
+import { batches, cellar, equipment, events, packaging, pours, timelineFor, useQuery, useSettings } from '../../db/store.ts';
 import { CARB_LEVELS, PRIMING_SUGARS, type Batch, type BatchEvent, type BatchStatus, type CarbLevel, type Equipment } from '../../db/types.ts';
 import { Field, Segmented, Sheet, toast } from '../../components/ui.tsx';
 import { carbonationOf, carbonationSummary } from '../../lib/carbonation.ts';
@@ -201,7 +201,8 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
     const now = when();
     // The final reading goes on the timeline first, so the bottles get the ABV it gives.
     if (asksFinal) await saveFinalReading(batch.id, final, now);
-    const latest = (await events.list()).filter((e) => e.batchId === batch.id);
+    // The whole timeline: a sub-batch's OG and readings from before the split count too.
+    const latest = await timelineFor(batch);
     const abv = batchAbv(batch, latest);
     const saved = [];
     for (const line of lines) {

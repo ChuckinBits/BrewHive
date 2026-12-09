@@ -3,7 +3,7 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Field, Segmented, Stat, TopBar, toast } from '../components/ui.tsx';
-import { batches, events, ingredients, useFeatures, useQuery, useSettings } from '../db/store.ts';
+import { batches, events, ingredients, timelineFor, useFeatures, useQuery, useSettings } from '../db/store.ts';
 import { CARB_LEVELS, NITROGEN_NEEDS, PRIMING_SUGARS, type Batch, type CarbLevel, type BatchEvent, type IngredientLine, type IngredientStage, type LibraryIngredient, type NitrogenNeed } from '../db/types.ts';
 import { DOSE_HOURS, addHours, fermaidOGrams, goFerm, nitrogenNeedOf, sugarBreak, yanTarget, yeastGramsOf } from '../lib/nutrients.ts';
 import { goBack } from '../lib/router.tsx';
@@ -101,7 +101,8 @@ export function CalculatorsScreen({ batchId, show }: { batchId?: string; /** A c
   const data = useQuery(async () => {
     if (!batchId) return { batch: null, events: [] as BatchEvent[] };
     const batch = (await batches.get(batchId)) ?? null;
-    const all = batch ? (await events.list()).filter((e) => e.batchId === batch.id && !e.deletedAt) : [];
+    // A sub-batch's readings from before the split count too.
+    const all = batch ? await timelineFor(batch) : [];
     return { batch, events: all };
   }, [batchId]);
   // Each calculator is a tile that opens when its title is tapped; one asked for starts open.
