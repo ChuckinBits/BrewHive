@@ -5,6 +5,18 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 phone apps, 0.5 sync, 0.6 community) and patch versions are releases within
 a milestone.
 
+## Unreleased
+
+### Fixes
+
+- **Bottling a sub-batch gives the bottles its ABV.** Bottles from a
+  batch split off another got an ABV worked out from the sub-batch's own
+  entries only, missing the OG and the final reading from before the
+  split: a backsweetened reading taken after it counted as the final
+  gravity (11.2% bottled as 7.6%). The calculators and a sub-batch's edit
+  form now count that history too. Bottles already in the cellar keep the
+  ABV they were given: edit them to correct it.
+
 ## v0.3.14 – 2026-12-08
 
 ### Simple and Advanced

@@ -11,6 +11,7 @@ import { newId, nowLocal } from '../lib/format.ts';
 import { closedBy, doneNow, tickedBy } from '../lib/reminders.ts';
 import { unusedIngredients } from '../lib/library.ts';
 import { thumbnailOf } from '../lib/photos.ts';
+import { timelineOf } from '../lib/split.ts';
 import { FEATURES, hasFeature, type FeatureId } from '../lib/features.ts';
 
 function collection<T extends Base>(store: StoreName) {
@@ -202,6 +203,14 @@ export function categoriesOf(settings: Settings): IngredientCategory[] {
 // --- The OG on the timeline
 
 /** The OG entry's date for a start date: the start of that day, so it comes first on the timeline. */
+/**
+ * A batch's whole timeline, as its page shows it: its own entries and, for a sub-batch, those of the
+ * batch it was split from up to the split. What the ABV and the final reading are worked out from.
+ */
+export async function timelineFor(batch: Batch): Promise<BatchEvent[]> {
+  return timelineOf(batch, await batches.list(), await events.list()).events;
+}
+
 const ogDate = (startDate: string) => `${startDate}T00:00`;
 
 /**

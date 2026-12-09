@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { volumeUnitOf } from '../lib/units.ts';
 import { recordStatusEntry, withStartDate } from '../db/actions.ts';
-import { batches, events, ingredients, loadSettings, recipes, syncOgEntry, useQuery, useSettings } from '../db/store.ts';
+import { batches, events, ingredients, loadSettings, recipes, syncOgEntry, timelineFor, useQuery, useSettings } from '../db/store.ts';
 import { BATCH_STATUSES, BEVERAGE_TYPES, type Batch, type BatchEvent, type BatchStatus, type BeverageType, type IngredientLine, type Settings, type TargetMode, type VesselFill, type VolumeUnit } from '../db/types.ts';
 import { IconPicker } from '../components/IconPicker.tsx';
 import { EditableIngredients, IngredientSheet } from '../components/StagedIngredients.tsx';
@@ -49,8 +49,10 @@ interface Loaded {
   draft: Draft;
   existing: Batch | null;
   targetOG: number | null;
-  /** The batch's timeline, so the ABV line can count step feedings. Empty for a new batch. */
+  /** The batch's own timeline entries, which an edit can change. Empty for a new batch. */
   timeline: BatchEvent[];
+  /** Its whole timeline, a sub-batch's from before the split too: what the ABV and final reading come from. */
+  history: BatchEvent[];
 }
 
 /** `section: 'ingredients'` opens the form scrolled to its ingredients. */
@@ -65,6 +67,7 @@ export function BatchFormScreen({ id, recipeId, section }: { id?: string; recipe
         existing: batch,
         targetOG: null,
         timeline: (await events.list()).filter((e) => e.batchId === batch.id),
+        history: await timelineFor(batch),
         draft: {
           name: batch.name,
           recipeId: batch.recipeId,
@@ -93,6 +96,7 @@ export function BatchFormScreen({ id, recipeId, section }: { id?: string; recipe
       existing: null,
       targetOG: recipe?.targetOG ?? null,
       timeline: [],
+      history: [],
       draft: {
         name: recipe?.name ?? '',
         recipeId: recipe?.id ?? null,
@@ -161,12 +165,12 @@ function BatchForm({ loaded, settings, back, title, section }: { loaded: Loaded;
   // A new batch started in Secondary may have finished fermenting already, so it's offered there too (optional).
   const finalInSecondary = isNew && draft.status === 'secondary';
   const asksFinal =
-    (isFermentationComplete({ status: draft.status } as Batch) && !(loaded.existing && isFermentationComplete(loaded.existing)) && !finalReading(loaded.timeline)) || finalInSecondary;
+    (isFermentationComplete({ status: draft.status } as Batch) && !(loaded.existing && isFermentationComplete(loaded.existing)) && !finalReading(loaded.history)) || finalInSecondary;
   const finalEntry = asksFinal ? finalReadingEntry(loaded.existing?.id ?? '', draft.final, nowLocal()) : null;
 
   // Work the numbers out from the draft as typed, with the batch's timeline, so step feedings count.
   const preview = { ...(loaded.existing ?? loaded.draft), og: validOg, startDate: draft.startDate } as Batch;
-  const previewEvents = finalEntry ? [...loaded.timeline, { ...finalEntry, id: 'final', createdAt: '\uffff', updatedAt: '', deletedAt: null } as BatchEvent] : loaded.timeline;
+  const previewEvents = finalEntry ? [...loaded.history, { ...finalEntry, id: 'final', createdAt: '\uffff', updatedAt: '', deletedAt: null } as BatchEvent] : loaded.history;
   const { addedSugar } = analyzeGravity(preview, previewEvents);
   const effectiveOg = validOg == null ? null : validOg + addedSugar;
   const projected = projectedAbv(effectiveOg, targetValues(draft, DEFAULT_TARGET_FG));
@@ -332,7 +336,7 @@ function BatchForm({ loaded, settings, back, title, section }: { loaded: Loaded;
                     ? 'This batch is past fermentation.'
                     : `Moving to ${draft.status === 'aging' ? 'Aging' : 'a finished stage'} means fermentation is done.`}
               </p>
-              <FinalReadingFields value={draft.final} onChange={(final) => set({ final })} abvSoFar={validOg != null ? batchAbv(preview, loaded.timeline) : null} />
+              <FinalReadingFields value={draft.final} onChange={(final) => set({ final })} abvSoFar={validOg != null ? batchAbv(preview, loaded.history) : null} />
               {sameDay && (
                 <p className="warning" role="note">
                   The OG and the final reading are on the same day. If the batch started earlier, set the Start date to the day you started it.
