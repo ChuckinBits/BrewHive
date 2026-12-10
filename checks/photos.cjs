@@ -168,10 +168,12 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 8000)) => {
   const viewer = p.getByRole('dialog', { name: 'Photo' });
   await viewer.waitFor();
   ok(/1 of 2/.test(await text(viewer)) && /Sharp · \d+ KB · \d+ × \d+/.test(await text(viewer)), 'opens full screen: 1 of 2, Sharp, its size');
+  // The small copy is swapped for the full photo as it loads: one caught mid-swap is tried again.
   const fitted = async () => viewer.locator('.photo-viewer-img').evaluate((img) => {
+    if (!img.isConnected || !img.parentElement) return false;
     const r = img.getBoundingClientRect(), s = img.parentElement.getBoundingClientRect();
     return getComputedStyle(img).objectFit === 'contain' && Math.abs(r.width - s.width) < 1 && Math.abs(r.height - s.height) < 1 && r.bottom <= innerHeight;
-  });
+  }).catch(() => false);
   ok(await until(fitted), 'the whole photo fits the screen');
   await p.setViewportSize({ width: 1280, height: 640 });
   ok(await until(fitted), 'on a wide, short screen too (a PC)');
