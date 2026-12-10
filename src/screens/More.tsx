@@ -22,7 +22,7 @@ import { APP_VERSION, REPO_URL, SITE_URL } from '../lib/version.ts';
 import { Link } from '../lib/router.tsx';
 
 const ROADMAP: { icon: IconName; title: string; text: string }[] = [
-  { icon: 'upload', title: 'Sync between devices', text: 'Through a server you host yourself. Planned for v0.5.' },
+  { icon: 'upload', title: 'Sync and encrypted backups', text: 'With BrewHive Cloud, or on your own server. Planned for v0.5.' },
   { icon: 'people', title: 'Community recipes', text: 'Share, rate and tip recipes over Nostr. Planned for v0.6.' },
 ];
 
@@ -356,11 +356,22 @@ export function MoreScreen() {
         </ul>
       </section>
 
+      <a href={`${SITE_URL}/#site`} className="card more-link">
+        <span className="timeline-icon">
+          <Icon name="info" size={20} />
+        </span>
+        <span className="more-link-text">
+          <strong>About BrewHive</strong>
+          <span className="muted">The website: what's new, BrewHive Cloud, and ways to support BrewHive.</span>
+        </span>
+        <Icon name="external" size={18} />
+      </a>
+
       <footer className="about">
         <strong>BrewHive</strong>
         From first pitch to final pour
         <br />
-        Version {APP_VERSION} · <a href={SITE_URL}>brewhive.app</a> · Open source under the MIT license · <a href={REPO_URL}>Source code</a>
+        Version {APP_VERSION} · <a href={`${SITE_URL}/#site`}>brewhive.app</a> · Open source under the MIT license · <a href={REPO_URL}>Source code</a>
         {amazonHere() && (
           <>
             <br />

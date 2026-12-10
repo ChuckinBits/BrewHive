@@ -17,6 +17,11 @@ a milestone.
 - **A new icon:** a carboy of mead filled to the shoulder, with a honeycomb
   in it. A simpler version with heavier lines is used in browser tabs, and
   the home-screen icons are sized for each phone's own shape.
+- **About BrewHive** at the bottom of More opens the BrewHive website,
+  with what's new, BrewHive Cloud and ways to support BrewHive. The
+  brewhive.app link in the footer goes there too.
+- Coming next now reads **Sync and encrypted backups**: with BrewHive
+  Cloud, or on your own server.
 
 ## v0.3.15 – 2026-12-09
 
