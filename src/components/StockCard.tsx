@@ -13,6 +13,7 @@ import { Link, useHere, withFrom } from '../lib/router.tsx';
 import { fmtAmount, type Ledger, type StockRow } from '../lib/stock.ts';
 import { useShopping } from '../lib/useShopping.ts';
 import { useStock } from '../lib/useStock.ts';
+import { AmazonDisclosure, AmazonLink, useAmazon } from './AmazonLinks.tsx';
 
 type Editing = { kind: 'purchase' | 'count'; entry?: StockEntry } | null;
 
@@ -26,6 +27,7 @@ export function StockCard({ item, linkBatches = true }: { item: LibraryIngredien
   const [lowOpen, setLowOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const stockOn = useFeature('stock');
+  const amazon = useAmazon();
   if (!view || !stockOn) return null;
   const ledger = view.ledgers.get(item.id);
 
@@ -79,6 +81,12 @@ export function StockCard({ item, linkBatches = true }: { item: LibraryIngredien
       </button>
       {buttons}
       <OnShoppingList item={item} canLeave={linkBatches} />
+      {amazon && ledger.status !== 'ok' && (
+        <div className="amazon-row">
+          <AmazonLink query={item.name} config={amazon} />
+          <AmazonDisclosure />
+        </div>
+      )}
       <h3 className="stage-divider">History</h3>
       <ol className="stock-history">
         {rows.map((row) => (

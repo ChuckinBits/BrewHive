@@ -3205,6 +3205,32 @@ span.stock-row-main {
   border-bottom: 1px solid var(--line);
 }
 
+/* Amazon search links, beside what's needed and on a low ingredient, with the disclosure. */
+.amazon-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.amazon-link-compact {
+  flex: none;
+  align-self: center;
+  padding: 4px 2px;
+  font-size: 13px;
+  color: var(--accent-ink);
+  text-decoration: none;
+}
+
+.amazon-row {
+  margin: 8px 0 4px;
+}
+
+.amazon-note {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
 .shop-row:last-child {
   border-bottom: 0;
 }

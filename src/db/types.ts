@@ -769,6 +769,8 @@ export interface Settings {
   suggestReminders?: boolean;
   /** The quality a new photo starts at. Missing means Standard. */
   photoQuality?: PhotoQuality;
+  /** Amazon search links by what's low, out or on the shopping list, where BrewHive offers them. Missing means on. */
+  shoppingLinks?: boolean;
   /** Simple or Advanced (see lib/features.ts). Missing means Advanced, for people who used BrewHive before. */
   mode?: 'simple' | 'advanced';
   /** Set once the welcome has been seen, so it shows only on a first visit. */

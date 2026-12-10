@@ -1,6 +1,8 @@
 // Settings, backup and what is coming next.
 
 import { ShoppingBadges } from '../components/ShoppingBadges.tsx';
+import { amazonHere } from '../components/AmazonLinks.tsx';
+import { AMAZON_DISCLOSURE } from '../lib/amazon.ts';
 import { useRef, useState } from 'react';
 import { LARGE_BACKUP_BYTES, backupFile, backupSize, downloadFile, restoreFile } from '../db/backup.ts';
 import { clearAll } from '../db/idb.ts';
@@ -113,6 +115,17 @@ export function MoreScreen() {
         <ShoppingBadges />
         <Icon name="chevron" size={18} />
       </Link>
+      )}
+
+      {amazonHere() && (features.shopping || features.stock) && (
+        <section className="card" aria-label="Shopping links">
+          <Switch
+            label="Shopping links"
+            hint="Find what's low, out or on your shopping list on Amazon. Only links are added: BrewHive doesn't track what you tap."
+            on={settings.shoppingLinks !== false}
+            onChange={(on) => void saveSettings({ shoppingLinks: on })}
+          />
+        </section>
       )}
 
       <Link to="/ingredients" className="card more-link">
@@ -325,6 +338,12 @@ export function MoreScreen() {
         From first pitch to final gravity
         <br />
         Version {APP_VERSION} · <a href={SITE_URL}>brewhive.app</a> · Open source under the MIT license · <a href={REPO_URL}>Source code</a>
+        {amazonHere() && (
+          <>
+            <br />
+            {AMAZON_DISCLOSURE}
+          </>
+        )}
       </footer>
 
       {erasing && (

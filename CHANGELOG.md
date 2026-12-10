@@ -7,6 +7,17 @@ a milestone.
 
 ## Unreleased
 
+### Shopping
+
+- **Find on Amazon.** On brewhive.app, each thing on the shopping list
+  has an Amazon link that searches for it, and so does an ingredient
+  that's low or out. They open in a new tab and are never printed or
+  copied with the list. BrewHive doesn't track what you tap. *More >
+  Shopping links* turns them off. As an Amazon Associate I earn from
+  qualifying purchases. It costs you nothing extra.
+- A copy of BrewHive hosted anywhere else has no Amazon links unless its
+  owner builds it with a tag of their own (see the README).
+
 ### Fixes
 
 - **Bottling a sub-batch gives the bottles its ABV.** Bottles from a
