@@ -69,6 +69,12 @@ const server = http.createServer((req, res) => {
   ok(await until(async () => /\/app\/$/.test(p.url())), 'someone who already uses BrewHive goes from the root straight to the app');
   await p.goto(BASE + '/?site');
   ok(await until(async () => (await p.locator('h1').textContent().catch(() => '')) === 'From first pitch to final pour.') && /\?site$/.test(p.url()), '?site shows the landing page anyway');
+  for (const hash of ['#site', '#support']) {
+    await p.goto('about:blank');
+    await p.goto(BASE + '/' + hash);
+    await p.waitForTimeout(800);
+    ok(new URL(p.url()).pathname === '/' && (await p.locator('h1').textContent().catch(() => '')) === 'From first pitch to final pour.', `${hash} shows the landing page too`);
+  }
   await ctx.close();
 
   // An old link into the app keeps where it pointed
