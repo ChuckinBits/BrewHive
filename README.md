@@ -2,7 +2,7 @@
 
 *From first pitch to final pour.*
 
-BrewHive is an open source, private-by-default brew log that makes tracking brews fun to look at and easy to start. It is built for mead first, with room for cider, wine, beer and kombucha. Your data stays on your device: there is no account, no server and no tracking.
+BrewHive is an open source, private-by-default visual brew log: every batch sits on a shelf in its own vessel and color, so tracking brews is fun to look at and easy to start. It is built for mead first, with room for cider, wine, beer and kombucha. Your data stays on your device: there is no account, no server and no tracking.
 
 **Use it at [brewhive.app](https://brewhive.app).** It runs in any modern browser and can be installed to your home screen or desktop from there.
 
