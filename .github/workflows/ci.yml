@@ -1,9 +1,10 @@
 # Checks every pull request before it can be merged: types, unit tests and a build.
 name: Checks
 
+# Every pull request, whatever it targets: one stacked on another (based on its branch, not main)
+# is checked too, not only once it moves onto main.
 on:
   pull_request:
-    branches: [main]
 
 permissions:
   contents: read
@@ -19,7 +20,12 @@ jobs:
       - run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
       - run: npm run typecheck
       - run: npm test
+      # Built as brewhive.app is, with its Amazon tag, which must make it into the app.
       - run: npm run build
+        env:
+          VITE_AMAZON_TAG: brewhive-20
+          VITE_AMAZON_HOST: brewhive.app
+      - run: grep -q 'brewhive-20' dist/assets/*.js
       # The built page must carry the Content-Security-Policy (added by vite.config.ts).
       - run: grep -q 'http-equiv="Content-Security-Policy"' dist/index.html
 
@@ -33,7 +39,10 @@ jobs:
           node-version: 22
       - run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
       - run: npx playwright install --with-deps chromium
+      # Amazon links on any host, so the checks can see them; any host means no tag (lib/amazon.ts).
       - run: npm run build
+        env:
+          VITE_AMAZON_HOST: '*'
       - run: npm run checks
       - if: failure()
         uses: actions/upload-artifact@v7

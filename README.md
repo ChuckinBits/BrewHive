@@ -17,7 +17,7 @@ The latest release is **v0.3.14**: a complete local brew log that installs as an
 - **Ingredient library** *(v0.2)*. Your ingredients by category, with default units, a starter list of 100 mead-making ingredients, each with a note on what it does (honeys, fruit, sweeteners, spices, herbs, yeasts, nutrients, additives, tannins, malts and hops), and the recipes and batches that use each one. Pick from the list as you type when adding ingredients.
 - **Costs** *(v0.2)*. Enter what you paid for an ingredient and see what each batch and recipe costs: the total, per 750 mL bottle and per gallon or liter.
 - **Ingredient stock** *(v0.3.7)*. Log purchases and counts, and batches take off what they use as you log it on the timeline. See how much is on hand with Low and Out, a low-stock warning per ingredient, the average price of what you have (which batch costs use), and each ingredient's history. Batches show Have, Short or Out for what's still to add.
-- **Shopping list** *(v0.3.8)*. Fills itself with what batches are short of and what's low or out, plus anything you add: ingredients, vessels, gear or anything else. Ticking off an ingredient adds the purchase to your stock, and gear or vessels go into your equipment. Copy it or print it for the store.
+- **Shopping list** *(v0.3.8)*. Fills itself with what batches are short of and what's low or out, plus anything you add: ingredients, vessels, gear or anything else. Ticking off an ingredient adds the purchase to your stock, and gear or vessels go into your equipment. Copy it or print it for the store. On brewhive.app, what's needed has a link that searches Amazon for it, and so does a low or out ingredient *(unreleased)*; *Shopping links* under Shopping list in *More > Customize* turns them off.
 - **Bottles and supplies** *(v0.3.9)*. Empty bottles, corks, caps and capsules in Equipment, with their counts, average price and history. Bottling takes them, the empties you keep from a pour come back, and their price goes into what a bottle costs. Bottling in several sizes works out the counts that fill the batch *(v0.3.10)*. Plan bottling shows what a batch would take and adds what's short to the shopping list.
 - **Calculators** *(v0.3.11)*. ABV, hydrometer temperature correction, refractometer readings (corrected for alcohol once fermenting), honey and sugar for a gravity, backsweetening, priming sugar and fortification. Open them from a batch and its numbers are filled in, with what they work out added to its ingredients or timeline. Tap an amount to see it in pounds, ounces, grams, cups and more.
 - **Nutrient schedules** *(v0.3.11)*. TOSNA 3.0 with Fermaid-O, from the batch's sugar, volume and its yeast's nitrogen need: Go-Ferm at pitching and four doses, each with when it's due. The batch list shows Nutrients due, and logging a dose ticks it off.
@@ -64,10 +64,13 @@ BrewHive is a static site. `npm run build` produces a `dist` folder that any web
 
 **Self-hosting.** Copy the contents of `dist` to any folder served over HTTPS (Caddy, nginx, Apache, a NAS). All paths are relative, so it works at a domain root or in a subfolder. HTTPS is required for offline support and installing to the home screen; `localhost` is the one exception.
 
+**Amazon links.** A build has no Amazon links unless it's given a tag. brewhive.app's deploy sets `VITE_AMAZON_TAG` (BrewHive's Associates tag) and `VITE_AMAZON_HOST=brewhive.app`, and the links only show on that host: Amazon doesn't allow a tag on anyone else's site. To show links on your own copy, build with your own tag and host. `VITE_AMAZON_HOST='*'` shows links with no tag on any host, for previews.
+
 ## Privacy
 
 - All data is stored in your browser's IndexedDB on your device.
 - The app makes no network requests besides loading its own files.
+- On brewhive.app, the shopping list and low ingredients have links that search Amazon. A link carries only the search and BrewHive's tag: BrewHive sets no cookies and doesn't track what you tap, though Amazon sees the visit like any other. *Shopping links* under Shopping list in *More > Customize* turns them off. As an Amazon Associate I earn from qualifying purchases.
 - Clearing your browser's site data erases your brew log, so save a backup file now and then (*More > Save a backup file*).
 
 ## How the code is organized

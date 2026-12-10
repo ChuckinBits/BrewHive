@@ -49,7 +49,7 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 6000)) => {
   // Lesson 1, Getting around
   ok(await atStep('Batches'), 'Start loads the samples and begins Lesson 1');
   ok(await until(async () => (await p.locator('.shelf-item').count()) > 5), 'with the sample batches');
-  ok(/Getting around/i.test(await text(tip)) && /Step 1 of 15/.test(await text(tip)), 'the tip: Getting around, step 1 of 15 (no currency step in Simple)');
+  ok(/Getting around/i.test(await text(tip)) && /Step 1 of 16/.test(await text(tip)), 'the tip: Getting around, step 1 of 16 (no currency step in Simple)');
   const tipBox = await tip.boundingBox(); const tabs = await p.getByRole('navigation', { name: 'Main' }).boundingBox();
   ok(tipBox.y + tipBox.height <= tabs.y && tabs.y - (tipBox.y + tipBox.height) < 20, 'pinned just above the tab bar');
   await next();
@@ -61,7 +61,7 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 6000)) => {
   const tall = (await tip.boundingBox()).height;
   await tip.getByRole('button', { name: 'Fold the tip' }).click();
   ok(await until(async () => (await tip.boundingBox()).height < tall / 2), 'the down arrow folds the tip to one line');
-  ok(/List view/.test(await text(tip)) && /2 of 15/.test(await text(tip)) && (await tip.locator('.coach-tip-text').count()) === 0, 'which still names the step');
+  ok(/List view/.test(await text(tip)) && /2 of 16/.test(await text(tip)) && (await tip.locator('.coach-tip-text').count()) === 0, 'which still names the step');
   const tipBottom = async () => { const b = await tip.boundingBox(); return b.y + b.height; };
   ok(Math.abs((await tipBottom()) - tabs.y) < 20, 'and stays just above the tab bar');
   const fab = await p.locator('.fab').boundingBox(); const folded = await tip.boundingBox();
@@ -119,10 +119,13 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 6000)) => {
   await up.click();
   ok(await ringsAround('more-mode') && await clearOfTip('more-mode'), 'one tap of it scrolls all the way back up, clear of the tip');
   await next();
+  ok(await atStep('Your brew log is yours') && /no account/.test(await text(tip)) && await reach('backup'), 'Backups, next on More: everything stays on this device');
+  await next();
 
   // Below the screen: an arrow, which scrolls to it
   ok(await atStep('Volume and weight'), 'Volume and weight');
-  await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(200);
+  // Let the scroll to the last step's target finish first: it would carry on past this one.
+  await p.waitForTimeout(700); await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(200);
   const arrow = p.getByRole('button', { name: 'Scroll down to it' });
   ok(await until(async () => (await arrow.count()) === 1), 'it is below the screen: an arrow points down');
   await p.screenshot({ path: out + '/lesson-arrow.png' });
@@ -141,12 +144,12 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 6000)) => {
   ok((await arrow.count()) === 0, 'and the arrow goes');
   await next(); ok(await atStep('Temperature') && await reach('units-temp'), 'Temperature');
   await next(); ok(await atStep('Appearance') && await reach('appearance'), 'Appearance (no currency in Simple)');
-  await next(); ok(await atStep('Backups') && /no account/.test(await text(tip)), 'Backups: everything stays on this device');
-  ok(await reach('backup'), 'ringing Save a backup file');
+  await next(); ok(await atStep('Save a backup') && /save a backup file now and then/.test(await text(tip)), 'last: back up to Save a backup');
+  ok(await reach('backup'), 'ringing Save a backup file, above: the arrow takes you there');
   ok((await tip.getByRole('button', { name: 'Finish' }).count()) === 1, 'the last step has Finish');
   await tip.getByRole('button', { name: 'Back' }).click();
   ok(await atStep('Appearance'), 'Back goes back a step');
-  await next(); await atStep('Backups'); await next();
+  await next(); await atStep('Save a backup'); await next();
   ok(await until(async () => (await tip.count()) === 0), 'Finish ends the lesson');
 
   // Get started: the lessons, done ticked
@@ -154,7 +157,10 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 6000)) => {
   const gs = p.getByRole('region', { name: 'Get started' });
   ok(await until(async () => /You're all set · 1 of 1 lessons/.test(await text(gs))), "Get started: 1 of 1 lessons, you're all set");
   await p.goto(BASE + '/#/more');
-  const lessons = p.locator('section', { has: p.getByRole('heading', { name: 'Lessons' }) });
+  const lessons = p.locator('section[aria-label="Lessons"]');
+  const lessonsToggle = lessons.getByRole('button', { name: /^Lessons/ });
+  ok(/1 of 1 done/.test(await text(lessonsToggle)) && (await lessonsToggle.getAttribute('aria-expanded')) === 'false', 'More: Lessons is folded, 1 of 1 done');
+  await lessonsToggle.click();
   ok((await lessons.getByRole('button', { name: 'Take again: Getting around' }).count()) === 1, 'More lists it, done, to take again');
   await lessons.getByRole('button', { name: 'Take again: Getting around' }).click();
   ok(await atStep('Batches'), 'Again starts it over, on Batches');
@@ -164,8 +170,9 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 6000)) => {
   // Advanced: a currency step
   await p.goto(BASE + '/#/more'); await p.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Advanced' }).click();
   await until(async () => (await p.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Advanced' }).getAttribute('aria-pressed')) === 'true');
+  await lessonsToggle.click();
   await lessons.getByRole('button', { name: 'Take again: Getting around' }).click();
-  ok(await until(async () => /Step 1 of 16/.test(await text(tip))), 'in Advanced it has 16 steps, with currency');
+  ok(await until(async () => /Step 1 of 17/.test(await text(tip))), 'in Advanced it has 17 steps, with currency');
   await tip.getByRole('button', { name: 'Stop the lesson' }).click();
 
   // Clear the sample data: the samples go, your own batch stays
@@ -183,7 +190,7 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 6000)) => {
   ok(await until(async () => (await gs.count()) === 0), 'Done closes Get started for good');
   await p.goto(BASE + '/#/recipes');
   ok(await until(async () => (await p.locator('.shelf-item').count()) === 0), 'sample recipes go too');
-  await p.goto(BASE + '/#/more');
+  await p.goto(BASE + '/#/more'); await lessonsToggle.click();
   await p.getByRole('button', { name: 'Show Get started on Batches' }).click();
   await until(async () => (await p.getByRole('button', { name: 'Show Get started on Batches' }).count()) === 0);
   await p.goto(BASE + '/'); ok(await until(async () => (await gs.count()) === 1), 'More can show it again');
@@ -191,7 +198,7 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 6000)) => {
   ok(await until(async () => (await gs.count()) === 0), '× closes it');
 
   // A lesson brings the samples back if they've gone
-  await p.goto(BASE + '/#/more');
+  await p.goto(BASE + '/#/more'); await lessonsToggle.click();
   await lessons.getByRole('button', { name: 'Take again: Getting around' }).click();
   ok(await until(async () => (await p.locator('.shelf-item').evaluateAll((l) => l.filter((x) => x.textContent.trim()).length)) > 5, 10000), 'taking a lesson loads the samples again: ' + errors.join(' | ') + ' ' + p.url() + ' ' + (await p.locator('.shelf-item').count()));
   await tip.getByRole('button', { name: 'Stop the lesson' }).click();

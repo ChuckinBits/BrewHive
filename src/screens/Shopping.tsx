@@ -19,6 +19,7 @@ import { volumeUnitOf } from '../lib/units.ts';
 import { itemType, needReason, nextVesselNames, shoppingText, vesselNamesLike, type ShoppingNeed } from '../lib/shopping.ts';
 import { fmtAmount } from '../lib/stock.ts';
 import { useShopping } from '../lib/useShopping.ts';
+import { AmazonDisclosure, AmazonLink, useAmazon } from '../components/AmazonLinks.tsx';
 
 export function ShoppingScreen() {
   const view = useShopping();
@@ -31,6 +32,7 @@ export function ShoppingScreen() {
   const [editing, setEditing] = useState<ShoppingItem | 'new' | null>(null);
   const [showHidden, setShowHidden] = useState(false);
   const [clearing, setClearing] = useState(false);
+  const amazon = useAmazon();
   if (!view) return <TopBar title="Shopping list" back="/more" />;
 
   const batchNeeds = view.shown.filter((n) => n.section === 'batches');
@@ -67,6 +69,7 @@ export function ShoppingScreen() {
         </span>
         <span className="muted shop-why">{needReason(n)}</span>
       </Link>
+      {amazon && <AmazonLink query={n.name} config={amazon} compact />}
       <button type="button" className="icon-btn no-print" aria-label={`Hide ${n.name}`} onClick={() => void hide(n)}>
         <Icon name="hide" size={20} />
       </button>
@@ -142,6 +145,7 @@ export function ShoppingScreen() {
                         </span>
                       )}
                     </button>
+                    {amazon && !i.done && <AmazonLink query={i.name} config={amazon} compact />}
                   </li>
                 ))}
               </ul>
@@ -154,6 +158,8 @@ export function ShoppingScreen() {
           )}
         </>
       )}
+
+      {amazon && !empty && <AmazonDisclosure />}
 
       <ul className="shop-list print-only print-blanks" aria-hidden="true">
         {[0, 1, 2, 3].map((n) => (

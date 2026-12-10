@@ -37,7 +37,7 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 5000)) => {
   const customize = p.getByRole('button', { name: /^Customize/ });
   ok(/9 of 9 on/.test(await text(customize)) && (await customize.getAttribute('aria-expanded')) === 'false', 'Customize is folded: 9 of 9 on');
   await customize.click();
-  const switches = p.getByRole('switch');
+  const switches = p.locator('#customize-list > .switch-row').getByRole('switch');
   ok((await switches.count()) === 9, 'Customize lists 9 features');
   ok((await switches.evaluateAll((l) => l.every((s) => s.getAttribute('aria-checked') === 'true'))), 'all on');
   ok((await p.getByRole('link', { name: /Shopping list/ }).count()) === 1 && (await p.getByRole('link', { name: /Equipment/ }).count()) === 1, 'More has Shopping list and Equipment');

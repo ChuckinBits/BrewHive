@@ -118,6 +118,12 @@ export const LESSONS: Lesson[] = [
       },
       {
         at: '/more',
+        target: 'backup',
+        title: 'Your brew log is yours',
+        text: "Everything you log stays on this device: there's no account and no copy anywhere else.",
+      },
+      {
+        at: '/more',
         target: 'units-volume',
         title: 'Volume and weight',
         text: 'Pick US (gallons, ounces, pounds) or Metric (liters, grams).',
@@ -144,8 +150,8 @@ export const LESSONS: Lesson[] = [
       {
         at: '/more',
         target: 'backup',
-        title: 'Backups',
-        text: "Everything stays on this device: there's no account and no copy anywhere else. Save a backup file now and then, so you don't lose it.",
+        title: 'Save a backup',
+        text: "That's BrewHive set up. Last thing: save a backup file now and then, so you never lose your brew log.",
       },
     ],
   },
