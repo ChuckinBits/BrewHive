@@ -139,7 +139,14 @@ Issues and pull requests are welcome. Please run `npm test`, `npm run typecheck`
 
 ## Support BrewHive
 
-BrewHive is free, open source and has no ads. If you'd like to help keep development going, you can tip in dollars or bitcoin on [Cash App ($ChuckinBits)](https://cash.app/$ChuckinBits), or in bitcoin over Lightning on [Strike](https://strike.me/@chuckinbits) at `chuckinbits@strike.me`. Thank you either way.
+BrewHive is free, open source and has no ads. If you'd like to help keep development going, you can tip:
+
+- in dollars or bitcoin on [Cash App ($ChuckinBits)](https://cash.app/$ChuckinBits);
+- in bitcoin over Lightning on [Strike](https://strike.me/@chuckinbits), or from any Lightning wallet to `chuckinbits@strike.me`;
+- by card or PayPal on [Ko-fi](https://ko-fi.com/chuckinbits);
+- one-time or monthly through [GitHub Sponsors](https://github.com/sponsors/ChuckinBits).
+
+Thank you either way.
 
 ## License
 

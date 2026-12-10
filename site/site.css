@@ -137,6 +137,9 @@ h3 { font-size: 19px; margin: 0 0 4px; }
 .qr { width: 140px; height: 140px; border-radius: 10px; background: #fff; padding: 6px; }
 .handle { margin: 12px 0 14px; font: 600 15px/1.4 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; color: var(--ink); overflow-wrap: anywhere; }
 .tip .btn { margin-top: auto; }
+.tips-more { margin-top: 14px; }
+.tip-small { padding: 16px 20px; }
+.tip-small .tip-what { margin-bottom: 12px; }
 .copy { margin-left: 6px; padding: 4px 10px; border: 1px solid #e7cfa4; border-radius: 8px; background: #fff; color: var(--ink); font: 600 13px var(--sans); cursor: pointer; vertical-align: 1px; }
 .copy:hover { background: var(--bg); }
 
