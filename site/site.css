@@ -190,20 +190,7 @@ h3 { font-size: 19px; margin: 0 0 4px; }
 .plan ul { margin: 0 0 18px; padding-left: 20px; color: var(--body); }
 .plan li { margin: 4px 0; }
 
-.notify label { display: block; font-weight: 600; margin-bottom: 8px; }
-.notify-row { display: flex; gap: 8px; flex-wrap: wrap; }
-.notify input[type='email'] {
-  flex: 1 1 220px;
-  min-width: 0;
-  min-height: 46px;
-  padding: 0 14px;
-  border: 1.5px solid var(--field-line);
-  border-radius: 12px;
-  background: var(--surface);
-  font: 16px var(--sans);
-  color: var(--ink);
-}
-.notify input[type='email']:focus { outline: 2px solid var(--amber); outline-offset: 1px; }
+.notify-label { font-weight: 600; margin: 0 0 8px; }
 
 .tips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; max-width: 640px; }
 .tip { background: var(--card); border-radius: 16px; padding: 20px; text-align: center; display: flex; flex-direction: column; align-items: center; }
@@ -299,7 +286,6 @@ h3 { font-size: 19px; margin: 0 0 4px; }
   .see-grid figure.see-wide .see-shelf { zoom: 1.2; }
   .see-grid figure.see-wide { display: block; max-width: none; margin-top: 8px; }
   .btn { width: 100%; }
-  .notify-row .btn { width: auto; flex: 1 1 auto; }
   .tips { grid-template-columns: minmax(0, 1fr); }
   .qr { display: none; }
 }
