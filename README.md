@@ -64,6 +64,8 @@ BrewHive is a static site. `npm run build` produces a `dist` folder that any web
 
 **Self-hosting.** Copy the contents of `dist` to any folder served over HTTPS (Caddy, nginx, Apache, a NAS). All paths are relative, so it works at a domain root or in a subfolder. HTTPS is required for offline support and installing to the home screen; `localhost` is the one exception.
 
+**brewhive.app** is built with `npm run build:site` (into `dist-site`): the landing page, privacy and terms from `site/` at the root, and the app at `/app/`. Opening the root sends old links (`/#/…`), installed copies and anyone who already uses BrewHive in that browser straight to the app, and its service worker takes over from the one the app had there before. `node scripts/check-site.cjs` checks all of that. Self-hosting is unchanged: `npm run build` still puts the app at the root of `dist`.
+
 **Amazon links.** A build has no Amazon links unless it's given a tag. brewhive.app's deploy sets `VITE_AMAZON_TAG` (BrewHive's Associates tag) and `VITE_AMAZON_HOST=brewhive.app`, and the links only show on that host: Amazon doesn't allow a tag on anyone else's site. To show links on your own copy, build with your own tag and host. `VITE_AMAZON_HOST='*'` shows links with no tag on any host, for previews.
 
 ## Privacy

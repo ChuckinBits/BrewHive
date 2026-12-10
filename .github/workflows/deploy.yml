@@ -30,16 +30,18 @@ jobs:
       - run: npm test
       # Only brewhive.app carries BrewHive's Amazon Associates tag, and only on brewhive.app itself:
       # Amazon's rules don't allow it on anyone else's site (see src/lib/amazon.ts).
-      - run: npm run build
+      # brewhive.app: the landing page at the root, the app at /app/ (scripts/build-site.mjs).
+      - run: npm run build:site
         env:
           VITE_AMAZON_TAG: brewhive-20
           VITE_AMAZON_HOST: brewhive.app
-      - run: grep -q 'brewhive-20' dist/assets/*.js
-      # The built page must carry the Content-Security-Policy (added by vite.config.ts).
-      - run: grep -q 'http-equiv="Content-Security-Policy"' dist/index.html
+      - run: grep -q 'brewhive-20' dist-site/app/assets/*.js
+      # Every page must carry its Content-Security-Policy (the app's is added by vite.config.ts).
+      - run: grep -q 'http-equiv="Content-Security-Policy"' dist-site/app/index.html
+      - run: grep -q 'http-equiv="Content-Security-Policy"' dist-site/index.html
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: dist
+          path: dist-site
 
   deploy:
     needs: build

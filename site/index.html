@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action https://lists.brewhive.app" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>BrewHive: a brew log for mead, cider and wine</title>
+    <meta name="description" content="A free, open source brew log for mead, cider and wine. Batches, readings, nutrients, bottles and reminders, private and offline. From first pitch to final pour." />
+    <meta name="theme-color" content="#2A1F14" />
+    <meta property="og:title" content="BrewHive" />
+    <meta property="og:description" content="A free, open source brew log for mead, cider and wine. From first pitch to final pour." />
+    <meta property="og:image" content="https://brewhive.app/icons/icon-512.png" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="stylesheet" href="./site.css" />
+    <script src="./site.js"></script>
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="./?site">
+        <img src="./favicon.svg" width="32" height="32" alt="" />
+        <span>BrewHive</span>
+      </a>
+      <nav aria-label="Site">
+        <a href="#features">Features</a>
+        <a href="#pricing">Pricing</a>
+        <a href="https://github.com/ChuckinBits/BrewHive">GitHub</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-text">
+          <h1>From first pitch to final pour.</h1>
+          <p class="lede">A brew log for mead, cider and wine. Batches, readings, nutrients, bottles and reminders, on your phone and offline. Free and open source.</p>
+          <div class="actions">
+            <a class="btn btn-primary" href="./app/">Open BrewHive</a>
+            <a class="btn" href="#features">See what it does</a>
+          </div>
+          <p class="fine">No account. Install it from your browser. App Store and Google Play: coming soon.</p>
+        </div>
+        <div class="shots" aria-label="Screenshots">
+          <img src="./img/shelf.webp" width="390" height="844" alt="The Batches screen: a shelf of carboys and fermenters, each with its stage and day." />
+          <img src="./img/batch.webp" width="390" height="844" alt="A batch page: its gravity readings, ABV so far, and the nutrient schedule with the next dose due." />
+          <img src="./img/cellar.webp" width="390" height="844" alt="The Cellar: bottles on a shelf, with ratings." />
+        </div>
+      </section>
+
+      <section id="features" class="band">
+        <h2>Everything a batch needs</h2>
+        <div class="grid">
+          <div class="card"><h3>Batches and readings</h3><p>Gravity, ABV and stages as you go, from pitch to bottling.</p></div>
+          <div class="card"><h3>Nutrient schedules</h3><p>TOSNA worked out for your batch, with each dose reminded.</p></div>
+          <div class="card"><h3>Reminders</h3><p>Rack, take a reading, bottle, taste. The bell says what's due.</p></div>
+          <div class="card"><h3>Your cellar</h3><p>Bottles, pours, tasting notes and ratings.</p></div>
+          <div class="card"><h3>Ingredients and stock</h3><p>Your library, what's on hand, and a shopping list that fills itself.</p></div>
+          <div class="card"><h3>Calculators</h3><p>Backsweetening, priming sugar, fortification and more.</p></div>
+        </div>
+        <p class="note">Start in Simple for a plain brew log, or Advanced for everything. Short lessons show you around with sample batches.</p>
+      </section>
+
+      <section class="band">
+        <h2>Your brew log stays yours</h2>
+        <p class="body">No account and no tracking. Everything lives on your device, works offline, and saves to a backup file you keep.</p>
+      </section>
+
+      <section id="pricing" class="band">
+        <h2>Pricing</h2>
+        <div class="plans">
+          <div class="plan">
+            <div class="plan-head"><h3>Free</h3><span class="price">$0</span></div>
+            <ul>
+              <li>The whole app, on every device</li>
+              <li>Offline, private, backup files</li>
+              <li>Recipes, batches, cellar and reminders</li>
+            </ul>
+            <a class="btn btn-primary" href="./app/">Open BrewHive</a>
+          </div>
+          <div class="plan plan-cloud">
+            <div class="plan-head"><h3>BrewHive Cloud <span class="tag">Coming soon</span></h3></div>
+            <ul>
+              <li>Sync between your phone and computer</li>
+              <li>Encrypted backups: we can't read them</li>
+              <li>Ask your AI assistant to log for you</li>
+              <li>Share recipes with photos, under a verified name</li>
+            </ul>
+            <form class="notify" method="post" action="https://lists.brewhive.app/subscription/form">
+              <input type="hidden" name="nonce" />
+              <input type="hidden" name="l" value="292e233f-38b7-4880-a477-d91984286742" />
+              <label for="notify-email">Get one email when it launches</label>
+              <div class="notify-row">
+                <input id="notify-email" type="email" name="email" required autocomplete="email" placeholder="you@example.com" />
+                <button class="btn btn-primary" type="submit">Notify me</button>
+              </div>
+              <p class="fine">You'll get an email to confirm. We only use your address for this, and you can unsubscribe anytime.</p>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <section class="band">
+        <h2>Open source</h2>
+        <p class="body">MIT licensed. Read the code, report a bug, or host your own copy.</p>
+        <a class="btn" href="https://github.com/ChuckinBits/BrewHive">View on GitHub</a>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <p>
+        <a href="./?site">BrewHive</a> ·
+        <a href="./privacy.html">Privacy</a> ·
+        <a href="./terms.html">Terms</a> ·
+        <a href="https://github.com/ChuckinBits/BrewHive/blob/main/CHANGELOG.md">Changelog</a>
+      </p>
+      <p>As an Amazon Associate I earn from qualifying purchases.</p>
+    </footer>
+  </body>
+</html>

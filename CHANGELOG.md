@@ -7,6 +7,12 @@ a milestone.
 
 ## Unreleased
 
+- **brewhive.app has a home page.** The landing page shows what BrewHive
+  does, with screenshots, and has privacy and terms pages and a sign-up
+  for an email when BrewHive Cloud launches. The app itself moved to
+  **brewhive.app/app/**. Your brew log comes with it: it's the same site,
+  so nothing needs moving. Old links and bookmarks, and the app installed
+  on your home screen, still open the app, offline too.
 - BrewHive's tagline is now *From first pitch to final pour*.
 - **A new icon:** a carboy of mead filled to the shoulder, with a honeycomb
   in it. A simpler version with heavier lines is used in browser tabs, and
