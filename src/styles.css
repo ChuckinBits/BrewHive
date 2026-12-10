@@ -4573,6 +4573,11 @@ p.stock-on-list {
   margin: 16px 0 4px;
   font-size: 1rem;
 }
+/* A switch that belongs to the one above it, such as Shopping links under Shopping list. */
+.switch-nested {
+  padding-left: 20px;
+}
+
 .switch-row {
   display: flex;
   align-items: center;

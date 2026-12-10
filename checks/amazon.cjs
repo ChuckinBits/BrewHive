@@ -46,20 +46,27 @@ const DISCLOSURE = 'As an Amazon Associate I earn from qualifying purchases.';
   ok((await p.locator('.stock-card .amazon-note').textContent()).startsWith(DISCLOSURE), 'and the disclosure beside it');
   await p.screenshot({ path: `${out}/amazon-ingredient.png` });
 
-  // More: the setting, and the disclosure under About
+  // More: the setting sits under Shopping list in Customize, and About carries the disclosure
   await p.goto(BASE + '/#/more');
+  ok((await p.locator('footer.about').textContent()).includes(DISCLOSURE), 'About carries the disclosure');
+  await p.getByRole('button', { name: /^Customize/ }).click();
   const sw = p.getByRole('switch', { name: 'Shopping links' });
-  ok(await until(async () => (await sw.getAttribute('aria-checked')) === 'true'), 'More has Shopping links, on to start');
-  ok((await p.locator('footer.about').textContent()).includes(DISCLOSURE), 'and About carries the disclosure');
+  ok(await until(async () => (await sw.getAttribute('aria-checked')) === 'true'), 'Customize has Shopping links, on to start');
+  ok(await p.evaluate(() => { const n = document.querySelector('.switch-nested'); const prev = n?.previousElementSibling; return !!prev && prev.textContent.startsWith('Shopping list'); }), 'nested under Shopping list');
+  await p.screenshot({ path: `${out}/amazon-customize.png` });
   await sw.click();
   ok(await until(async () => (await sw.getAttribute('aria-checked')) === 'false'), 'it switches off');
   await p.goto(BASE + '/#/shopping'); await p.waitForSelector('.shop-row');
   ok(await until(async () => (await p.locator('a.amazon-link').count()) === 0 && (await p.locator('.amazon-note').count()) === 0), 'off, the list has no links and no disclosure');
+  await p.goto(BASE + '/#/more'); await p.getByRole('button', { name: /^Customize/ }).click();
+  await p.getByRole('switch', { name: 'Shopping links' }).click();
 
-  // Simple mode: no shopping or stock, so no setting
-  await p.goto(BASE + '/#/more');
-  await p.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Simple' }).click();
-  ok(await until(async () => (await p.getByRole('switch', { name: 'Shopping links' }).count()) === 0), 'in Simple, the setting goes with the shopping list');
+  // Shopping list off: the setting goes with it, and so do the links on a low ingredient
+  await p.getByRole('switch', { name: 'Shopping list', exact: true }).click();
+  ok(await until(async () => (await p.getByRole('switch', { name: 'Shopping links' }).count()) === 0), 'with Shopping list off, Shopping links goes too');
+  await p.goto(BASE + '/#/ingredients'); await p.getByRole('link', { name: /^Clover honey/ }).first().click(); await p.waitForSelector('.stock-card');
+  ok(await until(async () => (await p.locator('.stock-card a.amazon-link').count()) === 0), 'and Clover honey, still low, has no Amazon link');
+
   ok(errors.length === 0, 'no page errors: ' + errors.join(' | '));
   await b.close();
 })().catch((e) => { console.error(e.message); process.exit(1); });

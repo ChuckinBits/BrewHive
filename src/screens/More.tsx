@@ -3,7 +3,7 @@
 import { ShoppingBadges } from '../components/ShoppingBadges.tsx';
 import { amazonHere } from '../components/AmazonLinks.tsx';
 import { AMAZON_DISCLOSURE } from '../lib/amazon.ts';
-import { useRef, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { LARGE_BACKUP_BYTES, backupFile, backupSize, downloadFile, restoreFile } from '../db/backup.ts';
 import { clearAll } from '../db/idb.ts';
 import { hasSampleData, loadSampleData } from '../db/sample.ts';
@@ -95,7 +95,20 @@ export function MoreScreen() {
             {customizing && (
               <div className="customize-list" id="customize-list">
                 {FEATURES.map((f) => (
-                  <Switch key={f.id} label={f.label} hint={f.hint} on={features[f.id]} onChange={(on) => saveSettings(switchFeature(settings, f.id, on))} />
+                  <Fragment key={f.id}>
+                    <Switch label={f.label} hint={f.hint} on={features[f.id]} onChange={(on) => saveSettings(switchFeature(settings, f.id, on))} />
+                    {/* Shopping links belong to the shopping list: under it, and gone with it. */}
+                    {f.id === 'shopping' && features.shopping && amazonHere() && (
+                      <div className="switch-nested">
+                        <Switch
+                          label="Shopping links"
+                          hint="Find what's low, out or on your list on Amazon. Only links are added: BrewHive doesn't track what you tap."
+                          on={settings.shoppingLinks !== false}
+                          onChange={(on) => void saveSettings({ shoppingLinks: on })}
+                        />
+                      </div>
+                    )}
+                  </Fragment>
                 ))}
               </div>
             )}
@@ -117,16 +130,6 @@ export function MoreScreen() {
       </Link>
       )}
 
-      {amazonHere() && (features.shopping || features.stock) && (
-        <section className="card" aria-label="Shopping links">
-          <Switch
-            label="Shopping links"
-            hint="Find what's low, out or on your shopping list on Amazon. Only links are added: BrewHive doesn't track what you tap."
-            on={settings.shoppingLinks !== false}
-            onChange={(on) => void saveSettings({ shoppingLinks: on })}
-          />
-        </section>
-      )}
 
       <Link to="/ingredients" className="card more-link">
         <span className="timeline-icon">
