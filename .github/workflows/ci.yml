@@ -1,9 +1,10 @@
 # Checks every pull request before it can be merged: types, unit tests and a build.
 name: Checks
 
+# Every pull request, whatever it targets: one stacked on another (based on its branch, not main)
+# is checked too, not only once it moves onto main.
 on:
   pull_request:
-    branches: [main]
 
 permissions:
   contents: read
