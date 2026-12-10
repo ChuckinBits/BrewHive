@@ -5,6 +5,10 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 phone apps, 0.5 sync, 0.6 community) and patch versions are releases within
 a milestone.
 
+## Unreleased
+
+- BrewHive's tagline is now *From first pitch to final pour*.
+
 ## v0.3.15 – 2026-12-09
 
 ### More

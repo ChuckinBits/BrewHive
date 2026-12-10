@@ -358,7 +358,7 @@ export function MoreScreen() {
 
       <footer className="about">
         <strong>BrewHive</strong>
-        From first pitch to final gravity
+        From first pitch to final pour
         <br />
         Version {APP_VERSION} · <a href={SITE_URL}>brewhive.app</a> · Open source under the MIT license · <a href={REPO_URL}>Source code</a>
         {amazonHere() && (
