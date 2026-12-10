@@ -5,7 +5,7 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 phone apps, 0.5 sync, 0.6 community) and patch versions are releases within
 a milestone.
 
-## Unreleased
+## v0.3.15 – 2026-12-09
 
 ### More
 
@@ -38,6 +38,10 @@ a milestone.
   gravity (11.2% bottled as 7.6%). The calculators and a sub-batch's edit
   form now count that history too. Bottles already in the cellar keep the
   ABV they were given: edit them to correct it.
+
+**Updating from v0.3.14:** nothing to do. If you bottled a sub-batch
+that was backsweetened after its split, check its bottles' ABV in the
+Cellar and edit it if it's low.
 
 ## v0.3.14 – 2026-12-08
 
