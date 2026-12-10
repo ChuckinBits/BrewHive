@@ -1,13 +1,14 @@
 {
   "name": "brewhive",
   "version": "0.3.15",
-  "description": "BrewHive: an open source, private-by-default mead and brew log. From first pitch to final gravity.",
+  "description": "BrewHive: an open source, private-by-default mead and brew log. From first pitch to final pour.",
   "license": "MIT",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:site": "node scripts/build-site.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "node --test \"src/**/*.test.ts\"",

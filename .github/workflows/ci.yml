@@ -44,6 +44,14 @@ jobs:
         env:
           VITE_AMAZON_HOST: '*'
       - run: npm run checks
+      # brewhive.app as published: the landing page at the root, the app at /app/, and the move
+      # between them, from a browser that had the old root service worker too.
+      - run: npm run build:site
+        env:
+          VITE_AMAZON_HOST: '*'
+      - run: node scripts/check-site.cjs checks/.shots
+        env:
+          OLD_SW_FILE: scripts/fixtures/old-root-sw.js
       - if: failure()
         uses: actions/upload-artifact@v7
         with:

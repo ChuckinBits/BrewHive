@@ -5,7 +5,9 @@
 // names, so a cached copy is always the right one). Your brew data never
 // passes through here; it lives in IndexedDB on the device.
 
-const CACHE = 'brewhive-v1';
+// Not 'brewhive-v1': on brewhive.app the root service worker clears that one, left from when
+// the app lived at the root.
+const CACHE = 'brewhive-app-v1';
 const SHELL = ['./', './manifest.webmanifest', './favicon.svg'];
 
 self.addEventListener('install', (event) => {

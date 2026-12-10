@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action https://lists.brewhive.app" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>BrewHive: a brew log for mead, cider and wine</title>
+    <meta name="description" content="A free, open source, visual brew log for mead, cider and wine. Every batch on your shelf in its own vessel and color, with readings, nutrients, bottles and reminders, private and offline." />
+    <meta name="theme-color" content="#2A1F14" />
+    <meta property="og:title" content="BrewHive" />
+    <meta property="og:description" content="A free, open source, visual brew log for mead, cider and wine. From first pitch to final pour." />
+    <meta property="og:image" content="https://brewhive.app/icons/icon-512.png" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="stylesheet" href="./site.css" />
+    <script src="./theme.js"></script>
+    <script src="./site.js"></script>
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="./?site">
+        <img src="./favicon.svg" width="32" height="32" alt="" />
+        <span>BrewHive</span>
+      </a>
+      <div class="top-end">
+        <nav aria-label="Site">
+          <a href="#features">Features</a>
+          <a href="#pricing">Pricing</a>
+          <a href="https://github.com/ChuckinBits/BrewHive">GitHub</a>
+        </nav>
+        <button class="theme-toggle" type="button" aria-label="Switch to dark theme" hidden>
+          <svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" /></svg>
+          <svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-text">
+          <h1>From first pitch to final pour.</h1>
+          <p class="lede">A visual brew log for mead, cider and wine. Every batch sits on your shelf in its own vessel and color. Readings, nutrients, bottles and reminders, on your phone and offline. Free and open source.</p>
+          <div class="actions">
+            <a class="btn btn-primary" href="./app/">Open BrewHive</a>
+            <a class="btn" href="#features">See what it does</a>
+          </div>
+          <p class="fine">No account. Install it from your browser. App Store and Google Play: coming soon.</p>
+        </div>
+        <div class="shots" aria-label="Screenshots">
+          <img src="./img/shelf.webp" width="390" height="844" alt="The Batches screen: a shelf of carboys and fermenters, each with its stage and day." />
+          <img src="./img/batch.webp" width="390" height="844" alt="A batch page: its gravity readings, ABV so far, and the nutrient schedule with the next dose due." />
+          <img src="./img/cellar.webp" width="390" height="844" alt="The Cellar: bottles on a shelf, with ratings." />
+        </div>
+      </section>
+
+      <section class="band see">
+        <h2>Your brews, not a spreadsheet</h2>
+        <p class="body">Other brew logs are forms and tables. BrewHive puts every batch on a shelf, drawn the way it really looks, so you can tell where things stand at a glance.</p>
+        <div class="see-grid">
+          <figure>
+            <div class="see-shelf" role="img" aria-label="A strawberry mead in a conical fermenter on a wooden shelf"><span class="see-item"><span class="rating rating-none"></span><span class="shelf-visual"><svg class="vessel" width="85.81818181818181" height="118" viewBox="0 0 96 132" aria-hidden="true" data-shape="tank"><defs><clipPath id="eq-r_1"><path d="M22 34H74V84L53 106H43L22 84Z"></path></clipPath></defs><g class="vessel-line" stroke-width="2.5" stroke-linecap="round" fill="none"><path d="M26 82L15 122M70 82L81 122M48 98V122"></path><path d="M11 123H19M77 123H85M44 123H52" stroke-width="3"></path></g><rect class="vessel-glass vessel-line" x="41" y="1" width="14" height="11" rx="3.5" stroke-width="1.75"></rect><circle class="airlock-bubble" cx="48" cy="6.5" r="2.2"></circle><rect class="vessel-glass vessel-line" x="45.5" y="12" width="5" height="8" stroke-width="1.75"></rect><path class="vessel-glass" d="M22 34H74V84L53 106H43L22 84Z"></path><g clip-path="url(#eq-r_1)"><rect x="0" y="39.75999999999999" width="96" height="92.24000000000001" fill="#E5646A"></rect><rect x="0" y="39.75999999999999" width="96" height="5" fill="#FFFFFF" opacity="0.5"></rect><g class="bubbles" fill="#FFFFFF"><circle cx="44" cy="100" r="2"></circle><circle cx="52" cy="101" r="1.6"></circle><circle cx="34" cy="92" r="1.3"></circle><circle cx="62" cy="92" r="2.2"></circle></g></g><path class="vessel-line" d="M22 34H74V84L53 106H43L22 84Z" fill="none" stroke-width="2" stroke-linejoin="round"></path><path d="M27 40V80" stroke="#FFFFFF" stroke-opacity="0.5" stroke-width="3" stroke-linecap="round" fill="none"></path><path class="vessel-glass vessel-line" d="M20 34Q48 16 76 34Z" stroke-width="2" stroke-linejoin="round"></path><path class="vessel-line" d="M18 34H78" stroke-width="2.5" stroke-linecap="round"></path><path class="vessel-line" d="M22 84H74" stroke-width="1" opacity="0.4"></path><rect class="vessel-line" x="43" y="106" width="10" height="6" rx="1.5" fill="#B9B1A5" stroke-width="1.5"></rect><path class="vessel-line" d="M53 109H61" stroke-width="2.5" stroke-linecap="round"></path><rect class="vessel-line" x="74" y="70" width="7" height="5" rx="1.5" fill="#B9B1A5" stroke-width="1.5"></rect><rect class="vessel-line" x="41.5" y="21" width="13" height="5" rx="1.5" fill="#C9A27A" stroke-width="1.5"></rect><circle cx="48" cy="60" r="19" fill="#FFF4DC" stroke="#2A1F14" stroke-width="1.5"></circle><svg x="34.415" y="46.415" width="27.169999999999998" height="27.169999999999998" viewBox="0 0 48 48" stroke="#2A1F14" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 42c-8-2-14-11-14-19 0-4 3-6 7-6 2.5 0 4.5 1 7 1s4.5-1 7-1c4 0 7 2 7 6 0 8-6 17-14 19z" fill="#E5484D"></path><path d="M24 15V8" fill="none"></path><path d="M14 18c2-3 6-4 10-2 4-2 8-1 10 2-3 1.5-6 2-10 1-4 1-7 .5-10-1z" fill="#4CA35A"></path><g fill="#FFE08A" stroke="none"><ellipse cx="18" cy="25" rx="1" ry="1.4"></ellipse><ellipse cx="24" cy="23.5" rx="1" ry="1.4"></ellipse><ellipse cx="30" cy="25" rx="1" ry="1.4"></ellipse><ellipse cx="21" cy="31" rx="1" ry="1.4"></ellipse><ellipse cx="27" cy="31" rx="1" ry="1.4"></ellipse><ellipse cx="24" cy="37" rx="1" ry="1.4"></ellipse></g></svg></svg></span><span class="shelf-plank"></span></span></div>
+            <figcaption><strong>Your equipment</strong>Carboy, bucket, jar, keg, barrel or conical: the one you're really using.</figcaption>
+          </figure>
+          <figure>
+            <div class="see-shelf" role="img" aria-label="A purple blackberry melomel filling a fermenting bucket"><span class="see-item"><span class="rating rating-none"></span><span class="shelf-visual"><svg class="vessel" width="85.81818181818181" height="118" viewBox="0 0 96 132" aria-hidden="true" data-shape="bucket"><defs><clipPath id="co-r_2"><path d="M14 38L20 119Q20.4 124 25 124H71Q75.6 124 76 119L82 38Z"></path></clipPath></defs><rect class="vessel-glass vessel-line" x="41" y="7" width="14" height="11" rx="3.5" stroke-width="1.75"></rect><circle class="airlock-bubble" cx="48" cy="12.5" r="2.2"></circle><rect class="vessel-glass vessel-line" x="45.5" y="18" width="5" height="8" stroke-width="1.75"></rect><path class="vessel-glass" d="M14 38L20 119Q20.4 124 25 124H71Q75.6 124 76 119L82 38Z"></path><g clip-path="url(#co-r_2)"><rect x="0" y="48.56" width="96" height="83.44" fill="#4A2A5E"></rect><rect x="0" y="48.56" width="96" height="5" fill="#FFFFFF" opacity="0.5"></rect><g class="bubbles" fill="#FFFFFF"><circle cx="26" cy="116" r="2"></circle><circle cx="70" cy="118" r="1.6"></circle><circle cx="30" cy="119" r="1.3"></circle><circle cx="66" cy="114" r="2.2"></circle></g></g><path class="vessel-line" d="M14 38L20 119Q20.4 124 25 124H71Q75.6 124 76 119L82 38Z" fill="none" stroke-width="2" stroke-linejoin="round"></path><path d="M22 52L25.5 106" stroke="#FFFFFF" stroke-opacity="0.5" stroke-width="3" stroke-linecap="round" fill="none"></path><rect class="vessel-line" x="11.5" y="44" width="5" height="9" rx="2" fill="#C9A27A" stroke-width="1.5"></rect><rect class="vessel-line" x="79.5" y="44" width="5" height="9" rx="2" fill="#C9A27A" stroke-width="1.5"></rect><rect class="vessel-glass vessel-line" x="10" y="31" width="76" height="8" rx="2.5" stroke-width="2"></rect><path class="vessel-line" d="M15 45H81" stroke-width="1" opacity="0.45"></path><rect class="vessel-line" x="41.5" y="26" width="13" height="5" rx="1.5" fill="#C9A27A" stroke-width="1.5"></rect><circle cx="48" cy="84" r="21" fill="#FFF4DC" stroke="#2A1F14" stroke-width="1.5"></circle><svg x="32.985" y="68.985" width="30.029999999999998" height="30.029999999999998" viewBox="0 0 48 48" stroke="#2A1F14" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 15V7" fill="none" stroke-width="2"></path><path d="M24 9c3-3 8-3 11 0-3 3-8 3-11 0z" fill="#4CA35A"></path><g fill="#3B2A55"><circle cx="16" cy="20" r="4.6"></circle><circle cx="24" cy="19" r="4.6"></circle><circle cx="32" cy="20" r="4.6"></circle><circle cx="16" cy="27.5" r="4.6"></circle><circle cx="24" cy="27" r="4.6"></circle><circle cx="32" cy="27.5" r="4.6"></circle><circle cx="19.5" cy="35" r="4.6"></circle><circle cx="28.5" cy="35" r="4.6"></circle><circle cx="24" cy="41" r="3.8"></circle></g><g fill="#B7A3E0" stroke="none"><circle cx="14.6" cy="18.6" r="1.1"></circle><circle cx="22.6" cy="17.6" r="1.1"></circle><circle cx="30.6" cy="26.1" r="1.1"></circle><circle cx="18.1" cy="33.6" r="1.1"></circle><circle cx="22.6" cy="25.6" r="1.1"></circle></g></svg></svg></span><span class="shelf-plank"></span></span></div>
+            <figcaption><strong>Its color</strong>The vessel fills with the color you give your batch.</figcaption>
+          </figure>
+          <figure>
+            <div class="see-shelf" role="img" aria-label="An orange blossom mead in a carboy, marked with an orange and a honey drop"><span class="see-item"><span class="rating rating-none"></span><span class="shelf-visual"><svg class="vessel" width="85.81818181818181" height="118" viewBox="0 0 96 132" aria-hidden="true" data-shape="carboy"><defs><clipPath id="fl-r_0"><path d="M41 25V32C41 41 11 42 11 64V112Q11 124 23 124H73Q85 124 85 112V64C85 42 55 41 55 32V25Z"></path></clipPath></defs><rect class="vessel-glass vessel-line" x="41" y="2" width="14" height="11" rx="3.5" stroke-width="1.75"></rect><circle class="airlock-bubble" cx="48" cy="7.5" r="2.2"></circle><rect class="vessel-glass vessel-line" x="45.5" y="13" width="5" height="8" stroke-width="1.75"></rect><path class="vessel-glass" d="M41 25V32C41 41 11 42 11 64V112Q11 124 23 124H73Q85 124 85 112V64C85 42 55 41 55 32V25Z"></path><g clip-path="url(#fl-r_0)"><rect x="0" y="46.72" width="96" height="85.28" fill="#E8B04B"></rect><rect x="0" y="46.72" width="96" height="5" fill="#FFFFFF" opacity="0.5"></rect><g class="bubbles" fill="#FFFFFF"><circle cx="20" cy="116" r="2"></circle><circle cx="76" cy="118" r="1.6"></circle><circle cx="25" cy="119" r="1.3"></circle><circle cx="72" cy="114" r="2.2"></circle></g></g><path class="vessel-line" d="M41 25V32C41 41 11 42 11 64V112Q11 124 23 124H73Q85 124 85 112V64C85 42 55 41 55 32V25Z" fill="none" stroke-width="2" stroke-linejoin="round"></path><path d="M18 70V106" stroke="#FFFFFF" stroke-opacity="0.5" stroke-width="3" stroke-linecap="round" fill="none"></path><rect class="vessel-line" x="40" y="20" width="16" height="6" rx="2" fill="#C9A27A" stroke-width="1.75"></rect><circle cx="48" cy="86" r="21" fill="#FFF4DC" stroke="#2A1F14" stroke-width="1.5"></circle><g><svg x="26.0781" y="73.6877" width="18.618599999999997" height="18.618599999999997" viewBox="0 0 48 48" stroke="#2A1F14" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="24" cy="24" r="17" fill="#F59E2B"></circle><circle cx="24" cy="24" r="13" fill="#FFC56B" stroke="none"></circle><path d="M24 11.5v25M11.5 24h25M15.2 15.2l17.6 17.6M32.8 15.2L15.2 32.8" fill="none" stroke="#F59E2B" stroke-width="1.6"></path><circle cx="24" cy="24" r="1.8" fill="#FFF4DC" stroke="none"></circle></svg><svg x="32.985" y="70.985" width="30.029999999999998" height="30.029999999999998" viewBox="0 0 48 48" stroke="#2A1F14" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 6C18 15 12 21 12 29a12 12 0 0 0 24 0c0-8-6-14-12-23z" fill="#F2A93B"></path><path d="M18 30a6 6 0 0 0 4 5.5" fill="none" stroke="#FFF4DC" stroke-width="2.5"></path></svg></g></svg></span><span class="shelf-plank"></span></span></div>
+            <figcaption><strong>What's in it</strong>A mark for the fruit, spice or honey in each batch.</figcaption>
+          </figure>
+          <figure class="see-wide">
+            <div class="see-shelf" role="img" aria-label="Two bottles in the cellar, one purple and one gold, the gold one rated 8"><span class="see-item"><span class="rating rating-none" aria-hidden="true"></span><span class="shelf-visual"><svg class="vessel" width="85.81818181818181" height="118" viewBox="0 0 96 132" aria-hidden="true"><defs><clipPath id="ce0-r_8"><path d="M42 10H54V38C54 48 67 50 67 63V118Q67 124 61 124H35Q29 124 29 118V63C29 50 42 48 42 38Z"></path></clipPath><clipPath id="ce0-r_9"><rect x="31.5" y="68" width="33" height="38" rx="5"></rect></clipPath></defs><path class="vessel-glass" d="M42 10H54V38C54 48 67 50 67 63V118Q67 124 61 124H35Q29 124 29 118V63C29 50 42 48 42 38Z"></path><g clip-path="url(#ce0-r_8)"><rect x="24" y="26" width="48" height="100" fill="#4A2A5E"></rect></g><path class="vessel-line" d="M42 10H54V38C54 48 67 50 67 63V118Q67 124 61 124H35Q29 124 29 118V63C29 50 42 48 42 38Z" fill="none" stroke-width="2" stroke-linejoin="round"></path><rect class="vessel-line" x="40.5" y="4" width="15" height="9" rx="2.5" fill="#F2A93B" stroke-width="1.75"></rect><path d="M35 62V84" stroke="#FFFFFF" stroke-opacity="0.5" stroke-width="2.5" stroke-linecap="round" fill="none"></path><rect x="31.5" y="68" width="33" height="38" rx="5" fill="#FFF4DC" stroke="#2A1F14" stroke-width="1.5"></rect><svg x="34.5" y="73.5" width="27" height="27" viewBox="0 0 48 48" stroke="#2A1F14" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 15V7" fill="none" stroke-width="2"></path><path d="M24 9c3-3 8-3 11 0-3 3-8 3-11 0z" fill="#4CA35A"></path><g fill="#3B2A55"><circle cx="16" cy="20" r="4.6"></circle><circle cx="24" cy="19" r="4.6"></circle><circle cx="32" cy="20" r="4.6"></circle><circle cx="16" cy="27.5" r="4.6"></circle><circle cx="24" cy="27" r="4.6"></circle><circle cx="32" cy="27.5" r="4.6"></circle><circle cx="19.5" cy="35" r="4.6"></circle><circle cx="28.5" cy="35" r="4.6"></circle><circle cx="24" cy="41" r="3.8"></circle></g><g fill="#B7A3E0" stroke="none"><circle cx="14.6" cy="18.6" r="1.1"></circle><circle cx="22.6" cy="17.6" r="1.1"></circle><circle cx="30.6" cy="26.1" r="1.1"></circle><circle cx="18.1" cy="33.6" r="1.1"></circle><circle cx="22.6" cy="25.6" r="1.1"></circle></g></svg></svg></span><span class="shelf-plank"></span></span><span class="see-item"><span class="rating" role="img" aria-label="Rated 8 out of 10"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2l2.9 6 6.6 1-4.8 4.6 1.1 6.6L12 17.3l-5.8 3.1 1.1-6.6L2.5 9.2l6.6-1z"></path></svg><span class="rating-number" aria-hidden="true">8</span></span><span class="shelf-visual shelf-glow"><svg class="vessel" width="85.81818181818181" height="118" viewBox="0 0 96 132" aria-hidden="true"><defs><clipPath id="ce1-r_a"><path d="M42 10H54V38C54 48 67 50 67 63V118Q67 124 61 124H35Q29 124 29 118V63C29 50 42 48 42 38Z"></path></clipPath><clipPath id="ce1-r_b"><rect x="31.5" y="68" width="33" height="38" rx="5"></rect></clipPath></defs><path class="vessel-glass" d="M42 10H54V38C54 48 67 50 67 63V118Q67 124 61 124H35Q29 124 29 118V63C29 50 42 48 42 38Z"></path><g clip-path="url(#ce1-r_a)"><rect x="24" y="26" width="48" height="100" fill="#E8A33A"></rect><g class="fizz" fill="#FFFFFF"><circle cx="34" cy="121" r="1" data-s="fz1"></circle><circle cx="34" cy="121" r="0.8" data-s="fz2"></circle><circle cx="34" cy="121" r="1" data-s="fz3"></circle><circle cx="34" cy="121" r="0.8" data-s="fz4"></circle><circle cx="40" cy="122" r="0.8" data-s="fz5"></circle><circle cx="40" cy="122" r="1" data-s="fz6"></circle><circle cx="40" cy="122" r="0.8" data-s="fz7"></circle><circle cx="40" cy="122" r="1" data-s="fz8"></circle><circle cx="56" cy="122" r="1" data-s="fz9"></circle><circle cx="56" cy="122" r="0.8" data-s="fz10"></circle><circle cx="56" cy="122" r="1" data-s="fz11"></circle><circle cx="56" cy="122" r="0.8" data-s="fz12"></circle><circle cx="62" cy="121" r="0.8" data-s="fz13"></circle><circle cx="62" cy="121" r="1" data-s="fz14"></circle><circle cx="62" cy="121" r="0.8" data-s="fz15"></circle><circle cx="62" cy="121" r="1" data-s="fz16"></circle></g></g><path class="vessel-line" d="M42 10H54V38C54 48 67 50 67 63V118Q67 124 61 124H35Q29 124 29 118V63C29 50 42 48 42 38Z" fill="none" stroke-width="2" stroke-linejoin="round"></path><rect class="vessel-line" x="40.5" y="4" width="15" height="9" rx="2.5" fill="#F2A93B" stroke-width="1.75"></rect><path d="M35 62V84" stroke="#FFFFFF" stroke-opacity="0.5" stroke-width="2.5" stroke-linecap="round" fill="none"></path><rect x="31.5" y="68" width="33" height="38" rx="5" fill="#FFF4DC" stroke="#2A1F14" stroke-width="1.5"></rect><svg x="34.5" y="73.5" width="27" height="27" viewBox="0 0 48 48" stroke="#2A1F14" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 6C18 15 12 21 12 29a12 12 0 0 0 24 0c0-8-6-14-12-23z" fill="#F2A93B"></path><path d="M18 30a6 6 0 0 0 4 5.5" fill="none" stroke="#FFF4DC" stroke-width="2.5"></path></svg></svg></span><span class="shelf-plank"></span></span></div>
+            <figcaption><strong>Your cellar</strong>Bottles on the shelf, with your rating on top.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section id="features" class="band">
+        <h2>Everything a batch needs</h2>
+        <div class="grid">
+          <div class="card"><h3>Batches and readings</h3><p>Gravity, ABV and stages as you go, from pitch to bottling. Split a batch into sub-batches and alter each one differently.</p></div>
+          <div class="card"><h3>Recipes</h3><p>Start a batch from a recipe in one tap, or save a batch as one.</p></div>
+          <div class="card"><h3>Nutrient schedules</h3><p>TOSNA worked out for your batch, with each dose reminded.</p></div>
+          <div class="card"><h3>Costs</h3><p>What each batch really costs, from what you paid: in total, per bottle and per gallon or liter.</p></div>
+          <div class="card"><h3>Ingredients and stock</h3><p>Your library, what's on hand, and a shopping list that fills itself.</p></div>
+          <div class="card"><h3>Reminders</h3><p>Rack, take a reading, bottle, taste. The bell says what's due.</p></div>
+          <div class="card"><h3>Your cellar</h3><p>Bottles, pours, tasting notes and ratings.</p></div>
+          <div class="card"><h3>Photos</h3><p>Your batches as they clear, kept with each batch and recipe.</p></div>
+          <div class="card"><h3>Calculators</h3><p>Backsweetening, priming sugar, fortification and more.</p></div>
+        </div>
+        <p class="note">Start in Simple for a plain brew log, or Advanced for everything. Short lessons show you around with sample batches.</p>
+      </section>
+
+      <section class="band">
+        <h2>Your brew log stays yours</h2>
+        <p class="body">No account and no tracking. Everything lives on your device, works offline, and saves to a backup file you keep.</p>
+      </section>
+
+      <section id="pricing" class="band">
+        <h2>Pricing</h2>
+        <div class="plans">
+          <div class="plan">
+            <div class="plan-head"><h3>Free</h3><span class="price">$0</span></div>
+            <ul>
+              <li>The whole app, on every device</li>
+              <li>Offline, private, backup files</li>
+              <li>Unlimited recipes, batches and reminders</li>
+            </ul>
+            <a class="btn btn-primary" href="./app/">Open BrewHive</a>
+          </div>
+          <div class="plan plan-cloud">
+            <div class="plan-head"><h3>BrewHive Cloud <span class="tag">Coming soon</span></h3></div>
+            <ul>
+              <li>Sync between your phone and computer</li>
+              <li>Encrypted backups: we can't read them</li>
+              <li>Ask your AI assistant to log for you</li>
+              <li>Share recipes with photos, under a verified name</li>
+            </ul>
+            <form class="notify" method="post" action="https://lists.brewhive.app/subscription/form">
+              <input type="hidden" name="nonce" />
+              <input type="hidden" name="l" value="292e233f-38b7-4880-a477-d91984286742" />
+              <label for="notify-email">Get one email when it launches</label>
+              <div class="notify-row">
+                <input id="notify-email" type="email" name="email" required autocomplete="email" placeholder="you@example.com" />
+                <button class="btn btn-primary" type="submit">Notify me</button>
+              </div>
+              <p class="fine">You'll get an email to confirm. We only use your address for this, and you can unsubscribe anytime.</p>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <section class="band">
+        <h2>Open source</h2>
+        <p class="body">MIT licensed. Read the code, report a bug, or host your own copy.</p>
+        <a class="btn" href="https://github.com/ChuckinBits/BrewHive">View on GitHub</a>
+      </section>
+
+      <section class="band" id="support">
+        <h2>Like BrewHive?</h2>
+        <p class="body">It's free, open source and has no ads. A tip helps keep development going.</p>
+        <div class="tips">
+          <div class="tip">
+            <h3>Cash App</h3>
+            <p class="tip-what">Dollars or bitcoin</p>
+            <img class="qr" src="img/qr-cashapp.svg" width="140" height="140" alt="QR code for Cash App, $ChuckinBits" />
+            <p class="handle">$ChuckinBits</p>
+            <a class="btn" href="https://cash.app/$ChuckinBits" rel="noopener">Open Cash App</a>
+          </div>
+          <div class="tip">
+            <h3>Strike</h3>
+            <p class="tip-what">Bitcoin over Lightning</p>
+            <img class="qr" src="img/qr-strike.svg" width="140" height="140" alt="QR code for Strike, @chuckinbits" />
+            <p class="handle">chuckinbits@strike.me <button class="copy" type="button" data-copy="chuckinbits@strike.me" aria-label="Copy the Lightning address" hidden>Copy</button></p>
+            <a class="btn" href="https://strike.me/@chuckinbits" rel="noopener">Open Strike</a>
+          </div>
+        </div>
+        <div class="tips tips-more">
+          <div class="tip tip-small">
+            <h3>Ko-fi</h3>
+            <p class="tip-what">Card or PayPal</p>
+            <a class="btn" href="https://ko-fi.com/chuckinbits" rel="noopener">Tip on Ko-fi</a>
+          </div>
+          <div class="tip tip-small">
+            <h3>GitHub Sponsors</h3>
+            <p class="tip-what">One-time or monthly</p>
+            <a class="btn" href="https://github.com/sponsors/ChuckinBits" rel="noopener">Sponsor on GitHub</a>
+          </div>
+        </div>
+        <p class="fine">Tips go to BrewHive's developer and aren't tax deductible. Thank you either way.</p>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <p>
+        <a href="./?site">BrewHive</a> ·
+        <a href="./privacy.html">Privacy</a> ·
+        <a href="./terms.html">Terms</a> ·
+        <a href="#support">Support BrewHive</a> ·
+        <a href="https://github.com/ChuckinBits/BrewHive/blob/main/CHANGELOG.md">Changelog</a>
+      </p>
+      <p>As an Amazon Associate I earn from qualifying purchases.</p>
+    </footer>
+  </body>
+</html>

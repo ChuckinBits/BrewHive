@@ -1,10 +1,16 @@
 # BrewHive
 
-*From first pitch to final gravity.*
+*From first pitch to final pour.*
 
-BrewHive is an open source, private-by-default brew log that makes tracking brews fun to look at and easy to start. It is built for mead first, with room for cider, wine, beer and kombucha. Your data stays on your device: there is no account, no server and no tracking.
+BrewHive is an open source, private-by-default visual brew log: every batch sits on a shelf in its own vessel and color, so tracking brews is fun to look at and easy to start. It is built for mead first, with room for cider, wine, beer and kombucha. Your data stays on your device: there is no account, no server and no tracking.
 
 **Use it at [brewhive.app](https://brewhive.app).** It runs in any modern browser and can be installed to your home screen or desktop from there.
+
+<p align="center">
+  <img src="site/img/shelf.webp" width="250" alt="The Batches screen: a shelf of carboys and fermenters, each with its stage and day." />
+  <img src="site/img/batch.webp" width="250" alt="A batch page: its gravity readings, ABV so far, and the nutrient schedule with the next dose due." />
+  <img src="site/img/cellar.webp" width="250" alt="The Cellar: bottles on a shelf, with ratings." />
+</p>
 
 The latest release is **v0.3.15**: a complete local brew log that installs as an app from the browser, with an ingredient library and stock, a shopping list, bottles and supplies, calculators and TOSNA nutrient schedules, reminders, photos, batch costs, your equipment, and batches you can rack into several vessels or split into sub-batches. Simple mode keeps it to a plain brew log, and a short lesson shows you around. The rest of **v0.3** adds more lessons. See the [roadmap](#roadmap) and the [changelog](CHANGELOG.md).
 
@@ -63,6 +69,8 @@ BrewHive is a static site. `npm run build` produces a `dist` folder that any web
 **GitHub Pages.** This repo includes a workflow that builds and publishes on every push to `main`; that's how [brewhive.app](https://brewhive.app) is served. Turn it on once under *Settings > Pages > Build and deployment > Source: GitHub Actions*. A custom domain is set on the same page (with GitHub Actions deployments no `CNAME` file is needed), and the domain's DNS points at GitHub Pages.
 
 **Self-hosting.** Copy the contents of `dist` to any folder served over HTTPS (Caddy, nginx, Apache, a NAS). All paths are relative, so it works at a domain root or in a subfolder. HTTPS is required for offline support and installing to the home screen; `localhost` is the one exception.
+
+**brewhive.app** is built with `npm run build:site` (into `dist-site`): the landing page, privacy and terms from `site/` at the root, and the app at `/app/`. Opening the root sends old links (`/#/…`), installed copies and anyone who already uses BrewHive in that browser straight to the app, and its service worker takes over from the one the app had there before. `node scripts/check-site.cjs` checks all of that. Self-hosting is unchanged: `npm run build` still puts the app at the root of `dist`.
 
 **Amazon links.** A build has no Amazon links unless it's given a tag. brewhive.app's deploy sets `VITE_AMAZON_TAG` (BrewHive's Associates tag) and `VITE_AMAZON_HOST=brewhive.app`, and the links only show on that host: Amazon doesn't allow a tag on anyone else's site. To show links on your own copy, build with your own tag and host. `VITE_AMAZON_HOST='*'` shows links with no tag on any host, for previews.
 
@@ -128,6 +136,17 @@ The app has only two runtime dependencies, React and React DOM. Volumes are stor
 ## Contributing
 
 Issues and pull requests are welcome. Please run `npm test`, `npm run typecheck` and `npm run checks` before opening a pull request; they also run on every pull request.
+
+## Support BrewHive
+
+BrewHive is free, open source and has no ads. If you'd like to help keep development going, you can tip:
+
+- in dollars or bitcoin on [Cash App ($ChuckinBits)](https://cash.app/$ChuckinBits);
+- in bitcoin over Lightning on [Strike](https://strike.me/@chuckinbits), or from any Lightning wallet to `chuckinbits@strike.me`;
+- by card or PayPal on [Ko-fi](https://ko-fi.com/chuckinbits);
+- one-time or monthly through [GitHub Sponsors](https://github.com/sponsors/ChuckinBits).
+
+Thank you either way.
 
 ## License
 
