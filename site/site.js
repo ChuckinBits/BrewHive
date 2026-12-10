@@ -34,3 +34,19 @@
     else show();
   }, show);
 })();
+
+// Copy buttons, as for the Lightning address. Shown only when copying can work.
+document.addEventListener('DOMContentLoaded', function () {
+  if (!navigator.clipboard) return;
+  document.querySelectorAll('button.copy').forEach(function (btn) {
+    btn.hidden = false;
+    btn.addEventListener('click', function () {
+      navigator.clipboard.writeText(btn.getAttribute('data-copy')).then(function () {
+        btn.textContent = 'Copied';
+        setTimeout(function () {
+          btn.textContent = 'Copy';
+        }, 1600);
+      }, function () {});
+    });
+  });
+});

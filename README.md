@@ -137,6 +137,10 @@ The app has only two runtime dependencies, React and React DOM. Volumes are stor
 
 Issues and pull requests are welcome. Please run `npm test`, `npm run typecheck` and `npm run checks` before opening a pull request; they also run on every pull request.
 
+## Support BrewHive
+
+BrewHive is free, open source and has no ads. If you'd like to help keep development going, you can tip in dollars or bitcoin on [Cash App ($ChuckinBits)](https://cash.app/$ChuckinBits), or in bitcoin over Lightning on [Strike](https://strike.me/@chuckinbits) at `chuckinbits@strike.me`. Thank you either way.
+
 ## License
 
 [MIT](LICENSE)
