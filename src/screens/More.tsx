@@ -14,6 +14,7 @@ import { PHOTO_QUALITIES } from '../db/types.ts';
 import { CURRENCIES } from '../lib/cost.ts';
 import { ConfirmSheet, Segmented, Switch, TopBar, toast } from '../components/ui.tsx';
 import { FEATURES, hasFeature, modeOf, switchFeature, type FeatureId } from '../lib/features.ts';
+import { lessonsFor } from '../lib/lessons.ts';
 import { Icon, type IconName } from '../icons/Icon.tsx';
 import { isDemo } from '../lib/demo.ts';
 import { plural } from '../lib/format.ts';
@@ -30,6 +31,9 @@ export function MoreScreen() {
   const features = Object.fromEntries(FEATURES.map((f) => [f.id, hasFeature(settings, f.id)])) as Record<FeatureId, boolean>;
   const [customizing, setCustomizing] = useState(false);
   const [clearingSample, setClearingSample] = useState(false);
+  const [lessonsOpen, setLessonsOpen] = useState(false);
+  const lessons = lessonsFor(features);
+  const lessonsDone = lessons.filter((l) => settings.lessons?.done.includes(l.id)).length;
   const fileInput = useRef<HTMLInputElement>(null);
   const [erasing, setErasing] = useState(false);
 
@@ -182,24 +186,30 @@ export function MoreScreen() {
       )}
 
       <section className="card">
-        <h2>Lessons</h2>
-        <p className="field-hint">Short guided lessons, using sample batches. Take them in any order, as often as you like.</p>
-        <LessonList />
-        {(settings.lessons?.closed || hasSampleData(settings)) && (
-          <div className="button-row">
-            {settings.lessons?.closed && (
-              <button type="button" className="btn" onClick={() => void saveSettings({ lessons: { ...settings.lessons!, closed: false } })}>
-                Show Get started on Batches
-              </button>
-            )}
-            {hasSampleData(settings) && (
-              <button type="button" className="btn" onClick={() => setClearingSample(true)}>
-                Clear the sample data
-              </button>
-            )}
-          </div>
+        <h2>Backups</h2>
+        <p className="muted">Everything is stored on this device only. Nothing is sent anywhere. Save a backup now and then, especially before clearing your browser data.</p>
+        <button type="button" className="btn backup-btn" data-tour="backup" onClick={() => exportBackup(true)}>
+          <Icon name="download" size={20} />
+          Save a backup file
+          {withPhotos && <span className="backup-size">about {formatBytes(fullSize)} · {plural(size?.photos ?? 0, 'photo')}</span>}
+        </button>
+        {withPhotos && fullSize > LARGE_BACKUP_BYTES && (
+          <p className="warning" role="note">
+            This backup is large and may be slow to restore on a phone. Save one without photos for a quick backup.
+          </p>
         )}
-        {clearingSample && <ClearSampleSheet onClose={() => setClearingSample(false)} />}
+        {withPhotos && (
+          <button type="button" className="btn backup-btn" onClick={() => exportBackup(false)}>
+            <Icon name="download" size={20} />
+            Save a backup without photos
+            <span className="backup-size">about {formatBytes(size?.dataBytes ?? 0)}</span>
+          </button>
+        )}
+        <button type="button" className="btn" onClick={() => fileInput.current?.click()}>
+          <Icon name="upload" size={20} />
+          Restore from a backup file
+        </button>
+        <input ref={fileInput} type="file" accept="application/json,.json,application/zip,.zip" className="visually-hidden" tabIndex={-1} aria-label="Backup file" onChange={(e) => importBackup(e.target.files?.[0])} />
       </section>
 
       <section className="card">
@@ -277,31 +287,35 @@ export function MoreScreen() {
         )}
       </section>
 
+      <section className="card" aria-label="Lessons">
+        {/* Folded to start: taken once, lessons are rarely needed again. */}
+        <button type="button" className="customize-toggle lessons-toggle" aria-expanded={lessonsOpen} aria-controls="lessons-list" onClick={() => setLessonsOpen(!lessonsOpen)}>
+          <span>
+            <strong>Lessons</strong>
+            <span className="muted">
+              {' '}
+              · {lessonsDone} of {lessons.length} done
+            </span>
+          </span>
+          <Icon name="chevron" size={18} />
+        </button>
+        {lessonsOpen && (
+          <div id="lessons-list">
+            <p className="field-hint">Short guided lessons, using sample batches. Take them in any order, as often as you like.</p>
+            <LessonList />
+            {settings.lessons?.closed && (
+              <div className="button-row">
+                <button type="button" className="btn" onClick={() => void saveSettings({ lessons: { ...settings.lessons!, closed: false } })}>
+                  Show Get started on Batches
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+
       <section className="card">
-        <h2>Your data</h2>
-        <p className="muted">Everything is stored on this device only. Nothing is sent anywhere. Save a backup now and then, especially before clearing your browser data.</p>
-        <button type="button" className="btn backup-btn" data-tour="backup" onClick={() => exportBackup(true)}>
-          <Icon name="download" size={20} />
-          Save a backup file
-          {withPhotos && <span className="backup-size">about {formatBytes(fullSize)} · {plural(size?.photos ?? 0, 'photo')}</span>}
-        </button>
-        {withPhotos && fullSize > LARGE_BACKUP_BYTES && (
-          <p className="warning" role="note">
-            This backup is large and may be slow to restore on a phone. Save one without photos for a quick backup.
-          </p>
-        )}
-        {withPhotos && (
-          <button type="button" className="btn backup-btn" onClick={() => exportBackup(false)}>
-            <Icon name="download" size={20} />
-            Save a backup without photos
-            <span className="backup-size">about {formatBytes(size?.dataBytes ?? 0)}</span>
-          </button>
-        )}
-        <button type="button" className="btn" onClick={() => fileInput.current?.click()}>
-          <Icon name="upload" size={20} />
-          Restore from a backup file
-        </button>
-        <input ref={fileInput} type="file" accept="application/json,.json,application/zip,.zip" className="visually-hidden" tabIndex={-1} aria-label="Backup file" onChange={(e) => importBackup(e.target.files?.[0])} />
+        <h2>Sample data and erasing</h2>
         <button
           type="button"
           className="btn"
@@ -313,10 +327,16 @@ export function MoreScreen() {
           <Icon name="sparkle" size={20} />
           Add sample data
         </button>
+        {hasSampleData(settings) && (
+          <button type="button" className="btn" onClick={() => setClearingSample(true)}>
+            Clear the sample data
+          </button>
+        )}
         <button type="button" className="btn btn-danger-quiet" onClick={() => setErasing(true)}>
           <Icon name="trash" size={20} />
           Erase everything
         </button>
+        {clearingSample && <ClearSampleSheet onClose={() => setClearingSample(false)} />}
       </section>
 
       <section className="card">

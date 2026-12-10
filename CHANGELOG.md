@@ -7,6 +7,16 @@ a milestone.
 
 ## Unreleased
 
+### More
+
+- **Backups first.** More now runs: Mode, then the screens (shopping
+  list, ingredients and so on), then **Backups**, Units, Appearance and
+  Photos. **Lessons** is folded at the bottom ("Lessons · 1 of 1 done"),
+  and Add sample data, Clear the sample data and Erase everything sit
+  together after it, away from the backups.
+- Lesson 1 follows the new order down More, and ends back at Save a
+  backup.
+
 ### Shopping
 
 - **Find on Amazon.** On brewhive.app, each thing on the shopping list
