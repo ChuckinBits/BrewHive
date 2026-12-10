@@ -6,6 +6,12 @@ BrewHive is an open source, private-by-default brew log that makes tracking brew
 
 **Use it at [brewhive.app](https://brewhive.app).** It runs in any modern browser and can be installed to your home screen or desktop from there.
 
+<p align="center">
+  <img src="site/img/shelf.webp" width="250" alt="The Batches screen: a shelf of carboys and fermenters, each with its stage and day." />
+  <img src="site/img/batch.webp" width="250" alt="A batch page: its gravity readings, ABV so far, and the nutrient schedule with the next dose due." />
+  <img src="site/img/cellar.webp" width="250" alt="The Cellar: bottles on a shelf, with ratings." />
+</p>
+
 The latest release is **v0.3.15**: a complete local brew log that installs as an app from the browser, with an ingredient library and stock, a shopping list, bottles and supplies, calculators and TOSNA nutrient schedules, reminders, photos, batch costs, your equipment, and batches you can rack into several vessels or split into sub-batches. Simple mode keeps it to a plain brew log, and a short lesson shows you around. The rest of **v0.3** adds more lessons. See the [roadmap](#roadmap) and the [changelog](CHANGELOG.md).
 
 ## What it does today
