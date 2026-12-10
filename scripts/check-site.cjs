@@ -45,8 +45,8 @@ const server = http.createServer((req, res) => {
   await p.goto(BASE + '/');
   ok(await until(async () => (await p.locator('h1').textContent().catch(() => '')) === 'From first pitch to final pour.'), 'a first visit shows the landing page');
   ok(/\/$/.test(p.url()), 'and stays at the root');
-  const form = p.locator('form.notify');
-  ok((await form.getAttribute('action')) === 'https://lists.brewhive.app/subscription/form' && (await form.locator('input[name="l"]').getAttribute('value')) === '292e233f-38b7-4880-a477-d91984286742', 'the Cloud form posts to the list');
+  // listmonk's own sign-up page carries its bot check, which a form posted from here can't.
+  ok((await p.locator('.notify a', { hasText: 'Notify me' }).getAttribute('href')) === 'https://lists.brewhive.app/subscription/form', 'Notify me opens the sign-up page at lists.brewhive.app');
   ok((await p.getByText('As an Amazon Associate I earn from qualifying purchases.').count()) === 1, 'the footer carries the Amazon disclosure');
   await p.screenshot({ path: path.join(out, 'site-desktop.png'), fullPage: true });
   await p.setViewportSize({ width: 390, height: 844 });

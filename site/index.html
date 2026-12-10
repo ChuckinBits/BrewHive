@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action https://lists.brewhive.app" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>BrewHive: a brew log for mead, cider and wine</title>
     <meta name="description" content="A free, open source, visual brew log for mead, cider and wine. Every batch on your shelf in its own vessel and color, with readings, nutrients, bottles and reminders, private and offline." />
@@ -118,16 +118,11 @@
               <li>Ask your AI assistant to log for you</li>
               <li>Share recipes with photos, under a verified name</li>
             </ul>
-            <form class="notify" method="post" action="https://lists.brewhive.app/subscription/form">
-              <input type="hidden" name="nonce" />
-              <input type="hidden" name="l" value="292e233f-38b7-4880-a477-d91984286742" />
-              <label for="notify-email">Get one email when it launches</label>
-              <div class="notify-row">
-                <input id="notify-email" type="email" name="email" required autocomplete="email" placeholder="you@example.com" />
-                <button class="btn btn-primary" type="submit">Notify me</button>
-              </div>
-              <p class="fine">You'll get an email to confirm. We only use your address for this, and you can unsubscribe anytime.</p>
-            </form>
+            <div class="notify">
+              <p class="notify-label">Get one email when it launches</p>
+              <a class="btn btn-primary" href="https://lists.brewhive.app/subscription/form" rel="noopener">Notify me</a>
+              <p class="fine">Opens our sign-up page at lists.brewhive.app. You'll get an email to confirm. We only use your address for this, and you can unsubscribe anytime.</p>
+            </div>
           </div>
         </div>
       </section>
