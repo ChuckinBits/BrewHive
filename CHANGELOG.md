@@ -8,6 +8,9 @@ a milestone.
 ## Unreleased
 
 - BrewHive's tagline is now *From first pitch to final pour*.
+- **A new icon:** a carboy of mead filled to the shoulder, with a honeycomb
+  in it. A simpler version with heavier lines is used in browser tabs, and
+  the home-screen icons are sized for each phone's own shape.
 
 ## v0.3.15 – 2026-12-09
 
