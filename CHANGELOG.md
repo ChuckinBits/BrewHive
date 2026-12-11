@@ -5,23 +5,38 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 phone apps, 0.5 sync, 0.6 community) and patch versions are releases within
 a milestone.
 
-## Unreleased
+## v0.3.16 – 2026-12-10
+
+### brewhive.app
 
 - **brewhive.app has a home page.** The landing page shows what BrewHive
-  does, with screenshots, and has privacy and terms pages and a sign-up
-  for an email when BrewHive Cloud launches. The app itself moved to
-  **brewhive.app/app/**. Your brew log comes with it: it's the same site,
-  so nothing needs moving. Old links and bookmarks, and the app installed
-  on your home screen, still open the app, offline too.
+  does: a visual brew log, with the app's own vessels bubbling on a
+  shelf, the features, screenshots and pricing. It has privacy and terms
+  pages, a light and dark theme with a switch at the top, ways to tip,
+  and a **Notify me** button for one email when BrewHive Cloud launches.
+- **The app moved to brewhive.app/app/.** Your brew log comes with it:
+  it's the same site, so nothing needs moving. Old links and bookmarks,
+  and the app installed on your home screen, still open the app, offline
+  too.
 - BrewHive's tagline is now *From first pitch to final pour*.
 - **A new icon:** a carboy of mead filled to the shoulder, with a honeycomb
   in it. A simpler version with heavier lines is used in browser tabs, and
   the home-screen icons are sized for each phone's own shape.
+
+### More
+
 - **About BrewHive** at the bottom of More opens the BrewHive website,
   with what's new, BrewHive Cloud and ways to support BrewHive. The
   brewhive.app link in the footer goes there too.
 - Coming next now reads **Sync and encrypted backups**: with BrewHive
   Cloud, or on your own server.
+
+**Updating from v0.3.15:** nothing to do. On Android and computers the
+installed app picks up the new icon by itself, which can take a day or
+so. On iPhone and iPad the home-screen icon keeps the old picture. Adding
+BrewHive to the home screen again shows the new one, but it starts with
+an empty brew log there: save a backup from the old one first and
+restore it in the new one.
 
 ## v0.3.15 – 2026-12-09
 

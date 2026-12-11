@@ -12,7 +12,7 @@ BrewHive is an open source, private-by-default visual brew log: every batch sits
   <img src="site/img/cellar.webp" width="250" alt="The Cellar: bottles on a shelf, with ratings." />
 </p>
 
-The latest release is **v0.3.15**: a complete local brew log that installs as an app from the browser, with an ingredient library and stock, a shopping list, bottles and supplies, calculators and TOSNA nutrient schedules, reminders, photos, batch costs, your equipment, and batches you can rack into several vessels or split into sub-batches. Simple mode keeps it to a plain brew log, and a short lesson shows you around. The rest of **v0.3** adds more lessons. See the [roadmap](#roadmap) and the [changelog](CHANGELOG.md).
+The latest release is **v0.3.16**: a complete local brew log that installs as an app from the browser, with an ingredient library and stock, a shopping list, bottles and supplies, calculators and TOSNA nutrient schedules, reminders, photos, batch costs, your equipment, and batches you can rack into several vessels or split into sub-batches. Simple mode keeps it to a plain brew log, and a short lesson shows you around. The rest of **v0.3** adds more lessons. See the [roadmap](#roadmap) and the [changelog](CHANGELOG.md).
 
 ## What it does today
 
@@ -127,9 +127,9 @@ The app has only two runtime dependencies, React and React DOM. Volumes are stor
 | --- | --- |
 | **v0.1** (released) | Local PWA: recipes, batches, timeline, cellar, shelf views, icons, ratings, backup |
 | **v0.2** (released, latest v0.2.9) | Ingredient library: categories, icons, 100 starter ingredients, costs and batch totals |
-| **v0.3** (in progress, latest v0.3.15) | Equipment screen (vessels and gear, in v0.3.0), splitting batches across vessels (v0.3.1), ingredient inventory (v0.3.7), shopping list (v0.3.8), bottles and supplies (v0.3.9), calculators and nutrient schedules (v0.3.11), reminders (v0.3.12), photos (v0.3.13), Simple / Advanced mode and lessons (v0.3.14) |
+| **v0.3** (in progress, latest v0.3.16) | Equipment screen (vessels and gear, in v0.3.0), splitting batches across vessels (v0.3.1), ingredient inventory (v0.3.7), shopping list (v0.3.8), bottles and supplies (v0.3.9), calculators and nutrient schedules (v0.3.11), reminders (v0.3.12), photos (v0.3.13), Simple / Advanced mode and lessons (v0.3.14) |
 | v0.4 | iOS and Android apps with Capacitor |
-| v0.5 | Optional sync through a self-hosted server |
+| v0.5 | Sync and encrypted backups with BrewHive Cloud, or a self-hosted server |
 | v0.6 | Community recipes on Nostr, with zaps |
 | Later | Smart hydrometers, BeerXML import, printable labels |
 
