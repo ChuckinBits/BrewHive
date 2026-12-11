@@ -781,6 +781,8 @@ export interface Settings {
   photoQuality?: PhotoQuality;
   /** Amazon search links by what's low, out or on the shopping list, where BrewHive offers them. Missing means on. */
   shoppingLinks?: boolean;
+  /** Where Share last sent a recipe or batch, such as 'reddit' (see lib/share.ts), to start there next time. */
+  shareTo?: string;
   /** Simple or Advanced (see lib/features.ts). Missing means Advanced, for people who used BrewHive before. */
   mode?: 'simple' | 'advanced';
   /** Set once the welcome has been seen, so it shows only on a first visit. */

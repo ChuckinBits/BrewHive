@@ -2,14 +2,15 @@
 // tall (4:5, which Instagram and most feeds show whole). Drawn on a canvas from the facts in
 // share.ts, with the app's own vessel or book drawing and, if chosen, a photo.
 
-import type { ShareFacts, ShareOptions } from './share.ts';
+import type { CardShapeId, ShareFacts, ShareOptions } from './share.ts';
 import { SITE_LINE } from './share.ts';
 
-export type CardShape = 'square' | 'tall';
+/** square 1:1, tall 4:5, pin 2:3, story 9:16 (a tall card in the middle of the screen). */
+export type CardShape = CardShapeId;
 export type CardTheme = 'light' | 'dark';
 
 export const CARD_WIDTH = 1080;
-export const cardHeight = (shape: CardShape) => (shape === 'tall' ? 1350 : 1080);
+export const cardHeight = (shape: CardShape) => ({ square: 1080, tall: 1350, pin: 1620, story: 1920 })[shape];
 
 /** The app's honey colors, light and dark (as in styles.css). */
 const THEMES = {
@@ -122,6 +123,19 @@ interface Block {
 }
 
 export async function drawCard(input: CardInput): Promise<HTMLCanvasElement> {
+  // A story is the tall card, in the middle of a full phone screen.
+  if (input.shape === 'story') {
+    const inner = await drawCard({ ...input, shape: 'tall' });
+    const canvas = document.createElement('canvas');
+    canvas.width = CARD_WIDTH;
+    canvas.height = cardHeight('story');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('This browser can’t draw the card.');
+    ctx.fillStyle = THEMES[input.theme].bg;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(inner, 0, (canvas.height - inner.height) / 2);
+    return canvas;
+  }
   const { facts, options, shape } = input;
   const pal = THEMES[input.theme];
   const { display, body } = fonts();
@@ -224,8 +238,8 @@ export async function drawCard(input: CardInput): Promise<HTMLCanvasElement> {
     y += 20;
   }
 
-  // The body: ingredients, then steps on a tall card, then notes if chosen. The text gets a little
-  // smaller to fit it all; past that, it stops with "…".
+  // The body: ingredients, then steps on a taller card, then notes if chosen. The text takes the
+  // size that fits it all; past the smallest, it stops with "…".
   const footerTop = H - P - 56;
   const limit = footerTop - 28;
   const blocksAt = (size: number): Block[] => {
@@ -236,7 +250,7 @@ export async function drawCard(input: CardInput): Promise<HTMLCanvasElement> {
       heading('Ingredients');
       facts.ingredients.forEach((t) => item(t, '•'));
     }
-    if (shape === 'tall' && facts.steps.length) {
+    if (shape !== 'square' && facts.steps.length) {
       heading('Steps');
       facts.steps.forEach((t, i) => item(t, `${i + 1}.`));
     }
@@ -253,8 +267,10 @@ export async function drawCard(input: CardInput): Promise<HTMLCanvasElement> {
       return { b, lines: wrap(ctx, b.text, W - P - (P + (b.marker ? indent : 0))) };
     });
   const heightOf = (laid: ReturnType<typeof layout>) => laid.reduce((n, { b, lines }) => n + b.gap + lines.length * b.size * 1.38, 0);
-  let laid = layout(blocksAt(31));
-  for (const size of [29, 27, 25]) {
+  // The largest size that fits: a little bigger when there's room, smaller when there isn't.
+  const sizes = [35, 33, 31, 29, 27, 25];
+  let laid = layout(blocksAt(sizes[0]));
+  for (const size of sizes.slice(1)) {
     if (y + heightOf(laid) <= limit) break;
     laid = layout(blocksAt(size));
   }

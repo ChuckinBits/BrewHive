@@ -1,6 +1,6 @@
 // Recipes: the list, one recipe, and the recipe form.
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { volumeUnitOf } from '../lib/units.ts';
 import { batches, loadSettings, photos, recipes, releasePhotos, usePrefs, useQuery, useSettings } from '../db/store.ts';
 import { coverChoices, coverPhoto } from '../lib/photoLinks.ts';
@@ -230,6 +230,7 @@ export function RecipeDetailScreen({ id }: { id: string }) {
           facts={facts}
           art={<Book icon={recipe.icon} extraIcons={recipe.extraIcons} color={recipe.color} size={132} />}
           photo={coverPhoto(recipe, data.photos)}
+          onAddAge={recipe.ageFor ? undefined : () => navigate(`/recipes/${recipe.id}/edit?focus=age`)}
           onClose={() => setSharing(false)}
         />
       )}
@@ -284,7 +285,7 @@ interface Loaded {
   existing: Recipe | null;
 }
 
-export function RecipeFormScreen({ id }: { id?: string }) {
+export function RecipeFormScreen({ id, focus }: { id?: string; focus?: string | null }) {
   const settings = useSettings();
   const loaded = useQuery<Loaded | null>(async () => {
     const volumeUnit = volumeUnitOf(await loadSettings());
@@ -349,10 +350,17 @@ export function RecipeFormScreen({ id }: { id?: string }) {
       </>
     );
   }
-  return <RecipeForm key={id ?? 'new'} loaded={loaded} settings={settings} back={back} title={title} />;
+  return <RecipeForm key={id ?? 'new'} loaded={loaded} settings={settings} back={back} title={title} focus={focus} />;
 }
 
-function RecipeForm({ loaded, settings, back, title }: { loaded: Loaded; settings: Settings; back: string; title: string }) {
+function RecipeForm({ loaded, settings, back, title, focus }: { loaded: Loaded; settings: Settings; back: string; title: string; focus?: string | null }) {
+  // Opened from Share's "Add how long to age it": straight to that field.
+  useEffect(() => {
+    if (focus !== 'age') return;
+    const input = document.querySelector<HTMLInputElement>('#age-for input');
+    input?.scrollIntoView({ block: 'center' });
+    input?.focus({ preventScroll: true });
+  }, [focus]);
   const [draft, setDraft] = useState(loaded.draft);
   const [error, setError] = useState('');
   // The ingredient open in the ingredient sheet: 'new' to add one, null when closed.
@@ -458,16 +466,18 @@ function RecipeForm({ loaded, settings, back, title }: { loaded: Loaded; setting
           <textarea rows={6} value={draft.steps} onChange={(e) => set({ steps: e.target.value })} />
         </Field>
 
-        <UnitField
-          label="Age for"
-          value={draft.ageFor}
-          onChange={(ageFor) => set({ ageFor })}
-          unit={draft.ageUnit}
-          units={AGE_UNITS}
-          onUnit={(ageUnit) => set({ ageUnit })}
-          placeholder="Optional"
-          hint="How long it should age before it's ready."
-        />
+        <div id="age-for">
+          <UnitField
+            label="Age for"
+            value={draft.ageFor}
+            onChange={(ageFor) => set({ ageFor })}
+            unit={draft.ageUnit}
+            units={AGE_UNITS}
+            onUnit={(ageUnit) => set({ ageUnit })}
+            placeholder="Optional"
+            hint="How long it should age before it's ready."
+          />
+        </div>
 
         <Field label="Notes">
           <textarea rows={3} value={draft.notes} onChange={(e) => set({ notes: e.target.value })} />

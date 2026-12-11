@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Batch, IngredientLine, Recipe } from '../db/types.ts';
-import { batchFacts, cardFileName, fmtAgeFor, ingredientText, recipeFacts, shareText } from './share.ts';
+import { DESTINATIONS, batchFacts, captionText, cardFileName, destinationOf, discordText, bbcodeText, fmtAgeFor, hashtags, ingredientText, recipeFacts, redditText, shareText, textFor } from './share.ts';
 
 const line = (name: string, quantity: string, unit: string, note = ''): IngredientLine => ({
   id: name,
@@ -117,4 +117,55 @@ test('the image file is named after the recipe', () => {
   assert.equal(cardFileName('Bramble Melomel #2'), 'bramble-melomel-2-brewhive.png');
   assert.equal(cardFileName('Crème Brûlée Bochet'), 'creme-brulee-bochet-brewhive.png');
   assert.equal(cardFileName('###'), 'recipe-brewhive.png');
+});
+
+test('hashtags follow what it is, with its style', () => {
+  assert.deepEqual(hashtags(recipeFacts(bramble, '1 gal')), ['#mead', '#meadmaking', '#homebrew', '#melomel', '#brewhive']);
+  assert.deepEqual(hashtags(recipeFacts({ ...bramble, beverageType: 'cider', style: 'Cider' } as Recipe, '1 gal')), ['#cider', '#cidermaking', '#homebrew', '#brewhive']);
+});
+
+test('Reddit keeps each line apart, with bold headings and a small link', () => {
+  const text = redditText(recipeFacts(bramble, '1 gal'), { notes: false, rating: false });
+  assert.ok(text.startsWith('**Bramble Melomel**\n\nMead · Melomel · 1 gal\n\nOG 1.115 → FG 1.010 · 13.8% ABV · Age 6 mo\n\n**Ingredients**\n\n- 3 lb Clover honey\n- 2 lb Blackberries, frozen'));
+  assert.ok(text.includes('**Steps**\n\n1. Thaw the blackberries.\n2. Pitch the yeast.'));
+  assert.ok(text.endsWith('^(Made with [BrewHive](https://brewhive.app))'));
+  // Lines in one block end in two spaces, Reddit's line break.
+  const batch = batchFacts({ batch: { ...bramble, name: 'B #2', status: 'bottled', startDate: '2026-03-02', notes: '' } as unknown as Batch, volume: '1 gal', og: 1.1, sg: 1.0, abv: 13.1, final: true, estimated: false, bottled: '2026-09-20', recipeName: 'Bramble Melomel', steps: [] });
+  assert.ok(redditText(batch, { notes: false, rating: false }).includes('Mead · Melomel · 1 gal  \nStarted Mar 2, 2026 · Bottled Sep 20, 2026  \nFrom the recipe Bramble Melomel'));
+});
+
+test('Discord and forums get their own formatting', () => {
+  const facts = recipeFacts(bramble, '1 gal');
+  const discord = discordText(facts, { notes: true, rating: true });
+  assert.ok(discord.startsWith('**Bramble Melomel**\nMead · Melomel · 1 gal\n'));
+  assert.ok(discord.includes('Rated 9/10') && discord.endsWith('-# Made with BrewHive · <https://brewhive.app>'));
+  const bb = bbcodeText(facts, { notes: false, rating: false });
+  assert.ok(bb.includes('[b]Ingredients[/b]\n[list]\n[*]3 lb Clover honey\n'));
+  assert.ok(bb.includes('[list=1]\n[*]Thaw the blackberries.\n[*]Pitch the yeast.\n[/list]'));
+  assert.ok(bb.endsWith('Made with [url=https://brewhive.app]BrewHive[/url]'));
+});
+
+test('a caption fits the place it is going, leaving out the least needed first', () => {
+  const facts = recipeFacts(bramble, '1 gal');
+  const long = captionText(facts, { notes: true, rating: false }, 2200);
+  assert.ok(long.includes('Ingredients:\n• 3 lb Clover honey') && long.includes('Deep purple') && long.endsWith('#mead #meadmaking #homebrew #melomel #brewhive'));
+  for (const limit of [500, 300, 280, 150]) {
+    const text = captionText(facts, { notes: true, rating: true }, limit);
+    assert.ok(text.length <= limit, `${limit}: ${text.length}`);
+    assert.ok(text.startsWith('Bramble Melomel'));
+  }
+  const x = captionText(facts, { notes: true, rating: true }, 280);
+  assert.ok(!x.includes('Ingredients') && x.includes('13.8% ABV') && x.includes('#mead'));
+});
+
+test('every destination makes text within its limit', () => {
+  const facts = recipeFacts({ ...bramble, steps: Array.from({ length: 30 }, (_, i) => `Step number ${i + 1}, which goes on for a while to make it long.`) }, '1 gal');
+  for (const d of DESTINATIONS) {
+    const text = textFor(d, facts, { notes: true, rating: true });
+    assert.ok(text.startsWith('Bramble Melomel') || text.startsWith('**Bramble') || text.startsWith('[b]Bramble'), d.id);
+    if (d.limit) assert.ok(text.length <= d.limit, `${d.id}: ${text.length} > ${d.limit}`);
+    assert.ok(!/\$|cost|price/i.test(text), `${d.id} has no costs`);
+  }
+  assert.equal(destinationOf('nowhere').id, 'instagram');
+  assert.ok(textFor(destinationOf('nostr'), facts, { notes: false, rating: false }).endsWith('#mead #meadmaking #homebrew #melomel #brewhive'));
 });

@@ -27,53 +27,101 @@ const pngSize = (file) => { const b = fs.readFileSync(file); return [b.readUInt3
   await p.goto(BASE + '/#/recipes'); await p.locator('.shelf-item', { hasText: 'Bramble Melomel' }).first().click();
   ok(await until(async () => ((await p.locator('.hero-sub').textContent()) || '').includes('Age 6 months')), 'a recipe shows how long to age it');
 
-  // The card
+  // The card: set up for where it's going, Instagram at first
   await p.getByRole('button', { name: 'Share recipe' }).click();
   const preview = p.locator('.share-preview img');
   const size = async () => preview.evaluate((img) => img.complete && img.naturalWidth ? `${img.naturalWidth}x${img.naturalHeight}` : '');
-  ok(await until(async () => (await size()) === '1080x1080'), 'Share draws a square card, 1080 px');
+  const chip = (name) => p.getByRole('radiogroup', { name: 'Share to' }).getByRole('radio', { name, exact: true });
+  ok((await chip('Instagram').getAttribute('aria-checked')) === 'true', 'Share starts on Instagram');
+  ok(await until(async () => (await size()) === '1080x1350'), 'with a tall 4:5 card, 1080 px wide');
   ok(!(await p.getByRole('switch', { name: 'Photo' }).count()), 'no Photo switch for a recipe without a cover photo');
   for (const name of ['Notes', 'Your rating']) ok((await p.getByRole('switch', { name }).getAttribute('aria-checked')) === 'false', `${name} is off until turned on`);
-  ok(await p.getByRole('button', { name: 'Light' }).getAttribute('aria-pressed') === 'true', 'the card is light unless Dark is picked');
+  ok((await p.getByRole('button', { name: 'Light' }).getAttribute('aria-pressed')) === 'true', 'the card is light unless Dark is picked');
+  ok(!(await p.getByText('Add how long to age it').count()), 'no age link when the recipe has one');
 
-  const save = async (file) => {
-    const [d] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Save image' }).click()]);
+  const save = async (file, name = 'Save image') => {
+    const [d] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name }).click()]);
     await d.saveAs(`${out}/${file}`);
     return d.suggestedFilename();
   };
-  ok((await save('share-square.png')) === 'bramble-melomel-brewhive.png', 'Save image downloads it, named after the recipe');
-  ok(pngSize(`${out}/share-square.png`).join('x') === '1080x1080', 'as a 1080 px PNG');
+  // Here, as on most computers, there's no share menu: Save image and Copy caption instead.
+  ok((await save('share-instagram.png')) === 'bramble-melomel-brewhive.png', 'Save image downloads it, named after the recipe');
+  ok(pngSize(`${out}/share-instagram.png`).join('x') === '1080x1350', 'as a 1080 × 1350 PNG');
+  const copy = async (name) => { await p.getByRole('button', { name }).click(); await p.waitForTimeout(200); return p.evaluate(() => navigator.clipboard.readText()); };
+  let text = await copy('Copy caption');
+  ok(text.startsWith('Bramble Melomel\nMead · Melomel · 1 gal\nOG 1.115 → FG 1.010 · 13.8% ABV · Age 6 mo'), 'Copy caption: the name and its numbers');
+  ok(text.includes('Ingredients:\n• 3 lb Clover honey') && text.endsWith('#mead #meadmaking #homebrew #melomel #brewhive'), 'with the ingredients and hashtags');
+  ok(!/\$|cost|price/i.test(text) && !text.includes('Rated') && !text.includes('Deep purple'), 'and no costs, rating or notes while they are off');
 
-  await p.getByRole('button', { name: 'Tall, with steps' }).click();
-  ok(await until(async () => (await size()) === '1080x1350'), 'Tall makes a 4:5 card');
-  const lightTall = await preview.getAttribute('src');
+  const lightSrc = await preview.getAttribute('src');
   await p.getByRole('button', { name: 'Dark' }).click();
-  ok(await until(async () => (await preview.getAttribute('src')) !== lightTall), 'Dark draws it again');
+  ok(await until(async () => (await size()) === '1080x1350' && (await preview.getAttribute('src')) !== lightSrc), 'Dark draws it again');
   const dark = await preview.evaluate((img) => { const c = document.createElement('canvas'); c.width = 4; c.height = 4; const x = c.getContext('2d'); x.drawImage(img, 0, 0, 4, 4); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); });
   ok(dark.every((v) => v < 60), `in dark colors (${dark})`);
   await save('share-tall-dark.png');
+  await p.getByRole('button', { name: 'Light' }).click();
 
-  // The text
-  const copy = async () => { await p.getByRole('button', { name: 'Copy as text' }).click(); await p.waitForTimeout(200); return p.evaluate(() => navigator.clipboard.readText()); };
-  let text = await copy();
-  ok(text.startsWith('Bramble Melomel\nMead · Melomel · 1 gal\nOG 1.115 → FG 1.010 · 13.8% ABV · Age 6 mo\n'), 'Copy as text starts with the name, what it is and its numbers on one line');
-  ok(text.includes('\nIngredients\n- 3 lb Clover honey\n- 2 lb Blackberries, frozen\n'), 'ingredients as a list, as written in a recipe');
-  ok(text.includes('\nSteps\n1. Thaw the blackberries'), 'steps numbered');
-  ok(text.trim().endsWith('Made with BrewHive · brewhive.app'), 'ending with where it came from');
-  ok(!text.includes('Rated') && !text.includes('Deep purple'), 'no rating or notes while they are off');
-  ok(!/\$|cost|price/i.test(text), 'and no costs');
+  // Each place gets its own shape
+  for (const [name, want] of [['Pinterest', '1080x1620'], ['Story · TikTok', '1080x1920'], ['X', '1080x1080'], ['Threads', '1080x1350']]) {
+    await chip(name).click();
+    ok(await until(async () => (await size()) === want), `${name}: ${want}`);
+  }
+  text = await copy('Copy caption');
+  ok(text.length <= 500 && text.includes('#mead'), `Threads' caption fits its 500 characters (${text.length})`);
+  await chip('X').click();
+  text = await copy('Copy caption');
+  ok(text.length <= 280, `X's fits 280 (${text.length})`);
+
+  // Custom: any shape
+  await chip('Custom').click();
+  const shapes = p.getByRole('group', { name: 'Shape' });
+  ok((await shapes.getByRole('button').count()) === 4, 'Custom offers four shapes');
+  await shapes.getByRole('button', { name: '2:3' }).click();
+  ok(await until(async () => (await size()) === '1080x1620'), 'and draws the one picked');
+
+  // Text for Reddit, shown before it's copied
+  await chip('Messages').click();
   await p.getByRole('switch', { name: 'Notes' }).click();
   await p.getByRole('switch', { name: 'Your rating' }).click();
-  text = await copy();
-  ok(text.includes('Rated 9/10') && text.includes('\nNotes\nDeep purple and jammy.'), 'turned on, the rating and notes are included');
+  text = await copy('Copy as text');
+  ok(text.startsWith('Bramble Melomel\nMead · Melomel · 1 gal\nOG 1.115 → FG 1.010 · 13.8% ABV · Age 6 mo\nRated 9/10\n') && text.includes('\nNotes\nDeep purple and jammy.') && text.trim().endsWith('Made with BrewHive · brewhive.app'), 'Messages: plain text, with the rating and notes once turned on');
+  await chip('Reddit').click();
+  const shown = await p.getByLabel('The text for Reddit').textContent();
+  ok(shown.startsWith('**Bramble Melomel**\n\nMead · Melomel · 1 gal'), 'Reddit shows its text, formatted for a post');
+  text = await copy('Copy for Reddit');
+  ok(text === shown && text.includes('**Ingredients**\n\n- 3 lb Clover honey') && text.endsWith('^(Made with [BrewHive](https://brewhive.app))'), 'and Copy for Reddit copies just that');
+  await save('share-reddit.png', 'Save the image too');
+  ok(pngSize(`${out}/share-reddit.png`).join('x') === '1080x1080', 'Save the image too: a square one');
+  await chip('Forum').click();
+  ok((await p.getByLabel('The text for Forum').textContent()).includes('[list]\n[*]3 lb Clover honey'), 'Forum: BBCode');
+  await chip('Nostr').click();
+  ok((await p.getByLabel('The text for Nostr').textContent()).endsWith('#brewhive'), 'Nostr: a note with hashtags');
+  await chip('Reddit').click();
   await p.screenshot({ path: `${out}/share-sheet.png` });
   await p.getByRole('button', { name: 'Close' }).click();
+  await p.getByRole('button', { name: 'Share recipe' }).click();
+  ok(await until(async () => (await chip('Reddit').getAttribute('aria-checked')) === 'true'), 'Share remembers where it went last');
+  await p.getByRole('button', { name: 'Close' }).click();
+
+  // A recipe with no aging time offers to add one
+  await p.goto(BASE + '/#/recipes'); await p.locator('.shelf-item', { hasText: 'Orchard Cyser' }).first().click();
+  await p.getByRole('button', { name: 'Share recipe' }).click();
+  await p.getByRole('button', { name: 'Add how long to age it' }).click();
+  ok(await until(async () => p.evaluate(() => !!document.activeElement?.closest('#age-for'))), 'Add how long to age it opens the form at Age for');
+  await p.getByLabel('Age for', { exact: true }).fill('4');
+  await p.getByRole('button', { name: /^Save/ }).click();
+  ok(await until(async () => ((await p.locator('.hero-sub').textContent()) || '').includes('Age 4 months')), 'saved, the recipe says so');
+  await p.getByRole('button', { name: 'Share recipe' }).click();
+  ok(!(await p.getByText('Add how long to age it').count()), 'and Share no longer asks');
+  await p.getByRole('button', { name: 'Close' }).click();
+  await p.goto(BASE + '/#/recipes');
 
   // A batch shares its real results
   await p.goto(BASE + '/#/'); await p.locator('.shelf-item', { hasText: 'Bramble Melomel #2' }).first().click();
   await p.getByRole('button', { name: 'Share batch' }).click();
+  await chip('Messages').click();
   ok(await until(async () => (await size()) === '1080x1080'), 'a batch has a card too');
-  text = await copy();
+  text = await copy('Copy as text');
   ok(/OG 1\.114 → Gravity 1\.0\d\d · ≈? ?[\d.]+% ABV so far/.test(text), 'with what it measured, so far while fermenting');
   ok(text.includes('From the recipe Bramble Melomel') && /Started \w{3} \d+, \d{4}/.test(text), 'when it was started, and the recipe it came from');
   await p.getByRole('button', { name: 'Close' }).click();

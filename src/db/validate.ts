@@ -322,6 +322,7 @@ export function cleanSettings(incoming: unknown, current: Settings): Settings {
     out.features = features;
   }
   if (oneOf(incoming.photoQuality, ['standard', 'sharp', 'full'])) out.photoQuality = incoming.photoQuality as Settings['photoQuality'];
+  if (isText(incoming.shareTo) && /^[a-z]{1,20}$/.test(incoming.shareTo)) out.shareTo = incoming.shareTo;
   if (oneOf(incoming.vesselSort, ['type', 'size', 'name', 'free'])) out.vesselSort = incoming.vesselSort as Settings['vesselSort'];
   return out;
 }

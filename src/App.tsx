@@ -48,7 +48,7 @@ function pickScreen(path: string, query: URLSearchParams): ReactNode {
   if ((m = matchPath('/batches/:id', path))) return <BatchDetailScreen id={m.id} />;
   if (path === '/recipes') return <RecipesScreen />;
   if (path === '/recipes/new') return <RecipeFormScreen />;
-  if ((m = matchPath('/recipes/:id/edit', path))) return <RecipeFormScreen id={m.id} />;
+  if ((m = matchPath('/recipes/:id/edit', path))) return <RecipeFormScreen id={m.id} focus={query.get('focus')} />;
   if ((m = matchPath('/recipes/:id', path))) return <RecipeDetailScreen id={m.id} />;
   if (path === '/cellar') return <CellarScreen />;
   if (path === '/cellar/new') return <CellarFormScreen />;
