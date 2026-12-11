@@ -1,16 +1,18 @@
 // Recipes: the list, one recipe, and the recipe form.
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { volumeUnitOf } from '../lib/units.ts';
 import { batches, loadSettings, photos, recipes, releasePhotos, usePrefs, useQuery, useSettings } from '../db/store.ts';
 import { coverChoices, coverPhoto } from '../lib/photoLinks.ts';
 import { CoverSheet } from '../components/CoverSheet.tsx';
-import { BEVERAGE_TYPES, type BeverageType, type IngredientLine, type Recipe, type Settings, type TargetMode, type VolumeUnit } from '../db/types.ts';
+import { BEVERAGE_TYPES, type AgeUnit, type BeverageType, type IngredientLine, type Recipe, type Settings, type TargetMode, type VolumeUnit } from '../db/types.ts';
 import { IconPicker } from '../components/IconPicker.tsx';
 import { TargetField, targetError, targetValues } from '../components/TargetField.tsx';
 import { StyleField, useNameAndStyle } from '../components/StyleField.tsx';
 import { EditableIngredients, IngredientSheet, IngredientsByStage } from '../components/StagedIngredients.tsx';
 import { CostCard } from '../components/CostCard.tsx';
+import { ShareSheet } from '../components/ShareSheet.tsx';
+import { fmtAgeFor, recipeFacts } from '../lib/share.ts';
 import { cleanIngredients } from '../lib/stages.ts';
 import { Collection, SortSelect, ViewToggle, byRating, type ShelfEntry } from '../components/Shelf.tsx';
 import { Book } from '../components/Vessels.tsx';
@@ -18,9 +20,14 @@ import { ConfirmSheet, EmptyState, Fab, Field, RatingBadge, RatingCard, Stat, To
 import { DEFAULT_FLAVOR, getFlavor, iconsOf } from '../icons/FlavorIcon.tsx';
 import { Icon } from '../icons/Icon.tsx';
 import { L_PER_GAL, abv } from '../lib/calc.ts';
-import { fmtDateShort, fmtPercent, fmtSG, fmtVolumeBoth, parseNum, plural, volumeFromInput, volumeToInput, toLocalMinute } from '../lib/format.ts';
+import { fmtDateShort, fmtPercent, fmtSG, fmtVolume, fmtVolumeBoth, parseNum, plural, volumeFromInput, volumeToInput, toLocalMinute } from '../lib/format.ts';
 import { goBack, Link, navigate } from '../lib/router.tsx';
 import { batchSubtitle } from './Batches.tsx';
+
+const AGE_UNITS = [
+  { id: 'weeks' as const, label: 'wk', name: 'Weeks' },
+  { id: 'months' as const, label: 'mo', name: 'Months' },
+];
 
 const SORTS = [
   { id: 'name', label: 'Name' },
@@ -96,6 +103,12 @@ export function RecipeDetailScreen({ id }: { id: string }) {
   }, [id]);
   const [deleting, setDeleting] = useState(false);
   const [coverOpen, setCoverOpen] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const recipeForShare = data?.recipe ?? null;
+  const facts = useMemo(
+    () => (recipeForShare ? recipeFacts(recipeForShare, recipeForShare.batchSizeL != null ? fmtVolume(recipeForShare.batchSizeL, recipeForShare.volumeUnit ?? volumeUnitOf(settings)) : '') : null),
+    [recipeForShare, settings],
+  );
 
   if (!data) return <TopBar title="Recipe" back="/recipes" />;
   const { recipe } = data;
@@ -112,6 +125,9 @@ export function RecipeDetailScreen({ id }: { id: string }) {
   return (
     <>
       <TopBar title={recipe.name} back="/recipes">
+        <button type="button" className="icon-btn" aria-label="Share recipe" onClick={() => setSharing(true)}>
+          <Icon name="share" />
+        </button>
         <button type="button" className="icon-btn" aria-label="Cover photo" onClick={() => setCoverOpen(true)}>
           <Icon name="camera" />
         </button>
@@ -128,6 +144,7 @@ export function RecipeDetailScreen({ id }: { id: string }) {
         <p className="hero-sub">
           {recipe.style || 'Mead'}
           {recipe.batchSizeL != null && ` · ${fmtVolumeBoth(recipe.batchSizeL, recipe.volumeUnit, volumeUnitOf(settings))}`}
+          {recipe.ageFor && ` · Age ${fmtAgeFor(recipe.ageFor)}`}
         </p>
         {data.source && recipe.updatedFromAt && (
           <p className="hero-note">
@@ -208,6 +225,14 @@ export function RecipeDetailScreen({ id }: { id: string }) {
         </button>
       </div>
 
+      {sharing && facts && (
+        <ShareSheet
+          facts={facts}
+          art={<Book icon={recipe.icon} extraIcons={recipe.extraIcons} color={recipe.color} size={132} />}
+          photo={coverPhoto(recipe, data.photos)}
+          onClose={() => setSharing(false)}
+        />
+      )}
       {coverOpen && (
         <CoverSheet
           recipe={recipe}
@@ -250,6 +275,8 @@ interface Draft {
   extraIcons: string[];
   color: string;
   notes: string;
+  ageFor: string;
+  ageUnit: AgeUnit;
 }
 
 interface Loaded {
@@ -280,6 +307,8 @@ export function RecipeFormScreen({ id }: { id?: string }) {
           extraIcons: [],
           color: getFlavor(DEFAULT_FLAVOR).color,
           notes: '',
+          ageFor: '',
+          ageUnit: 'months',
         },
       };
     }
@@ -303,6 +332,8 @@ export function RecipeFormScreen({ id }: { id?: string }) {
         extraIcons: recipe.extraIcons ?? [],
         color: recipe.color,
         notes: recipe.notes,
+        ageFor: recipe.ageFor ? String(recipe.ageFor.amount) : '',
+        ageUnit: recipe.ageFor?.unit ?? 'months',
       },
     };
   }, [id]);
@@ -342,6 +373,8 @@ function RecipeForm({ loaded, settings, back, title }: { loaded: Loaded; setting
         return setError(`${label} should be a gravity between 0.980 and 1.200, such as 1.100.`);
       }
     }
+    const ageAmount = parseNum(draft.ageFor);
+    if (draft.ageFor.trim() !== '' && (ageAmount == null || ageAmount <= 0 || ageAmount > 600)) return setError('Age for should be a number of weeks or months, such as 6.');
     const saved = await recipes.save({
       ...(loaded.existing ?? { rating: null, isPublished: false }),
       name,
@@ -361,6 +394,7 @@ function RecipeForm({ loaded, settings, back, title }: { loaded: Loaded; setting
       extraIcons: draft.extraIcons,
       color: draft.color,
       notes: draft.notes.trim(),
+      ageFor: ageAmount != null && ageAmount > 0 ? { amount: ageAmount, unit: draft.ageUnit } : null,
     });
     toast(isNew ? 'Recipe saved' : 'Changes saved');
     // Edited: back to the recipe it was opened from. New: the recipe takes the form's place.
@@ -423,6 +457,17 @@ function RecipeForm({ loaded, settings, back, title }: { loaded: Loaded; setting
         <Field label="Steps" hint="One step per line.">
           <textarea rows={6} value={draft.steps} onChange={(e) => set({ steps: e.target.value })} />
         </Field>
+
+        <UnitField
+          label="Age for"
+          value={draft.ageFor}
+          onChange={(ageFor) => set({ ageFor })}
+          unit={draft.ageUnit}
+          units={AGE_UNITS}
+          onUnit={(ageUnit) => set({ ageUnit })}
+          placeholder="Optional"
+          hint="How long it should age before it's ready."
+        />
 
         <Field label="Notes">
           <textarea rows={3} value={draft.notes} onChange={(e) => set({ notes: e.target.value })} />

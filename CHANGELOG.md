@@ -7,6 +7,30 @@ a milestone.
 
 ## Unreleased
 
+### Sharing
+
+- **Share a recipe or a batch.** The new share button at the top of a
+  recipe or batch makes a card image to post anywhere: square, or tall
+  (4:5, the size Instagram and most feeds show whole) with the steps.
+  It's drawn with the recipe's book or the batch's own vessel, in its
+  color, or with a photo in their place, in light or dark colors. On a
+  phone, **Share image** opens your share menu; **Save image** downloads
+  it.
+- **Copy as text** puts the same on the clipboard in a form that pastes
+  well into Reddit, a forum or a message: the numbers on one line, the
+  ingredients as a list and the steps numbered.
+- A batch shares its real results: its OG and its gravity now or final
+  one, the ABV, when it was started and bottled, and the recipe it came
+  from, with that recipe's steps.
+- Costs are never shared. Notes and your rating are only included when
+  you turn them on.
+
+### Recipes
+
+- **Age for:** a recipe can say how long it should age before it's
+  ready, in weeks or months. It shows under the recipe's name and on its
+  card. The sample recipes have one.
+
 ### Fixes
 
 - Every form field now has a name, so browsers no longer warn "A form

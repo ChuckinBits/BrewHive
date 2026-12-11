@@ -73,6 +73,11 @@ const CHECKS: Record<string, (r: Rec) => boolean> = {
     r.steps = Array.isArray(r.steps) ? r.steps.filter(isText) : [];
     for (const key of ['batchSizeL', 'targetOG', 'targetFG', 'targetAbv']) numberOrNull(r, key);
     idOrNull(r, 'coverPhotoId');
+    if ('ageFor' in r) {
+      const a = r.ageFor as Rec | null;
+      const fine = a != null && typeof a === 'object' && isNumber(a.amount) && (a.amount as number) > 0 && (a.unit === 'weeks' || a.unit === 'months');
+      r.ageFor = fine ? { amount: a.amount, unit: a.unit } : null;
+    }
     return true;
   },
   batches: (r) => {

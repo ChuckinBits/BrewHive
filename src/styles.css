@@ -4932,3 +4932,16 @@ body.coaching .app {
     animation: none !important;
   }
 }
+
+/* Share: the card preview, and the app's drawing it copies, kept out of sight */
+.share-art-source { position: absolute; left: -10000px; top: 0; width: 1px; height: 1px; overflow: hidden; pointer-events: none; }
+.share-preview { display: flex; align-items: center; justify-content: center; width: 100%; max-width: 340px; margin: 0 auto 14px; border-radius: 14px; background: var(--card); overflow: hidden; }
+.share-preview-square { aspect-ratio: 1 / 1; }
+.share-preview-tall { aspect-ratio: 4 / 5; }
+.share-preview img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.share-never { margin: 8px 0 0; }
+.share-actions { margin-top: 12px; }
+.share-choices { display: grid; gap: 10px; margin-bottom: 6px; }
+.share-choices > * { width: 100%; }
+.share-choices .segmented { display: flex; }
+.share-choices .segmented > button { flex: 1 1 0; }

@@ -1,0 +1,318 @@
+// The share card: a recipe or batch drawn as a picture to post anywhere. 1080 px wide, square or
+// tall (4:5, which Instagram and most feeds show whole). Drawn on a canvas from the facts in
+// share.ts, with the app's own vessel or book drawing and, if chosen, a photo.
+
+import type { ShareFacts, ShareOptions } from './share.ts';
+import { SITE_LINE } from './share.ts';
+
+export type CardShape = 'square' | 'tall';
+export type CardTheme = 'light' | 'dark';
+
+export const CARD_WIDTH = 1080;
+export const cardHeight = (shape: CardShape) => (shape === 'tall' ? 1350 : 1080);
+
+/** The app's honey colors, light and dark (as in styles.css). */
+const THEMES = {
+  light: { bg: '#FFFCF5', ink: '#2A1F14', muted: '#6B5A45', line: '#EFDDBD', glass: 'rgba(255,255,255,0.72)', accent: '#F2A93B', onAccent: '#2A1F14' },
+  dark: { bg: '#17110B', ink: '#F6EBDA', muted: '#B8A68E', line: '#3A2D20', glass: 'rgba(255,255,255,0.10)', accent: '#F2A93B', onAccent: '#2A1F14' },
+} as const;
+type Palette = (typeof THEMES)[CardTheme];
+
+export interface CardInput {
+  facts: ShareFacts;
+  options: ShareOptions;
+  shape: CardShape;
+  theme: CardTheme;
+  /** The vessel or book as drawn in the app, to copy onto the card. */
+  art: SVGSVGElement | null;
+  /** A photo to show in place of the art. */
+  photo: Blob | null;
+}
+
+const P = 80; // margin
+
+function fonts(): { display: string; body: string } {
+  const css = getComputedStyle(document.documentElement);
+  return {
+    display: css.getPropertyValue('--font-display').trim() || 'system-ui, sans-serif',
+    body: css.getPropertyValue('--font-body').trim() || 'system-ui, sans-serif',
+  };
+}
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('The image could not be read.'));
+    img.src = src;
+  });
+}
+
+async function blobImage(blob: Blob): Promise<HTMLImageElement> {
+  const url = URL.createObjectURL(blob);
+  try {
+    return await loadImage(url);
+  } finally {
+    // The image is decoded once loaded, so the URL can go.
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+}
+
+/**
+ * The app's drawing as a standalone picture in the card's colors. On screen it takes its glass and
+ * line colors from the stylesheet, which a picture made from it can't see, so they're written in.
+ */
+export async function artImage(svg: SVGSVGElement, palette: Palette): Promise<HTMLImageElement> {
+  const copy = svg.cloneNode(true) as SVGSVGElement;
+  copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  copy.querySelectorAll('.bubbles').forEach((g) => g.remove());
+  for (const el of [copy, ...copy.querySelectorAll('*')]) {
+    const cls = el.getAttribute('class') ?? '';
+    if (cls.includes('vessel-glass') && !el.getAttribute('fill')) el.setAttribute('fill', palette.glass);
+    if (cls.includes('vessel-line') && !el.getAttribute('stroke')) el.setAttribute('stroke', palette.ink);
+    if (cls.includes('airlock-bubble')) el.setAttribute('fill', palette.accent);
+    el.removeAttribute('class');
+  }
+  // Drawn large, so it stays sharp at the card's size.
+  const box = svg.viewBox.baseVal;
+  copy.setAttribute('width', String(box.width * 4));
+  copy.setAttribute('height', String(box.height * 4));
+  const text = new XMLSerializer().serializeToString(copy);
+  return blobImage(new Blob([text], { type: 'image/svg+xml' }));
+}
+
+/** Splits text into lines that fit a width, at the canvas's current font. */
+export function wrap(ctx: CanvasRenderingContext2D, text: string, width: number): string[] {
+  const lines: string[] = [];
+  for (const para of text.split('\n')) {
+    let line = '';
+    for (const word of para.split(/\s+/).filter(Boolean)) {
+      const next = line ? `${line} ${word}` : word;
+      if (ctx.measureText(next).width <= width || !line) line = next;
+      else {
+        lines.push(line);
+        line = word;
+      }
+    }
+    lines.push(line);
+  }
+  return lines;
+}
+
+function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+/** A line of the body: a heading, an item or a paragraph. */
+interface Block {
+  text: string;
+  font: string;
+  color: string;
+  size: number;
+  /** Space above it. */
+  gap: number;
+  /** A marker drawn in the margin, such as "•" or "2.". */
+  marker?: string;
+}
+
+export async function drawCard(input: CardInput): Promise<HTMLCanvasElement> {
+  const { facts, options, shape } = input;
+  const pal = THEMES[input.theme];
+  const { display, body } = fonts();
+  await Promise.all([document.fonts.load(`600 60px ${display}`), document.fonts.load(`400 30px ${body}`), document.fonts.load(`600 30px ${body}`)]).catch(() => {});
+
+  const W = CARD_WIDTH;
+  const H = cardHeight(shape);
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('This browser can’t draw the card.');
+  ctx.fillStyle = pal.bg;
+  ctx.fillRect(0, 0, W, H);
+  ctx.textBaseline = 'alphabetic';
+
+  // Header: the photo or the art, with the name and what it is beside it.
+  const artH = 240;
+  let artW = 0;
+  if (input.photo) {
+    const img = await blobImage(input.photo).catch(() => null);
+    if (img) {
+      artW = artH;
+      const s = Math.max(artW / img.width, artH / img.height);
+      const sw = artW / s;
+      const sh = artH / s;
+      ctx.save();
+      roundRect(ctx, P, P, artW, artH, 28);
+      ctx.clip();
+      ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, P, P, artW, artH);
+      ctx.restore();
+    }
+  }
+  if (!artW && input.art) {
+    const img = await artImage(input.art, pal).catch(() => null);
+    if (img) {
+      artW = (artH * img.width) / img.height;
+      ctx.drawImage(img, P, P, artW, artH);
+    }
+  }
+  const tx = P + (artW ? artW + 48 : 0);
+  const tw = W - P - tx;
+
+  let nameSize = 72;
+  let nameLines: string[];
+  for (;;) {
+    ctx.font = `600 ${nameSize}px ${display}`;
+    nameLines = wrap(ctx, facts.name, tw);
+    if (nameLines.length <= 2 || nameSize <= 52) break;
+    nameSize -= 6;
+  }
+  nameLines = nameLines.slice(0, 3);
+  const subLines: { text: string; font: string; size: number }[] = [];
+  ctx.font = `500 34px ${body}`;
+  for (const t of wrap(ctx, facts.subtitle, tw)) subLines.push({ text: t, font: `500 34px ${body}`, size: 34 });
+  ctx.font = `400 28px ${body}`;
+  for (const d of facts.details) for (const t of wrap(ctx, d, tw)) subLines.push({ text: t, font: `400 28px ${body}`, size: 28 });
+  // The name and what it is, centred beside the art.
+  const nameH = nameSize * 1.1;
+  const textH = nameLines.length * nameH + (subLines.length ? 14 : 0) + subLines.reduce((n, l) => n + l.size * 1.4, 0);
+  let y = P + Math.max(0, (artH - textH) / 2);
+  ctx.fillStyle = pal.ink;
+  ctx.font = `600 ${nameSize}px ${display}`;
+  for (const l of nameLines) {
+    ctx.fillText(l, tx, y + nameSize * 0.85);
+    y += nameH;
+  }
+  if (subLines.length) y += 14;
+  ctx.fillStyle = pal.muted;
+  for (const l of subLines) {
+    ctx.font = l.font;
+    ctx.fillText(l.text, tx, y + l.size * 1.05);
+    y += l.size * 1.4;
+  }
+  y = Math.max(P + artH, y) + 40;
+
+  // The numbers, between two rules.
+  if (facts.stats.length) {
+    const cols = facts.stats.slice(0, 4);
+    const colW = (W - 2 * P) / cols.length;
+    ctx.fillStyle = pal.line;
+    ctx.fillRect(P, y, W - 2 * P, 3);
+    cols.forEach((s, i) => {
+      const x = P + i * colW;
+      ctx.fillStyle = pal.ink;
+      let size = 54;
+      ctx.font = `600 ${size}px ${display}`;
+      while (ctx.measureText(s.value).width > colW - 16 && size > 30) {
+        size -= 4;
+        ctx.font = `600 ${size}px ${display}`;
+      }
+      ctx.fillText(s.value, x, y + 74);
+      ctx.fillStyle = pal.muted;
+      ctx.font = `400 28px ${body}`;
+      ctx.fillText(s.label, x, y + 112);
+    });
+    y += 138;
+    ctx.fillStyle = pal.line;
+    ctx.fillRect(P, y, W - 2 * P, 3);
+    y += 20;
+  }
+
+  // The body: ingredients, then steps on a tall card, then notes if chosen. The text gets a little
+  // smaller to fit it all; past that, it stops with "…".
+  const footerTop = H - P - 56;
+  const limit = footerTop - 28;
+  const blocksAt = (size: number): Block[] => {
+    const out: Block[] = [];
+    const heading = (text: string) => out.push({ text, font: `600 ${size + 5}px ${display}`, color: pal.ink, size: size + 5, gap: out.length ? size : 14 });
+    const item = (text: string, marker: string) => out.push({ text, font: `400 ${size}px ${body}`, color: pal.ink, size, gap: 4, marker });
+    if (facts.ingredients.length) {
+      heading('Ingredients');
+      facts.ingredients.forEach((t) => item(t, '•'));
+    }
+    if (shape === 'tall' && facts.steps.length) {
+      heading('Steps');
+      facts.steps.forEach((t, i) => item(t, `${i + 1}.`));
+    }
+    if (options.notes && facts.notes) {
+      heading('Notes');
+      out.push({ text: facts.notes, font: `italic 400 ${size}px ${body}`, color: pal.muted, size, gap: 4 });
+    }
+    return out;
+  };
+  const indent = 44;
+  const layout = (blocks: Block[]) =>
+    blocks.map((b) => {
+      ctx.font = b.font;
+      return { b, lines: wrap(ctx, b.text, W - P - (P + (b.marker ? indent : 0))) };
+    });
+  const heightOf = (laid: ReturnType<typeof layout>) => laid.reduce((n, { b, lines }) => n + b.gap + lines.length * b.size * 1.38, 0);
+  let laid = layout(blocksAt(31));
+  for (const size of [29, 27, 25]) {
+    if (y + heightOf(laid) <= limit) break;
+    laid = layout(blocksAt(size));
+  }
+  let cut = false;
+  for (const { b, lines } of laid) {
+    const lineH = b.size * 1.38;
+    const x = P + (b.marker ? indent : 0);
+    if (y + b.gap + lineH > limit) {
+      cut = true;
+      break;
+    }
+    y += b.gap;
+    ctx.font = b.font;
+    for (let i = 0; i < lines.length; i++) {
+      if (y + lineH > limit) {
+        cut = true;
+        break;
+      }
+      y += lineH;
+      if (i === 0 && b.marker) {
+        ctx.fillStyle = pal.muted;
+        ctx.fillText(b.marker, P, y - b.size * 0.3);
+      }
+      ctx.fillStyle = b.color;
+      ctx.fillText(lines[i], x, y - b.size * 0.3);
+    }
+    if (cut) break;
+  }
+  if (cut) {
+    ctx.fillStyle = pal.muted;
+    ctx.font = `400 29px ${body}`;
+    ctx.fillText('…', P + indent, Math.min(y + 36, limit + 18));
+  }
+
+  // Footer: BrewHive's icon and name, and the rating if chosen.
+  const icon = await loadImage(new URL('favicon.svg', document.baseURI).href).catch(() => null);
+  const fy = H - P;
+  let fx = P;
+  if (icon) {
+    ctx.drawImage(icon, P, fy - 52, 52, 52);
+    fx += 68;
+  }
+  ctx.fillStyle = pal.muted;
+  ctx.font = `500 29px ${body}`;
+  ctx.fillText(SITE_LINE, fx, fy - 15);
+  if (options.rating && facts.rating != null) {
+    const text = `★ ${String(Number(facts.rating.toFixed(1)))}`;
+    ctx.font = `600 34px ${display}`;
+    const w = ctx.measureText(text).width + 40;
+    ctx.fillStyle = pal.accent;
+    roundRect(ctx, W - P - w, fy - 56, w, 56, 14);
+    ctx.fill();
+    ctx.fillStyle = pal.onAccent;
+    ctx.fillText(text, W - P - w + 20, fy - 16);
+  }
+  return canvas;
+}
+
+export function canvasBlob(canvas: HTMLCanvasElement): Promise<Blob> {
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('The card could not be saved.'))), 'image/png'));
+}

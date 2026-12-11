@@ -232,3 +232,12 @@ test('a recipe cover is an id or nothing', () => {
   assert.equal(cleanRecord('recipes', { id: 'r', ...stamp, name: 'R', coverPhotoId: 7 })!.coverPhotoId, null);
   assert.equal(cleanRecord('recipes', { id: 'r', ...stamp, name: 'R', coverPhotoId: 'p1' })!.coverPhotoId, 'p1');
 });
+
+test('a recipe keeps a sensible Age for, and drops one it cannot use', () => {
+  const base = { id: 'r1', name: 'Bramble', ...stamp };
+  assert.deepEqual((cleanRecord('recipes', { ...base, ageFor: { amount: 6, unit: 'months', extra: 1 } }) as { ageFor: unknown }).ageFor, { amount: 6, unit: 'months' });
+  assert.equal((cleanRecord('recipes', { ...base, ageFor: { amount: 6, unit: 'years' } }) as { ageFor: unknown }).ageFor, null);
+  assert.equal((cleanRecord('recipes', { ...base, ageFor: { amount: -2, unit: 'weeks' } }) as { ageFor: unknown }).ageFor, null);
+  assert.equal((cleanRecord('recipes', { ...base, ageFor: '6 months' }) as { ageFor: unknown }).ageFor, null);
+  assert.ok(!('ageFor' in (cleanRecord('recipes', base) as object)), 'an older recipe without one stays without');
+});
