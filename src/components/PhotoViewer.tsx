@@ -104,7 +104,7 @@ export function PhotoViewer({ photos, start, onClose, describe, deleteMessage, o
       </div>
       <footer className="photo-viewer-foot">
         {from && <p className="photo-viewer-from">{from}</p>}
-        <input
+        <input name="caption"
           className="photo-caption"
           value={caption}
           placeholder="Add a caption"

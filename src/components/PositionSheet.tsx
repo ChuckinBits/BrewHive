@@ -82,7 +82,7 @@ export function PositionSheet({ photo, shape, onClose }: Props) {
       </div>
       <label className="position-zoom">
         <span>Zoom</span>
-        <input
+        <input name="zoom"
           type="range"
           min={1}
           max={MAX_FRAME_ZOOM}

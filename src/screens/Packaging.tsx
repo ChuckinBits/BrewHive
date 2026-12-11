@@ -260,7 +260,7 @@ export function PackEntrySheet({
         {kind === 'add' && how === 'bought' && costsOn && (
             <Field label={`Price (${currency}, optional)`} hint={n != null && n > 1 && typed != null ? (priceFor === 'total' ? `${fmtMoney(typed / n, currency)} each.` : `${fmtMoney(typed * n, currency)} in all.`) : undefined}>
               <div className="price-row">
-                <input type="text" inputMode="decimal" aria-label="Price" value={price} placeholder="12.99" onChange={(e) => (setError(''), setPrice(e.target.value))} />
+                <input name="price" type="text" inputMode="decimal" aria-label="Price" value={price} placeholder="12.99" onChange={(e) => (setError(''), setPrice(e.target.value))} />
                 {n != null && n > 1 && (
                   <Segmented<'each' | 'total'>
                     label="Price for"
@@ -443,7 +443,7 @@ export function PackagingForm({ item, onClose }: { item: Equipment | null; onClo
               </Field>
             </div>
             <label className="check-field">
-              <input type="checkbox" checked={needsClosure} onChange={(e) => setNeedsClosure(e.target.checked)} />
+              <input name="needs-closure" type="checkbox" checked={needsClosure} onChange={(e) => setNeedsClosure(e.target.checked)} />
               <span>Needs a cork or cap (untick for swing tops)</span>
             </label>
           </>

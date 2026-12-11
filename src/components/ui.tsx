@@ -1,9 +1,10 @@
 // Small building blocks shared by every screen.
 
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
+import { Children, cloneElement, isValidElement, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import { Icon, type IconName } from '../icons/Icon.tsx';
 import { Link, goBack, useFrom } from '../lib/router.tsx';
 import { fmtRating } from '../lib/format.ts';
+import { fieldName } from '../lib/fieldName.ts';
 
 // --- Rating -----------------------------------------------------------------
 
@@ -174,11 +175,24 @@ interface FieldProps {
 }
 
 /** A label wrapped around its control, so tapping the label focuses it. */
+const FIELD_TAGS = new Set(['input', 'select', 'textarea']);
+
+/**
+ * Gives a field's input, select or textarea a name from its label when it has neither an id nor a
+ * name. Browsers expect one, and list each field without one in their developer tools.
+ */
+function named(children: ReactNode, label: string): ReactNode {
+  return Children.map(children, (child) => {
+    if (!isValidElement<{ id?: string; name?: string }>(child) || typeof child.type !== 'string' || !FIELD_TAGS.has(child.type)) return child;
+    return child.props.id || child.props.name ? child : cloneElement(child, { name: fieldName(label) });
+  });
+}
+
 export function Field({ label, hint, children }: FieldProps) {
   return (
     <label className="field">
       <span className="field-label">{label}</span>
-      {children}
+      {named(children, label)}
       {hint && <span className="field-hint">{hint}</span>}
     </label>
   );

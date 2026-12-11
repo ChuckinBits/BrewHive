@@ -84,7 +84,7 @@ function StyleList({ value, onChange, type, styles }: Required<Props> & { styles
           >
             <label className="field">
               <span className="field-label">Something else</span>
-              <input type="text" value={custom} placeholder={CUSTOM_PLACEHOLDER[type]} onChange={(e) => setCustom(e.target.value)} />
+              <input name="custom-style" type="text" value={custom} placeholder={CUSTOM_PLACEHOLDER[type]} onChange={(e) => setCustom(e.target.value)} />
             </label>
             <button type="submit" className="btn" disabled={!custom.trim()}>
               Use this style

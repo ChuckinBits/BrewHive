@@ -274,7 +274,7 @@ function EquipmentSheet({ item, kind, unit, currency, batches: all, items, onClo
             : 'Got several alike? Add them all at once.'
       }
     >
-      <input type="text" inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value.replace(/[^0-9]/g, ''))} />
+      <input name="count" type="text" inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value.replace(/[^0-9]/g, ''))} />
     </Field>
   );
 
@@ -369,7 +369,7 @@ function EquipmentSheet({ item, kind, unit, currency, batches: all, items, onClo
         {costsOn && (
           <Field label={`Price (${currency}, optional)`} hint={priceHint}>
             <div className="price-row">
-              <input type="text" inputMode="decimal" aria-label="Price" value={price} placeholder={isVessel ? '39.99' : '12.99'} onChange={(e) => setPrice(e.target.value)} />
+              <input name="price" type="text" inputMode="decimal" aria-label="Price" value={price} placeholder={isVessel ? '39.99' : '12.99'} onChange={(e) => setPrice(e.target.value)} />
               {several && (
                 <Segmented<'each' | 'total'>
                   label="Price for"

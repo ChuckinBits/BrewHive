@@ -381,7 +381,7 @@ export function PhotoSheet({ files, onReady, onClose, verb = 'Add' }: Props) {
 
       {picked.length > 1 && (
         <label className="check-field">
-          <input
+          <input name="for-all"
             type="checkbox"
             checked={forAll}
             onChange={(e) => {
@@ -559,8 +559,8 @@ export function AddPhotoButton({ target, onReady, single = false, verb, classNam
       <button type="button" className={className} aria-label={label} onClick={() => (offersCamera() ? setChoosing(true) : library.current?.click())}>
         {children}
       </button>
-      <input ref={library} type="file" accept="image/*" multiple={!single} className="visually-hidden" tabIndex={-1} aria-label={single ? 'Photo' : 'Photos'} onChange={read} />
-      <input ref={camera} type="file" accept="image/*" capture="environment" className="visually-hidden" tabIndex={-1} aria-label="Take a photo" onChange={read} />
+      <input name="photos" ref={library} type="file" accept="image/*" multiple={!single} className="visually-hidden" tabIndex={-1} aria-label={single ? 'Photo' : 'Photos'} onChange={read} />
+      <input name="camera" ref={camera} type="file" accept="image/*" capture="environment" className="visually-hidden" tabIndex={-1} aria-label="Take a photo" onChange={read} />
       {choosing && (
         <Sheet title={single ? 'Take or choose a photo' : 'Take or choose photos'} onClose={() => setChoosing(false)}>
           <div className="photo-source">

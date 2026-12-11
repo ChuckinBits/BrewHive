@@ -147,7 +147,7 @@ export function IngredientsScreen() {
         </button>
       </TopBar>
       <p className="muted page-intro">The ingredients you use, picked from when you add ingredients to a recipe or batch.</p>
-      <input type="search" className="search" placeholder="Search ingredients" aria-label="Search ingredients" value={search} onChange={(e) => setSearch(e.target.value)} />
+      <input name="search" type="search" className="search" placeholder="Search ingredients" aria-label="Search ingredients" value={search} onChange={(e) => setSearch(e.target.value)} />
       <CategoryChips categories={categories} value={category} onChange={setCategory} counts={counts} />
       {anyTracked && (
         <div className="chips chips-scroll" role="group" aria-label="Stock">
@@ -360,7 +360,7 @@ function CategoriesSheet({ categories, counts, onClose }: { categories: Ingredie
               >
                 {categoryIcon(c) ? <CategoryIcon id={categoryIcon(c)} size={22} strokeWidth={1.75} /> : <Icon name="plus" size={18} />}
               </button>
-              <input type="text" aria-label={`Name of ${c.label}`} value={c.label} onChange={(e) => setList(list.map((x) => (x.id === c.id ? { ...x, label: e.target.value } : x)))} />
+              <input name="category-name" type="text" aria-label={`Name of ${c.label}`} value={c.label} onChange={(e) => setList(list.map((x) => (x.id === c.id ? { ...x, label: e.target.value } : x)))} />
               {c.id !== 'other' && (
                 <button
                   type="button"
@@ -376,7 +376,7 @@ function CategoriesSheet({ categories, counts, onClose }: { categories: Ingredie
           ))}
         </ul>
         <div className="unit-input">
-          <input type="text" aria-label="New category" placeholder="New category" value={added} onChange={(e) => setAdded(e.target.value)} />
+          <input name="new-category" type="text" aria-label="New category" placeholder="New category" value={added} onChange={(e) => setAdded(e.target.value)} />
           <button
             type="button"
             className="btn btn-small"

@@ -123,7 +123,7 @@ export function ReminderSheet({
             ))}
           </div>
           {pick === 'pick' ? (
-            <input type="datetime-local" aria-label="Due" value={dueAt} onChange={(e) => setDueAt(e.target.value)} />
+            <input name="due" type="datetime-local" aria-label="Due" value={dueAt} onChange={(e) => setDueAt(e.target.value)} />
           ) : (
             <span className="field-hint">{fmtDateTime(when)}</span>
           )}

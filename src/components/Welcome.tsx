@@ -39,7 +39,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
       </div>
       <p className="field-hint">You can change this any time in More.</p>
       <label className="check-field welcome-tour">
-        <input type="checkbox" checked={tour} onChange={(e) => setTour(e.target.checked)} />
+        <input name="tour" type="checkbox" checked={tour} onChange={(e) => setTour(e.target.checked)} />
         <span>
           <strong>Show me around</strong>
           <span className="field-hint">Short lessons, using sample batches you can clear when you're done. The first takes about two minutes.</span>

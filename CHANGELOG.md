@@ -5,6 +5,14 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 phone apps, 0.5 sync, 0.6 community) and patch versions are releases within
 a milestone.
 
+## Unreleased
+
+### Fixes
+
+- Every form field now has a name, so browsers no longer warn "A form
+  field element should have an id or name attribute" in their developer
+  tools. A field takes its name from its label.
+
 ## v0.3.16 – 2026-12-10
 
 ### brewhive.app
