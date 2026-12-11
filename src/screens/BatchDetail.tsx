@@ -3,7 +3,7 @@
 import { PlanBottlingSheet } from './batch/PlanBottlingSheet.tsx';
 import { usePackaging } from '../lib/usePackaging.ts';
 import { ShoppingLink } from '../components/ShoppingBadges.tsx';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { volumeUnitOf } from '../lib/units.ts';
 import { archiveBatch, changeStatus, rackInto, setBatchRating, unarchiveBatch, undoSplit } from '../db/actions.ts';
 import { canUndoSplit, subBatchesOf, timelineOf } from '../lib/split.ts';
@@ -29,6 +29,8 @@ import { fmtAmount, needFor } from '../lib/stock.ts';
 import { CostFacts } from '../components/CostCard.tsx';
 import { RecipeSheet } from '../components/RecipeSheet.tsx';
 import { ConfirmSheet, RatingBadge, RatingCard, Sheet, Stat, TopBar, toast } from '../components/ui.tsx';
+import { ShareSheet } from '../components/ShareSheet.tsx';
+import { batchFacts } from '../lib/share.ts';
 import { Icon } from '../icons/Icon.tsx';
 import { CategoryIcon } from '../icons/CategoryIcon.tsx';
 import { categoryIcon } from '../lib/library.ts';
@@ -183,6 +185,29 @@ export function BatchDetailScreen({ id }: { id: string }) {
   const [undoingSplit, setUndoingSplit] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const stockView = useStock();
+  const [sharing, setSharing] = useState(false);
+  // What a share shows: the batch's real results, with its recipe's steps if it came from one.
+  const shareFacts = useMemo(() => {
+    const b = data?.batch;
+    if (!b || !data) return null;
+    const bottled = data.events
+      .filter((e) => e.type === 'status' && e.toStatus === 'bottled' && !e.deletedAt)
+      .map((e) => e.date)
+      .sort()[0];
+    const fin = isFermentationComplete(b) || finalReading(data.events) != null;
+    return batchFacts({
+      batch: b,
+      volume: b.volumeL != null ? fmtVolume(b.volumeL, b.volumeUnit ?? volumeUnitOf(settings)) : '',
+      og: originalGravity(b, data.events),
+      sg: currentGravity(b, data.events),
+      abv: batchAbv(b, data.events),
+      final: fin,
+      estimated: abvEstimate(b, data.events) != null,
+      bottled: bottled ?? null,
+      recipeName: data.recipe?.name ?? null,
+      steps: data.recipe?.steps ?? [],
+    });
+  }, [data, settings]);
 
   if (!data) return <TopBar title="Batch" back="/" />;
   const { batch } = data;
@@ -284,6 +309,9 @@ export function BatchDetailScreen({ id }: { id: string }) {
             <Icon name="camera" />
           </AddPhotoButton>
         )}
+        <button type="button" className="icon-btn" aria-label="Share batch" onClick={() => setSharing(true)}>
+          <Icon name="share" />
+        </button>
         <Link to={`/batches/${batch.id}/edit`} className="icon-btn" aria-label="Edit batch">
           <Icon name="edit" />
         </Link>
@@ -784,6 +812,14 @@ export function BatchDetailScreen({ id }: { id: string }) {
             setEntry(e);
           }}
           onClose={() => setBottling(false)}
+        />
+      )}
+      {sharing && shareFacts && (
+        <ShareSheet
+          facts={shareFacts}
+          art={<BatchArt batch={batch} size={132} equipment={data.equipment} timeline={data.events} />}
+          photo={batchPhotos[0] ?? null}
+          onClose={() => setSharing(false)}
         />
       )}
       {deleting && (

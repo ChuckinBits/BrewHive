@@ -177,6 +177,7 @@ async function writeSampleData(): Promise<void> {
     color: '#E8A33A',
     rating: 8,
     notes: 'A forgiving first recipe. Dry, clean and ready to drink in about three months.',
+    ageFor: { amount: 3, unit: 'months' },
   });
 
   const blackberry = recipe({
@@ -198,6 +199,7 @@ async function writeSampleData(): Promise<void> {
     color: '#4A2A5E',
     rating: 9,
     notes: 'Deep purple and jammy. Gets much better with a year in the bottle.',
+    ageFor: { amount: 6, unit: 'months' },
   });
 
   const cyser = recipe({

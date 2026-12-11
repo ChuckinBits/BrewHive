@@ -520,6 +520,14 @@ export interface PackagingEntry extends Base {
 export type TargetMode = 'fg' | 'abv';
 export type TempUnit = 'F' | 'C';
 
+export type AgeUnit = 'weeks' | 'months';
+
+/** An aging time: an amount of weeks or months. */
+export interface AgeFor {
+  amount: number;
+  unit: AgeUnit;
+}
+
 export interface Recipe extends Base {
   name: string;
   beverageType: BeverageType;
@@ -544,6 +552,8 @@ export interface Recipe extends Base {
   /** 0 to 10, or null when not rated. */
   rating: number | null;
   notes: string;
+  /** How long to age it before it's ready, such as 6 months. Missing or null when not said. */
+  ageFor?: AgeFor | null;
   /** Reserved for the Nostr community in v0.5. */
   isPublished: boolean;
   /** The batch this recipe was last saved or updated from, if any. */
@@ -771,6 +781,8 @@ export interface Settings {
   photoQuality?: PhotoQuality;
   /** Amazon search links by what's low, out or on the shopping list, where BrewHive offers them. Missing means on. */
   shoppingLinks?: boolean;
+  /** Where Share last sent a recipe or batch, such as 'reddit' (see lib/share.ts), to start there next time. */
+  shareTo?: string;
   /** Simple or Advanced (see lib/features.ts). Missing means Advanced, for people who used BrewHive before. */
   mode?: 'simple' | 'advanced';
   /** Set once the welcome has been seen, so it shows only on a first visit. */

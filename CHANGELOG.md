@@ -7,6 +7,45 @@ a milestone.
 
 ## Unreleased
 
+### Sharing
+
+- **Share a recipe or a batch,** set up for where it's going. The new
+  share button at the top of a recipe or batch asks where to: Instagram,
+  Facebook, Reddit, Messages, WhatsApp, Signal, Telegram, Discord,
+  Threads, X, Bluesky, Mastodon, Pinterest, a story or TikTok, Nostr, a
+  forum or email. Each gets the picture and text that suit it:
+  - **Instagram, Facebook and Threads:** a tall 4:5 card with the steps,
+    and a caption with hashtags copied to paste under it.
+  - **X, Bluesky and Mastodon:** a square card, and a post that fits
+    their length.
+  - **Pinterest:** a 2:3 pin. **Story · TikTok:** full screen, 9:16.
+  - **Reddit:** text formatted for a post (Reddit joins single lines, so
+    plain text runs together there), with the square card to post too.
+  - **Discord:** its own formatting. **Forum:** BBCode, for forums like
+    Homebrew Talk. **Nostr:** a note with hashtags.
+  - **Messages, WhatsApp, Signal, Telegram and email:** the card and the
+    recipe as text, together.
+  - **Custom:** any of the four shapes.
+- The card is drawn with the recipe's book or the batch's own vessel, in
+  its color, or with a photo in their place, in light or dark colors. The
+  text takes the size that fits. On a phone, **Share** opens your share
+  menu with it ready; on a computer, **Save image** downloads it and the
+  text is copied.
+- Share remembers where you last shared, and starts there.
+- A batch shares its real results: its OG and its gravity now or final
+  one, the ABV, when it was started and bottled, and the recipe it came
+  from, with that recipe's steps.
+- Costs are never shared. Notes, the photo and your rating are only
+  included when you turn them on.
+
+### Recipes
+
+- **Age for:** a recipe can say how long it should age before it's
+  ready, in weeks or months. It shows under the recipe's name and on its
+  card. When a recipe has none, Share offers **Add how long to age it**,
+  which opens the recipe's form at that field. The sample recipes have
+  one.
+
 ### Fixes
 
 - Every form field now has a name, so browsers no longer warn "A form
