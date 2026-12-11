@@ -209,7 +209,7 @@ export function MoreScreen() {
           <Icon name="upload" size={20} />
           Restore from a backup file
         </button>
-        <input ref={fileInput} type="file" accept="application/json,.json,application/zip,.zip" className="visually-hidden" tabIndex={-1} aria-label="Backup file" onChange={(e) => importBackup(e.target.files?.[0])} />
+        <input name="backup-file" ref={fileInput} type="file" accept="application/json,.json,application/zip,.zip" className="visually-hidden" tabIndex={-1} aria-label="Backup file" onChange={(e) => importBackup(e.target.files?.[0])} />
       </section>
 
       <section className="card">
@@ -240,7 +240,7 @@ export function MoreScreen() {
         </div>
         <div className="settings-row" data-tour="units-currency">
           <span>Currency</span>
-          <select className="settings-select" aria-label="Currency" value={currencyOf(settings)} onChange={(e) => saveSettings({ currency: e.target.value })}>
+          <select name="currency" className="settings-select" aria-label="Currency" value={currencyOf(settings)} onChange={(e) => saveSettings({ currency: e.target.value })}>
             {CURRENCIES.map((c) => (
               <option key={c} value={c}>
                 {c}

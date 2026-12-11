@@ -392,7 +392,7 @@ function PourSheet({
         </div>
         {bottle && (
           <label className="check-field">
-            <input type="checkbox" checked={keep} onChange={(e) => setKeepTouched(e.target.checked)} />
+            <input name="keep" type="checkbox" checked={keep} onChange={(e) => setKeepTouched(e.target.checked)} />
             <span>
               Keep the empty {(parseNum(count) ?? 1) === 1 ? 'bottle' : 'bottles'}
               <span className="field-hint">

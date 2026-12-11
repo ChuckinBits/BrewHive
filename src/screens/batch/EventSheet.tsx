@@ -406,7 +406,7 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
                       ? 'The batch moves to this stage.'
                       : `The batch is already in ${statusLabel(batch.status)}, so this only records when it happened. Use the stage buttons at the top to move it back.`
               }>
-              <select value={stage} onChange={(e) => setStage(e.target.value as BatchStatus)}>
+              <select name="stage" value={stage} onChange={(e) => setStage(e.target.value as BatchStatus)}>
                 {BATCH_STATUSES.filter((s) => s.id !== 'archived' && s.id !== 'split').map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.label}
@@ -428,13 +428,13 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
             label={isOg ? 'Original gravity' : 'Specific gravity'}
             hint={isOg ? "The batch's OG: changing it here changes the OG. If you took it after starting the batch, set When to that day." : 'Read it off your hydrometer, for example 1.045.'}
           >
-            <input type="text" inputMode="decimal" value={value} placeholder="1.045" autoFocus={!existing} onChange={(e) => setValue(e.target.value)} />
+            <input name="gravity" type="text" inputMode="decimal" value={value} placeholder="1.045" autoFocus={!existing} onChange={(e) => setValue(e.target.value)} />
           </Field>
         )}
         {type === 'gravity' && !isStage && !isOg && (
           <>
             <label className="check-field">
-              <input type="checkbox" checked={isFinal} onChange={(e) => setIsFinal(e.target.checked)} />
+              <input name="final" type="checkbox" checked={isFinal} onChange={(e) => setIsFinal(e.target.checked)} />
               Final gravity reading
             </label>
             <p className={otherFinal ? 'field-hint final-hint' : 'field-hint'}>
@@ -491,7 +491,7 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
               </p>
             )}
             <label className="check-field">
-              <input
+              <input name="fermenting-sugar"
                 type="checkbox"
                 checked={fermentingSugar}
                 onChange={(e) => {
@@ -514,13 +514,13 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
         {kind === 'ingredient' && whenField}
         {kind === 'ingredient' && linkedLine && (
           <label className="check-field">
-            <input type="checkbox" checked={updateList} onChange={(e) => setUpdateList(e.target.checked)} />
+            <input name="update-list" type="checkbox" checked={updateList} onChange={(e) => setUpdateList(e.target.checked)} />
             Also update batch ingredients
           </label>
         )}
         {kind === 'ingredient' && !linkedLine && (
           <label className="check-field">
-            <input type="checkbox" checked={addToList} onChange={(e) => setAddToList(e.target.checked)} />
+            <input name="add-to-list" type="checkbox" checked={addToList} onChange={(e) => setAddToList(e.target.checked)} />
             Add to batch ingredients
           </label>
         )}
@@ -602,7 +602,7 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
             {type === 'tasting' && (
               <>
                 <label className="check-field">
-                  <input type="checkbox" checked={setAsBatch && rating != null} disabled={rating == null} onChange={(e) => setSetAsBatch(e.target.checked)} />
+                  <input name="set-as-batch" type="checkbox" checked={setAsBatch && rating != null} disabled={rating == null} onChange={(e) => setSetAsBatch(e.target.checked)} />
                   Set as the batch rating
                 </label>
                 {setAsBatch && rating != null && batch.rating != null && batch.rating !== rating && (
@@ -734,7 +734,7 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
               </p>
               {bottlesOf.length > 0 && (
                 <label className="check-field">
-                  <input type="checkbox" checked={removeBottles} onChange={(e) => setRemoveBottles(e.target.checked)} />
+                  <input name="remove-bottles" type="checkbox" checked={removeBottles} onChange={(e) => setRemoveBottles(e.target.checked)} />
                   <span>
                     Also remove its {plural(bottlesOf.reduce((sum, c) => sum + c.count, 0), 'bottle')} from the cellar
                     <span className="field-hint"> Untick to keep them there, without this bottling on the timeline.</span>

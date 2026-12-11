@@ -508,7 +508,7 @@ export function IngredientSheet({ line, defaultStage, defaultUnit, logged = [], 
         </Field>
         {costsOn && stockPrice && (
           <label className="check-field">
-            <input type="checkbox" checked={fromStock} onChange={(e) => setFromStock(e.target.checked)} />
+            <input name="from-stock" type="checkbox" checked={fromStock} onChange={(e) => setFromStock(e.target.checked)} />
             <span>
               Use the price from your stock ({fmtMoney(stockPrice.price, currency)} / {stockPrice.unit || 'each'}
               {stockLineCost != null ? ` = ${fmtMoney(stockLineCost, currency)} in this batch` : ''})
@@ -545,7 +545,7 @@ export function IngredientSheet({ line, defaultStage, defaultUnit, logged = [], 
             </p>
             {offerUpdate && (
               <label className="check-field">
-                <input type="checkbox" checked={updating} onChange={(e) => setUpdateLibrary(e.target.checked)} />
+                <input name="update-price" type="checkbox" checked={updating} onChange={(e) => setUpdateLibrary(e.target.checked)} />
                 Also update the price in your ingredients
               </label>
             )}
@@ -553,7 +553,7 @@ export function IngredientSheet({ line, defaultStage, defaultUnit, logged = [], 
         )}
         {offerTakeFromStock && (
           <label className="check-field">
-            <input type="checkbox" checked={takeFromStock} onChange={(e) => setTakeFromStock(e.target.checked)} />
+            <input name="take-from-stock" type="checkbox" checked={takeFromStock} onChange={(e) => setTakeFromStock(e.target.checked)} />
             <span>
               Take it out of your stock ({fmtAmount(stockLedger.onHand, stockLedger.unit)} on hand). Untick if you bought it just for this batch.
             </span>
@@ -561,7 +561,7 @@ export function IngredientSheet({ line, defaultStage, defaultUnit, logged = [], 
         )}
         {logged.length > 0 && (
           <label className="check-field">
-            <input type="checkbox" checked={sync} onChange={(e) => setSync(e.target.checked)} />
+            <input name="update-logged" type="checkbox" checked={sync} onChange={(e) => setSync(e.target.checked)} />
             Also update {loggedLabel(logged)}
           </label>
         )}

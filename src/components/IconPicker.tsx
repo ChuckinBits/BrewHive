@@ -124,7 +124,7 @@ export function IconPicker({ icon, extraIcons = [], color, onChange }: Props) {
           style={custom ? { backgroundColor: custom } : undefined}
           title="Pick any color"
         >
-          <input
+          <input name="custom-color"
             type="color"
             aria-label="Custom color"
             value={custom ?? color}

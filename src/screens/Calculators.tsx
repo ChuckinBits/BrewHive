@@ -260,7 +260,7 @@ function RefractometerCalculator({ batch, timeline }: { batch: Batch | null; tim
         <input type="text" inputMode="decimal" placeholder="24" value={brix} onChange={(e) => setBrix(e.target.value)} />
       </Field>
       <label className="check-field">
-        <input type="checkbox" checked={started} onChange={(e) => setStarted(e.target.checked)} />
+        <input name="started" type="checkbox" checked={started} onChange={(e) => setStarted(e.target.checked)} />
         <span>Fermentation has started</span>
       </label>
       {started && (
@@ -613,7 +613,7 @@ function NutrientCalculator({ batch, timeline }: { batch: Batch | null; timeline
           </Field>
           {rehydrate && (
             <label className="check-field">
-              <input type="checkbox" checked={withGoFerm} onChange={(e) => setWithGoFerm(e.target.checked)} />
+              <input name="with-go-ferm" type="checkbox" checked={withGoFerm} onChange={(e) => setWithGoFerm(e.target.checked)} />
               <span>{hasGoFerm ? 'Include its Go-Ferm in the schedule, at pitching' : 'Add Go-Ferm to the ingredients and the schedule, at pitching'}</span>
             </label>
           )}
@@ -766,7 +766,7 @@ function FortifyCalculator({ batch, timeline }: { batch: Batch | null; timeline:
       {batch && r && (
         <>
           <label className="check-field">
-            <input type="checkbox" checked={logAbv} onChange={(e) => setLogAbv(e.target.checked)} />
+            <input name="log-abv" type="checkbox" checked={logAbv} onChange={(e) => setLogAbv(e.target.checked)} />
             <span>
               Log {t}% as its estimated ABV
               <span className="field-hint"> Its readings can't count the spirit, so the batch shows this instead.</span>

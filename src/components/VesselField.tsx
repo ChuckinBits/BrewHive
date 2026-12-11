@@ -70,7 +70,7 @@ export function VesselField({ label = 'Vessel', value, onChange, batch, unit, no
           return (
             <div key={fill?.vesselId ?? 'none'} className="vessel-pick">
               <div className="vessel-pick-row">
-                <select
+                <select name="vessel"
                   aria-label={several ? `${label} ${i + 1}` : label}
                   value={fill?.vesselId ?? ''}
                   onChange={(e) => {
@@ -90,7 +90,7 @@ export function VesselField({ label = 'Vessel', value, onChange, batch, unit, no
                 </select>
                 {several && (
                   <>
-                    <input
+                    <input name="vessel-amount"
                       type="text"
                       inputMode="decimal"
                       className="vessel-amount"

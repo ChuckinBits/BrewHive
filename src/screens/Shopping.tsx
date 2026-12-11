@@ -121,7 +121,7 @@ export function ShoppingScreen() {
               <ul className="shop-list">
                 {[...open, ...ticked].map((i) => (
                   <li key={i.id} className={i.done ? 'shop-row shop-done' : 'shop-row'}>
-                    <input
+                    <input name="done"
                       type="checkbox"
                       className="shop-box"
                       checked={i.done}
@@ -616,7 +616,7 @@ function GearBoughtSheet({ item, onClose }: { item: ShoppingItem; onClose: () =>
         {costsOn && (
           <Field label={`Price (${currency}, optional)`} hint={priceHint}>
             <div className="price-row">
-              <input type="text" inputMode="decimal" aria-label="Price" value={price} placeholder="4.99" onChange={(e) => (setError(''), setPrice(e.target.value))} />
+              <input name="price" type="text" inputMode="decimal" aria-label="Price" value={price} placeholder="4.99" onChange={(e) => (setError(''), setPrice(e.target.value))} />
               {several && (
                 <Segmented<'each' | 'total'>
                   label="Price for"
@@ -632,7 +632,7 @@ function GearBoughtSheet({ item, onClose }: { item: ShoppingItem; onClose: () =>
           </Field>
         )}
         <label className="check-field">
-          <input type="checkbox" checked={add} onChange={(e) => setAdd(e.target.checked)} />
+          <input name="add-to-list" type="checkbox" checked={add} onChange={(e) => setAdd(e.target.checked)} />
           <span>Add it to your equipment</span>
         </label>
         {what && <p className="stock-preview">{what}</p>}

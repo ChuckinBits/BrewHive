@@ -123,7 +123,7 @@ export function SortSelect({ value, options, onChange }: SortSelectProps) {
   return (
     <label className="sort-select">
       <span>Sort</span>
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
+      <select name="sort" value={value} onChange={(e) => onChange(e.target.value)}>
         {options.map((option) => (
           <option key={option.id} value={option.id}>
             {option.label}

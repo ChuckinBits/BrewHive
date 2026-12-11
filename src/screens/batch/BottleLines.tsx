@@ -218,7 +218,7 @@ export function BottleLinesFields({ state, trackHint }: { state: BottleLinesStat
             )}
             {state.untracked(line) && (
               <label className="check-field">
-                <input type="checkbox" checked={state.tracked(line)} onChange={(e) => state.setTracked(line, e.target.checked)} />
+                <input name="tracked" type="checkbox" checked={state.tracked(line)} onChange={(e) => state.setTracked(line, e.target.checked)} />
                 <span>
                   Track these bottles in your bottles and supplies
                   <span className="field-hint"> {trackHint}</span>
@@ -245,7 +245,7 @@ export function BottleLinesFields({ state, trackHint }: { state: BottleLinesStat
       </button>
       {volumeMl != null && (
         <label className="check-field">
-          <input type="checkbox" checked={auto} onChange={(e) => state.setAuto(e.target.checked)} />
+          <input name="auto" type="checkbox" checked={auto} onChange={(e) => state.setAuto(e.target.checked)} />
           <span>
             Auto-calculate bottles
             <span className="field-hint"> The count you enter stays, and the others fill the batch without going over. Untick to set every count yourself.</span>

@@ -67,7 +67,7 @@ export function RecipeSheet({ batch, events, recipe, settings, onClose }: Props)
         {items.map((c) => (
           <li key={c.key}>
             <label className="check-field">
-              <input type="checkbox" checked={!skipped.has(c.key)} onChange={(e) => toggle(c.key, e.target.checked)} />
+              <input name="include" type="checkbox" checked={!skipped.has(c.key)} onChange={(e) => toggle(c.key, e.target.checked)} />
               {c.label}
             </label>
           </li>
