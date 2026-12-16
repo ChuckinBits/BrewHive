@@ -91,8 +91,10 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.locator('.shop-row:not(.shop-done)').getByRole('checkbox', { name: 'Tick off Airlocks' }).click();
   ok(await until(async () => (await text(sheet().locator('.stock-preview'))) === "Airlocks: you'll have 5."), "more of gear you have: Airlocks: you'll have 5");
   ok((await sheet().getByRole('group', { name: 'Price for' }).count()) === 1, 'several: the price can be Each or Total');
-  await sheet().getByLabel('Price', { exact: true }).fill('9'); await sheet().getByRole('group', { name: 'Price for' }).getByRole('button', { name: 'Total' }).click();
-  ok(await until(async () => (await sheet().getByLabel('Price', { exact: true }).inputValue()) === '27' && /\$9\.00 each\./.test(await text(sheet()))), 'switching to Total carries it across: $27, $9.00 each');
+  ok((await sheet().getByRole('group', { name: 'Price for' }).getByRole('button', { name: 'Total' }).getAttribute('aria-pressed')) === 'true', 'the total by default');
+  await sheet().getByLabel('Price', { exact: true }).fill('9'); await sheet().getByRole('group', { name: 'Price for' }).getByRole('button', { name: 'Each' }).click();
+  ok(await until(async () => (await sheet().getByLabel('Price', { exact: true }).inputValue()) === '9' && /\$27\.00 in all\./.test(await text(sheet()))), 'switching to Each keeps the 9 as typed: $27.00 in all');
+  await sheet().getByRole('group', { name: 'Price for' }).getByRole('button', { name: 'Total' }).click();
   await sheet().getByLabel('Price', { exact: true }).fill('15');
   ok(await until(async () => /\$5\.00 each\./.test(await text(sheet()))), 'a total of $15 is $5.00 each');
   await sheet().getByRole('button', { name: 'Add to equipment' }).click(); await sheet().waitFor({ state: 'detached' });

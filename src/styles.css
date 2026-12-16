@@ -2677,8 +2677,9 @@ button.library-row {
 
 /* --- Equipment (v0.3) ------------------------------------------------------ */
 
-.equipment-add {
-  margin-top: 0;
+/* The add button at the bottom of each list */
+.list-add {
+  margin-top: 12px;
 }
 
 .equipment-row {

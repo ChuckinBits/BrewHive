@@ -13,6 +13,22 @@ a milestone.
   field element should have an id or name attribute" in their developer
   tools. A field takes its name from its label.
 
+## Unreleased
+
+### Equipment and prices
+
+- **Equipment** now sits right under Ingredients in More.
+- Each list on the Equipment screen has its own add button at the
+  bottom: **Add vessel**, **Add bottles or supplies** and **Add gear**,
+  in place of the row of three at the top.
+- **Prices for several are the total by default**, as on a receipt,
+  when adding gear or vessels, buying bottles and closures, and ticking
+  off the shopping list. Pick **Each** for a price per item.
+- Switching between Each and Total no longer changes a price you typed:
+  it says what you meant. A price filled in from what was saved is still
+  carried across, so it keeps meaning the same. Saved gear opens with
+  its price each, as it's saved.
+
 ## v0.3.16 – 2026-12-10
 
 ### brewhive.app

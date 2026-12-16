@@ -555,7 +555,8 @@ function GearBoughtSheet({ item, onClose }: { item: ShoppingItem; onClose: () =>
   const currency = currencyOf(useSettings());
   const [count, setCount] = useState(String(item.quantity ?? 1));
   const [price, setPrice] = useState('');
-  const [priceFor, setPriceFor] = useState<'each' | 'total'>('each');
+  // The total by default, as on a receipt.
+  const [priceFor, setPriceFor] = useState<'each' | 'total'>('total');
   const [add, setAdd] = useState(true);
   const [error, setError] = useState('');
   const n = parseNum(count);
@@ -563,10 +564,8 @@ function GearBoughtSheet({ item, onClose }: { item: ShoppingItem; onClose: () =>
   const typed = price.trim() ? parseNum(price.replace(/[^0-9.,-]/g, '')) : null;
   // Several: the price can be each or the total, as on the equipment form.
   const priceHint = several && typed != null ? (priceFor === 'total' ? `${fmtMoney(typed / n, currency)} each.` : `${fmtMoney(typed * n, currency)} in all.`) : undefined;
-  const switchPriceFor = (next: 'each' | 'total') => {
-    if (next !== priceFor && typed != null && n) setPrice(String(Math.round((next === 'total' ? typed * n : typed / n) * 100) / 100));
-    setPriceFor(next);
-  };
+  // The price is always typed here, so switching says what it's for and leaves the number as typed.
+  const switchPriceFor = (next: 'each' | 'total') => setPriceFor(next);
   if (!gear) return null;
   const like = item.gearKind === 'vessel' ? null : (gear.find((g) => g.id === item.equipmentId && g.kind !== 'vessel') ?? null);
   // Bottles and closures are counted through their history, so buying them adds a purchase there.
