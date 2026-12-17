@@ -5,40 +5,32 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 phone apps, 0.5 sync, 0.6 community) and patch versions are releases within
 a milestone.
 
-## Unreleased
+## v0.3.17 – 2026-12-16
 
-### Fixes
+### Stabilizing, backsweetening and step feeding
 
-- Every form field now has a name, so browsers no longer warn "A form
-  field element should have an id or name attribute" in their developer
-  tools. A field takes its name from its label.
-
-### Scaling ingredients to the volume
-
-- **Changing a batch's volume offers to scale its ingredients**: from
-  the recipe's size when starting a batch from a recipe ("The recipe is
-  for 1 gal. Scale its ingredients to 3 gal?"), or from the batch's own
-  when editing it. **Scale** or **Keep as is**, and **Undo** after.
-- Weights and volumes scale in proportion, counted ones (tablets) round
-  up to whole ones, doses in mg/L stay with their totals worked out
-  again, and **yeast stays as it is**. Ingredients you added yourself
-  scale too; ones already added to the timeline stay as they went in.
-- Scaling again starts from the exact amounts, so going from 1 to 3 to
-  2 gallons gives the same as going straight to 2. A note on an amount
-  ("1 gal, topped up") stays with it.
-
-### Doses in mg/L, and Nagardo
-
-- **Any ingredient can be dosed in mg/L** on a batch or recipe: pick
-  **mg/L** as the unit, enter the dose, and the **Total (g)** for the
-  volume is worked out. Type a total instead and the dose follows. The
-  total is what comes out of stock and counts in costs; the timeline and
-  ingredient list say both, such as "20 mg/L (0.076 g)".
-- Without a volume, the total waits: it's filled in on the line and its
-  timeline entry once the batch has a volume.
-- **Stabilized with Nagardo** adds Nagardo as an ingredient, starting at
-  20 mg/L, logged like the chemical stabilizers.
-- Splitting a batch keeps a dose as it is and shares out its total.
+- **Stabilized, with chemicals, lists the stabilizers** as ingredients:
+  picked from your library with any amount and unit. They come from
+  stock and count in the batch's costs, like any ingredient. Each starts
+  at the usual dose for the batch's volume (1 Campden tablet a gallon,
+  about 0.3 g of K-meta a gallon, ½ tsp sorbate a gallon), shown under
+  it, and can be changed, removed or added to.
+- **All at once, or in two steps.** Two steps logs the sulfite now (Campden
+  tablets or K-meta) and plans the sorbate for later, 24 hours by default,
+  with a reminder: **Add the potassium sorbate**. Stabilizing again then
+  offers the **Second step**, filled in with the planned amount, which can
+  still change. The batch counts as stabilized once the second step is in,
+  and the reminder is ticked off whenever it's logged.
+- **Backsweetened and Step feeding take the honey or sugar** as an
+  optional ingredient with its amount, which comes from stock and counts
+  in costs. From the amount and the batch's volume, the gravity after is
+  estimated ("About 1.012 from 8 oz in 1 gal") until it's measured.
+- Stabilizing in Primary offers Move to Secondary too, beside Move to Aging
+  and Keep it in Primary, for a batch that still needs to clear or take more
+  additions.
+- Removing a Stabilized or Sugar added entry offers to remove its
+  ingredients too (ticked), off the batch's ingredients as well, so they're
+  back in stock. Removing a first step removes its reminder for the second.
 
 ### Quick picks for stabilizers and sugars
 
@@ -60,6 +52,33 @@ a milestone.
   lists leave out amounts, and in place of what's in stock show the
   honeys and sugars you used most recently, with the batch each went in.
 
+### Doses in mg/L, and Nagardo
+
+- **Any ingredient can be dosed in mg/L** on a batch or recipe: pick
+  **mg/L** as the unit, enter the dose, and the **Total (g)** for the
+  volume is worked out. Type a total instead and the dose follows. The
+  total is what comes out of stock and counts in costs; the timeline and
+  ingredient list say both, such as "20 mg/L (0.076 g)".
+- Without a volume, the total waits: it's filled in on the line and its
+  timeline entry once the batch has a volume.
+- **Stabilized with Nagardo** adds Nagardo as an ingredient, starting at
+  20 mg/L, logged like the chemical stabilizers.
+- Splitting a batch keeps a dose as it is and shares out its total.
+
+### Scaling ingredients to the volume
+
+- **Changing a batch's volume offers to scale its ingredients**: from
+  the recipe's size when starting a batch from a recipe ("The recipe is
+  for 1 gal. Scale its ingredients to 3 gal?"), or from the batch's own
+  when editing it. **Scale** or **Keep as is**, and **Undo** after.
+- Weights and volumes scale in proportion, counted ones (tablets) round
+  up to whole ones, doses in mg/L stay with their totals worked out
+  again, and **yeast stays as it is**. Ingredients you added yourself
+  scale too; ones already added to the timeline stay as they went in.
+- Scaling again starts from the exact amounts, so going from 1 to 3 to
+  2 gallons gives the same as going straight to 2. A note on an amount
+  ("1 gal, topped up") stays with it.
+
 ### Equipment and prices
 
 - **Equipment** now sits right under Ingredients in More.
@@ -77,35 +96,22 @@ a milestone.
   you have, a price appears (the total by default). With a price they're
   recorded as bought, so their costs count; without one, it's a count.
 
-### Stabilizing, backsweetening and step feeding
-
-- **Stabilized, with chemicals, lists the stabilizers** as ingredients:
-  picked from your library with any amount and unit. They come from
-  stock and count in the batch's costs, like any ingredient. Each starts
-  at the usual dose for the batch's volume (1 Campden tablet a gallon,
-  ¼ tsp K-meta for 5 gallons, ½ tsp sorbate a gallon), shown under it, and
-  can be changed, removed or added to.
-- **All at once, or in two steps.** Two steps logs the sulfite now (Campden
-  tablets or K-meta) and plans the sorbate for later, 24 hours by default,
-  with a reminder: **Add the potassium sorbate**. Stabilizing again then
-  offers the **Second step**, filled in with the planned amount, which can
-  still change. The batch counts as stabilized once the second step is in,
-  and the reminder is ticked off whenever it's logged.
-- **Backsweetened and Step feeding take the honey or sugar** as an
-  optional ingredient with its amount, which comes from stock and counts
-  in costs. From the amount and the batch's volume, the gravity after is
-  estimated ("About 1.012 from 8 oz in 1 gal") until it's measured.
-- Stabilizing in Primary offers Move to Secondary too, beside Move to Aging
-  and Keep it in Primary, for a batch that still needs to clear or take more
-  additions.
-- Removing a Stabilized or Sugar added entry offers to remove its
-  ingredients too (ticked), off the batch's ingredients as well, so they're
-  back in stock. Removing a first step removes its reminder for the second.
-
 ### Batches
 
 - **Target reached** no longer asks "Time to stabilize?", and it has an
   **×** to dismiss it for the batch. It comes back if the target changes.
+
+### Fixes
+
+- Every form field now has a name, so browsers no longer warn "A form
+  field element should have an id or name attribute" in their developer
+  tools. A field takes its name from its label.
+
+**Updating from v0.3.16:** nothing to do. Your brew log, ingredients and
+stock carry over as they are. If your Potassium metabisulfite is set to
+teaspoons in Ingredients, stabilizing still starts it in grams, unless
+you keep its stock in teaspoons; edit it in Ingredients to make grams
+its unit everywhere.
 
 ## v0.3.16 – 2026-12-10
 
