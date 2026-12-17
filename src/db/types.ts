@@ -678,6 +678,10 @@ export interface BatchEvent extends Base {
   ingredientLineId?: string;
   /** For "ingredient" entries: dosed by concentration, as on an ingredient line. */
   dose?: Dose;
+  /** For "ingredient" entries: not taken off your stock, such as those of a batch imported from another app. */
+  notFromStock?: boolean;
+  /** Imported from another app that had a photo here, which wasn't brought over. Shows Add photo until one is added. */
+  photoMissing?: boolean;
   /** For Bottled entries: the cellar entries the bottling filled, one per size, to edit it later. */
   cellarEntryIds?: string[];
   /** For "stabilize" entries: how it was stabilized, one of STABILIZE_METHODS. */

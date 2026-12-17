@@ -248,3 +248,11 @@ test('a dose in mg/L is kept on lines and entries; anything else is dropped', ()
   const bad = cleanRecord('events', { id: 'f', ...stamp, batchId: 'b', type: 'ingredient', date: '2026-01-02T10:00', value: null, note: '', dose: 'lots' }) as unknown as Record<string, unknown>;
   assert.equal('dose' in bad, false);
 });
+
+test('cleanRecord keeps the import flags on entries only when they are true or false', () => {
+  const kept = cleanRecord('events', { id: 'e1', batchId: 'b1', date: '2026-01-01T09:00', type: 'note', note: 'Photo', photoMissing: true, notFromStock: false, ...stamp }) as Record<string, unknown>;
+  assert.equal(kept.photoMissing, true);
+  assert.equal(kept.notFromStock, false);
+  const odd = cleanRecord('events', { id: 'e2', batchId: 'b1', date: '2026-01-01T09:00', type: 'note', note: '', photoMissing: 'yes', notFromStock: 1, ...stamp }) as Record<string, unknown>;
+  assert.ok(!('photoMissing' in odd) && !('notFromStock' in odd));
+});

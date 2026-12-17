@@ -23,6 +23,7 @@ import { BatchFormScreen } from './screens/BatchForm.tsx';
 import { BatchesScreen } from './screens/Batches.tsx';
 import { CellarDetailScreen, CellarFormScreen, CellarScreen } from './screens/Cellar.tsx';
 import { MoreScreen } from './screens/More.tsx';
+import { ImportScreen } from './screens/Import.tsx';
 import { EquipmentScreen } from './screens/Equipment.tsx';
 import { RecipeDetailScreen, RecipeFormScreen, RecipesScreen } from './screens/Recipes.tsx';
 
@@ -36,7 +37,7 @@ const TABS: { to: string; label: string; icon: IconName }[] = [
 function activeTab(path: string): string {
   if (path.startsWith('/recipes')) return '/recipes';
   if (path.startsWith('/cellar')) return '/cellar';
-  if (path.startsWith('/more') || path.startsWith('/ingredients') || path.startsWith('/equipment') || path.startsWith('/shopping') || path.startsWith('/calculators') || path.startsWith('/reminders')) return '/more';
+  if (path.startsWith('/more') || path.startsWith('/import') || path.startsWith('/ingredients') || path.startsWith('/equipment') || path.startsWith('/shopping') || path.startsWith('/calculators') || path.startsWith('/reminders')) return '/more';
   return '/';
 }
 
@@ -55,6 +56,7 @@ function pickScreen(path: string, query: URLSearchParams): ReactNode {
   if ((m = matchPath('/cellar/:id/edit', path))) return <CellarFormScreen id={m.id} />;
   if ((m = matchPath('/cellar/:id', path))) return <CellarDetailScreen id={m.id} />;
   if (path === '/more') return <MoreScreen />;
+  if (path === '/import') return <ImportScreen />;
   if (path === '/equipment') return <EquipmentScreen />;
   if ((m = matchPath('/equipment/:id', path))) return <PackagingScreen id={m.id} />;
   if (path === '/shopping') return <ShoppingScreen />;

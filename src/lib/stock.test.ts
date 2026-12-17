@@ -114,3 +114,9 @@ test('a batch line bought for that batch is not taken off stock', () => {
   assert.equal(l.onHand, 2);
   assert.equal(l.rows.filter((r) => r.kind === 'use').length, 1);
 });
+
+test('an entry not taken from stock, such as an imported batch’s, leaves the stock as it is', () => {
+  const entries = [buy('2026-10-02T09:00', 30, 'g', 10)];
+  const l = ledgerFor(item, entries, [use('2026-10-05T10:00', '6', 'g', { notFromStock: true }), use('2026-10-06T10:00', '4', 'g')], [batch]);
+  assert.equal(l.onHand, 26);
+});

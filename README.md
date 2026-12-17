@@ -38,6 +38,7 @@ The latest release is **v0.3.17**: a complete local brew log that installs as an
 - **Shelf view.** Every collection can be shown as a list or as a shelf: carboys for batches, books for recipes and archived batches, and bottles for the cellar. Carboys bubble while a batch is in primary.
 - **Icons and ratings.** Give anything up to three of 30 flavor icons, any color, and a 0 to 10 rating. Picking an icon suggests a name and a style for the type of brew.
 - **Backup.** Save everything to one JSON file and restore it on any device. With photos, the backup is a zip of that file and the photos *(v0.3.13)*.
+- **Import from MeadCorner.** Bring in a batch from a MeadCorner journal's CSV export: its readings, additions, tastings, notes and bottles. A preview shows what comes in, to change or leave out, before anything is saved. The file is read on your device, and photo links in it aren't fetched or kept *(Unreleased)*.
 - **Works offline.** After the first visit the app loads without a connection, and it can be installed to the home screen on iOS, Android and desktop.
 - **Light and dark themes**, gallons or liters and °F or °C (per batch too), and your currency.
 
@@ -96,6 +97,7 @@ src/
     store.ts        The data API the screens use, plus live-updating hooks
     actions.ts      Changes that touch several records (stage changes, archiving)
     backup.ts       JSON backup and restore
+    importBatch.ts  Saving an imported batch, and undoing it
     sample.ts       Sample data
     starterIngredients.ts  The ingredients a new library starts with
   lib/              Logic with no screen, each with unit tests beside it
@@ -107,6 +109,9 @@ src/
     cost.ts         Ingredient costs and currencies
     library.ts      Ingredient library search and categories
     recipeFromBatch.ts  Saving a batch as a recipe
+    csv.ts          Reading CSV files
+    importing.ts    Importing a batch from another app: what a file becomes
+    meadcorner.ts   Reading a MeadCorner journal (CSV)
     suggest.ts      Name and style suggestions from icons
     format.ts       Dates, units and number formatting
     router.tsx      Tiny hash router
@@ -133,7 +138,7 @@ The app has only two runtime dependencies, React and React DOM. Volumes are stor
 | v0.4 | iOS and Android apps with Capacitor |
 | v0.5 | Sync and encrypted backups with BrewHive Cloud, or a self-hosted server |
 | v0.6 | Community recipes on Nostr, with zaps |
-| Later | Smart hydrometers, BeerXML import, printable labels |
+| Later | Smart hydrometers, BeerXML and more import formats, printable labels |
 
 ## Contributing
 

@@ -1385,6 +1385,24 @@ input::placeholder {
   animation: slide-up 0.2s ease;
 }
 
+.toast-action {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  pointer-events: auto;
+}
+
+.toast-btn {
+  min-height: 36px;
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .settings-row {
   display: flex;
   flex-wrap: wrap;
@@ -5033,4 +5051,250 @@ body.coaching .app {
 
 .scale-done {
   border-color: var(--accent);
+}
+
+/* --- Importing a batch from another app -------------------------------- */
+
+.import-error {
+  margin: 0 16px 12px;
+}
+
+.import-link {
+  margin-bottom: 4px;
+}
+
+.import-file {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  font-size: 14px;
+}
+
+.import-file-text {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+
+.import-file-text .muted,
+.import-line-text .muted,
+.import-entry-text .muted {
+  font-size: 13px;
+}
+
+.import-source,
+.import-chip {
+  flex: none;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.import-chip {
+  margin-left: 6px;
+  padding: 1px 8px;
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.import-other {
+  margin-top: -6px;
+}
+
+.import-summary h2 {
+  margin-bottom: 2px;
+}
+
+.import-summary p {
+  margin: 0;
+}
+
+.import-tally {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+
+.import-tally li::before {
+  content: '✓ ';
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+
+.import-tally .import-tally-wide {
+  grid-column: 1 / -1;
+}
+
+.import-tally .import-none,
+.import-tally li:has(.import-none) {
+  color: var(--muted);
+}
+
+.import-tally li:has(.import-none)::before,
+.import-tally li.import-none::before {
+  content: '– ';
+  color: var(--muted);
+}
+
+.import-tally .import-tally-photo::before {
+  content: '! ';
+  color: var(--warn);
+}
+
+.import-photos {
+  background: var(--warn-soft);
+}
+
+.import-photos strong {
+  color: var(--warn);
+}
+
+.import-section summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.import-section > .field-hint {
+  margin: 0 0 6px;
+}
+
+.import-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.import-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 118px 36px;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.import-line-text {
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+
+.import-line select {
+  min-height: 40px;
+  padding: 6px 8px;
+}
+
+.import-delete {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.import-delete:hover {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+.import-empty {
+  margin: 0;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.import-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.import-links .field-hint {
+  margin: 0;
+}
+
+.import-links .link-button {
+  margin-left: auto;
+  min-height: 36px;
+  text-decoration: underline;
+}
+
+.import-day-head {
+  margin: 12px 0 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.import-entry {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.import-entry input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+}
+
+.import-entry-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+
+.import-entry-text .og-chip,
+.import-entry-text .final-chip {
+  margin-left: 6px;
+}
+
+.missing-photos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 12px;
+  background: var(--warn-soft);
+}
+
+.missing-photos p {
+  margin: 0;
+}
+
+.timeline-add-photo {
+  margin: 6px 0 0 44px;
 }

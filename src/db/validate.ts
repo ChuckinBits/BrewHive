@@ -138,6 +138,7 @@ const CHECKS: Record<string, (r: Rec) => boolean> = {
     if ('stabilizeStep' in r && r.stabilizeStep !== 1 && r.stabilizeStep !== 2) delete r.stabilizeStep;
     for (const key of ['followUpId', 'firstStepId', 'partOf']) if (key in r && !(isText(r[key]) && r[key] !== '')) delete r[key];
     if ('laterHours' in r && !(isNumber(r.laterHours) && r.laterHours > 0)) delete r.laterHours;
+    for (const key of ['notFromStock', 'photoMissing']) if (key in r && typeof r[key] !== 'boolean') delete r[key];
     dose(r);
     if ('later' in r) {
       if (Array.isArray(r.later)) {
