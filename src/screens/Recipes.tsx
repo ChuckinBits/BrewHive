@@ -18,7 +18,7 @@ import { ConfirmSheet, EmptyState, Fab, Field, RatingBadge, RatingCard, Stat, To
 import { DEFAULT_FLAVOR, getFlavor, iconsOf } from '../icons/FlavorIcon.tsx';
 import { Icon } from '../icons/Icon.tsx';
 import { L_PER_GAL, abv } from '../lib/calc.ts';
-import { fmtDateShort, fmtPercent, fmtSG, fmtVolumeBoth, parseNum, plural, volumeFromInput, volumeToInput, toLocalMinute } from '../lib/format.ts';
+import { fmtDateShort, fmtPercent, fmtSG, fmtVolume, fmtVolumeBoth, parseNum, plural, volumeFromInput, volumeToInput, toLocalMinute } from '../lib/format.ts';
 import { goBack, Link, navigate } from '../lib/router.tsx';
 import { batchSubtitle } from './Batches.tsx';
 
@@ -443,6 +443,8 @@ function RecipeForm({ loaded, settings, back, title }: { loaded: Loaded; setting
           line={editing === 'new' ? null : editing}
           defaultStage="primary"
           defaultUnit={settings.units === 'us' ? 'lb' : 'g'}
+          volumeL={volumeFromInput(draft.batchSize, draft.volumeUnit)}
+          volumeLabel={fmtVolume(volumeFromInput(draft.batchSize, draft.volumeUnit), draft.volumeUnit)}
           onSave={(line) =>
             set({ ingredients: draft.ingredients.some((l) => l.id === line.id) ? draft.ingredients.map((l) => (l.id === line.id ? line : l)) : [...draft.ingredients, line] })
           }

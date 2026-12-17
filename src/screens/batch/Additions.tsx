@@ -5,7 +5,7 @@
 
 import { useEffect, type ReactNode } from 'react';
 import { batches, events, ingredients } from '../../db/store.ts';
-import type { Batch, IngredientLine, IngredientStage } from '../../db/types.ts';
+import type { Batch, Dose, IngredientLine, IngredientStage } from '../../db/types.ts';
 import { useIngredientFields, type IngredientValue, type QuickGroup } from '../../components/StagedIngredients.tsx';
 import { currentCost } from '../../components/CostCard.tsx';
 import { Icon } from '../../icons/Icon.tsx';
@@ -19,6 +19,8 @@ export interface AdditionStart {
   ingredientId?: string;
   /** A usual one not in your library: saved to it under this category when logged. */
   newCategory?: string;
+  /** Dosed by concentration (quantity and unit are then its total). */
+  dose?: Dose;
 }
 
 /** An addition as it stands, read when the entry is saved. */
@@ -26,6 +28,8 @@ export interface AdditionHandle {
   name: string;
   quantity: string;
   unit: string;
+  /** Dosed by concentration: quantity is then the total, empty without a volume. */
+  dose?: Dose;
   commit: () => Promise<IngredientValue>;
 }
 
@@ -38,21 +42,24 @@ interface Props {
   hint?: (name: string, unit: string) => string | null;
   /** A short list to pick from first, with "Other ingredient…" for the rest. */
   quick?: QuickGroup[];
+  /** The batch's volume, to offer a dose in mg/L. */
+  volumeL?: number | null;
+  volumeLabel?: string;
   /** Called on every render with the addition as it stands. */
   onChange: (handle: AdditionHandle) => void;
   onRemove?: () => void;
 }
 
-export function AdditionField({ start, defaultUnit, label, placeholder, hint, quick, onChange, onRemove }: Props) {
+export function AdditionField({ start, defaultUnit, label, placeholder, hint, quick, volumeL, volumeLabel, onChange, onRemove }: Props) {
   // An addition that starts empty still passes a start, so it doesn't take the focus from the entry's own fields.
   const f = useIngredientFields(
-    start ? { name: start.name, amount: '', quantity: start.quantity, unit: start.unit, ingredientId: start.ingredientId, newCategory: start.newCategory } : { name: '', amount: '', quantity: '', unit: defaultUnit },
+    start ? { name: start.name, amount: '', quantity: start.quantity, unit: start.unit, ingredientId: start.ingredientId, newCategory: start.newCategory, dose: start.dose } : { name: '', amount: '', quantity: '', unit: defaultUnit },
     defaultUnit,
     true,
-    { label, placeholder, quick },
+    { label, placeholder, quick, volumeL, volumeLabel },
   );
   useEffect(() => {
-    onChange({ name: f.name, quantity: f.quantity, unit: f.unit, commit: f.commit });
+    onChange({ name: f.name, quantity: f.quantity, unit: f.unit, dose: f.dose, commit: f.commit });
   });
   const note = hint?.(f.name, f.unit);
   return (
@@ -79,8 +86,9 @@ export function AdditionsNote({ children }: { children: ReactNode }) {
 /** An addition's problem, if it can't be logged: no name, or no amount. */
 export function additionError(a: AdditionHandle): string | null {
   if (!a.name.trim()) return 'Pick or type what you added, or remove the empty line.';
-  const n = parseNum(a.quantity);
-  if (!a.quantity.trim() || n == null || !(n > 0)) return `Enter how much ${a.name.trim()} you added, such as 1.`;
+  // A dose counts as an amount: its total waits for the batch's volume.
+  const n = parseNum(a.dose ? a.dose.quantity : a.quantity);
+  if (n == null || !(n > 0)) return `Enter how much ${a.name.trim()} you added, such as 1.`;
   return null;
 }
 
@@ -92,7 +100,7 @@ export async function logAdditions(batch: Batch, values: IngredientValue[], opts
   if (values.length === 0) return batch;
   const library = await ingredients.list();
   const lines: IngredientLine[] = values.map((v) => {
-    const line: IngredientLine = { id: newId(), name: v.name, amount: v.amount, quantity: v.quantity, unit: v.unit, ingredientId: v.ingredientId, stage: opts.stage };
+    const line: IngredientLine = { id: newId(), name: v.name, amount: v.amount, quantity: v.quantity, unit: v.unit, ingredientId: v.ingredientId, stage: opts.stage, ...(v.dose ? { dose: v.dose } : {}) };
     line.cost = currentCost(line, library);
     return line;
   });
@@ -111,6 +119,7 @@ export async function logAdditions(batch: Batch, values: IngredientValue[], opts
       ingredientId: v.ingredientId,
       ingredientLineId: lines[i].id,
       partOf: opts.partOf,
+      ...(v.dose ? { dose: v.dose } : {}),
     };
     await events.save(entry);
   }

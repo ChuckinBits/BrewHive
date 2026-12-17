@@ -130,14 +130,14 @@ export function splitAmount(line: IngredientLine): { quantity: string; unit: str
 }
 
 /** What a timeline entry takes from the ingredient it logs: name, amount and library link. */
-export function entryFromLine(line: IngredientLine): Pick<BatchEvent, 'ingredient' | 'amount' | 'quantity' | 'unit' | 'ingredientId'> {
-  return { ingredient: line.name, amount: line.amount, quantity: line.quantity, unit: line.unit, ingredientId: line.ingredientId };
+export function entryFromLine(line: IngredientLine): Pick<BatchEvent, 'ingredient' | 'amount' | 'quantity' | 'unit' | 'ingredientId' | 'dose'> {
+  return { ingredient: line.name, amount: line.amount, quantity: line.quantity, unit: line.unit, ingredientId: line.ingredientId, dose: line.dose };
 }
 
 /** An ingredient line updated from a timeline entry. The line keeps its stage; its saved price stays unless it's now another ingredient. */
-export function lineFromEntry(line: IngredientLine, entry: Pick<BatchEvent, 'ingredient' | 'amount' | 'quantity' | 'unit' | 'ingredientId'>): IngredientLine {
+export function lineFromEntry(line: IngredientLine, entry: Pick<BatchEvent, 'ingredient' | 'amount' | 'quantity' | 'unit' | 'ingredientId' | 'dose'>): IngredientLine {
   const sameItem = line.ingredientId === entry.ingredientId;
-  return { ...line, name: entry.ingredient ?? line.name, amount: entry.amount ?? '', quantity: entry.quantity, unit: entry.unit, ingredientId: entry.ingredientId, cost: sameItem ? line.cost : undefined };
+  return { ...line, name: entry.ingredient ?? line.name, amount: entry.amount ?? '', quantity: entry.quantity, unit: entry.unit, ingredientId: entry.ingredientId, cost: sameItem ? line.cost : undefined, dose: entry.dose };
 }
 
 // --- Timeline sections --------------------------------------------------------

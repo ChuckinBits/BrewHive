@@ -13,6 +13,19 @@ a milestone.
   field element should have an id or name attribute" in their developer
   tools. A field takes its name from its label.
 
+### Doses in mg/L, and Nagardo
+
+- **Any ingredient can be dosed in mg/L** on a batch or recipe: pick
+  **mg/L** as the unit, enter the dose, and the **Total (g)** for the
+  volume is worked out. Type a total instead and the dose follows. The
+  total is what comes out of stock and counts in costs; the timeline and
+  ingredient list say both, such as "20 mg/L (0.076 g)".
+- Without a volume, the total waits: it's filled in on the line and its
+  timeline entry once the batch has a volume.
+- **Stabilized with Nagardo** adds Nagardo as an ingredient, starting at
+  20 mg/L, logged like the chemical stabilizers.
+- Splitting a batch keeps a dose as it is and shares out its total.
+
 ### Quick picks for stabilizers and sugars
 
 - Tapping a stabilizer shows just **Campden tablets, Potassium

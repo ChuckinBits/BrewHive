@@ -137,7 +137,10 @@ test('the unit list is A to Z after "no unit", with each short form spelled out'
 
 test('a timeline entry and its ingredient line carry the same name, amount and library link', () => {
   const line = { id: 'l1', name: 'Honey', amount: '3 lb', quantity: '3', unit: 'lb', stage: 'primary' as const, ingredientId: 'i1', cost: { price: 24.99, quantity: 12, unit: 'lb' } };
-  assert.deepEqual(entryFromLine(line), { ingredient: 'Honey', amount: '3 lb', quantity: '3', unit: 'lb', ingredientId: 'i1' });
+  assert.deepEqual(entryFromLine(line), { ingredient: 'Honey', amount: '3 lb', quantity: '3', unit: 'lb', ingredientId: 'i1', dose: undefined }, 'no dose: an old one on the entry is cleared');
+  const dosed = { id: 'l2', name: 'Nagardo', amount: '20 mg/L (0.38 g)', quantity: '0.38', unit: 'g', dose: { quantity: '20', unit: 'mg/L' as const } };
+  assert.deepEqual(entryFromLine(dosed).dose, dosed.dose, 'a dose goes with it');
+  assert.deepEqual(lineFromEntry(line, entryFromLine(dosed)).dose, dosed.dose, 'and back');
   const less = lineFromEntry(line, { ingredient: 'Honey', amount: '2.5 lb', quantity: '2.5', unit: 'lb', ingredientId: 'i1' });
   assert.equal(less.amount, '2.5 lb');
   assert.equal(less.stage, 'primary', 'keeps its stage');

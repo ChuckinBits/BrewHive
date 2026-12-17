@@ -16,7 +16,7 @@ import { cleanIngredients, entryFromLine } from '../lib/stages.ts';
 import { currentCost } from '../components/CostCard.tsx';
 import { TargetField, targetError, targetValues } from '../components/TargetField.tsx';
 import { DEFAULT_TARGET_FG, analyzeGravity, batchAbv, finalReading, isFermentationComplete, projectedAbv, targetFinalGravity } from '../lib/batch.ts';
-import { fmtPercent, fmtSG, newId, nowLocal, parseNum, today, volumeFromInput, volumeToInput } from '../lib/format.ts';
+import { fmtPercent, fmtSG, fmtVolume, newId, nowLocal, parseNum, today, volumeFromInput, volumeToInput } from '../lib/format.ts';
 import { FinalReadingFields, NO_FINAL_READING, finalReadingEntry, finalReadingError, saveFinalReading, type FinalReading } from '../components/FinalReading.tsx';
 import { goBack, navigate } from '../lib/router.tsx';
 import { VesselField } from '../components/VesselField.tsx';
@@ -376,6 +376,8 @@ function BatchForm({ loaded, settings, back, title, section }: { loaded: Loaded;
           defaultStage={draft.status === 'secondary' || draft.status === 'aging' ? draft.status : 'primary'}
           defaultUnit={settings.units === 'us' ? 'lb' : 'g'}
           logged={editing === 'new' ? [] : loggedFor(editing.id)}
+          volumeL={volumeFromInput(draft.volume, draft.volumeUnit)}
+          volumeLabel={fmtVolume(volumeFromInput(draft.volume, draft.volumeUnit), draft.volumeUnit)}
           syncLogged={editing === 'new' || !touched.has(editing.id) || syncLines.has(editing.id)}
           pricePaid
           onSave={(line, sync) => {
