@@ -2,6 +2,7 @@
 // own vessel as a batch of its own. A sub-batch's timeline starts with the batch's history up to the
 // split, and its ingredients are the batch's, scaled to its share of the volume, so its costs follow.
 
+import { doseAmount } from './dose.ts';
 import type { Batch, BatchEvent, IngredientLine } from '../db/types.ts';
 import { joinAmount, splitAmount } from './stages.ts';
 import { parseNum } from './format.ts';
@@ -34,7 +35,8 @@ export function scaleLine(line: IngredientLine, factor: number): IngredientLine 
   const n = parseNum(quantity);
   if (n == null) return line;
   const q = scaled(n * factor);
-  return { ...line, quantity: q, unit, amount: joinAmount(q, unit) };
+  // A dose stays the same; only what it comes to is shared out.
+  return { ...line, quantity: q, unit, amount: line.dose ? doseAmount(line.dose, q) : joinAmount(q, unit) };
 }
 
 /** Why these parts can't be split, or null when they can. */

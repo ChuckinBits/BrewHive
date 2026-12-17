@@ -126,8 +126,10 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
   const [isFinal, setIsFinal] = useState(existing?.final === true);
   // The same ingredient fields as the batch's ingredient sheet, with the date in place of the stage.
   const ingredient = useIngredientFields(
-    existing?.type === 'ingredient' ? { name: existing.ingredient ?? '', amount: existing.amount ?? '', quantity: existing.quantity, unit: existing.unit, ingredientId: existing.ingredientId } : null,
+    existing?.type === 'ingredient' ? { name: existing.ingredient ?? '', amount: existing.amount ?? '', quantity: existing.quantity, unit: existing.unit, ingredientId: existing.ingredientId, dose: existing.dose } : null,
     settings.units === 'us' ? 'lb' : 'g',
+    true,
+    { volumeL: batch.volumeL ?? null, volumeLabel: batch.volumeL != null ? fmtVolume(batch.volumeL, batch.volumeUnit ?? volumeUnitOf(settings)) : undefined },
   );
   // The batch ingredient this entry logged, if it's still on the list: offered to update along with it.
   const linkedLine = existing?.ingredientLineId ? batch.ingredients.find((l) => l.id === existing.ingredientLineId) : undefined;
@@ -221,6 +223,18 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
   const [laterHours, setLaterHours] = useState('24');
   const [stabLines, setStabLines] = useState<{ key: string; start: AdditionStart | null; later: boolean }[] | null>(null);
   const chemical = !existing && kind === 'method' && method === 'Chemical';
+  // Nagardo: its dose in mg/L (usually 20), worked out for the batch's volume.
+  const nagardo = !existing && kind === 'method' && method === 'Nagardo';
+  const [nagardoKey] = useState(() => newId());
+  const [nagardoOn, setNagardoOn] = useState(true);
+  const nagardoItem = (library ?? []).find((i) => /nagardo/i.test(i.name));
+  const nagardoStart: AdditionStart = {
+    name: nagardoItem?.name ?? 'Nagardo',
+    quantity: '',
+    unit: 'g',
+    dose: { quantity: '20', unit: 'mg/L' },
+    ...(nagardoItem ? { ingredientId: nagardoItem.id } : { newCategory: 'additive' }),
+  };
   // The unit a stabilizer starts in: K-meta by weight (a gallon's dose is a pinch in teaspoons), unless
   // its stock is kept in teaspoons; the others in yours, or the usual one.
   const stabilizerUnit = (k: Stabilizer, item: { id: string; defaultUnit: string } | undefined): string => {
@@ -383,10 +397,11 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
     // a name) is left out, as with no batch volume there's no usual dose to start it at.
     const filled = (l: { key: string }) => {
       const h = handles.current.get(l.key);
-      return !!h && h.name.trim() !== '' && h.quantity.trim() !== '';
+      return !!h && h.name.trim() !== '' && (h.quantity.trim() !== '' || !!h.dose?.quantity.trim());
     };
     const stabNow = chemical ? (stabLines ?? []).filter((l) => (!l.later || steps !== 'two') && filled(l)) : [];
     const stabLater = chemical && steps === 'two' ? (stabLines ?? []).filter((l) => l.later && filled(l)) : [];
+    if (nagardo && nagardoOn && filled({ key: nagardoKey })) stabNow.push({ key: nagardoKey, start: null, later: false });
     for (const l of [...stabNow, ...stabLater]) {
       const problem = additionError(handles.current.get(l.key)!);
       if (problem) return setError(problem);
@@ -439,6 +454,7 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
       quantity: picked?.quantity,
       unit: picked?.unit,
       ingredientId: picked?.ingredientId,
+      dose: picked?.dose,
       method: kind === 'method' ? method : undefined,
       stabilizeStep: chemical && steps === 'two' ? (1 as const) : chemical && steps === 'second' ? (2 as const) : existing?.stabilizeStep,
       later: chemical && steps === 'two' ? laterPlan : existing?.later,
@@ -502,7 +518,7 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
       await events.save({ ...existing, ...fields, type });
       if (updateList) await batches.save({ ...batch, ingredients: batch.ingredients.map((l) => (l.id === linkedLine.id ? lineFromEntry(l, fields) : l)) });
     } else if (kind === 'ingredient' && addToList) {
-      const line: IngredientLine = { id: newId(), name: picked?.name ?? '', amount: picked?.amount ?? '', quantity: picked?.quantity, unit: picked?.unit, ingredientId: picked?.ingredientId, stage: lineStage };
+      const line: IngredientLine = { id: newId(), name: picked?.name ?? '', amount: picked?.amount ?? '', quantity: picked?.quantity, unit: picked?.unit, ingredientId: picked?.ingredientId, stage: lineStage, ...(picked?.dose ? { dose: picked.dose } : {}) };
       line.cost = currentCost(line, await ingredients.list());
       await batches.save({ ...batch, ingredients: [...batch.ingredients, line] });
       await events.save({ ...(existing ?? {}), ...fields, type, ingredientLineId: line.id });
@@ -703,6 +719,8 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
                 label="What you added (optional)"
                 placeholder="Wildflower honey"
                 quick={sugarQuick}
+                volumeL={batch.volumeL ?? null}
+                volumeLabel={volumeLabel}
                 onChange={(h) => {
                   handles.current.set(sugarKey, h);
                   if (h.name !== sugarTyped.name || h.quantity !== sugarTyped.quantity || h.unit !== sugarTyped.unit) setSugarTyped({ name: h.name, quantity: h.quantity, unit: h.unit });
@@ -780,6 +798,31 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
             </select>
           </Field>
         )}
+        {nagardo && (
+          <div className="additions">
+            {nagardoOn ? (
+              <AdditionField
+                start={nagardoStart}
+                defaultUnit="g"
+                label="Ingredient"
+                placeholder="Nagardo"
+                volumeL={batch.volumeL ?? null}
+                volumeLabel={volumeLabel}
+                hint={(name) => (/nagardo/i.test(name) ? 'Usually 20 mg/L.' : null)}
+                onChange={(h) => handles.current.set(nagardoKey, h)}
+                onRemove={() => {
+                  handles.current.delete(nagardoKey);
+                  setNagardoOn(false);
+                }}
+              />
+            ) : (
+              <button type="button" className="btn btn-quiet btn-small additions-add" onClick={() => setNagardoOn(true)}>
+                <Icon name="plus" size={18} />
+                Add the Nagardo
+              </button>
+            )}
+          </div>
+        )}
         {chemical && (
           <>
             <Segmented<'once' | 'two' | 'second'>
@@ -817,6 +860,8 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
                     label={steps === 'two' ? (l.later ? 'Second step' : 'First step') : 'Stabilizer'}
                     placeholder="Potassium sorbate"
                     quick={stabilizerQuick(l.later || steps === 'second')}
+                    volumeL={batch.volumeL ?? null}
+                    volumeLabel={volumeLabel}
                     hint={(name, unit) => {
                       const which = stabilizerOf(name);
                       return which ? usualHint(which, gallons, volumeLabel, unit) : null;

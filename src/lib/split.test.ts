@@ -42,6 +42,7 @@ test('shares follow the volumes, or are equal without them', () => {
 
 test('ingredient amounts scale with the share; words stay as they are', () => {
   assert.equal(scaleLine({ id: 'a', name: 'Honey', amount: '6 lb', quantity: '6', unit: 'lb' }, 0.5).amount, '3 lb');
+  assert.equal(scaleLine({ id: 'n', name: 'Nagardo', amount: '20 mg/L (0.38 g)', quantity: '0.38', unit: 'g', dose: { quantity: '20', unit: 'mg/L' } }, 0.5).amount, '20 mg/L (0.19 g)', 'a dose stays; its total is shared');
   assert.equal(scaleLine({ id: 'a', name: 'Honey', amount: '1 1/2 lb', quantity: '1 1/2', unit: 'lb' }, 1 / 3).amount, '0.5 lb');
   assert.equal(scaleLine({ id: 'b', name: 'Oak', amount: 'a handful' }, 0.5).amount, 'a handful');
   assert.equal(scaleLine({ id: 'c', name: 'Yeast', amount: '1 packet', quantity: '1', unit: 'packet' }, 0.5).amount, '0.5 packet');

@@ -50,6 +50,14 @@ const idOrNull = (r: Rec, key: string) => {
   if (key in r && !isText(r[key])) r[key] = null;
 };
 
+/** A dose by concentration: a quantity in mg/L, or dropped. */
+const dose = (r: Rec) => {
+  if (!('dose' in r)) return;
+  const d = r.dose;
+  if (isObject(d) && isText(d.quantity) && d.quantity.trim() !== '' && d.unit === 'mg/L') r.dose = { quantity: d.quantity, unit: 'mg/L' };
+  else delete r.dose;
+};
+
 /** A recipe's or batch's ingredient lines: those with an id and a name. */
 function cleanLines(value: unknown): Rec[] {
   if (!Array.isArray(value)) return [];
@@ -59,6 +67,7 @@ function cleanLines(value: unknown): Rec[] {
     if ('stage' in out && !oneOf(out.stage, STAGE_IDS)) delete out.stage;
     if ('ownPrice' in out && out.ownPrice !== true) delete out.ownPrice;
     if ('notFromStock' in out && out.notFromStock !== true) delete out.notFromStock;
+    dose(out);
     return out;
   });
 }
@@ -129,6 +138,7 @@ const CHECKS: Record<string, (r: Rec) => boolean> = {
     if ('stabilizeStep' in r && r.stabilizeStep !== 1 && r.stabilizeStep !== 2) delete r.stabilizeStep;
     for (const key of ['followUpId', 'firstStepId', 'partOf']) if (key in r && !(isText(r[key]) && r[key] !== '')) delete r[key];
     if ('laterHours' in r && !(isNumber(r.laterHours) && r.laterHours > 0)) delete r.laterHours;
+    dose(r);
     if ('later' in r) {
       if (Array.isArray(r.later)) {
         r.later = r.later

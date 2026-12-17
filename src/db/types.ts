@@ -253,6 +253,15 @@ export function unitLabel(unit: { id: string; name: string }): string {
   return unit.id === '' || unit.id.toLowerCase() === unit.name.toLowerCase() ? unit.name : `${unit.name} (${unit.id})`;
 }
 
+/**
+ * A dose by concentration, such as 20 mg/L of Nagardo. The line's quantity and unit are then the total it
+ * comes to for the batch's volume, in grams, or empty until the batch has a volume.
+ */
+export interface Dose {
+  quantity: string;
+  unit: 'mg/L';
+}
+
 export interface IngredientLine {
   id: string;
   name: string;
@@ -284,6 +293,8 @@ export interface IngredientLine {
    * Only with a price of its own (ownPrice), or for an ingredient whose stock has no price.
    */
   notFromStock?: boolean;
+  /** Dosed by concentration: the quantity and unit are what it came to (see Dose). */
+  dose?: Dose;
 }
 
 /** What an ingredient cost when bought: price for an amount, such as 24.99 for 12 lb. */
@@ -665,6 +676,8 @@ export interface BatchEvent extends Base {
   ingredientId?: string;
   /** For "ingredient" entries: the line in the batch's ingredient list this entry ticks off. */
   ingredientLineId?: string;
+  /** For "ingredient" entries: dosed by concentration, as on an ingredient line. */
+  dose?: Dose;
   /** For Bottled entries: the cellar entries the bottling filled, one per size, to edit it later. */
   cellarEntryIds?: string[];
   /** For "stabilize" entries: how it was stabilized, one of STABILIZE_METHODS. */
