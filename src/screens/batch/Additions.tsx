@@ -35,7 +35,7 @@ interface Props {
   label?: string;
   placeholder?: string;
   /** A hint under it, from what's picked, such as the usual dose. */
-  hint?: (name: string) => string | null;
+  hint?: (name: string, unit: string) => string | null;
   /** A short list to pick from first, with "Other ingredient…" for the rest. */
   quick?: QuickGroup[];
   /** Called on every render with the addition as it stands. */
@@ -54,7 +54,7 @@ export function AdditionField({ start, defaultUnit, label, placeholder, hint, qu
   useEffect(() => {
     onChange({ name: f.name, quantity: f.quantity, unit: f.unit, commit: f.commit });
   });
-  const note = hint?.(f.name);
+  const note = hint?.(f.name, f.unit);
   return (
     <div className="addition">
       {f.fields}

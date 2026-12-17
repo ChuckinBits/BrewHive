@@ -20,6 +20,10 @@ a milestone.
   and **Other ingredient…** for the full list. In the first of two steps
   the sorbate is greyed as "usually step 2"; in the second it comes
   first. Picking one sets its usual dose for the batch and its unit.
+- **Potassium metabisulfite is measured in grams**: about 0.3 g a
+  gallon (1.7 g for 5 gallons), where a gallon's 0.05 tsp was too little
+  to measure. A K-meta whose stock you keep in teaspoons still starts in
+  teaspoons, so the stock adds up. New libraries start it in grams.
 - A stabilizer you didn't have in your ingredients is added to them, as
   an additive, the first time it's logged, so stock and costs follow it.
 - **Backsweetened and Step feeding** list the honey or sugar the batch

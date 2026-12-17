@@ -47,7 +47,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok((await options(0)).map((t) => t.replace(/not in stock$/, '')).join('|') === 'Campden tablets|Potassium metabisulfite|Potassium sorbate', 'the picker lists the three stabilizers: ' + (await options(0)).join(', '));
   ok((await options(0)).every((t) => /not in stock$/.test(t)), 'each with what you have (none here)');
   await addition(0).getByRole('button', { name: /^Potassium metabisulfite/ }).click();
-  ok((await qty(0).inputValue()) === '0.05' && (await addition(0).getByLabel('Unit').inputValue()) === 'tsp', 'picking K-meta sets its usual dose: 0.05 tsp');
+  ok((await qty(0).inputValue()) === '0.3' && (await addition(0).getByLabel('Unit').inputValue()) === 'g', 'picking K-meta sets its usual dose, by weight: 0.3 g');
+  ok(/Usual for 1 gal: 0\.3 g\./.test(await addition(0).textContent()), 'and the hint says so');
   await addition(0).locator('input[role=combobox]').click();
   await addition(0).getByRole('button', { name: /^Campden tablets/ }).click();
   ok((await qty(0).inputValue()) === '1' && (await addition(0).getByLabel('Unit').inputValue()) === '', 'and back to Campden: 1 tablet');

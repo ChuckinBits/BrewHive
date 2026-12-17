@@ -11,9 +11,9 @@ import { currentCost } from '../../components/CostCard.tsx';
 import { ConfirmSheet, Field, RatingInput, Segmented, Sheet, TEMP_UNITS, UnitField, toast } from '../../components/ui.tsx';
 import { Icon } from '../../icons/Icon.tsx';
 import { batchAbv, currentGravity, finalReading, markedFinals, pendingStabilizeStep, sweetnessOf, isFermentationComplete } from '../../lib/batch.ts';
-import { stabilizerOf, usualHint, usualQuantity, type Stabilizer } from '../../lib/stabilizers.ts';
+import { USUAL_UNIT, stabilizerOf, usualHint, usualQuantity, type Stabilizer } from '../../lib/stabilizers.ts';
 import { fermentableOf, gravityAfterAdding } from '../../lib/sugar.ts';
-import { convert } from '../../lib/cost.ts';
+import { convert, unitsCompatible } from '../../lib/cost.ts';
 import { addHours } from '../../lib/nutrients.ts';
 import { useStock } from '../../lib/useStock.ts';
 import { fmtAmount } from '../../lib/stock.ts';
@@ -221,6 +221,13 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
   const [laterHours, setLaterHours] = useState('24');
   const [stabLines, setStabLines] = useState<{ key: string; start: AdditionStart | null; later: boolean }[] | null>(null);
   const chemical = !existing && kind === 'method' && method === 'Chemical';
+  // The unit a stabilizer starts in: K-meta by weight (a gallon's dose is a pinch in teaspoons), unless
+  // its stock is kept in teaspoons; the others in yours, or the usual one.
+  const stabilizerUnit = (k: Stabilizer, item: { id: string; defaultUnit: string } | undefined): string => {
+    if (k !== 'kmeta') return item?.defaultUnit ?? USUAL_UNIT[k];
+    const ledger = item ? stockView?.ledgers.get(item.id) : undefined;
+    return ledger && !unitsCompatible('g', ledger.unit) ? ledger.unit : 'g';
+  };
   // A stabilizer from your ingredients, or by its usual name, with the usual dose for this batch.
   const stabilizerStart = (which: Stabilizer): AdditionStart => {
     const lib = library ?? [];
@@ -233,7 +240,7 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
           sulfites.map((k) => lib.find((i) => stabilizerOf(i.name) === k)).find((i) => i && (stockView?.ledgers.get(i.id)?.onHand ?? 0) > 0) ??
           sulfites.map((k) => lib.find((i) => stabilizerOf(i.name) === k)).find(Boolean);
     const name = found?.name ?? (which === 'sorbate' ? 'Potassium sorbate' : sulfites[0] === 'campden' ? 'Campden tablets' : 'Potassium metabisulfite');
-    const unit = found?.defaultUnit ?? (stabilizerOf(name) === 'campden' ? '' : 'tsp');
+    const unit = stabilizerUnit(stabilizerOf(name) ?? which, found);
     return { name, unit, quantity: usualQuantity(stabilizerOf(name) ?? which, gallons, unit), ingredientId: found?.id, ...(found ? {} : { newCategory: 'additive' }) };
   };
   const linesFor = (mode: 'once' | 'two' | 'second') =>
@@ -277,7 +284,7 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
     const items = order.map((k): QuickItem => {
       const matches = lib.filter((i) => stabilizerOf(i.name) === k);
       const item = matches.find((i) => (stockView?.ledgers.get(i.id)?.onHand ?? 0) > 0) ?? matches[0];
-      const unit = item?.defaultUnit ?? (k === 'campden' ? '' : 'tsp');
+      const unit = stabilizerUnit(k, item);
       const muted = steps === 'two' && !later && k === 'sorbate';
       return {
         name: item?.name ?? STABILIZER_NAMES[k],
@@ -810,9 +817,9 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
                     label={steps === 'two' ? (l.later ? 'Second step' : 'First step') : 'Stabilizer'}
                     placeholder="Potassium sorbate"
                     quick={stabilizerQuick(l.later || steps === 'second')}
-                    hint={(name) => {
+                    hint={(name, unit) => {
                       const which = stabilizerOf(name);
-                      return which ? usualHint(which, gallons, volumeLabel) : null;
+                      return which ? usualHint(which, gallons, volumeLabel, unit) : null;
                     }}
                     onChange={(h) => handles.current.set(l.key, h)}
                     onRemove={() => {

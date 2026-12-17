@@ -263,7 +263,7 @@ export function useIngredientFields(
       if (q.category) setUnsaved({ name: q.name, category: q.category, unit: q.unit ?? unit });
       setPicking(false);
     }
-    if (q.unit != null) setUnit(q.item?.defaultUnit ?? q.unit);
+    if (q.unit != null) setUnit(q.unit);
     if (q.quantity != null) setQuantity(q.quantity);
   };
 
