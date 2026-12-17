@@ -65,3 +65,13 @@ export function waterToLower(gallons: number, nowSg: number, targetSg: number): 
   const after = (gallons * points(nowSg)) / points(targetSg);
   return { water: after - gallons, gallons: after };
 }
+
+/**
+ * The gravity after adding this much honey or sugar to a must at a gravity: the points it adds,
+ * spread over the volume after (the sugar takes up some of it).
+ */
+export function gravityAfterAdding(gallons: number, nowSg: number, pounds: number, sugar: Fermentable): number {
+  if (!(gallons > 0) || !(pounds > 0)) return nowSg;
+  const after = gallons + pounds * sugar.galPerLb;
+  return 1 + (points(nowSg) * gallons + pounds * sugar.ppg) / after / 1000;
+}

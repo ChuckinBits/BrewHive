@@ -151,8 +151,11 @@ export function BatchDetailScreen({ id }: { id: string }) {
     const fresh = data.events.filter((e) => e.createdAt >= openedAt && !prompted.current.has(e.id)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     if (fresh.length === 0) return;
     for (const e of fresh) prompted.current.add(e.id);
-    const s = suggestAfter(fresh[0], data.batch, data.events, allReminders);
-    if (s) setSuggested({ entry: fresh[0], s });
+    // Ingredients logged with an entry (a Stabilized entry's stabilizers) aren't what was done: the entry is.
+    const lead = fresh.find((e) => !e.partOf);
+    if (!lead) return;
+    const s = suggestAfter(lead, data.batch, data.events, allReminders);
+    if (s) setSuggested({ entry: lead, s });
   }, [data?.events, data?.batch?.status]);
   useEffect(() => {
     if (!pendingAct || !data?.batch) return;
@@ -400,10 +403,16 @@ export function BatchDetailScreen({ id }: { id: string }) {
         )}
       </div>
 
-      {reached && projected?.target != null && (
-        <p className="notice-inline target-reached" role="status">
-          <strong>Target reached.</strong> {fmtPercent(abv)} of the {fmtPercent(projected.target)} you aimed for. Time to stabilize?
-        </p>
+      {reached && projected?.target != null && batch.targetNoticeDismissed !== Number(projected.target.toFixed(2)) && (
+        <div className="notice-inline target-reached" role="status">
+          <p>
+            <strong>Target reached.</strong> {fmtPercent(abv)} of the {fmtPercent(projected.target)} you aimed for.
+          </p>
+          {/* Dismissed for this target: it comes back if the target changes. */}
+          <button type="button" className="icon-btn notice-dismiss" aria-label="Dismiss" onClick={() => void batches.save({ ...batch, targetNoticeDismissed: Number(projected.target!.toFixed(2)) })}>
+            <Icon name="close" size={18} />
+          </button>
+        </div>
       )}
 
       <NutrientCard batch={batch} timeline={data.events} onLog={(line) => setLoggingDose(line)} />
@@ -738,7 +747,7 @@ export function BatchDetailScreen({ id }: { id: string }) {
           }}
         />
       )}
-      {finishing && <FinishSheet batch={batch} timeline={data.events} stabilized={finishing === 'stabilized'} onClose={() => setFinishing(false)} />}
+      {finishing && <FinishSheet batch={batch} timeline={data.events} stabilized={finishing === 'stabilized'} onClose={() => setFinishing(false)} onSecondary={() => hasVessels && setRacking(true)} />}
       {pitched && (
         <ConfirmSheet
           title="Yeast pitched"

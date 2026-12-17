@@ -33,7 +33,9 @@ export function eventValue(event: BatchEvent, settings: Settings): string {
   if (event.type === 'stabilize') {
     // Pasteurization: "Pasteurization · 160 °F for 15 min".
     const held = [event.value != null ? fmtTempBoth(event.value, event.tempUnit, settings.tempUnit) : '', event.minutes != null ? `${event.minutes} min` : ''].filter(Boolean).join(' for ');
-    return [event.method ?? '', held].filter(Boolean).join(' · ');
+    // Two steps: "Chemical · step 1 of 2".
+    const step = event.stabilizeStep ? `step ${event.stabilizeStep} of 2` : '';
+    return [event.method ?? '', step, held].filter(Boolean).join(' · ');
   }
   if (event.value == null) return '';
   if (event.type === 'gravity') return fmtSG(event.value);

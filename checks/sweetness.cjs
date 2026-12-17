@@ -49,7 +49,7 @@ const xtra = async (p, label) => ((await tile(p, label).locator('.stat-extra').t
 
   // 2. Stabilizing mid-ferment offers the move to Aging, with the final reading.
   await add('stabilize');
-  ok(await until(async () => (await d.getByText(/Stabilizing stops fermentation, so Sweet Stop is done fermenting\. Move it to Aging and log the final reading\?/).count() === 1)), 'stabilizing in Primary offers to move to Aging and log the final reading');
+  ok(await until(async () => (await d.getByText(/Stabilizing stops fermentation, so Sweet Stop is done fermenting\. Move it to Aging, or to Secondary if it still needs to clear or take more additions\. Log the final reading too, if you have one\./).count() === 1)), 'stabilizing in Primary offers to move to Aging or Secondary and log the final reading');
   ok(await until(async () => (await d.getByRole('button', { name: 'Keep it in Primary' }).count() === 1)), 'or keep it in Primary');
   await p.screenshot({ path: `${out}/sweet-1-stabilized.png` });
   await d.getByRole('textbox', { name: 'Final gravity (optional)' }).fill('1.030');

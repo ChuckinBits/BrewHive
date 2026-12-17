@@ -28,6 +28,39 @@ a milestone.
   it says what you meant. A price filled in from what was saved is still
   carried across, so it keeps meaning the same. Saved gear opens with
   its price each, as it's saved.
+- **Adding bottles or supplies takes a price.** Once you say how many
+  you have, a price appears (the total by default). With a price they're
+  recorded as bought, so their costs count; without one, it's a count.
+
+### Stabilizing, backsweetening and step feeding
+
+- **Stabilized, with chemicals, lists the stabilizers** as ingredients:
+  picked from your library with any amount and unit. They come from
+  stock and count in the batch's costs, like any ingredient. Each starts
+  at the usual dose for the batch's volume (1 Campden tablet a gallon,
+  ¼ tsp K-meta for 5 gallons, ½ tsp sorbate a gallon), shown under it, and
+  can be changed, removed or added to.
+- **All at once, or in two steps.** Two steps logs the sulfite now (Campden
+  tablets or K-meta) and plans the sorbate for later, 24 hours by default,
+  with a reminder: **Add the potassium sorbate**. Stabilizing again then
+  offers the **Second step**, filled in with the planned amount, which can
+  still change. The batch counts as stabilized once the second step is in,
+  and the reminder is ticked off whenever it's logged.
+- **Backsweetened and Step feeding take the honey or sugar** as an
+  optional ingredient with its amount, which comes from stock and counts
+  in costs. From the amount and the batch's volume, the gravity after is
+  estimated ("About 1.012 from 8 oz in 1 gal") until it's measured.
+- Stabilizing in Primary offers Move to Secondary too, beside Move to Aging
+  and Keep it in Primary, for a batch that still needs to clear or take more
+  additions.
+- Removing a Stabilized or Sugar added entry offers to remove its
+  ingredients too (ticked), off the batch's ingredients as well, so they're
+  back in stock. Removing a first step removes its reminder for the second.
+
+### Batches
+
+- **Target reached** no longer asks "Time to stabilize?", and it has an
+  **×** to dismiss it for the batch. It comes back if the target changes.
 
 ## v0.3.16 – 2026-12-10
 

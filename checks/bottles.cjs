@@ -231,6 +231,23 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await sheet().getByLabel('Unit').selectOption('pint');
   ok(await until(async () => (await sheet().getByLabel('Size').inputValue()) === '1' && /16 oz bottles/.test(await text(sheet()))), 'a pint: 1, called 16 oz bottles');
 
+  // 10. Adding bottles you have: a price makes them bought, the total by default; without one, a count
+  ok((await sheet().getByLabel('Price', { exact: true }).count()) === 0, 'no price until you say how many');
+  await sheet().getByLabel('How many you have (optional)').fill('24');
+  ok((await sheet().getByRole('group', { name: 'Price for' }).getByRole('button', { name: 'Total' }).getAttribute('aria-pressed')) === 'true', 'with 24: a price, the total by default');
+  await sheet().getByLabel('Price', { exact: true }).fill('18');
+  ok(await until(async () => /\$0\.75 each\./.test(await text(sheet()))), '$18 for 24: $0.75 each');
+  await sheet().getByRole('button', { name: 'Add', exact: true }).click(); await sheet().waitFor({ state: 'detached' });
+  ok(await until(async () => (await big()) === '24 empty' && /\$0\.75 each average/.test(await text(p.locator('.stock-facts')))), 'they open with 24 empty at $0.75 each');
+  ok(/Bought 24/.test(await text(p.locator('.stock-history'))), 'recorded as bought');
+  await open('#/equipment');
+  await p.getByRole('button', { name: 'Add bottles or supplies', exact: true }).click();
+  await sheet().getByRole('button', { name: 'Corks, caps and capsules' }).click();
+  await sheet().getByLabel('Name').fill('Spare caps'); await sheet().getByLabel('How many you have (optional)').fill('40');
+  await sheet().getByRole('button', { name: 'Add', exact: true }).click(); await sheet().waitFor({ state: 'detached' });
+  ok(await until(async () => (await big()) === '40' || /40/.test(await big())), 'without a price: 40 on hand');
+  ok(/Counted/.test(await text(p.locator('.stock-history'))) && !/average/.test(await text(p.locator('.stock-facts'))), 'recorded as a count, with no price');
+
   ok(errors.length === 0, 'no page errors: ' + errors.join(' | '));
   await b.close();
 })().catch((e) => { console.error(e.message); process.exit(1); });

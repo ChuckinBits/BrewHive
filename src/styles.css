@@ -2189,9 +2189,22 @@ button.staged-row:hover {
 /* --- Target ABV or FG (issue #27) --------------------------------------- */
 
 .target-reached {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
   margin: 0 0 14px;
   border: 1px solid var(--accent, #e8a33a);
   color: var(--ink);
+}
+
+.target-reached p {
+  flex: 1;
+  margin: 0;
+}
+
+.notice-dismiss {
+  flex: none;
+  margin: -8px -8px -8px 0;
 }
 
 /*
@@ -4932,4 +4945,48 @@ body.coaching .app {
   .coach-arrow-bob {
     animation: none !important;
   }
+}
+
+/* What went in with an entry: stabilizers, or the honey of a backsweetening */
+.additions {
+  display: grid;
+  gap: 4px;
+}
+
+.addition {
+  /* a grid item grows to its content: this keeps the picker's chips scrolling inside it */
+  min-width: 0;
+  padding: 10px 12px 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.addition-hint {
+  margin: -6px 0 8px;
+}
+
+.addition-remove {
+  margin: 0 0 6px -8px;
+}
+
+.additions-head {
+  margin: 6px 0 2px;
+  font-weight: 600;
+}
+
+.additions-then {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 4px;
+  font-weight: 600;
+}
+
+.additions-then input {
+  width: 4.5em;
+  text-align: center;
+}
+
+.additions-add {
+  margin: 8px 0 4px;
 }

@@ -1,17 +1,23 @@
 // Adding or editing a timeline entry: the Add entry grid and every kind of entry's fields.
 
-import { useState } from 'react';
-import { batches, cellar, events, ingredients, photos as photoStore, syncOgEntry, useQuery } from '../../db/store.ts';
+import { useEffect, useRef, useState } from 'react';
+import { batches, cellar, events, ingredients, photos as photoStore, reminders, syncOgEntry, useQuery } from '../../db/store.ts';
 import { AddPhotoButton, savePhotos, type ReadyPhoto } from '../../components/PhotoSheet.tsx';
 import { PhotoImg, useBlobUrl } from '../../components/PhotoImg.tsx';
-import { BATCH_STATUSES, CARB_LEVELS, CARB_METHODS, EVENT_TYPES, PRIMING_SUGARS, type CarbLevel, type CarbMethod, eventLabel, INGREDIENT_STAGES, STABILIZE_METHODS, statusLabel, type Batch, type BatchEvent, type BatchStatus, type EventType, type IngredientLine, type IngredientStage, type Photo, type Settings, type TempUnit, type VesselFill } from '../../db/types.ts';
-import { useIngredientFields } from '../../components/StagedIngredients.tsx';
+import { BATCH_STATUSES, CARB_LEVELS, CARB_METHODS, EVENT_TYPES, PRIMING_SUGARS, type CarbLevel, type CarbMethod, eventLabel, INGREDIENT_STAGES, STABILIZE_METHODS, statusLabel, type Batch, type BatchEvent, type BatchStatus, type EventType, type IngredientLine, type IngredientStage, type Photo, type Settings, type StabilizerPlan, type TempUnit, type VesselFill } from '../../db/types.ts';
+import { useIngredientFields, type IngredientValue } from '../../components/StagedIngredients.tsx';
+import { AdditionField, additionError, logAdditions, type AdditionHandle, type AdditionStart } from './Additions.tsx';
 import { currentCost } from '../../components/CostCard.tsx';
 import { ConfirmSheet, Field, RatingInput, Segmented, Sheet, TEMP_UNITS, UnitField, toast } from '../../components/ui.tsx';
 import { Icon } from '../../icons/Icon.tsx';
-import { batchAbv, finalReading, markedFinals, sweetnessOf, isFermentationComplete } from '../../lib/batch.ts';
+import { batchAbv, currentGravity, finalReading, markedFinals, pendingStabilizeStep, sweetnessOf, isFermentationComplete } from '../../lib/batch.ts';
+import { stabilizerOf, usualHint, usualQuantity, type Stabilizer } from '../../lib/stabilizers.ts';
+import { fermentableOf, gravityAfterAdding } from '../../lib/sugar.ts';
+import { convert } from '../../lib/cost.ts';
+import { addHours } from '../../lib/nutrients.ts';
+import { useStock } from '../../lib/useStock.ts';
 import { ingredientStageAt, lineFromEntry, stageAfterRemoving } from '../../lib/stages.ts';
-import { fmtDateShort, fmtRating, fmtSG, fmtTemp, newId, nowLocal, parseNum, plural, tempFromInput, tempToInput } from '../../lib/format.ts';
+import { fmtDateShort, fmtRating, fmtSG, fmtTemp, fmtVolume, newId, nowLocal, parseNum, plural, tempFromInput, tempToInput } from '../../lib/format.ts';
 import { FinalReadingFields, NO_FINAL_READING, finalReadingError, saveFinalReading, type FinalReading } from '../../components/FinalReading.tsx';
 import { EVENT_ICONS, isBottledEntry } from './entries.ts';
 import { bottlingCellarEntries } from '../../lib/bottling.ts';
@@ -146,6 +152,10 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
   // New tastings set the batch rating by default. Editing an old tasting leaves the batch alone unless ticked.
   const [setAsBatch, setSetAsBatch] = useState(!existing);
   const allEntries = useQuery(() => events.list());
+  // Removing an entry with ingredients logged as part of it (stabilizers, the honey of a backsweetening):
+  // they can go with it (ticked to start), off the batch's ingredients too, so they're back in stock.
+  const parts = existing ? (allEntries ?? []).filter((e) => e.partOf === existing.id && e.type === 'ingredient' && !e.deletedAt) : [];
+  const [removeParts, setRemoveParts] = useState(true);
   const knownTasters = [...new Set((allEntries ?? []).map((e) => e.taster?.trim()).filter((t): t is string => !!t))].sort();
 
   // How sweet the backsweetened gravity is, as it's typed.
@@ -196,6 +206,68 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
   const entryPhotos = (useQuery(() => photoStore.list()) ?? []).filter((p) => !!existing && p.eventId === existing.id && p.bytes > 0);
   const [deletingPhoto, setDeletingPhoto] = useState<Photo | null>(null);
 
+  // What went in with a Stabilized (chemical) or Sugar added entry: picked ingredients, any amount.
+  const library = useQuery(() => ingredients.list());
+  const stockView = useStock();
+  const gallons = batch.volumeL != null && batch.volumeL > 0 ? batch.volumeL / 3.785411784 : null;
+  const volumeLabel = batch.volumeL != null ? fmtVolume(batch.volumeL, batch.volumeUnit ?? volumeUnitOf(settings)) : '';
+  const handles = useRef(new Map<string, AdditionHandle>());
+  // Chemical stabilizing: all at once, or in two steps (sulfite now, sorbate later), or the second step
+  // of one started earlier.
+  const pendingFirst = !existing ? pendingStabilizeStep(batchEntries) : null;
+  const [pickedSteps, setSteps] = useState<'once' | 'two' | 'second' | null>(null);
+  const steps = pickedSteps ?? (pendingFirst ? 'second' : 'once');
+  const [laterHours, setLaterHours] = useState('24');
+  const [stabLines, setStabLines] = useState<{ key: string; start: AdditionStart | null; later: boolean }[] | null>(null);
+  const chemical = !existing && kind === 'method' && method === 'Chemical';
+  // A stabilizer from your ingredients, or by its usual name, with the usual dose for this batch.
+  const stabilizerStart = (which: Stabilizer): AdditionStart => {
+    const lib = library ?? [];
+    const sulfites: Stabilizer[] = gallons != null && gallons <= 3 ? ['campden', 'kmeta'] : ['kmeta', 'campden'];
+    const found =
+      which === 'sorbate'
+        ? lib.find((i) => stabilizerOf(i.name) === 'sorbate')
+        : // Sulfite: whichever you have on hand; else Campden tablets for a small batch (a tablet a
+          // gallon is easier than a pinch of powder), K-meta for a bigger one.
+          sulfites.map((k) => lib.find((i) => stabilizerOf(i.name) === k)).find((i) => i && (stockView?.ledgers.get(i.id)?.onHand ?? 0) > 0) ??
+          sulfites.map((k) => lib.find((i) => stabilizerOf(i.name) === k)).find(Boolean);
+    const name = found?.name ?? (which === 'sorbate' ? 'Potassium sorbate' : sulfites[0] === 'campden' ? 'Campden tablets' : 'Potassium metabisulfite');
+    const unit = found?.defaultUnit ?? (stabilizerOf(name) === 'campden' ? '' : 'tsp');
+    return { name, unit, quantity: usualQuantity(stabilizerOf(name) ?? which, gallons, unit), ingredientId: found?.id };
+  };
+  const linesFor = (mode: 'once' | 'two' | 'second') =>
+    mode === 'second'
+      ? (pendingFirst?.later ?? []).map((l) => ({ key: newId(), start: { ...l } as AdditionStart, later: false }))
+      : [
+          { key: newId(), start: stabilizerStart('kmeta'), later: false },
+          { key: newId(), start: stabilizerStart('sorbate'), later: mode === 'two' },
+        ];
+  // The lines start once your ingredients have loaded, so they can be picked from them.
+  useEffect(() => {
+    if (stabLines || !library || !allEntries || !chemical) return;
+    setStabLines(linesFor(steps));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [library, allEntries, chemical]);
+  const switchSteps = (next: 'once' | 'two' | 'second') => {
+    setError('');
+    if (next === 'second' || steps === 'second') setStabLines(linesFor(next));
+    // Between all at once and two steps, the sorbate moves to the second step and back.
+    else setStabLines((lines) => (lines ?? []).map((l) => ({ ...l, later: next === 'two' && stabilizerOf(handles.current.get(l.key)?.name ?? l.start?.name ?? '') === 'sorbate' })));
+    setSteps(next);
+  };
+  const firstNames = pendingFirst ? batchEntries.filter((e) => e.partOf === pendingFirst.id && e.type === 'ingredient').map((e) => e.ingredient ?? '').filter(Boolean) : [];
+  // Sugar added: the honey or sugar, optional, and the gravity it should come to.
+  const [sugarKey] = useState(() => newId());
+  const [sugarTyped, setSugarTyped] = useState<{ name: string; quantity: string; unit: string }>({ name: '', quantity: '', unit: '' });
+  const sugarItem = (library ?? []).find((i) => i.name.trim().toLowerCase() === sugarTyped.name.trim().toLowerCase());
+  const sugarKind = sugarItem ? fermentableOf(sugarItem) : sugarTyped.name.trim() ? fermentableOf({ name: sugarTyped.name, category: '' }) : null;
+  const sugarPounds = (() => {
+    const q = parseNum(sugarTyped.quantity);
+    return q != null && q > 0 ? convert(q, sugarTyped.unit, 'lb') : null;
+  })();
+  const sgNow = currentGravity(batch, batchEntries);
+  const estimatedAfter = !existing && sugarKind && sugarPounds && gallons && sgNow != null ? gravityAfterAdding(gallons, sgNow, sugarPounds, sugarKind) : null;
+
   const save = async () => {
     let parsed: number | null = null;
     if (kind === 'sg') {
@@ -229,6 +301,52 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
       return setError('Pick a rating, or remove this entry.');
     }
 
+    // Chemical stabilizing: a line with what and how much is logged; one left without an amount (or
+    // a name) is left out, as with no batch volume there's no usual dose to start it at.
+    const filled = (l: { key: string }) => {
+      const h = handles.current.get(l.key);
+      return !!h && h.name.trim() !== '' && h.quantity.trim() !== '';
+    };
+    const stabNow = chemical ? (stabLines ?? []).filter((l) => (!l.later || steps !== 'two') && filled(l)) : [];
+    const stabLater = chemical && steps === 'two' ? (stabLines ?? []).filter((l) => l.later && filled(l)) : [];
+    for (const l of [...stabNow, ...stabLater]) {
+      const problem = additionError(handles.current.get(l.key)!);
+      if (problem) return setError(problem);
+    }
+    const hours = parseNum(laterHours);
+    if (chemical && steps === 'two') {
+      if (stabLater.length === 0) return setError('Add what goes in at the second step, or pick All at once.');
+      if (hours == null || hours <= 0 || hours > 24 * 30) return setError('Enter how many hours until the second step, such as 24.');
+    }
+    const nowValues: IngredientValue[] = [];
+    for (const l of stabNow) nowValues.push(await handles.current.get(l.key)!.commit());
+    const laterPlan: StabilizerPlan[] = [];
+    for (const l of stabLater) {
+      const v = await handles.current.get(l.key)!.commit();
+      laterPlan.push({ name: v.name, quantity: v.quantity, unit: v.unit, ...(v.ingredientId ? { ingredientId: v.ingredientId } : {}) });
+    }
+    // Sugar added: the honey or sugar, if one is given, with an amount.
+    const sugarHandle = kind === 'sg-after' && !existing ? handles.current.get(sugarKey) : undefined;
+    if (sugarHandle && sugarHandle.name.trim()) {
+      const problem = additionError(sugarHandle);
+      if (problem) return setError(problem);
+    }
+    const sugarValue = sugarHandle && sugarHandle.name.trim() ? await sugarHandle.commit() : null;
+    const entryDate = date || nowLocal();
+    // Two steps: the reminder for the second, set now so the first step's entry can point to it.
+    const followUp =
+      chemical && steps === 'two'
+        ? await reminders.save({
+            batchId: batch.id,
+            kind: 'stabilize',
+            text: `Add the ${laterPlan.map((p) => p.name.trim().toLowerCase()).join(' and ')}`,
+            dueAt: addHours(entryDate, hours!),
+            repeat: 'none',
+            note: 'The second step of stabilizing.',
+            doneAt: null,
+          })
+        : null;
+
     const picked = kind === 'ingredient' ? await ingredient.commit() : null;
     const fields = {
       id: existing?.id ?? entryId,
@@ -244,6 +362,11 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
       unit: picked?.unit,
       ingredientId: picked?.ingredientId,
       method: kind === 'method' ? method : undefined,
+      stabilizeStep: chemical && steps === 'two' ? (1 as const) : chemical && steps === 'second' ? (2 as const) : existing?.stabilizeStep,
+      later: chemical && steps === 'two' ? laterPlan : existing?.later,
+      laterHours: chemical && steps === 'two' ? hours! : existing?.laterHours,
+      followUpId: followUp?.id ?? existing?.followUpId,
+      firstStepId: chemical && steps === 'second' ? pendingFirst?.id : existing?.firstStepId,
       carbMethod: kind === 'carb' ? carbMethod : undefined,
       carbLevel: kind === 'carb' ? carbLevel : undefined,
       primer: kind === 'carb' && carbMethod === 'natural' ? primer : undefined,
@@ -310,6 +433,18 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
     } else {
       await events.save({ ...fields, type });
     }
+    // What went in with it: on the batch's ingredients and the timeline, from stock, with its cost.
+    if (nowValues.length) {
+      await logAdditions(batch, nowValues, { date: fields.date, stage: lineStage, partOf: fields.id, note: steps === 'second' ? 'Stabilizing, second step' : 'Stabilizing' });
+    }
+    if (sugarValue) {
+      await logAdditions(batch, [sugarValue], { date: fields.date, stage: lineStage, partOf: fields.id, note: type === 'feeding' ? 'Step feeding' : 'Backsweetening' });
+    }
+    // The second step done: its reminder too, whenever it was due.
+    if (chemical && steps === 'second' && pendingFirst?.followUpId) {
+      const r = (await reminders.list()).find((x) => x.id === pendingFirst.followUpId);
+      if (r && !r.doneAt) await reminders.save({ ...r, doneAt: nowLocal() });
+    }
     // "Set as the batch rating": updates the batch only. The tasting itself is the timeline record,
     // so no separate "Batch rating" entry is added or replaced.
     // Only one final gravity: a new one takes over from any other marked final.
@@ -331,7 +466,8 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
     const fermentedBefore = existing?.type === 'feeding' || existing?.ferments === true;
     if (fermentingSugar && !fermentedBefore && isFermentationComplete(batch)) onRestart();
     // Stabilizing stops fermentation, so offer to finish it: the final reading and the move to Aging.
-    if (type === 'stabilize' && !existing && (batch.status === 'primary' || batch.status === 'secondary')) onStabilized();
+    // Stabilizing ends fermentation: asked once, at the first step (or all at once), not at the second.
+    if (type === 'stabilize' && !existing && fields.stabilizeStep !== 2 && (batch.status === 'primary' || batch.status === 'secondary')) onStabilized();
     // Racked into several vessels: offer sub-batches.
     if (type === 'rack' && !existing && rackFills.length > 1) onSeveral?.(normalizeFills(rackFills), fields.date);
   };
@@ -482,8 +618,27 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
         )}
         {kind === 'sg-after' && (
           <>
-            <Field label="Gravity after adding (optional)" hint="Take a reading once it is mixed in, so the added sugar is counted.">
-              <input type="text" inputMode="decimal" value={value} placeholder="1.030" onChange={(e) => setValue(e.target.value)} />
+            {!existing && (
+              <AdditionField
+                start={null}
+                defaultUnit={settings.units === 'us' ? 'lb' : 'g'}
+                label="What you added (optional)"
+                placeholder="Wildflower honey"
+                onChange={(h) => {
+                  handles.current.set(sugarKey, h);
+                  if (h.name !== sugarTyped.name || h.quantity !== sugarTyped.quantity || h.unit !== sugarTyped.unit) setSugarTyped({ name: h.name, quantity: h.quantity, unit: h.unit });
+                }}
+              />
+            )}
+            <Field
+              label="Gravity after adding (optional)"
+              hint={
+                estimatedAfter != null
+                  ? `About ${fmtSG(estimatedAfter)} from ${sugarTyped.quantity} ${sugarTyped.unit} in ${volumeLabel}. Measure to be sure: a reading counts the added sugar exactly.`
+                  : 'Take a reading once it is mixed in, so the added sugar is counted.'
+              }
+            >
+              <input name="gravity-after" type="text" inputMode="decimal" value={value} placeholder={estimatedAfter != null ? fmtSG(estimatedAfter) : '1.030'} onChange={(e) => setValue(e.target.value)} />
             </Field>
             {type === 'backsweeten' && sweetness && (
               <p className="sweetness" aria-live="polite">
@@ -545,6 +700,78 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
               ))}
             </select>
           </Field>
+        )}
+        {chemical && (
+          <>
+            <Segmented<'once' | 'two' | 'second'>
+              label="Steps"
+              value={steps}
+              options={[...(pendingFirst ? [{ id: 'second' as const, label: 'Second step' }] : []), { id: 'once', label: 'All at once' }, { id: 'two', label: 'Two steps' }]}
+              onChange={switchSteps}
+            />
+            <p className="field-hint">
+              {steps === 'second' && pendingFirst
+                ? `The second step, after the ${firstNames.length ? firstNames.join(' and ').toLowerCase() : 'first step'} on ${fmtDateShort(pendingFirst.date)}. It counts as stabilized once this is in.`
+                : steps === 'two'
+                  ? 'Sulfite now, sorbate later: a reminder is set for the second step, and it counts as stabilized once that is in.'
+                  : 'Everything goes in now. Each comes from your stock and counts in the batch’s costs; one left without an amount is left out.'}
+            </p>
+            <div className="additions">
+              {(stabLines ?? []).flatMap((l, i, all) => {
+                const out = [];
+                // In two steps, the wait sits between what goes in now and what goes in later.
+                if (steps === 'two' && i === 0) out.push(<p key="first-head" className="additions-head">First, now</p>);
+                if (steps === 'two' && l.later && !all.slice(0, i).some((x) => x.later))
+                  out.push(
+                    <div key="then" className="additions-then">
+                      <Icon name="bell" size={18} />
+                      <span>Then, after</span>
+                      <input name="later-hours" type="text" inputMode="numeric" aria-label="Hours until the second step" value={laterHours} onChange={(e) => (setError(''), setLaterHours(e.target.value))} />
+                      <span>hours</span>
+                    </div>,
+                  );
+                out.push(
+                  <AdditionField
+                    key={l.key}
+                    start={l.start}
+                    defaultUnit="tsp"
+                    label={steps === 'two' ? (l.later ? 'Second step' : 'First step') : 'Stabilizer'}
+                    placeholder="Potassium sorbate"
+                    hint={(name) => {
+                      const which = stabilizerOf(name);
+                      return which ? usualHint(which, gallons, volumeLabel) : null;
+                    }}
+                    onChange={(h) => handles.current.set(l.key, h)}
+                    onRemove={() => {
+                      handles.current.delete(l.key);
+                      setStabLines((lines) => (lines ?? []).filter((x) => x.key !== l.key));
+                    }}
+                  />,
+                );
+                return out;
+              })}
+              {steps === 'two' && !(stabLines ?? []).some((l) => l.later) && (
+                <div key="then" className="additions-then">
+                  <Icon name="bell" size={18} />
+                  <span>Then, after</span>
+                  <input name="later-hours" type="text" inputMode="numeric" aria-label="Hours until the second step" value={laterHours} onChange={(e) => (setError(''), setLaterHours(e.target.value))} />
+                  <span>hours</span>
+                </div>
+              )}
+            </div>
+            <div className="button-row additions-add">
+              <button type="button" className="btn btn-small" onClick={() => setStabLines((lines) => [...(lines ?? []), { key: newId(), start: null, later: false }])}>
+                <Icon name="plus" size={18} />
+                {steps === 'two' ? 'Add to the first step' : 'Add a stabilizer'}
+              </button>
+              {steps === 'two' && (
+                <button type="button" className="btn btn-small" onClick={() => setStabLines((lines) => [...(lines ?? []), { key: newId(), start: null, later: true }])}>
+                  <Icon name="plus" size={18} />
+                  Add to the second step
+                </button>
+              )}
+            </div>
+          </>
         )}
         {kind === 'carb' && (
           <>
@@ -732,6 +959,15 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
                     ? `Remove this entry? It's the latest stage change, so the batch goes back to ${statusLabel(removalGoesBackTo)}.`
                     : 'Remove this entry from the timeline?'}
               </p>
+              {parts.length > 0 && (
+                <label className="check-field">
+                  <input name="remove-parts" type="checkbox" checked={removeParts} onChange={(e) => setRemoveParts(e.target.checked)} />
+                  <span>
+                    Also remove {parts.length === 1 ? `its ${parts[0].ingredient ?? 'ingredient'}` : `its ${parts.length} ingredients (${parts.map((e) => e.ingredient).join(', ')})`}
+                    <span className="field-hint"> From the timeline and the batch's ingredients, so they're back in stock.</span>
+                  </span>
+                </label>
+              )}
               {bottlesOf.length > 0 && (
                 <label className="check-field">
                   <input name="remove-bottles" type="checkbox" checked={removeBottles} onChange={(e) => setRemoveBottles(e.target.checked)} />
@@ -750,6 +986,16 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
                   className="btn btn-danger"
                   onClick={async () => {
                     await events.remove(existing.id);
+                    // Its ingredients, if asked, and a first step's reminder for the second.
+                    if (removeParts && parts.length) {
+                      for (const part of parts) await events.remove(part.id);
+                      const lineIds = new Set(parts.map((e) => e.ingredientLineId).filter(Boolean));
+                      await batches.save({ ...batch, ingredients: batch.ingredients.filter((l) => !lineIds.has(l.id)) });
+                    }
+                    if (existing.followUpId) {
+                      const r = (await reminders.list()).find((x) => x.id === existing.followUpId);
+                      if (r && !r.doneAt) await reminders.remove(r.id);
+                    }
                     // Its bottles, if asked: the bottles and closures they took come back with them.
                     if (removeBottles) for (const c of bottlesOf) await cellar.remove(c.id);
                     if (isOg) await batches.save({ ...batch, og: null });
@@ -761,7 +1007,7 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
                     // Removing the racking that moved it puts it back in the vessel it came from.
                     const back = fillsAfterRemovingRack(existing, batch, batchEntries);
                     if (!sameFills(back, fillsOf(batch))) await batches.save({ ...withVessels(batch, back), volumeL: existing.fromVolumeL ?? batch.volumeL });
-                    toast(removeBottles && bottlesOf.length ? 'Bottling and its bottles removed' : isOg ? 'OG removed' : removalGoesBackTo ? `Entry removed; back to ${statusLabel(removalGoesBackTo)}` : 'Entry removed');
+                    toast(removeParts && parts.length ? 'Entry and its ingredients removed' : removeBottles && bottlesOf.length ? 'Bottling and its bottles removed' : isOg ? 'OG removed' : removalGoesBackTo ? `Entry removed; back to ${statusLabel(removalGoesBackTo)}` : 'Entry removed');
                     onClose();
                   }}
                 >
