@@ -134,7 +134,6 @@ export function MoreScreen() {
       </Link>
       )}
 
-
       <Link to="/ingredients" className="card more-link">
         <span className="timeline-icon">
           <Icon name="honey" size={20} />
@@ -145,6 +144,19 @@ export function MoreScreen() {
         </span>
         <Icon name="chevron" size={18} />
       </Link>
+
+      {features.equipment && (
+      <Link to="/equipment" className="card more-link">
+        <span className="timeline-icon">
+          <Icon name="batches" size={20} />
+        </span>
+        <span className="more-link-text">
+          <strong>Equipment</strong>
+          <span className="muted">Your vessels, which batch is in each, and the rest of your gear.</span>
+        </span>
+        <Icon name="chevron" size={18} />
+      </Link>
+      )}
 
       <Link to="/reminders" className="card more-link">
         <span className="timeline-icon">
@@ -172,18 +184,6 @@ export function MoreScreen() {
         <Icon name="chevron" size={18} />
       </Link>
 
-      {features.equipment && (
-      <Link to="/equipment" className="card more-link">
-        <span className="timeline-icon">
-          <Icon name="batches" size={20} />
-        </span>
-        <span className="more-link-text">
-          <strong>Equipment</strong>
-          <span className="muted">Your vessels, which batch is in each, and the rest of your gear.</span>
-        </span>
-        <Icon name="chevron" size={18} />
-      </Link>
-      )}
 
       <section className="card">
         <h2>Backups</h2>

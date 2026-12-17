@@ -176,7 +176,10 @@ export function PackEntrySheet({
   const [reason, setReason] = useState<'broken' | 'gave' | 'other'>(entry?.reason ?? 'broken');
   const [count, setCount] = useState(entry ? String(entry.quantity) : start ? String(start) : '');
   const [price, setPrice] = useState(entry?.price != null ? String(entry.price) : '');
-  const [priceFor, setPriceFor] = useState<'each' | 'total'>(entry ? 'total' : 'each');
+  // The total by default, as on a receipt.
+  const [priceFor, setPriceFor] = useState<'each' | 'total'>('total');
+  // Whether the price was typed here, rather than filled in from the entry being changed.
+  const [priceTyped, setPriceTyped] = useState(false);
   const [date, setDate] = useState(entry?.date ?? nowLocal());
   const [note, setNote] = useState(entry?.note ?? '');
   const [error, setError] = useState('');
@@ -260,7 +263,7 @@ export function PackEntrySheet({
         {kind === 'add' && how === 'bought' && costsOn && (
             <Field label={`Price (${currency}, optional)`} hint={n != null && n > 1 && typed != null ? (priceFor === 'total' ? `${fmtMoney(typed / n, currency)} each.` : `${fmtMoney(typed * n, currency)} in all.`) : undefined}>
               <div className="price-row">
-                <input name="price" type="text" inputMode="decimal" aria-label="Price" value={price} placeholder="12.99" onChange={(e) => (setError(''), setPrice(e.target.value))} />
+                <input name="price" type="text" inputMode="decimal" aria-label="Price" value={price} placeholder="12.99" onChange={(e) => (setError(''), setPriceTyped(true), setPrice(e.target.value))} />
                 {n != null && n > 1 && (
                   <Segmented<'each' | 'total'>
                     label="Price for"
@@ -270,7 +273,8 @@ export function PackEntrySheet({
                       { id: 'total', label: 'Total' },
                     ]}
                     onChange={(next) => {
-                      if (next !== priceFor && typed != null) setPrice(String(Math.round((next === 'total' ? typed * n : typed / n) * 100) / 100));
+                      // A price typed here stays as typed; one filled in is carried across.
+                      if (next !== priceFor && typed != null && !priceTyped) setPrice(String(Math.round((next === 'total' ? typed * n : typed / n) * 100) / 100));
                       setPriceFor(next);
                     }}
                   />

@@ -44,7 +44,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await entrySheet('+ Add', async (d) => { await d.getByLabel('How many').fill('12'); await d.getByRole('group', { name: 'Price for' }).getByRole('button', { name: 'Total' }).click(); await d.getByLabel('Price', { exact: true }).fill('12'); });
   ok(await until(async () => (await big()) === '12 empty' && /\$1\.00 each average/.test(await text(p.locator('.stock-facts')))), 'bought 12 for $12: 12 empty, $1.00 each');
   await p.getByRole('button', { name: '+ Add', exact: true }).click();
-  await sheet().getByLabel('How many').fill('12'); await sheet().getByLabel('Price', { exact: true }).fill('2');
+  await sheet().getByLabel('How many').fill('12'); await sheet().getByLabel('Price', { exact: true }).fill('24');
   ok(await until(async () => (await text(sheet().locator('.stock-preview'))) === "You'll have 24. Average becomes $1.50 (was $1.00)."), 'the sheet says the new average: $1.50');
   await sheet().locator('button[type="submit"]').click(); await sheet().waitFor({ state: 'detached' });
   ok(await until(async () => /\$1\.50 each average · last bought at \$2\.00/.test(await text(p.locator('.stock-facts')))), '$1.50 each average, last bought at $2.00');
@@ -68,7 +68,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await page('#9 corks');
   await entrySheet('+ Add', async (d) => { await d.getByLabel('How many').fill('30'); await d.getByRole('group', { name: 'Price for' }).getByRole('button', { name: 'Total' }).click(); await d.getByLabel('Price', { exact: true }).fill('6'); });
   await page('Shrink capsules');
-  await entrySheet('+ Add', async (d) => { await d.getByLabel('How many').fill('8'); await d.getByLabel('Price', { exact: true }).fill('0.10'); });
+  await entrySheet('+ Add', async (d) => { await d.getByLabel('How many').fill('8'); await d.getByLabel('Price', { exact: true }).fill('0.80'); });
   ok(await until(async () => (await big()) === '8 on hand'), 'capsules: 8 on hand');
 
   // 4. Bottling takes them, and keeps their price per bottle
