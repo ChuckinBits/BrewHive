@@ -67,6 +67,10 @@ a milestone.
   add one, including to an entry saved with only a gravity; remove or clear
   one and it comes off the timeline and the batch's ingredients, back into
   stock.
+- **Saving a new ingredient from Sugar added or Stabilized** works: *Save
+  "…" as a new ingredient* opened the New ingredient form, but its Save did
+  nothing, so the ingredient wasn't added to your ingredients. It now saves
+  it and picks it for the entry.
 
 ### For contributors
 

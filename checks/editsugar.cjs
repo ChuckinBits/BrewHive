@@ -111,6 +111,23 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.getByLabel('Unit').selectOption('cup');
   ok(await until(async () => (await p.getByText(/^About 1\./).count()) === 0), 'cane sugar by the cup: no estimate, as its weight is unknown');
 
+  // A new sweetener saved from the entry: "Save as a new ingredient" opens the New ingredient sheet,
+  // whose Save adds it to your ingredients (it did nothing when its form sat inside the entry's).
+  await p.getByRole('button', { name: 'Close' }).last().click(); await p.waitForTimeout(300);
+  await p.getByRole('button', { name: 'Add entry' }).click();
+  await p.getByRole('radiogroup', { name: 'What happened?' }).getByRole('radio', { name: 'Sugar added', exact: true }).click();
+  await what().fill('Agave nectar');
+  await p.getByRole('button', { name: /Save "Agave nectar" as a new ingredient/ }).click();
+  const newSheet = p.getByRole('dialog', { name: 'New ingredient' });
+  await newSheet.getByRole('button', { name: 'Save new ingredient' }).click();
+  ok(await until(async () => (await newSheet.count()) === 0), 'New ingredient saved: its sheet closes');
+  ok((await p.getByRole('dialog', { name: 'Add to timeline' }).count()) === 1 && (await what().inputValue()) === 'Agave nectar', 'back on the entry, not saved yet, with Agave nectar picked');
+  await p.getByLabel('Quantity').fill('6'); await p.getByLabel('Unit').selectOption('oz');
+  await save('Save entry');
+  ok(await until(async () => (await p.getByText(/Agave nectar.*6 oz|6 oz.*Agave nectar/).count()) >= 1), 'logged on the batch, 6 oz');
+  await p.goto(BASE + '/#/ingredients');
+  ok(await until(async () => (await p.getByText('Agave nectar', { exact: true }).count()) >= 1), 'and in your ingredients');
+
   console.log(errors.length ? 'CONSOLE ERRORS:\n' + errors.join('\n') : 'no console errors');
   await b.close();
   if (errors.length) process.exit(1);
