@@ -21,6 +21,7 @@ import { FinalReadingFields, NO_FINAL_READING, finalReadingEntry, finalReadingEr
 import { goBack, navigate } from '../lib/router.tsx';
 import { VesselField } from '../components/VesselField.tsx';
 import { fillsOf, normalizeFills } from '../lib/equipment.ts';
+import { fmtFactor, isYeast, scaleForVolume } from '../lib/scale.ts';
 
 interface Draft {
   name: string;
@@ -156,6 +157,44 @@ function BatchForm({ loaded, settings, back, title, section }: { loaded: Loaded;
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
   const naming = useNameAndStyle(draft, set);
   const isNew = !loaded.existing;
+
+  // Scaling the ingredients to a new volume: offered when the volume changes from the one they're for
+  // (the recipe's, or the batch's as saved). Yeast stays; ones already added to the timeline stay.
+  const library = useQuery(() => ingredients.list()) ?? [];
+  const volumeNow = volumeFromInput(draft.volume, draft.volumeUnit);
+  const [scale, setScale] = useState<{ atL: number | null; exact: Map<string, number>; dismissedL: number | null }>(() => ({
+    atL: loaded.existing ? loaded.existing.volumeL : volumeFromInput(loaded.draft.volume, loaded.draft.volumeUnit),
+    exact: new Map(),
+    dismissedL: null,
+  }));
+  // The last scaling, to undo: the lines and state before it, and what it did.
+  const [scaled, setScaled] = useState<{ before: { lines: IngredientLine[]; scale: typeof scale }; factor: number; kept: string[]; toL: number } | null>(null);
+  const differs = (a: number | null, b: number | null) => a != null && b != null && a > 0 && b > 0 && Math.abs(a - b) / b > 0.001;
+  const staysAsIs = (l: IngredientLine) => isYeast(l, library) || loggedFor(l.id).length > 0;
+  const scalable = draft.ingredients.filter((l) => !staysAsIs(l));
+  const offerScale = differs(volumeNow, scale.atL) && scalable.length > 0 && scale.dismissedL !== volumeNow && !(scaled && scaled.toL === volumeNow);
+  const fromRecipe = isNew && !!draft.recipeId && scale.atL === volumeFromInput(loaded.draft.volume, loaded.draft.volumeUnit);
+  const scaleNow = () => {
+    if (volumeNow == null || scale.atL == null) return;
+    const factor = volumeNow / scale.atL;
+    const exact = new Map(scale.exact);
+    const lines = draft.ingredients.map((l) => {
+      if (staysAsIs(l)) return l;
+      const r = scaleForVolume(l, factor, volumeNow, scale.exact.get(l.id));
+      if (r.exact != null) exact.set(l.id, r.exact);
+      return r.line;
+    });
+    setScaled({ before: { lines: draft.ingredients, scale }, factor, kept: draft.ingredients.filter(staysAsIs).map((l) => l.name), toL: volumeNow });
+    setScale({ atL: volumeNow, exact, dismissedL: null });
+    set({ ingredients: lines });
+  };
+  const undoScale = () => {
+    if (!scaled) return;
+    set({ ingredients: scaled.before.lines });
+    setScale(scaled.before.scale);
+    setScaled(null);
+  };
+  const volLabel = (l: number | null) => fmtVolume(l, draft.volumeUnit);
 
   // The ABV line updates as the gravities are typed.
   const inRange = (n: number | null) => (n != null && n >= 0.98 && n <= 1.2 ? n : null);
@@ -315,6 +354,32 @@ function BatchForm({ loaded, settings, back, title, section }: { loaded: Loaded;
             <input type="text" inputMode="decimal" value={draft.og} placeholder="1.100" onChange={(e) => set({ og: e.target.value })} />
           </Field>
         </div>
+        {offerScale && (
+          <div className="scale-note" role="status">
+            <p>
+              {fromRecipe ? `The recipe is for ${volLabel(scale.atL)}.` : `The ingredients are for ${volLabel(scale.atL)}.`} Scale {fromRecipe ? 'its ingredients' : 'them'} to {volLabel(volumeNow)}?
+              {loaded.existing && draft.ingredients.some((l) => loggedFor(l.id).length > 0) ? ' Ones already added stay as they are.' : ''}
+            </p>
+            <div className="scale-actions">
+              <button type="button" className="btn btn-small btn-primary" onClick={scaleNow}>
+                Scale {fmtFactor((volumeNow ?? 1) / (scale.atL ?? 1))}
+              </button>
+              <button type="button" className="btn btn-small btn-quiet" onClick={() => setScale({ ...scale, dismissedL: volumeNow })}>
+                Keep as is
+              </button>
+            </div>
+          </div>
+        )}
+        {scaled && scaled.toL === volumeNow && !offerScale && (
+          <div className="scale-note scale-done" role="status">
+            <p>
+              Ingredients scaled {fmtFactor(scaled.factor)} to {volLabel(scaled.toL)}.{scaled.kept.length ? ` ${scaled.kept.join(', ')} kept as ${scaled.kept.length === 1 ? 'it is' : 'they are'}.` : ''}
+            </p>
+            <button type="button" className="btn btn-small btn-quiet" onClick={undoScale}>
+              Undo
+            </button>
+          </div>
+        )}
         <VesselField
           value={draft.vessels}
           onChange={(vessels) => set({ vessels })}
@@ -387,6 +452,12 @@ function BatchForm({ loaded, settings, back, title, section }: { loaded: Loaded;
             else next.delete(line.id);
             setSyncLines(next);
             setTouched(new Set(touched).add(line.id));
+            // Edited by hand: its amount is what was typed, for any scaling after.
+            if (scale.exact.has(line.id)) {
+              const exact = new Map(scale.exact);
+              exact.delete(line.id);
+              setScale({ ...scale, exact });
+            }
           }}
           onRemove={(id) => set({ ingredients: draft.ingredients.filter((l) => l.id !== id) })}
           onClose={() => setEditing(null)}

@@ -5005,3 +5005,32 @@ body.coaching .app {
 .additions-add {
   margin: 8px 0 4px;
 }
+
+/* Scaling ingredients to a new volume (the batch form) */
+.scale-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin: -4px 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.scale-note p {
+  flex: 1 1 220px;
+  min-width: 0;
+  margin: 0;
+}
+
+.scale-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.scale-done {
+  border-color: var(--accent);
+}

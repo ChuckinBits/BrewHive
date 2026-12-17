@@ -13,6 +13,20 @@ a milestone.
   field element should have an id or name attribute" in their developer
   tools. A field takes its name from its label.
 
+### Scaling ingredients to the volume
+
+- **Changing a batch's volume offers to scale its ingredients**: from
+  the recipe's size when starting a batch from a recipe ("The recipe is
+  for 1 gal. Scale its ingredients to 3 gal?"), or from the batch's own
+  when editing it. **Scale** or **Keep as is**, and **Undo** after.
+- Weights and volumes scale in proportion, counted ones (tablets) round
+  up to whole ones, doses in mg/L stay with their totals worked out
+  again, and **yeast stays as it is**. Ingredients you added yourself
+  scale too; ones already added to the timeline stay as they went in.
+- Scaling again starts from the exact amounts, so going from 1 to 3 to
+  2 gallons gives the same as going straight to 2. A note on an amount
+  ("1 gal, topped up") stays with it.
+
 ### Doses in mg/L, and Nagardo
 
 - **Any ingredient can be dosed in mg/L** on a batch or recipe: pick
