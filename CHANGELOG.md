@@ -45,6 +45,29 @@ a milestone.
   warns that it makes a second one. **Undo** on the confirmation takes the
   whole import back out.
 
+### Several sweeteners when adding sugar
+
+- **Sugar added** (backsweetening or step feeding) takes more than one
+  sweetener: *+ Add another sweetener* adds a line, each with its own quick
+  picks and amount, and each can be removed. Each is logged as its own
+  Ingredient entry and batch ingredient line, so stock and costs stay per
+  ingredient. The estimated gravity counts them all when it knows each
+  sugar and its amount.
+- **The estimate works with maple syrup and honey measured by volume**
+  (fl oz, mL, cups), weighing them at 11 and 12 lb a gallon. It used to
+  show nothing for maple syrup, which is measured in fl oz or mL. Sugars
+  by the cup still show no estimate, as a cup's weight depends on how it's
+  packed. Costs and stock still never mix weight and volume.
+
+### Fixed
+
+- **Editing a Sugar added entry** now shows *What you added*, filled in with
+  the sweeteners it was logged with, as when the entry was added. Change
+  one and its Ingredient entry and batch ingredient line update with it;
+  add one, including to an entry saved with only a gravity; remove or clear
+  one and it comes off the timeline and the batch's ingredients, back into
+  stock.
+
 ### For contributors
 
 - **CONTRIBUTING.md**: setting up, the checks to run before a pull

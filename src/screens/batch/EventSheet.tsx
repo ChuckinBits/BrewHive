@@ -12,12 +12,13 @@ import { ConfirmSheet, Field, RatingInput, Segmented, Sheet, TEMP_UNITS, UnitFie
 import { Icon } from '../../icons/Icon.tsx';
 import { batchAbv, currentGravity, finalReading, markedFinals, pendingStabilizeStep, sweetnessOf, isFermentationComplete } from '../../lib/batch.ts';
 import { USUAL_UNIT, stabilizerOf, usualHint, usualQuantity, type Stabilizer } from '../../lib/stabilizers.ts';
-import { fermentableOf, gravityAfterAdding } from '../../lib/sugar.ts';
-import { convert, unitsCompatible } from '../../lib/cost.ts';
+import { fermentableOf, gravityAfterAddingAll, poundsOf } from '../../lib/sugar.ts';
+import { unitsCompatible } from '../../lib/cost.ts';
 import { addHours } from '../../lib/nutrients.ts';
 import { useStock } from '../../lib/useStock.ts';
 import { fmtAmount } from '../../lib/stock.ts';
 import { ingredientStageAt, lineFromEntry, stageAfterRemoving } from '../../lib/stages.ts';
+import { editParts, partsOf, type AdditionLine } from '../../lib/additions.ts';
 import { fmtDateShort, fmtRating, fmtSG, fmtTemp, fmtVolume, newId, nowLocal, parseNum, plural, tempFromInput, tempToInput } from '../../lib/format.ts';
 import { FinalReadingFields, NO_FINAL_READING, finalReadingError, saveFinalReading, type FinalReading } from '../../components/FinalReading.tsx';
 import { EVENT_ICONS, isBottledEntry } from './entries.ts';
@@ -348,17 +349,31 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
     ];
   })();
   const firstNames = pendingFirst ? batchEntries.filter((e) => e.partOf === pendingFirst.id && e.type === 'ingredient').map((e) => e.ingredient ?? '').filter(Boolean) : [];
-  // Sugar added: the honey or sugar, optional, and the gravity it should come to.
-  const [sugarKey] = useState(() => newId());
-  const [sugarTyped, setSugarTyped] = useState<{ name: string; quantity: string; unit: string }>({ name: '', quantity: '', unit: '' });
-  const sugarItem = (library ?? []).find((i) => i.name.trim().toLowerCase() === sugarTyped.name.trim().toLowerCase());
-  const sugarKind = sugarItem ? fermentableOf(sugarItem) : sugarTyped.name.trim() ? fermentableOf({ name: sugarTyped.name, category: '' }) : null;
-  const sugarPounds = (() => {
-    const q = parseNum(sugarTyped.quantity);
-    return q != null && q > 0 ? convert(q, sugarTyped.unit, 'lb') : null;
-  })();
+  // Sugar added: the honey or sugars, optional, and the gravity they should come to. Editing one,
+  // the ones logged with it, to change, add to or clear.
+  const sugarParts = existing ? partsOf(existing, allEntries ?? []) : [];
+  const partStart = (e: BatchEvent): AdditionStart => ({ name: e.ingredient ?? '', quantity: e.quantity ?? '', unit: e.unit ?? '', ingredientId: e.ingredientId, ...(e.dose ? { dose: e.dose } : {}) });
+  const [sugarLines, setSugarLines] = useState<{ key: string; start: AdditionStart | null; partId?: string }[] | null>(existing ? null : [{ key: newId(), start: null }]);
+  // Editing: the lines start once the entries have loaded, one for each logged, or one empty.
+  useEffect(() => {
+    if (sugarLines || !allEntries) return;
+    setSugarLines(sugarParts.length ? sugarParts.map((e) => ({ key: newId(), start: partStart(e), partId: e.id })) : [{ key: newId(), start: null }]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allEntries]);
+  const [sugarTyped, setSugarTyped] = useState<Record<string, { name: string; quantity: string; unit: string }>>({});
+  const sugarsTyped = (sugarLines ?? []).map((l) => sugarTyped[l.key]).filter((t) => t && t.name.trim() !== '');
+  const sugarAdds = sugarsTyped.map((t) => {
+    const item = (library ?? []).find((i) => i.name.trim().toLowerCase() === t.name.trim().toLowerCase());
+    const sugar = item ? fermentableOf(item) : fermentableOf({ name: t.name, category: '' });
+    const q = parseNum(t.quantity);
+    return { sugar, pounds: sugar && q != null ? poundsOf(q, t.unit, sugar) : null };
+  });
   const sgNow = currentGravity(batch, batchEntries);
-  const estimatedAfter = !existing && sugarKind && sugarPounds && gallons && sgNow != null ? gravityAfterAdding(gallons, sgNow, sugarPounds, sugarKind) : null;
+  // An estimate only when every sugar picked is one it knows, with an amount.
+  const knownAdds = sugarAdds.every((a) => a.sugar && a.pounds) ? sugarAdds.map((a) => ({ sugar: a.sugar!, pounds: a.pounds! })) : [];
+  const estimatedAfter = !existing && knownAdds.length && gallons && sgNow != null ? gravityAfterAddingAll(gallons, sgNow, knownAdds) : null;
+  const estimatedFrom =
+    sugarsTyped.length === 1 ? `${sugarsTyped[0].quantity} ${sugarsTyped[0].unit}` : sugarsTyped.map((t) => `${t.quantity} ${t.unit} ${t.name.trim()}`).join(' and ');
 
   const save = async () => {
     let parsed: number | null = null;
@@ -419,12 +434,13 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
       laterPlan.push({ name: v.name, quantity: v.quantity, unit: v.unit, ...(v.ingredientId ? { ingredientId: v.ingredientId } : {}) });
     }
     // Sugar added: the honey or sugar, if one is given, with an amount.
-    const sugarHandle = kind === 'sg-after' && !existing ? handles.current.get(sugarKey) : undefined;
-    if (sugarHandle && sugarHandle.name.trim()) {
-      const problem = additionError(sugarHandle);
+    const sugarHandles = kind === 'sg-after' && sugarLines ? sugarLines.map((l) => ({ line: l, handle: handles.current.get(l.key) })) : [];
+    for (const { handle } of sugarHandles) {
+      const problem = handle && handle.name.trim() ? additionError(handle) : null;
       if (problem) return setError(problem);
     }
-    const sugarValue = sugarHandle && sugarHandle.name.trim() ? await sugarHandle.commit() : null;
+    const sugarValues: AdditionLine[] = [];
+    for (const { line, handle } of sugarHandles) sugarValues.push({ partId: line.partId, value: handle && handle.name.trim() ? await handle.commit() : null });
     const entryDate = date || nowLocal();
     // Two steps: the reminder for the second, set now so the first step's entry can point to it.
     const followUp =
@@ -531,8 +547,20 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
     if (nowValues.length) {
       await logAdditions(batch, nowValues, { date: fields.date, stage: lineStage, partOf: fields.id, note: steps === 'second' ? 'Stabilizing, second step' : 'Stabilizing' });
     }
-    if (sugarValue) {
-      await logAdditions(batch, [sugarValue], { date: fields.date, stage: lineStage, partOf: fields.id, note: type === 'feeding' ? 'Step feeding' : 'Backsweetening' });
+    if (kind === 'sg-after' && sugarLines) {
+      const sugarNote = type === 'feeding' ? 'Step feeding' : 'Backsweetening';
+      const change = editParts(sugarParts, sugarValues, batch.ingredients, { date: fields.date, note: sugarNote });
+      let saved = batch;
+      if (change.update.length || change.remove.length) {
+        const lib = await ingredients.list();
+        for (const u of change.update) await events.save(u.entry);
+        // Off the timeline and the batch's ingredients, so they're back in stock.
+        for (const r of change.remove) await events.remove(r.entry.id);
+        const updated = new Map(change.update.flatMap((u) => (u.line ? [[u.line.id, { ...u.line, cost: u.line.cost ?? currentCost(u.line, lib) }] as const] : [])));
+        const removed = new Set(change.remove.map((r) => r.lineId).filter(Boolean));
+        saved = await batches.save({ ...batch, ingredients: batch.ingredients.filter((l) => !removed.has(l.id)).map((l) => updated.get(l.id) ?? l) });
+      }
+      if (change.add.length) await logAdditions(saved, change.add, { date: fields.date, stage: lineStage, partOf: fields.id, note: sugarNote });
     }
     // The second step done: its reminder too, whenever it was due.
     if (chemical && steps === 'second' && pendingFirst?.followUpId) {
@@ -712,26 +740,44 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
         )}
         {kind === 'sg-after' && (
           <>
-            {!existing && (
+            {(sugarLines ?? []).map((l, i) => (
               <AdditionField
-                start={null}
+                key={l.key}
+                start={l.start}
                 defaultUnit={settings.units === 'us' ? 'lb' : 'g'}
-                label="What you added (optional)"
-                placeholder="Wildflower honey"
+                label={i === 0 ? 'What you added (optional)' : 'And'}
+                placeholder={i === 0 ? 'Wildflower honey' : 'Cane sugar'}
                 quick={sugarQuick}
                 volumeL={batch.volumeL ?? null}
                 volumeLabel={volumeLabel}
                 onChange={(h) => {
-                  handles.current.set(sugarKey, h);
-                  if (h.name !== sugarTyped.name || h.quantity !== sugarTyped.quantity || h.unit !== sugarTyped.unit) setSugarTyped({ name: h.name, quantity: h.quantity, unit: h.unit });
+                  handles.current.set(l.key, h);
+                  const t = sugarTyped[l.key];
+                  if (!t || h.name !== t.name || h.quantity !== t.quantity || h.unit !== t.unit) setSugarTyped((all) => ({ ...all, [l.key]: { name: h.name, quantity: h.quantity, unit: h.unit } }));
                 }}
+                onRemove={
+                  (sugarLines ?? []).length > 1
+                    ? () => {
+                        handles.current.delete(l.key);
+                        setSugarLines((lines) => (lines ?? []).filter((x) => x.key !== l.key));
+                      }
+                    : undefined
+                }
               />
+            ))}
+            {sugarLines && (
+              <div className="button-row additions-add">
+                <button type="button" className="btn btn-small" onClick={() => setSugarLines((lines) => [...(lines ?? []), { key: newId(), start: null }])}>
+                  <Icon name="plus" size={18} />
+                  Add another sweetener
+                </button>
+              </div>
             )}
             <Field
               label="Gravity after adding (optional)"
               hint={
                 estimatedAfter != null
-                  ? `About ${fmtSG(estimatedAfter)} from ${sugarTyped.quantity} ${sugarTyped.unit} in ${volumeLabel}. Measure to be sure: a reading counts the added sugar exactly.`
+                  ? `About ${fmtSG(estimatedAfter)} from ${estimatedFrom} in ${volumeLabel}. Measure to be sure: a reading counts the added sugar exactly.`
                   : 'Take a reading once it is mixed in, so the added sugar is counted.'
               }
             >
