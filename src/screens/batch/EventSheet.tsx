@@ -18,6 +18,7 @@ import { addHours } from '../../lib/nutrients.ts';
 import { useStock } from '../../lib/useStock.ts';
 import { fmtAmount } from '../../lib/stock.ts';
 import { ingredientStageAt, lineFromEntry, stageAfterRemoving } from '../../lib/stages.ts';
+import { editPart, singlePart } from '../../lib/additions.ts';
 import { fmtDateShort, fmtRating, fmtSG, fmtTemp, fmtVolume, newId, nowLocal, parseNum, plural, tempFromInput, tempToInput } from '../../lib/format.ts';
 import { FinalReadingFields, NO_FINAL_READING, finalReadingError, saveFinalReading, type FinalReading } from '../../components/FinalReading.tsx';
 import { EVENT_ICONS, isBottledEntry } from './entries.ts';
@@ -350,6 +351,13 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
   const firstNames = pendingFirst ? batchEntries.filter((e) => e.partOf === pendingFirst.id && e.type === 'ingredient').map((e) => e.ingredient ?? '').filter(Boolean) : [];
   // Sugar added: the honey or sugar, optional, and the gravity it should come to.
   const [sugarKey] = useState(() => newId());
+  // Editing one: the honey or sugar logged with it, to change, add or clear. Older entries with more
+  // than one ingredient logged keep them as they are (each is still its own Ingredient entry).
+  const sugarPart = existing ? singlePart(existing, allEntries ?? []) : null;
+  const sugarEditable = !existing || (allEntries != null && parts.length <= 1);
+  const sugarStart: AdditionStart | null = sugarPart
+    ? { name: sugarPart.ingredient ?? '', quantity: sugarPart.quantity ?? '', unit: sugarPart.unit ?? '', ingredientId: sugarPart.ingredientId, ...(sugarPart.dose ? { dose: sugarPart.dose } : {}) }
+    : null;
   const [sugarTyped, setSugarTyped] = useState<{ name: string; quantity: string; unit: string }>({ name: '', quantity: '', unit: '' });
   const sugarItem = (library ?? []).find((i) => i.name.trim().toLowerCase() === sugarTyped.name.trim().toLowerCase());
   const sugarKind = sugarItem ? fermentableOf(sugarItem) : sugarTyped.name.trim() ? fermentableOf({ name: sugarTyped.name, category: '' }) : null;
@@ -419,7 +427,7 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
       laterPlan.push({ name: v.name, quantity: v.quantity, unit: v.unit, ...(v.ingredientId ? { ingredientId: v.ingredientId } : {}) });
     }
     // Sugar added: the honey or sugar, if one is given, with an amount.
-    const sugarHandle = kind === 'sg-after' && !existing ? handles.current.get(sugarKey) : undefined;
+    const sugarHandle = kind === 'sg-after' && sugarEditable ? handles.current.get(sugarKey) : undefined;
     if (sugarHandle && sugarHandle.name.trim()) {
       const problem = additionError(sugarHandle);
       if (problem) return setError(problem);
@@ -531,8 +539,22 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
     if (nowValues.length) {
       await logAdditions(batch, nowValues, { date: fields.date, stage: lineStage, partOf: fields.id, note: steps === 'second' ? 'Stabilizing, second step' : 'Stabilizing' });
     }
-    if (sugarValue) {
-      await logAdditions(batch, [sugarValue], { date: fields.date, stage: lineStage, partOf: fields.id, note: type === 'feeding' ? 'Step feeding' : 'Backsweetening' });
+    if (sugarHandle) {
+      const sugarNote = type === 'feeding' ? 'Step feeding' : 'Backsweetening';
+      const change = editPart(sugarPart, sugarValue, batch.ingredients, { date: fields.date, note: sugarNote });
+      if (change.kind === 'add') await logAdditions(batch, [change.value], { date: fields.date, stage: lineStage, partOf: fields.id, note: sugarNote });
+      else if (change.kind === 'update') {
+        await events.save(change.entry);
+        const line = change.line;
+        if (line) {
+          if (!line.cost) line.cost = currentCost(line, await ingredients.list());
+          await batches.save({ ...batch, ingredients: batch.ingredients.map((l) => (l.id === line.id ? line : l)) });
+        }
+      } else if (change.kind === 'remove') {
+        // Off the timeline and the batch's ingredients, so it's back in stock.
+        await events.remove(change.entry.id);
+        if (change.lineId) await batches.save({ ...batch, ingredients: batch.ingredients.filter((l) => l.id !== change.lineId) });
+      }
     }
     // The second step done: its reminder too, whenever it was due.
     if (chemical && steps === 'second' && pendingFirst?.followUpId) {
@@ -712,9 +734,10 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
         )}
         {kind === 'sg-after' && (
           <>
-            {!existing && (
+            {sugarEditable && (
               <AdditionField
-                start={null}
+                key={sugarPart?.id ?? 'new'}
+                start={sugarStart}
                 defaultUnit={settings.units === 'us' ? 'lb' : 'g'}
                 label="What you added (optional)"
                 placeholder="Wildflower honey"

@@ -45,6 +45,16 @@ a milestone.
   warns that it makes a second one. **Undo** on the confirmation takes the
   whole import back out.
 
+### Fixed
+
+- **Editing a Sugar added entry** (backsweetening or step feeding) now
+  shows *What you added*, filled in with the honey or sugar it was logged
+  with, as when the entry was added. Change it and its Ingredient entry and
+  the batch's ingredient line update with it; pick one on an entry that had
+  none and it's added; clear it and it comes off the timeline and the
+  batch's ingredients, back into stock. Older entries with more than one
+  ingredient logged keep them as they are.
+
 ### For contributors
 
 - **CONTRIBUTING.md**: setting up, the checks to run before a pull
