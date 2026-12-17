@@ -4954,6 +4954,8 @@ body.coaching .app {
 }
 
 .addition {
+  /* a grid item grows to its content: this keeps the picker's chips scrolling inside it */
+  min-width: 0;
   padding: 10px 12px 4px;
   border: 1px solid var(--line);
   border-radius: 12px;

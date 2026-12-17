@@ -38,6 +38,11 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok((await addition(0).locator('input[role=combobox]').inputValue()) === 'Campden tablets' && (await qty(0).inputValue()) === '1', 'a 1 gal batch: 1 Campden tablet');
   ok(/Usual for 1 gal: 1 tablet\./.test(await addition(0).textContent()), 'with the usual dose under it');
   ok((await addition(1).locator('input[role=combobox]').inputValue()) === 'Potassium sorbate' && (await qty(1).inputValue()) === '0.5', 'and ½ tsp potassium sorbate');
+  await addition(0).locator('input[role=combobox]').click();
+  ok(await until(async () => (await addition(0).locator('.picker').count()) > 0), 'tapping a stabilizer opens the picker');
+  const right = await addition(0).locator('.picker').evaluate((el) => el.getBoundingClientRect().right);
+  ok(right <= 390 && (await p.evaluate(() => document.documentElement.scrollWidth)) <= 390, 'and it fits on a phone (chips scroll inside it)');
+  await sheet().getByRole('heading', { name: 'Add to timeline' }).click();
 
   // 2. Two steps: the sorbate moves after the wait; its amount is yours
   await sheet().getByRole('group', { name: 'Steps' }).getByRole('button', { name: 'Two steps' }).click();
