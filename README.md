@@ -60,7 +60,9 @@ Other commands:
 | `npm run preview` | Serves the built app locally, with offline support switched on |
 | `npm test` | Runs the unit tests (brewing math, costs, ingredient library and more) |
 | `npm run typecheck` | Checks the TypeScript types |
+| `npm run build:checks` | Builds the app the way the browser checks expect |
 | `npm run checks` | Runs the browser checks against the built app (see [checks/README.md](checks/README.md)) |
+| `npm run build:preview` | Builds the whole app as one HTML file for hosted previews (see [CONTRIBUTING.md](CONTRIBUTING.md)) |
 
 ## Put it online
 
@@ -135,7 +137,7 @@ The app has only two runtime dependencies, React and React DOM. Volumes are stor
 
 ## Contributing
 
-Issues and pull requests are welcome. Please run `npm test`, `npm run typecheck` and `npm run checks` before opening a pull request; they also run on every pull request.
+Issues and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers setting up, the checks to run before opening a pull request (`npm run typecheck`, `npm test`, `npm run build:checks` and `npm run checks`; they also run on every pull request) and the tools in `scripts/`.
 
 ## Support BrewHive
 

@@ -5,6 +5,22 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 phone apps, 0.5 sync, 0.6 community) and patch versions are releases within
 a milestone.
 
+## Unreleased
+
+### For contributors
+
+- **CONTRIBUTING.md**: setting up, the checks to run before a pull
+  request, the tools in `scripts/`, and what to do when Playwright can't
+  download its browser.
+- **`npm run build:preview`** builds the whole app as one HTML file for
+  hosted previews (`scripts/build-preview.mjs`): demo mode, no service
+  worker, fonts from Google Fonts instead of bundled. It uses Vite, so it
+  needs nothing beyond the usual dev dependencies. The new `preview`
+  browser check covers it.
+- **`npm run build:checks`** builds the app the way the browser checks
+  expect (Amazon links on any host, from `.env.checks`), so the `amazon`
+  check passes locally as it does in CI.
+
 ## v0.3.17 – 2026-12-16
 
 ### Stabilizing, backsweetening and step feeding
