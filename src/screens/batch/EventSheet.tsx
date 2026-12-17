@@ -12,8 +12,8 @@ import { ConfirmSheet, Field, RatingInput, Segmented, Sheet, TEMP_UNITS, UnitFie
 import { Icon } from '../../icons/Icon.tsx';
 import { batchAbv, currentGravity, finalReading, markedFinals, pendingStabilizeStep, sweetnessOf, isFermentationComplete } from '../../lib/batch.ts';
 import { USUAL_UNIT, stabilizerOf, usualHint, usualQuantity, type Stabilizer } from '../../lib/stabilizers.ts';
-import { fermentableOf, gravityAfterAddingAll } from '../../lib/sugar.ts';
-import { convert, unitsCompatible } from '../../lib/cost.ts';
+import { fermentableOf, gravityAfterAddingAll, poundsOf } from '../../lib/sugar.ts';
+import { unitsCompatible } from '../../lib/cost.ts';
 import { addHours } from '../../lib/nutrients.ts';
 import { useStock } from '../../lib/useStock.ts';
 import { fmtAmount } from '../../lib/stock.ts';
@@ -364,8 +364,9 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
   const sugarsTyped = (sugarLines ?? []).map((l) => sugarTyped[l.key]).filter((t) => t && t.name.trim() !== '');
   const sugarAdds = sugarsTyped.map((t) => {
     const item = (library ?? []).find((i) => i.name.trim().toLowerCase() === t.name.trim().toLowerCase());
+    const sugar = item ? fermentableOf(item) : fermentableOf({ name: t.name, category: '' });
     const q = parseNum(t.quantity);
-    return { sugar: item ? fermentableOf(item) : fermentableOf({ name: t.name, category: '' }), pounds: q != null && q > 0 ? convert(q, t.unit, 'lb') : null };
+    return { sugar, pounds: sugar && q != null ? poundsOf(q, t.unit, sugar) : null };
   });
   const sgNow = currentGravity(batch, batchEntries);
   // An estimate only when every sugar picked is one it knows, with an amount.

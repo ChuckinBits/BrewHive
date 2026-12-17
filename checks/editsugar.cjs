@@ -94,6 +94,23 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => (await p.getByText(/Maple syrup.*8 oz|8 oz.*Maple syrup/).count()) >= 1), 'the added one is logged');
   ok((await p.getByText(/Clover honey.*1 lb|1 lb.*Clover honey/).count()) >= 1, 'the honey stays as it was');
 
+  // Maple syrup by volume: weighed from its volume for the estimate (it's measured in fl oz).
+  await p.goto(BASE + '/#/batches/new');
+  await p.getByLabel('Name').fill('Maple'); await p.getByLabel(/^Original gravity/).fill('1.100');
+  await p.getByLabel(/^Volume/).first().fill('1');
+  await p.getByRole('button', { name: 'Start batch' }).click(); await p.waitForSelector('.hero');
+  await p.getByRole('group', { name: 'Status' }).getByRole('button', { name: 'Aging' }).click();
+  await p.getByRole('textbox', { name: 'Final gravity (optional)' }).fill('1.000');
+  await p.getByRole('button', { name: 'Move to Aging' }).click(); await p.waitForTimeout(400);
+  await p.getByRole('button', { name: 'Add entry' }).click();
+  await p.getByRole('radiogroup', { name: 'What happened?' }).getByRole('radio', { name: 'Sugar added', exact: true }).click();
+  await what().fill('Maple syrup'); await p.getByRole('option', { name: /^Maple syrup/ }).first().click();
+  await p.getByLabel('Quantity').fill('16'); await p.getByLabel('Unit').selectOption('fl oz');
+  ok(await until(async () => (await p.getByText(/About 1\.037 from 16 fl oz in 1 gal/).count()) === 1), 'maple syrup in fl oz: an estimate, about 1.037');
+  await p.getByLabel('Unit').selectOption('cup'); await what().fill('Cane sugar'); await p.getByRole('option', { name: /^Cane sugar/ }).first().click();
+  await p.getByLabel('Unit').selectOption('cup');
+  ok(await until(async () => (await p.getByText(/^About 1\./).count()) === 0), 'cane sugar by the cup: no estimate, as its weight is unknown');
+
   console.log(errors.length ? 'CONSOLE ERRORS:\n' + errors.join('\n') : 'no console errors');
   await b.close();
   if (errors.length) process.exit(1);

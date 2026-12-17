@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { HONEY, SUGARS, fermentableOf, gravityAfterAdding, gravityAfterAddingAll, gravityFromSugar, sugarForGravity, sugarToRaise, waterFor, waterToLower } from './sugar.ts';
+import { HONEY, SUGARS, fermentableOf, gravityAfterAdding, gravityAfterAddingAll, gravityFromSugar, poundsOf, sugarForGravity, sugarToRaise, waterFor, waterToLower } from './sugar.ts';
 
 test('honey for a gravity: 1 gal at 1.105 takes 3 lb', () => {
   assert.equal(sugarForGravity(1, 1.105, HONEY).toFixed(2), '3.00');
@@ -37,4 +37,14 @@ test('several sugars at once: 1 lb honey and 4 oz sugar in 1 gal at 1.000 comes 
   assert.equal(gravityAfterAddingAll(1, 1.01, [{ pounds: 1, sugar: HONEY }]), gravityAfterAdding(1, 1.01, 1, HONEY));
   assert.equal(gravityAfterAddingAll(1, 1.01, []), 1.01);
   assert.equal(gravityAfterAddingAll(1, 1.01, [{ pounds: 0, sugar: HONEY }]), 1.01);
+});
+
+test('pounds of a sugar: by weight, or by volume for honey and maple syrup; granulated sugar by volume is unknown', () => {
+  assert.equal(poundsOf(16, 'oz', SUGARS.sugar), 1);
+  assert.equal(poundsOf(1, 'gal', SUGARS.maple), 11);
+  assert.equal(poundsOf(16, 'fl oz', SUGARS.maple)?.toFixed(3), '1.375');
+  assert.equal(poundsOf(1, 'cup', HONEY), 0.75);
+  assert.equal(poundsOf(1, 'cup', SUGARS.sugar), null);
+  assert.equal(poundsOf(1, 'packet', HONEY), null);
+  assert.equal(poundsOf(0, 'lb', HONEY), null);
 });
