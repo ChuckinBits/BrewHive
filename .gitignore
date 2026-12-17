@@ -4,3 +4,4 @@ dist-site
 *.local
 .DS_Store
 checks/.shots/
+dist-preview
