@@ -2402,6 +2402,21 @@ button.library-row {
   cursor: pointer;
 }
 
+.picker-group {
+  padding: 8px 8px 4px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.picker-row .muted {
+  margin-left: auto;
+  font-size: 0.85rem;
+}
+
+.picker-row-muted .library-name {
+  color: var(--muted);
+}
+
 .picker-empty {
   padding: 12px 8px;
 }

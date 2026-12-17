@@ -13,7 +13,25 @@ a milestone.
   field element should have an id or name attribute" in their developer
   tools. A field takes its name from its label.
 
-## Unreleased
+### Quick picks for stabilizers and sugars
+
+- Tapping a stabilizer shows just **Campden tablets, Potassium
+  metabisulfite and Potassium sorbate**, with how much of each you have,
+  and **Other ingredient…** for the full list. In the first of two steps
+  the sorbate is greyed as "usually step 2"; in the second it comes
+  first. Picking one sets its usual dose for the batch and its unit.
+- **Potassium metabisulfite is measured in grams**: about 0.3 g a
+  gallon (1.7 g for 5 gallons), where a gallon's 0.05 tsp was too little
+  to measure. A K-meta whose stock you keep in teaspoons still starts in
+  teaspoons, so the stock adds up. New libraries start it in grams.
+- A stabilizer you didn't have in your ingredients is added to them, as
+  an additive, the first time it's logged, so stock and costs follow it.
+- **Backsweetened and Step feeding** list the honey or sugar the batch
+  was made with first, then the honeys and sugars you have in stock,
+  then **Other ingredient…**.
+- Without ingredient stock (Simple mode, or stock switched off), the
+  lists leave out amounts, and in place of what's in stock show the
+  honeys and sugars you used most recently, with the batch each went in.
 
 ### Equipment and prices
 

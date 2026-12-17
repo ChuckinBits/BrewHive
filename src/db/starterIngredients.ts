@@ -103,7 +103,7 @@ export function starterIngredients(imperial: boolean): Starter[] {
     item('DAP', 'nutrient', 'g', "Diammonium phosphate: inorganic nitrogen. Add early only; yeast can't use it once the alcohol passes about 9%."),
     // Additives
     item('Potassium sorbate', 'additive', 'tsp', "Stabilizer: stops yeast from multiplying. Use with metabisulfite before backsweetening."),
-    item('Potassium metabisulfite', 'additive', 'tsp', "Stabilizer (K-meta): protects against oxidation and spoilage. Use with sorbate before backsweetening."),
+    item('Potassium metabisulfite', 'additive', 'g', "Stabilizer (K-meta): protects against oxidation and spoilage. Use with sorbate before backsweetening."),
     item('Campden tablets', 'additive', '', "Measured doses of metabisulfite, usually one per gallon. Protects the must or finished mead."),
     item('Nagardo', 'additive', '', "Microbial stabilizer, an alternative to sulfites."),
     item('Pectic enzyme', 'additive', 'tsp', "Breaks down fruit pectin for clearer mead and more juice. Add with the fruit, before fermenting."),

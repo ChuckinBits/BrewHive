@@ -1,21 +1,22 @@
 // Adding or editing a timeline entry: the Add entry grid and every kind of entry's fields.
 
 import { useEffect, useRef, useState } from 'react';
-import { batches, cellar, events, ingredients, photos as photoStore, reminders, syncOgEntry, useQuery } from '../../db/store.ts';
+import { batches, cellar, events, ingredients, photos as photoStore, reminders, syncOgEntry, useFeature, useQuery } from '../../db/store.ts';
 import { AddPhotoButton, savePhotos, type ReadyPhoto } from '../../components/PhotoSheet.tsx';
 import { PhotoImg, useBlobUrl } from '../../components/PhotoImg.tsx';
 import { BATCH_STATUSES, CARB_LEVELS, CARB_METHODS, EVENT_TYPES, PRIMING_SUGARS, type CarbLevel, type CarbMethod, eventLabel, INGREDIENT_STAGES, STABILIZE_METHODS, statusLabel, type Batch, type BatchEvent, type BatchStatus, type EventType, type IngredientLine, type IngredientStage, type Photo, type Settings, type StabilizerPlan, type TempUnit, type VesselFill } from '../../db/types.ts';
-import { useIngredientFields, type IngredientValue } from '../../components/StagedIngredients.tsx';
+import { useIngredientFields, type IngredientValue, type QuickGroup, type QuickItem } from '../../components/StagedIngredients.tsx';
 import { AdditionField, additionError, logAdditions, type AdditionHandle, type AdditionStart } from './Additions.tsx';
 import { currentCost } from '../../components/CostCard.tsx';
 import { ConfirmSheet, Field, RatingInput, Segmented, Sheet, TEMP_UNITS, UnitField, toast } from '../../components/ui.tsx';
 import { Icon } from '../../icons/Icon.tsx';
 import { batchAbv, currentGravity, finalReading, markedFinals, pendingStabilizeStep, sweetnessOf, isFermentationComplete } from '../../lib/batch.ts';
-import { stabilizerOf, usualHint, usualQuantity, type Stabilizer } from '../../lib/stabilizers.ts';
+import { USUAL_UNIT, stabilizerOf, usualHint, usualQuantity, type Stabilizer } from '../../lib/stabilizers.ts';
 import { fermentableOf, gravityAfterAdding } from '../../lib/sugar.ts';
-import { convert } from '../../lib/cost.ts';
+import { convert, unitsCompatible } from '../../lib/cost.ts';
 import { addHours } from '../../lib/nutrients.ts';
 import { useStock } from '../../lib/useStock.ts';
+import { fmtAmount } from '../../lib/stock.ts';
 import { ingredientStageAt, lineFromEntry, stageAfterRemoving } from '../../lib/stages.ts';
 import { fmtDateShort, fmtRating, fmtSG, fmtTemp, fmtVolume, newId, nowLocal, parseNum, plural, tempFromInput, tempToInput } from '../../lib/format.ts';
 import { FinalReadingFields, NO_FINAL_READING, finalReadingError, saveFinalReading, type FinalReading } from '../../components/FinalReading.tsx';
@@ -220,6 +221,13 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
   const [laterHours, setLaterHours] = useState('24');
   const [stabLines, setStabLines] = useState<{ key: string; start: AdditionStart | null; later: boolean }[] | null>(null);
   const chemical = !existing && kind === 'method' && method === 'Chemical';
+  // The unit a stabilizer starts in: K-meta by weight (a gallon's dose is a pinch in teaspoons), unless
+  // its stock is kept in teaspoons; the others in yours, or the usual one.
+  const stabilizerUnit = (k: Stabilizer, item: { id: string; defaultUnit: string } | undefined): string => {
+    if (k !== 'kmeta') return item?.defaultUnit ?? USUAL_UNIT[k];
+    const ledger = item ? stockView?.ledgers.get(item.id) : undefined;
+    return ledger && !unitsCompatible('g', ledger.unit) ? ledger.unit : 'g';
+  };
   // A stabilizer from your ingredients, or by its usual name, with the usual dose for this batch.
   const stabilizerStart = (which: Stabilizer): AdditionStart => {
     const lib = library ?? [];
@@ -232,12 +240,17 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
           sulfites.map((k) => lib.find((i) => stabilizerOf(i.name) === k)).find((i) => i && (stockView?.ledgers.get(i.id)?.onHand ?? 0) > 0) ??
           sulfites.map((k) => lib.find((i) => stabilizerOf(i.name) === k)).find(Boolean);
     const name = found?.name ?? (which === 'sorbate' ? 'Potassium sorbate' : sulfites[0] === 'campden' ? 'Campden tablets' : 'Potassium metabisulfite');
-    const unit = found?.defaultUnit ?? (stabilizerOf(name) === 'campden' ? '' : 'tsp');
-    return { name, unit, quantity: usualQuantity(stabilizerOf(name) ?? which, gallons, unit), ingredientId: found?.id };
+    const unit = stabilizerUnit(stabilizerOf(name) ?? which, found);
+    return { name, unit, quantity: usualQuantity(stabilizerOf(name) ?? which, gallons, unit), ingredientId: found?.id, ...(found ? {} : { newCategory: 'additive' }) };
   };
   const linesFor = (mode: 'once' | 'two' | 'second') =>
     mode === 'second'
-      ? (pendingFirst?.later ?? []).map((l) => ({ key: newId(), start: { ...l } as AdditionStart, later: false }))
+      ? (pendingFirst?.later ?? []).map((l) => {
+          // Planned before it was in your library: linked now if it is, saved to it when logged if not.
+          const item = l.ingredientId ? undefined : (library ?? []).find((i) => i.name.trim().toLowerCase() === l.name.trim().toLowerCase());
+          const start: AdditionStart = item ? { ...l, ingredientId: item.id } : !l.ingredientId && stabilizerOf(l.name) ? { ...l, newCategory: 'additive' } : { ...l };
+          return { key: newId(), start, later: false };
+        })
       : [
           { key: newId(), start: stabilizerStart('kmeta'), later: false },
           { key: newId(), start: stabilizerStart('sorbate'), later: mode === 'two' },
@@ -255,6 +268,71 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
     else setStabLines((lines) => (lines ?? []).map((l) => ({ ...l, later: next === 'two' && stabilizerOf(handles.current.get(l.key)?.name ?? l.start?.name ?? '') === 'sorbate' })));
     setSteps(next);
   };
+  // The short lists to pick from. With stock: how much is on hand. Without: what you used recently.
+  const stockOn = useFeature('stock');
+  const allBatches = useQuery(() => batches.list());
+  const onHand = (id: string | undefined) => {
+    const ledger = id ? stockView?.ledgers.get(id) : undefined;
+    return ledger ? (ledger.onHand > 0 ? `${fmtAmount(ledger.onHand, ledger.unit)} on hand` : 'not in stock') : undefined;
+  };
+  const STABILIZER_NAMES: Record<Stabilizer, string> = { campden: 'Campden tablets', kmeta: 'Potassium metabisulfite', sorbate: 'Potassium sorbate' };
+  /** Campden tablets, K-meta and sorbate, as you have them: the sorbate greyed in a first step, and first in a second. */
+  const stabilizerQuick = (later: boolean): QuickGroup[] => {
+    const lib = library ?? [];
+    const sulfites: Stabilizer[] = gallons != null && gallons <= 3 ? ['campden', 'kmeta'] : ['kmeta', 'campden'];
+    const order: Stabilizer[] = later ? ['sorbate', ...sulfites] : [...sulfites, 'sorbate'];
+    const items = order.map((k): QuickItem => {
+      const matches = lib.filter((i) => stabilizerOf(i.name) === k);
+      const item = matches.find((i) => (stockView?.ledgers.get(i.id)?.onHand ?? 0) > 0) ?? matches[0];
+      const unit = stabilizerUnit(k, item);
+      const muted = steps === 'two' && !later && k === 'sorbate';
+      return {
+        name: item?.name ?? STABILIZER_NAMES[k],
+        item,
+        unit,
+        quantity: usualQuantity(k, gallons, unit),
+        category: 'additive',
+        muted,
+        detail: muted ? 'usually step 2' : stockOn ? (onHand(item?.id) ?? 'not in stock') : undefined,
+      };
+    });
+    return [{ items }];
+  };
+  /** The honey or sugar this batch was made with; then yours in stock, or (without stock) used recently. */
+  const sugarQuick: QuickGroup[] = (() => {
+    const lib = library ?? [];
+    const sweet = (i: { name: string; category: string }) => fermentableOf(i) != null;
+    const seen = new Set<string>();
+    const libFor = (l: IngredientLine) => lib.find((i) => i.id === l.ingredientId) ?? lib.find((i) => i.name.trim().toLowerCase() === l.name.trim().toLowerCase());
+    const take = (name: string) => {
+      const key = name.trim().toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    };
+    const inBatch: QuickItem[] = [];
+    for (const l of batch.ingredients) {
+      const item = libFor(l);
+      if (!sweet(item ?? { name: l.name, category: '' }) || !take(item?.name ?? l.name)) continue;
+      inBatch.push({ name: item?.name ?? l.name, item, detail: stockOn ? onHand(item?.id) : undefined });
+    }
+    const others: QuickItem[] = [];
+    if (stockOn) {
+      for (const i of lib) if (sweet(i) && (stockView?.ledgers.get(i.id)?.onHand ?? 0) > 0 && take(i.name)) others.push({ name: i.name, item: i, detail: onHand(i.id) });
+    } else {
+      const recent = (allBatches ?? []).filter((b) => b.id !== batch.id).sort((a, b) => (b.startDate || '').localeCompare(a.startDate || ''));
+      for (const b of recent) {
+        for (const l of b.ingredients) {
+          const item = libFor(l);
+          if (others.length < 4 && sweet(item ?? { name: l.name, category: '' }) && take(item?.name ?? l.name)) others.push({ name: item?.name ?? l.name, item, detail: b.name });
+        }
+      }
+    }
+    return [
+      { label: 'In this batch', items: inBatch },
+      { label: stockOn ? 'In stock' : 'Used recently', items: others },
+    ];
+  })();
   const firstNames = pendingFirst ? batchEntries.filter((e) => e.partOf === pendingFirst.id && e.type === 'ingredient').map((e) => e.ingredient ?? '').filter(Boolean) : [];
   // Sugar added: the honey or sugar, optional, and the gravity it should come to.
   const [sugarKey] = useState(() => newId());
@@ -624,6 +702,7 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
                 defaultUnit={settings.units === 'us' ? 'lb' : 'g'}
                 label="What you added (optional)"
                 placeholder="Wildflower honey"
+                quick={sugarQuick}
                 onChange={(h) => {
                   handles.current.set(sugarKey, h);
                   if (h.name !== sugarTyped.name || h.quantity !== sugarTyped.quantity || h.unit !== sugarTyped.unit) setSugarTyped({ name: h.name, quantity: h.quantity, unit: h.unit });
@@ -737,9 +816,10 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
                     defaultUnit="tsp"
                     label={steps === 'two' ? (l.later ? 'Second step' : 'First step') : 'Stabilizer'}
                     placeholder="Potassium sorbate"
-                    hint={(name) => {
+                    quick={stabilizerQuick(l.later || steps === 'second')}
+                    hint={(name, unit) => {
                       const which = stabilizerOf(name);
-                      return which ? usualHint(which, gallons, volumeLabel) : null;
+                      return which ? usualHint(which, gallons, volumeLabel, unit) : null;
                     }}
                     onChange={(h) => handles.current.set(l.key, h)}
                     onRemove={() => {
