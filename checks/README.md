@@ -11,7 +11,7 @@ They run on every pull request (the `browser` job in `.github/workflows/ci.yml`)
 ```sh
 npm ci
 npx playwright install chromium   # once
-npm run build
+npm run build:checks               # the build with Amazon links on any host, as CI makes it
 npm run checks                     # all of them, against `vite preview` on port 4173
 npm run checks -- stagefwd v024grid   # just these
 npm run checks -- --jobs=4         # more at once (default 2)
@@ -28,6 +28,9 @@ milliseconds), since the page can lag a moment behind a click or a save on a slo
 A failing check runs once more. If it passes then, it's reported as **flaky**: usually the
 check read the page a moment too early, and it should wait for what it expects instead.
 Screenshots land in `checks/.shots/` (not committed); CI keeps them when a run fails.
+
+If Playwright can't download its browser, see
+[CONTRIBUTING.md](../CONTRIBUTING.md#when-playwright-cant-download-its-browser).
 
 ## What they cover
 
@@ -49,5 +52,6 @@ Most are named after the issue or release they were written for:
 | `badbackup` | A damaged backup restores its good records and skips the rest |
 | `huntfixes` | Removing the latest stage change, bottling more than the batch holds, long names |
 | `roundtrip` | Back up, erase, restore: every record and setting comes back as it was |
+| `preview` | The one-file preview (`npm run build:preview`): demo mode, no service worker, nothing loaded from elsewhere but fonts |
 
 New features get a check here, in the same style.
