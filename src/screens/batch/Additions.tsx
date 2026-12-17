@@ -4,6 +4,7 @@
 // stock and counts in the batch's costs, as any ingredient does.
 
 import { useEffect, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { batches, events, ingredients } from '../../db/store.ts';
 import type { Batch, Dose, IngredientLine, IngredientStage } from '../../db/types.ts';
 import { useIngredientFields, type IngredientValue, type QuickGroup } from '../../components/StagedIngredients.tsx';
@@ -73,7 +74,9 @@ export function AdditionField({ start, defaultUnit, label, placeholder, hint, qu
           Remove {f.name.trim() || 'this'}
         </button>
       )}
-      {f.sheet}
+      {/* The New ingredient (or Edit ingredient) sheet has its own form, so it goes outside the entry's form:
+          nested in it, its Save did nothing. Its submit stops here, so it doesn't save the entry too. */}
+      {f.sheet && createPortal(<div onSubmit={(e) => e.stopPropagation()}>{f.sheet}</div>, document.body)}
     </div>
   );
 }

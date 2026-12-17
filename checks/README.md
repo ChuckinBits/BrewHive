@@ -43,7 +43,7 @@ Most are named after the issue or release they were written for:
 | `pr11` | Ingredient units and stage hints (PR 11) |
 | `v022`, `v023`, `v024grid` | The v0.2.2, v0.2.3 and v0.2.4 changes |
 | `bottled`, `resweet`, `targetsweet` | Bottling, backsweetening, sweetness |
-| `editsugar` | Sugar added with several sweeteners, and editing them: changing, adding, removing or clearing |
+| `editsugar` | Sugar added with several sweeteners, and editing them: changing, adding, removing or clearing; the estimate by volume; saving a new sweetener to your ingredients |
 | `stageat`, `stagefwd`, `ogfgprimary`, `logstages` | Timeline stages and logging ingredients |
 | `unitsetting`, `unitsfollow`, `starters`, `catorder`, `picknote`, `nopitch` | Settings and the ingredient library |
 | `listmemory` | Lists remembering their search and filters |
