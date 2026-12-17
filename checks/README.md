@@ -48,6 +48,7 @@ Most are named after the issue or release they were written for:
 | `filterrow` | List filters stay on one line on phones |
 | `badbackup` | A damaged backup restores its good records and skips the rest |
 | `huntfixes` | Removing the latest stage change, bottling more than the batch holds, long names |
+| `importbatch` | Importing a batch from a MeadCorner CSV: preview, choosing entries and ingredients, Undo |
 | `roundtrip` | Back up, erase, restore: every record and setting comes back as it was |
 
 New features get a check here, in the same style.

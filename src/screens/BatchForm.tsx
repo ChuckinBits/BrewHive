@@ -18,7 +18,7 @@ import { TargetField, targetError, targetValues } from '../components/TargetFiel
 import { DEFAULT_TARGET_FG, analyzeGravity, batchAbv, finalReading, isFermentationComplete, projectedAbv, targetFinalGravity } from '../lib/batch.ts';
 import { fmtPercent, fmtSG, fmtVolume, newId, nowLocal, parseNum, today, volumeFromInput, volumeToInput } from '../lib/format.ts';
 import { FinalReadingFields, NO_FINAL_READING, finalReadingEntry, finalReadingError, saveFinalReading, type FinalReading } from '../components/FinalReading.tsx';
-import { goBack, navigate } from '../lib/router.tsx';
+import { Link, goBack, navigate } from '../lib/router.tsx';
 import { VesselField } from '../components/VesselField.tsx';
 import { fillsOf, normalizeFills } from '../lib/equipment.ts';
 import { fmtFactor, isYeast, scaleForVolume } from '../lib/scale.ts';
@@ -305,6 +305,11 @@ function BatchForm({ loaded, settings, back, title, section }: { loaded: Loaded;
           void save();
         }}
       >
+        {isNew && !draft.recipeId && (
+          <Link to="/import" className="link-button import-link">
+            Logged this batch in MeadCorner? Import it instead
+          </Link>
+        )}
         <Field label="Name">
           <input type="text" value={draft.name} placeholder="Blackberry Melomel" autoFocus={isNew} onChange={(e) => naming.onName(e.target.value)} />
         </Field>

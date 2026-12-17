@@ -5,6 +5,46 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 phone apps, 0.5 sync, 0.6 community) and patch versions are releases within
 a milestone.
 
+## Unreleased
+
+### Import a batch from MeadCorner
+
+- **More > Import a batch** reads a batch journal exported from MeadCorner
+  as CSV. New batch offers it too: *Logged this batch in MeadCorner? Import
+  it instead.* The file is read on your device and nothing is sent anywhere.
+- **A preview before anything is saved.** The name comes from the file name
+  ("Blueberry melomel"), with an icon, color, type and style suggested from
+  it, all changeable with the same icon picker as a new batch. The stage is
+  guessed from the entries (Bottled if there's bottling, Aging if there's a
+  final reading, otherwise Primary) and says why. Volume isn't in the file,
+  so it can be filled in here.
+- **What will be imported** counts the ingredient list and each kind of
+  timeline entry, and updates as you change them.
+- **Ingredients**: repeat additions of the same ingredient are added up
+  into one line ("Fermaid O, 6.75 g, 3 additions"), matched to your
+  ingredients by name for their category and price. Each line's stage comes
+  from when it went in (Primary up to the final reading, Aging after it,
+  Bottling on the bottling day) and can be changed. Delete a line with ×, or
+  all of them with Delete all (Put them back undoes it). The ingredient
+  entries stay on the timeline either way.
+- **Show every entry** lists the entries by day, to untick any to leave
+  out, with Unselect all / Select all.
+- What comes in: the first gravity reading is the OG, the one marked final
+  is the final reading, tastings keep their notes with ratings out of 5
+  doubled to 0 to 10, temperatures and pH come in as readings, and notes
+  keep their title as the first line. Bottling rows saved together make one
+  Bottled entry and Cellar bottles in each size (sizes in ounces or liters
+  are converted to mL), still, petillant or sparkling, with the ABV the
+  readings give. Hydrometer logs are kept to one reading a day.
+- **Imported ingredients aren't taken off your stock**: it's an old batch.
+- **Photos aren't imported.** MeadCorner keeps them online, and BrewHive
+  doesn't fetch from other apps or keep the links. Their captions come in as
+  notes with an **Add photo** button, and the batch says how many weren't
+  imported until they're added (or *Don't ask again*).
+- Importing a file whose batch you already have (same name and start date)
+  warns that it makes a second one. **Undo** on the confirmation takes the
+  whole import back out.
+
 ## v0.3.17 – 2026-12-16
 
 ### Stabilizing, backsweetening and step feeding

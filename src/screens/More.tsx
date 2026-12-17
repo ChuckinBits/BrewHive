@@ -213,6 +213,15 @@ export function MoreScreen() {
       </section>
 
       <section className="card">
+        <h2>Import from another app</h2>
+        <p className="muted">Bring in a batch you logged in MeadCorner, from its journal's CSV export. You see what comes in before anything is saved.</p>
+        <Link to="/import" className="btn">
+          <Icon name="upload" size={20} />
+          Import a batch
+        </Link>
+      </section>
+
+      <section className="card">
         <h2>Units</h2>
         <div className="settings-row" data-tour="units-volume">
           <span>Volume &amp; weight</span>

@@ -1,0 +1,115 @@
+// Imports a batch from a MeadCorner journal (CSV): the preview, choosing what comes in, the batch
+// it makes (timeline, ingredient list, cellar bottles, photos to add), and Undo.
+const { chromium } = require('playwright');
+const path = require('path');
+const BASE = process.env.BREWHIVE_URL || 'http://localhost:4173';
+// Waits for a condition that reads the page: the page can lag a moment behind a click or a save,
+// longer on a slow machine. Polls until it holds or CHECK_WAIT ms (default 5000) pass.
+const until = async (read, ms = Number(process.env.CHECK_WAIT || 5000)) => {
+  const end = Date.now() + ms;
+  for (;;) {
+    const value = await read();
+    if (value || Date.now() > end) return value;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+};
+const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok  ' + m); };
+const FILE = path.join(__dirname, '..', 'src', 'lib', 'fixtures', 'meadcorner-journal.csv');
+(async () => {
+  const out = process.argv[2];
+  const b = await chromium.launch();
+  const p = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  const errors = []; p.on('pageerror', (e) => errors.push(e.message));
+  const text = async (sel) => ((await p.locator(sel).first().textContent()) || '').replace(/\s+/g, ' ').trim();
+
+  // From More, and from a new batch.
+  await p.goto(BASE + '/#/batches/new');
+  ok(await until(async () => (await p.getByText('Import it instead').count()) === 1), 'a new batch offers importing instead');
+  await p.goto(BASE + '/#/more');
+  await p.getByRole('link', { name: 'Import a batch' }).click();
+  await p.waitForSelector('input[name=import-file]', { state: 'attached' });
+
+  // A file that isn't a journal.
+  require('fs').writeFileSync(out + '/not-a-journal.csv', 'name,amount\nHoney,3\n');
+  await p.locator('input[name=import-file]').setInputFiles(out + '/not-a-journal.csv');
+  ok(await until(async () => /isn't a MeadCorner journal/.test(await text('.import-error').catch(() => ''))), 'a CSV that is not a MeadCorner journal is refused');
+
+  // The preview.
+  await p.locator('input[name=import-file]').setInputFiles({ name: 'Blueberry melomel journal 2026-12-17.csv', mimeType: 'text/csv', buffer: require('fs').readFileSync(FILE) });
+  await p.waitForSelector('.import-form');
+  ok((await p.locator('.import-form input[type=text]').first().inputValue()) === 'Blueberry melomel', 'the name comes from the file name');
+  ok((await p.locator('.import-form select').nth(1).inputValue()) === 'bottled', 'the stage is Bottled');
+  ok(/Bottled, because the file has bottling/.test(await text('.import-form')), 'and says why');
+  ok(/Blueberry/.test(await text('.icon-picker')), 'the icon is suggested from the name: ' + (await text('.icon-picker')));
+  const tally = () => text('.import-tally');
+  ok(/Ingredient list: 8 ingredients/.test(await tally()) && /10 ingredient entries/.test(await tally()) && /4 gravity readings/.test(await tally()) && /8 bottles to the Cellar/.test(await tally()), 'what will be imported: ' + (await tally()));
+  ok(/1 photo: caption only/.test(await tally()) && (await p.locator('.import-photos').count()) === 1, 'the photo is flagged as caption only');
+  ok(/1 row couldn't be read/.test(await text('.import-form')), 'a row with no reading is counted as left out');
+  await p.screenshot({ path: out + '/importbatch-preview.png', fullPage: true });
+
+  // Ingredients: delete one, delete all, put them back.
+  await p.getByText('Ingredients (8)').click();
+  ok(/Fermaid O · 6.75 g/.test(await text('.import-lines')), 'repeat additions are added up into one line');
+  ok((await p.locator('select[aria-label="Stage for Oak cubes"]').inputValue()) === 'aging', 'an addition after the final reading is Aging');
+  await p.getByRole('button', { name: 'Delete Water' }).click();
+  ok(await until(async () => /Ingredient list: 7 ingredients/.test(await tally())), 'deleting a line updates the count');
+  await p.getByRole('button', { name: 'Delete all' }).click();
+  ok(await until(async () => /No ingredient list/.test(await tally())) && /10 ingredient entries/.test(await tally()), 'Delete all leaves the ingredient entries');
+  await p.getByRole('button', { name: 'Put them back' }).click();
+  ok(await until(async () => /Ingredient list: 8 ingredients/.test(await tally())), 'Put them back brings all of them back');
+  await p.getByRole('button', { name: 'Delete Water' }).click();
+  await p.locator('select[aria-label="Stage for Honey"]').selectOption('secondary');
+
+  // Entries: unselect all, select all, untick one.
+  await p.getByText('Show every entry').click();
+  await p.getByRole('button', { name: 'Unselect all' }).click();
+  ok(await until(async () => /No timeline entries/.test(await tally())) && /Ingredient list: 7 ingredients/.test(await tally()), 'Unselect all: no entries, the ingredient list still comes in');
+  ok((await p.getByRole('button', { name: 'Import batch' }).count()) === 1, 'the button then imports just the batch');
+  await p.getByRole('button', { name: 'Select all' }).click();
+  ok(await until(async () => (await p.locator('.import-entry input:checked').count()) === 20), 'Select all ticks every entry again');
+  const temp = p.locator('.import-entry').filter({ hasText: 'Temperature' });
+  ok(/68/.test(await temp.textContent()), 'a temperature in °F is shown');
+  await temp.locator('input').uncheck();
+  ok((await p.locator('.import-entry').filter({ hasText: 'Temperature' }).locator('.muted').evaluate((el) => getComputedStyle(el).textDecorationLine)) === 'none', 'an unticked entry is not struck through');
+  await p.screenshot({ path: out + '/importbatch-entries.png', fullPage: true });
+
+  // Import.
+  await p.getByRole('button', { name: 'Import 19 entries' }).click();
+  await p.waitForSelector('.hero');
+  ok(/Imported Blueberry melomel/.test(await text('.toast')) && (await p.locator('.toast-btn').count()) === 1, 'it opens the batch, with Undo');
+  const page = () => text('main, body');
+  ok(await until(async () => /Bottled/.test(await page()) && /1\.120/.test(await page())), 'the batch is Bottled, with its OG');
+  ok(/Fermaid O/.test(await page()) && !/Temperature/.test(await text('.timeline-sections')), 'its timeline has the ticked entries and not the unticked one');
+  ok(/1 photo wasn't imported/.test(await text('.missing-photos')) && (await p.locator('.timeline-add-photo').count()) === 1, 'the photo note asks for its photo');
+  await p.screenshot({ path: out + '/importbatch-batch.png', fullPage: true });
+
+  // Undo, then import again and keep it.
+  await p.locator('.toast-btn').click();
+  ok(await until(async () => /Import undone/.test(await text('.toast').catch(() => ''))), 'Undo takes it back out');
+  await p.goto(BASE + '/#/');
+  ok(await until(async () => (await p.getByText('Blueberry melomel').count()) === 0), 'the batch is gone');
+  await p.goto(BASE + '/#/cellar');
+  ok(await until(async () => (await p.getByText('Blueberry melomel').count()) === 0), 'and so are its bottles');
+
+  await p.goto(BASE + '/#/import');
+  await p.waitForSelector('input[name=import-file]', { state: 'attached' });
+  await p.locator('input[name=import-file]').setInputFiles({ name: 'Blueberry melomel journal 2026-12-17.csv', mimeType: 'text/csv', buffer: require('fs').readFileSync(FILE) });
+  await p.locator('.unit-input input').fill('2');
+  await p.getByRole('button', { name: 'Import 20 entries' }).click();
+  await p.waitForSelector('.hero');
+  await p.getByRole('button', { name: "Don't ask again" }).click();
+  ok(await until(async () => (await p.locator('.missing-photos').count()) === 0 && (await p.locator('.timeline-add-photo').count()) === 0), "Don't ask again stops asking for the photo");
+  await p.goto(BASE + '/#/cellar');
+  ok(await until(async () => (await p.getByText('Blueberry melomel').count()) >= 1), 'the bottles are in the Cellar');
+  const cellarText = await text('main, body');
+  ok(/750 mL/.test(cellarText) && /500 mL/.test(cellarText), 'in their sizes: ' + cellarText.slice(0, 200));
+
+  // Importing the same file again warns about a second copy.
+  await p.goto(BASE + '/#/import');
+  await p.waitForSelector('input[name=import-file]', { state: 'attached' });
+  await p.locator('input[name=import-file]').setInputFiles({ name: 'Blueberry melomel journal 2026-12-17.csv', mimeType: 'text/csv', buffer: require('fs').readFileSync(FILE) });
+  ok(await until(async () => /Importing makes a second one/.test(await text('.import-form'))), 'importing it again warns about a second copy');
+
+  ok(errors.length === 0, 'no page errors ' + errors.join(' | '));
+  await b.close();
+})().catch((e) => { console.error(e.message); process.exit(1); });

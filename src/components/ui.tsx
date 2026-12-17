@@ -351,18 +351,27 @@ export function ConfirmSheet({ title, message, confirmLabel, tone = 'danger', ca
 
 // --- Toasts (short confirmations at the bottom of the screen) ---------------
 
-let toastMessage: { id: number; text: string } | null = null;
+/** A button on a toast, such as Undo. */
+export interface ToastAction {
+  label: string;
+  run: () => void;
+}
+
+let toastMessage: { id: number; text: string; action?: ToastAction } | null = null;
 const toastListeners = new Set<() => void>();
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
-export function toast(text: string): void {
-  toastMessage = { id: Date.now(), text };
+const hideToast = () => {
+  toastMessage = null;
+  for (const listener of toastListeners) listener();
+};
+
+/** Shows a short message. One with an action (Undo) stays longer, so there's time to tap it. */
+export function toast(text: string, action?: ToastAction): void {
+  toastMessage = { id: Date.now(), text, action };
   for (const listener of toastListeners) listener();
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    toastMessage = null;
-    for (const listener of toastListeners) listener();
-  }, 3200);
+  toastTimer = setTimeout(hideToast, action ? 8000 : 3200);
 }
 
 export function Toaster() {
@@ -376,8 +385,21 @@ export function Toaster() {
   return (
     <div className="toaster" role="status" aria-live="polite">
       {message && (
-        <div className="toast" key={message.id}>
+        <div className={message.action ? 'toast toast-action' : 'toast'} key={message.id}>
           {message.text}
+          {message.action && (
+            <button
+              type="button"
+              className="toast-btn"
+              onClick={() => {
+                clearTimeout(toastTimer);
+                hideToast();
+                message.action!.run();
+              }}
+            >
+              {message.action.label}
+            </button>
+          )}
         </div>
       )}
     </div>

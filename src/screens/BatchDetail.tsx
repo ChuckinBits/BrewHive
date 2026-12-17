@@ -132,6 +132,8 @@ export function BatchDetailScreen({ id }: { id: string }) {
   // This batch's photos: of the batch, its timeline entries and its bottles' labels.
   const batchPhotos = photosNewestFirst((useQuery(() => photoStore.list()) ?? []).filter((p) => p.batchId === id && p.bytes > 0));
   const photosOf = (eventId: string) => batchPhotos.filter((p) => p.eventId === eventId).reverse();
+  // Entries imported from another app whose photo didn't come over, and hasn't been added since.
+  const missingPhotos = (data?.events ?? []).filter((e) => e.photoMissing && !data?.inherited.has(e.id) && photosOf(e.id).length === 0);
   // A timeline entry's photo, open full screen among the batch's photos.
   const [photoOpen, setPhotoOpen] = useState<number | null>(null);
   const describePhoto = (p: Photo) => {
@@ -560,6 +562,17 @@ export function BatchDetailScreen({ id }: { id: string }) {
             </button>
           )}
         </div>
+        {missingPhotos.length > 0 && (
+          <div className="warning missing-photos" role="note">
+            <p>
+              <strong>{missingPhotos.length === 1 ? "1 photo wasn't imported." : `${missingPhotos.length} photos weren't imported.`}</strong> Add {missingPhotos.length === 1 ? 'it' : 'them'} to the
+              entries marked below, if you have {missingPhotos.length === 1 ? 'it' : 'them'}.
+            </p>
+            <button type="button" className="link-button" onClick={() => void Promise.all(missingPhotos.map((e) => events.save({ ...e, photoMissing: false })))}>
+              Don't ask again
+            </button>
+          </div>
+        )}
         {data.events.length === 0 ? (
           <p className="muted">Nothing logged yet. Add a gravity reading or a note to start the timeline.</p>
         ) : (
@@ -616,6 +629,12 @@ export function BatchDetailScreen({ id }: { id: string }) {
                       <Icon name="edit" size={18} />
                     </span>
                   </button>
+                  {event.photoMissing && photosOf(event.id).length === 0 && !data.inherited.has(event.id) && (
+                    <AddPhotoButton target={{ batchId: batch.id, eventId: event.id }} className="btn btn-small timeline-add-photo">
+                      <Icon name="camera" size={16} />
+                      Add photo
+                    </AddPhotoButton>
+                  )}
                   {photosOf(event.id).length > 0 && (
                     <div className="timeline-photos">
                       {photosOf(event.id).map((p) => (
