@@ -84,6 +84,7 @@ const CHECKS: Record<string, (r: Rec) => boolean> = {
     if (!isText(r.recipeId)) r.recipeId = null;
     for (const key of ['volumeL', 'og', 'targetFG', 'targetAbv', 'rating']) numberOrNull(r, key);
     if (!('rating' in r)) r.rating = null;
+    if ('targetNoticeDismissed' in r) numberOrNull(r, 'targetNoticeDismissed');
     idOrNull(r, 'vesselId');
     fills(r, 'vessels');
     idOrNull(r, 'parentId');
@@ -123,6 +124,17 @@ const CHECKS: Record<string, (r: Rec) => boolean> = {
     if ('cellarEntryIds' in r) {
       if (Array.isArray(r.cellarEntryIds)) r.cellarEntryIds = r.cellarEntryIds.filter((id): id is string => isText(id) && id !== '');
       else delete r.cellarEntryIds;
+    }
+    // Two-step stabilizing and additions logged with another entry: anything unusable is dropped.
+    if ('stabilizeStep' in r && r.stabilizeStep !== 1 && r.stabilizeStep !== 2) delete r.stabilizeStep;
+    for (const key of ['followUpId', 'firstStepId', 'partOf']) if (key in r && !(isText(r[key]) && r[key] !== '')) delete r[key];
+    if ('laterHours' in r && !(isNumber(r.laterHours) && r.laterHours > 0)) delete r.laterHours;
+    if ('later' in r) {
+      if (Array.isArray(r.later)) {
+        r.later = r.later
+          .filter((l): l is Rec => isObject(l) && isText(l.name) && l.name.trim() !== '')
+          .map((l) => ({ name: l.name, quantity: isText(l.quantity) ? l.quantity : '', unit: isText(l.unit) ? l.unit : '', ...(isText(l.ingredientId) && l.ingredientId ? { ingredientId: l.ingredientId } : {}) }));
+      } else delete r.later;
     }
     return true;
   },

@@ -64,6 +64,17 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => (await noSideScroll())), 'the batch page does not scroll sideways on a phone');
   await p.locator('.target-reached').scrollIntoViewIfNeeded(); await p.waitForTimeout(3500);
   await p.screenshot({ path: out + '/27-reached.png', fullPage: false });
+  ok(!/Time to stabilize/.test(await p.locator('.target-reached').textContent()), 'it no longer asks "Time to stabilize?"');
+  // Dismissed, it stays away for this target; a new target brings it back
+  await p.locator('.target-reached').getByRole('button', { name: 'Dismiss' }).click();
+  ok(await until(async () => (await p.getByText('Target reached.').count() === 0)), 'the × dismisses it');
+  await p.reload(); await p.waitForSelector('.hero');
+  ok(await until(async () => (await extra('Potential')) !== '') && (await p.getByText('Target reached.').count()) === 0, 'and it stays dismissed');
+  await p.goto(page.replace(/#\/batches\/([^/]+).*/, '#/batches/$1/edit')); await p.waitForSelector('form');
+  await target().fill('13.5'); await p.getByRole('button', { name: 'Save changes' }).click(); await p.waitForSelector('.hero');
+  ok(await until(async () => (await p.getByText('Target reached.').count() === 1)), 'a new target (13.5%) brings it back');
+  await p.goto(page.replace(/#\/batches\/([^/]+).*/, '#/batches/$1/edit')); await p.waitForSelector('form');
+  await target().fill('14'); await p.getByRole('button', { name: 'Save changes' }).click(); await p.waitForSelector('.hero');
 
   // A target FG below 1.000: the potential follows it
   await p.goto(BASE + '/#/batches/new'); await p.waitForSelector('form');

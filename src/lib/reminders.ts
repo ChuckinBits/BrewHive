@@ -65,12 +65,15 @@ export function canSnooze(r: Reminder, now: string): boolean {
   return r.dueAt.slice(0, 10) <= addHours(`${now.slice(0, 10)}T12:00`, 24).slice(0, 10);
 }
 
-/** Reminders an entry ticks off: open ones for its batch, of its kind, due by the end of the day it's logged. */
+/**
+ * Reminders an entry ticks off: open ones for its batch, of its kind, due by the end of the day it's
+ * logged. Never the one it set itself, such as a first step of stabilizing's reminder for the second.
+ */
 export function tickedBy(e: BatchEvent, open: Reminder[]): Reminder[] {
   const kind = kindOfEntry(e);
   if (!kind) return [];
   const endOfDay = `${e.date.slice(0, 10)}T23:59`;
-  return open.filter((r) => !r.doneAt && r.batchId === e.batchId && r.kind === kind && r.dueAt <= endOfDay);
+  return open.filter((r) => !r.doneAt && r.batchId === e.batchId && r.kind === kind && r.dueAt <= endOfDay && r.id !== e.followUpId);
 }
 
 /** A batch's open reminders close when it's bottled or archived: there's nothing left to do for it. */
@@ -176,6 +179,8 @@ export function suggestion(entry: BatchEvent, batch: Batch, timeline: BatchEvent
     if ((line?.stage ?? (batch.status === 'secondary' ? 'secondary' : 'primary')) === 'secondary') return { kind: 'taste', days: 7, prompt: `Taste in a week, to see how the ${entry.ingredient.toLowerCase()} is coming through?` };
     return null;
   }
+  // The first of two steps has its own reminder for the second: the next suggestion waits for that.
+  if (entry.type === 'stabilize' && entry.stabilizeStep === 1) return null;
   if (entry.type === 'stabilize') return { kind: 'bottle', days: 2, text: 'Backsweeten or bottle', prompt: 'Backsweeten or bottle in 2 days, once the sorbate has worked?' };
   if (entry.type === 'backsweeten') return { kind: 'reading', days: 14, text: 'Check for refermentation', prompt: 'Check for refermentation in 2 weeks?' };
   if (status === 'aging') return { kind: 'taste', days: 30, repeat: 'monthly', prompt: 'Taste it monthly while it ages?' };

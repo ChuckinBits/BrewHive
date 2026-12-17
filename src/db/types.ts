@@ -576,6 +576,8 @@ export interface Batch extends Base {
   statusBeforeArchive?: BatchStatus | null;
   /** "Not now" was chosen when the last bottle was poured; cleared when bottles come back. */
   archivePromptDismissed?: boolean;
+  /** The "Target reached" notice was dismissed for this target ABV (%): it shows again if the target changes. */
+  targetNoticeDismissed?: number | null;
   ingredients: IngredientLine[];
   icon: string;
   /** Up to two more icons shown behind the main one, in order. */
@@ -605,6 +607,14 @@ export interface Batch extends Base {
 export interface VesselFill {
   vesselId: string;
   volumeL: number | null;
+}
+
+/** A stabilizer planned for a second step: what and how much. */
+export interface StabilizerPlan {
+  name: string;
+  quantity: string;
+  unit: string;
+  ingredientId?: string;
 }
 
 export interface BatchEvent extends Base {
@@ -659,6 +669,23 @@ export interface BatchEvent extends Base {
   cellarEntryIds?: string[];
   /** For "stabilize" entries: how it was stabilized, one of STABILIZE_METHODS. */
   method?: string;
+  /**
+   * For chemical stabilizing done in two steps (sulfite, then sorbate a day later): 1 for the first,
+   * 2 for the second. A first step alone doesn't count as stabilized. Missing: done all at once.
+   */
+  stabilizeStep?: 1 | 2;
+  /** For a first step: what goes in at the second, and how many hours later. */
+  later?: StabilizerPlan[];
+  laterHours?: number;
+  /** For a first step: the reminder set for the second. */
+  followUpId?: string;
+  /** For a second step: the first step it finishes. */
+  firstStepId?: string;
+  /**
+   * For "ingredient" entries logged with another entry, such as the stabilizers of a Stabilized
+   * entry or the honey of a Backsweetened one: that entry's id.
+   */
+  partOf?: string;
   /** For pasteurization: how long it was held, in minutes. Its temperature is `value` (°C, typed in `tempUnit`). */
   minutes?: number;
   /** For "carbonate" entries: how, and how fizzy. */

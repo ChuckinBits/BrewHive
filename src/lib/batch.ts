@@ -101,7 +101,26 @@ export const NOISE_RISE = 0.003;
  * entry not saved yet (no createdAt) comes after everything already there.
  */
 export function stabilizedBefore(events: BatchEvent[], date: string, createdAt = '\uffff'): boolean {
-  return events.some((e) => e.type === 'stabilize' && !e.deletedAt && (e.date < date || (e.date === date && e.createdAt < createdAt)));
+  return events.some((e) => countsAsStabilized(e) && (e.date < date || (e.date === date && e.createdAt < createdAt)));
+}
+
+/**
+ * Whether an entry stabilized the batch: a Stabilized entry, except the first of two steps (sulfite
+ * waiting for its sorbate), which doesn't until the second is logged.
+ */
+export function countsAsStabilized(e: BatchEvent): boolean {
+  return e.type === 'stabilize' && !e.deletedAt && e.stabilizeStep !== 1;
+}
+
+/** A first step of stabilizing whose second hasn't been logged yet: the latest, if any. */
+export function pendingStabilizeStep(events: BatchEvent[]): BatchEvent | null {
+  const live = events.filter((e) => !e.deletedAt);
+  return (
+    live
+      .filter((e) => e.type === 'stabilize' && e.stabilizeStep === 1 && !live.some((x) => x.type === 'stabilize' && x.firstStepId === e.id))
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .pop() ?? null
+  );
 }
 
 export interface GravityAnalysis {
