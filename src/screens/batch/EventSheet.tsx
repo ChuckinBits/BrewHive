@@ -223,7 +223,7 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
   const [laterHours, setLaterHours] = useState('24');
   const [stabLines, setStabLines] = useState<{ key: string; start: AdditionStart | null; later: boolean }[] | null>(null);
   const chemical = !existing && kind === 'method' && method === 'Chemical';
-  // Nagardo: its dose in mg/L (usually 20), worked out for the batch's volume.
+  // Nagardo: its dose in mg/L (starting at 20; there's no standard dose yet), worked out for the batch's volume.
   const nagardo = !existing && kind === 'method' && method === 'Nagardo';
   const [nagardoKey] = useState(() => newId());
   const [nagardoOn, setNagardoOn] = useState(true);
@@ -808,7 +808,6 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
                 placeholder="Nagardo"
                 volumeL={batch.volumeL ?? null}
                 volumeLabel={volumeLabel}
-                hint={(name) => (/nagardo/i.test(name) ? 'Usually 20 mg/L.' : null)}
                 onChange={(h) => handles.current.set(nagardoKey, h)}
                 onRemove={() => {
                   handles.current.delete(nagardoKey);

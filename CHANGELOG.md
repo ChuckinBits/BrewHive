@@ -22,7 +22,7 @@ a milestone.
   ingredient list say both, such as "20 mg/L (0.076 g)".
 - Without a volume, the total waits: it's filled in on the line and its
   timeline entry once the batch has a volume.
-- **Stabilized with Nagardo** adds Nagardo as an ingredient, at its usual
+- **Stabilized with Nagardo** adds Nagardo as an ingredient, starting at
   20 mg/L, logged like the chemical stabilizers.
 - Splitting a batch keeps a dose as it is and shares out its total.
 

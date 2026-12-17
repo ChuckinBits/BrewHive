@@ -41,7 +41,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => (await line.count()) === 1 && (await line.locator('input[role=combobox]').inputValue()) === 'Nagardo'), 'Nagardo adds its ingredient line');
   ok((await line.getByLabel('Dose', { exact: true }).inputValue()) === '20' && (await line.getByLabel('Unit').inputValue()) === 'mg/L', 'at 20 mg/L');
   ok((await line.getByLabel('Total (g)').inputValue()) === '0.076', 'which is 0.076 g in 1 gal');
-  ok(/Usually 20 mg\/L\./.test(await line.textContent()) && /comes to in 1 gal/.test(await line.textContent()), 'with the usual dose, and what the total is');
+  ok(!/Usually/.test(await line.textContent()) && /comes to in 1 gal/.test(await line.textContent()), 'no "usual" dose (there is no standard yet), and what the total is');
   await line.getByLabel('Total (g)').fill('0.1');
   ok((await line.getByLabel('Dose', { exact: true }).inputValue()) === '26.4', 'typing a total works the dose out: 26.4 mg/L');
   await line.getByLabel('Dose', { exact: true }).fill('20');
