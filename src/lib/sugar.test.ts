@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { HONEY, SUGARS, fermentableOf, gravityFromSugar, sugarForGravity, sugarToRaise, waterFor, waterToLower } from './sugar.ts';
+import { HONEY, SUGARS, fermentableOf, gravityAfterAdding, gravityAfterAddingAll, gravityFromSugar, sugarForGravity, sugarToRaise, waterFor, waterToLower } from './sugar.ts';
 
 test('honey for a gravity: 1 gal at 1.105 takes 3 lb', () => {
   assert.equal(sugarForGravity(1, 1.105, HONEY).toFixed(2), '3.00');
@@ -29,4 +29,12 @@ test('which sugar an ingredient is', () => {
   assert.equal(fermentableOf({ name: 'Cane sugar', category: 'sweetener' }), SUGARS.sugar);
   assert.equal(fermentableOf({ name: 'Maple syrup', category: 'sweetener' }), SUGARS.maple);
   assert.equal(fermentableOf({ name: 'Lactose', category: 'sweetener' }), null);
+});
+
+test('several sugars at once: 1 lb honey and 4 oz sugar in 1 gal at 1.000 comes to about 1.042', () => {
+  assert.equal(gravityAfterAddingAll(1, 1.0, [{ pounds: 1, sugar: HONEY }, { pounds: 0.25, sugar: SUGARS.sugar }]).toFixed(3), '1.042');
+  // One sugar is the same as adding it alone; none, or none with an amount, leaves the gravity as it was.
+  assert.equal(gravityAfterAddingAll(1, 1.01, [{ pounds: 1, sugar: HONEY }]), gravityAfterAdding(1, 1.01, 1, HONEY));
+  assert.equal(gravityAfterAddingAll(1, 1.01, []), 1.01);
+  assert.equal(gravityAfterAddingAll(1, 1.01, [{ pounds: 0, sugar: HONEY }]), 1.01);
 });

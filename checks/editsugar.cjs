@@ -11,8 +11,8 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 5000)) => {
   }
 };
 const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok  ' + m); };
-// Editing a Sugar added entry: the honey or sugar logged with it can be changed, added or cleared,
-// as when it was added, and its Ingredient entry and the batch's ingredients follow.
+// Sugar added: several sweeteners, and editing them. What's logged with it can be changed, added to or
+// cleared, as when it was added, and its Ingredient entries and the batch's ingredients follow.
 (async () => {
   const b = await chromium.launch();
   const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-US' })).newPage();
@@ -59,6 +59,40 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await save('Save changes');
   ok(await until(async () => !(await pageText()).includes('Clover honey')), 'honey cleared: off the timeline and the batch ingredients');
   ok(await until(async () => (await p.getByRole('button', { name: /^Edit Backsweetened/ }).count()) === 1), 'the backsweetening itself stays');
+
+
+  // Several sweeteners: two on a new entry, with the estimate from both; then one removed and another added by editing.
+  await p.goto(BASE + '/#/batches/new');
+  await p.getByLabel('Name').fill('Two sugars'); await p.getByLabel(/^Original gravity/).fill('1.100');
+  await p.getByLabel(/^Volume/).first().fill('1');
+  await p.getByRole('button', { name: 'Start batch' }).click(); await p.waitForSelector('.hero');
+  await p.getByRole('group', { name: 'Status' }).getByRole('button', { name: 'Aging' }).click();
+  await p.getByRole('textbox', { name: 'Final gravity (optional)' }).fill('1.000');
+  await p.getByRole('button', { name: 'Move to Aging' }).click(); await p.waitForTimeout(400);
+  await p.getByRole('button', { name: 'Add entry' }).click();
+  await p.getByRole('radiogroup', { name: 'What happened?' }).getByRole('radio', { name: 'Sugar added', exact: true }).click();
+  ok((await p.getByRole('button', { name: /^Remove / }).count()) === 0, 'one sweetener line: no Remove button');
+  await what().fill('Clover honey'); await p.getByRole('option', { name: /^Clover honey/ }).first().click();
+  await p.getByLabel('Quantity').fill('1'); await p.getByLabel('Unit').selectOption('lb');
+  await p.getByRole('button', { name: 'Add another sweetener' }).click();
+  const also = p.getByRole('combobox', { name: 'And' });
+  await also.fill('Cane sugar'); await p.getByRole('option', { name: /^Cane sugar/ }).first().click();
+  await p.getByLabel('Quantity').nth(1).fill('4'); await p.getByLabel('Unit').nth(1).selectOption('oz');
+  ok(await until(async () => (await p.getByText(/About 1\.04\d from 1 lb Clover honey and 4 oz Cane sugar in 1 gal/).count()) === 1), 'two sweeteners: the gravity estimate counts both');
+  ok((await p.getByRole('button', { name: /^Remove / }).count()) === 2, 'with a Remove button on each');
+  await save('Save entry');
+  ok(await until(async () => (await p.getByText(/Clover honey.*1 lb|1 lb.*Clover honey/).count()) >= 1 && (await p.getByText(/Cane sugar.*4 oz|4 oz.*Cane sugar/).count()) >= 1), 'both logged, each with its amount');
+  await editSugar();
+  ok((await what().inputValue()) === 'Clover honey' && (await also.inputValue()) === 'Cane sugar', 'editing: both sweeteners are there');
+  await p.getByRole('button', { name: 'Remove Cane sugar' }).click();
+  await p.getByRole('button', { name: 'Add another sweetener' }).click();
+  // Typed in full: the short list here offers this batch's sugars first, and the name matches your ingredients as it's saved.
+  await also.fill('Maple syrup'); await p.getByLabel('Quantity').nth(1).click();
+  await p.getByLabel('Quantity').nth(1).fill('8'); await p.getByLabel('Unit').nth(1).selectOption('oz');
+  await save('Save changes');
+  ok(await until(async () => !(await pageText()).includes('Cane sugar')), 'the removed one is off the timeline and the ingredients');
+  ok(await until(async () => (await p.getByText(/Maple syrup.*8 oz|8 oz.*Maple syrup/).count()) >= 1), 'the added one is logged');
+  ok((await p.getByText(/Clover honey.*1 lb|1 lb.*Clover honey/).count()) >= 1, 'the honey stays as it was');
 
   console.log(errors.length ? 'CONSOLE ERRORS:\n' + errors.join('\n') : 'no console errors');
   await b.close();

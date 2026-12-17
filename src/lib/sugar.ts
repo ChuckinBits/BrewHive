@@ -71,7 +71,13 @@ export function waterToLower(gallons: number, nowSg: number, targetSg: number): 
  * spread over the volume after (the sugar takes up some of it).
  */
 export function gravityAfterAdding(gallons: number, nowSg: number, pounds: number, sugar: Fermentable): number {
-  if (!(gallons > 0) || !(pounds > 0)) return nowSg;
-  const after = gallons + pounds * sugar.galPerLb;
-  return 1 + (points(nowSg) * gallons + pounds * sugar.ppg) / after / 1000;
+  return gravityAfterAddingAll(gallons, nowSg, [{ pounds, sugar }]);
+}
+
+/** The gravity after adding several sugars at once: each adds its points and its volume. */
+export function gravityAfterAddingAll(gallons: number, nowSg: number, adds: { pounds: number; sugar: Fermentable }[]): number {
+  const given = adds.filter((a) => a.pounds > 0);
+  if (!(gallons > 0) || given.length === 0) return nowSg;
+  const after = gallons + given.reduce((sum, a) => sum + a.pounds * a.sugar.galPerLb, 0);
+  return 1 + (points(nowSg) * gallons + given.reduce((sum, a) => sum + a.pounds * a.sugar.ppg, 0)) / after / 1000;
 }

@@ -45,15 +45,23 @@ a milestone.
   warns that it makes a second one. **Undo** on the confirmation takes the
   whole import back out.
 
+### Several sweeteners when adding sugar
+
+- **Sugar added** (backsweetening or step feeding) takes more than one
+  sweetener: *+ Add another sweetener* adds a line, each with its own quick
+  picks and amount, and each can be removed. Each is logged as its own
+  Ingredient entry and batch ingredient line, so stock and costs stay per
+  ingredient. The estimated gravity counts them all when it knows each
+  sugar and its amount.
+
 ### Fixed
 
-- **Editing a Sugar added entry** (backsweetening or step feeding) now
-  shows *What you added*, filled in with the honey or sugar it was logged
-  with, as when the entry was added. Change it and its Ingredient entry and
-  the batch's ingredient line update with it; pick one on an entry that had
-  none and it's added; clear it and it comes off the timeline and the
-  batch's ingredients, back into stock. Older entries with more than one
-  ingredient logged keep them as they are.
+- **Editing a Sugar added entry** now shows *What you added*, filled in with
+  the sweeteners it was logged with, as when the entry was added. Change
+  one and its Ingredient entry and batch ingredient line update with it;
+  add one, including to an entry saved with only a gravity; remove or clear
+  one and it comes off the timeline and the batch's ingredients, back into
+  stock.
 
 ### For contributors
 
