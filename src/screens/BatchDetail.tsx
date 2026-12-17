@@ -747,7 +747,7 @@ export function BatchDetailScreen({ id }: { id: string }) {
           }}
         />
       )}
-      {finishing && <FinishSheet batch={batch} timeline={data.events} stabilized={finishing === 'stabilized'} onClose={() => setFinishing(false)} />}
+      {finishing && <FinishSheet batch={batch} timeline={data.events} stabilized={finishing === 'stabilized'} onClose={() => setFinishing(false)} onSecondary={() => hasVessels && setRacking(true)} />}
       {pitched && (
         <ConfirmSheet
           title="Yeast pitched"

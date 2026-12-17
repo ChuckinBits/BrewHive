@@ -55,7 +55,9 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await qty(0).fill('2');
   await sheet().screenshot({ path: `${out}/stabilize-two.png` });
   await sheet().getByRole('button', { name: 'Save entry' }).click();
-  // Stabilizing ends fermentation: kept in its stage here.
+  // Stabilizing ends fermentation: from Primary it can go to Aging or Secondary, or stay; kept here.
+  ok(await until(async () => (await p.getByRole('button', { name: 'Move to Secondary', exact: true }).count()) === 1), 'from Primary, Move to Secondary is offered too');
+  ok((await sheet().getByRole('button', { name: 'Move to Aging', exact: true }).count()) === 1, 'beside Move to Aging');
   const keep = p.getByRole('button', { name: /^Keep it in / }); await keep.waitFor({ timeout: 5000 }); await keep.click();
 
   let entries = await mine('events');
@@ -129,6 +131,17 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await sheet().getByRole('button', { name: 'Save entry' }).click(); await sheet().waitFor({ state: 'detached' });
   const before = entries.length; entries = await mine('events');
   ok(entries.length === before + 1, 'no ingredient: just the entry');
+
+  // 7. Stabilized from Primary, then on to Secondary (with its final reading)
+  await p.goto(BASE + '/'); await p.locator('.shelf-item', { hasText: 'Orange Blossom Traditional' }).first().click(); await p.waitForSelector('.hero');
+  const obId = p.url().match(/#\/batches\/([^/?]+)/)[1];
+  await addEntry('Stabilized');
+  await sheet().getByRole('button', { name: 'Save entry' }).click();
+  const toSecondary = p.getByRole('button', { name: 'Move to Secondary', exact: true }); await toSecondary.waitFor({ timeout: 5000 });
+  const fg = p.getByLabel(/^Final gravity/); if (await fg.count()) await fg.fill('0.998');
+  await toSecondary.click();
+  ok(await until(async () => (await all('batches')).find((x) => x.id === obId)?.status === 'secondary'), 'Move to Secondary moves it');
+  ok(await until(async () => (await p.locator('.sheet').count()) === 0 || !/Done fermenting/.test(await sheet().textContent())), 'and the question is gone');
 
   ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await b.close();

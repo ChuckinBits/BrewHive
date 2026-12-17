@@ -50,6 +50,9 @@ a milestone.
   optional ingredient with its amount, which comes from stock and counts
   in costs. From the amount and the batch's volume, the gravity after is
   estimated ("About 1.012 from 8 oz in 1 gal") until it's measured.
+- Stabilizing in Primary offers Move to Secondary too, beside Move to Aging
+  and Keep it in Primary, for a batch that still needs to clear or take more
+  additions.
 - Removing a Stabilized or Sugar added entry offers to remove its
   ingredients too (ticked), off the batch's ingredients as well, so they're
   back in stock. Removing a first step removes its reminder for the second.
