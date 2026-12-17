@@ -41,7 +41,19 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await addition(0).locator('input[role=combobox]').click();
   ok(await until(async () => (await addition(0).locator('.picker').count()) > 0), 'tapping a stabilizer opens the picker');
   const right = await addition(0).locator('.picker').evaluate((el) => el.getBoundingClientRect().right);
-  ok(right <= 390 && (await p.evaluate(() => document.documentElement.scrollWidth)) <= 390, 'and it fits on a phone (chips scroll inside it)');
+  ok(right <= 390 && (await p.evaluate(() => document.documentElement.scrollWidth)) <= 390, 'and it fits on a phone');
+  // A short list: the three stabilizers, then "Other ingredient…" for the full picker
+  const options = async (i) => (await addition(i).locator('.picker').getByRole('option').allTextContents()).map((t) => t.trim());
+  ok((await options(0)).map((t) => t.replace(/not in stock$/, '')).join('|') === 'Campden tablets|Potassium metabisulfite|Potassium sorbate', 'the picker lists the three stabilizers: ' + (await options(0)).join(', '));
+  ok((await options(0)).every((t) => /not in stock$/.test(t)), 'each with what you have (none here)');
+  await addition(0).getByRole('button', { name: /^Potassium metabisulfite/ }).click();
+  ok((await qty(0).inputValue()) === '0.05' && (await addition(0).getByLabel('Unit').inputValue()) === 'tsp', 'picking K-meta sets its usual dose: 0.05 tsp');
+  await addition(0).locator('input[role=combobox]').click();
+  await addition(0).getByRole('button', { name: /^Campden tablets/ }).click();
+  ok((await qty(0).inputValue()) === '1' && (await addition(0).getByLabel('Unit').inputValue()) === '', 'and back to Campden: 1 tablet');
+  await addition(0).locator('input[role=combobox]').click();
+  await addition(0).getByRole('button', { name: 'Other ingredient…' }).click();
+  ok(await until(async () => (await addition(0).getByRole('listbox', { name: 'Your ingredients' }).count()) === 1), 'Other ingredient… opens the full picker');
   await sheet().getByRole('heading', { name: 'Add to timeline' }).click();
 
   // 2. Two steps: the sorbate moves after the wait; its amount is yours
@@ -142,6 +154,39 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await toSecondary.click();
   ok(await until(async () => (await all('batches')).find((x) => x.id === obId)?.status === 'secondary'), 'Move to Secondary moves it');
   ok(await until(async () => (await p.locator('.sheet').count()) === 0 || !/Done fermenting/.test(await sheet().textContent())), 'and the question is gone');
+
+  // 8. Stabilizers you didn't have are saved to your ingredients once, as additives
+  const lib = (await all('ingredients')).filter((i) => !i.deletedAt);
+  const named = (n) => lib.filter((i) => i.name === n);
+  ok(named('Campden tablets').length === 1 && named('Campden tablets')[0].category === 'additive' && named('Campden tablets')[0].defaultUnit === '', 'Campden tablets saved to your ingredients, once, as an additive');
+  ok(named('Potassium sorbate').length === 1 && named('Potassium sorbate')[0].defaultUnit === 'tsp', 'and Potassium sorbate');
+  const sorbateEntries = (await all('events')).filter((e) => e.type === 'ingredient' && e.ingredient === 'Potassium sorbate' && !e.deletedAt);
+  ok(sorbateEntries.length > 0 && sorbateEntries.every((e) => e.ingredientId === named('Potassium sorbate')[0].id), 'its entries are linked to it');
+
+  const notNow = p.getByRole('button', { name: 'Not now' }); if (await notNow.count()) await notNow.click();
+  await p.waitForTimeout(300);
+
+  // 9. The sugar list: this batch's honey, then what's in stock
+  await addEntry('Sugar added');
+  await sheet().getByLabel(/^This will ferment/).uncheck();
+  await addition(0).locator('input[role=combobox]').click();
+  const groups = async () => (await addition(0).locator('.picker-group').allTextContents()).map((t) => t.trim());
+  ok((await groups()).join('|') === 'In this batch|In stock', 'sugars: In this batch, then In stock');
+  ok(/^Orange blossom honey/.test((await options(0))[0]) && (await options(0)).some((t) => /^Clover honey.*on hand$/.test(t)), 'the batch\'s own honey first, then Clover honey with how much is on hand: ' + (await options(0)).join(', '));
+  await addition(0).getByRole('button', { name: /^Orange blossom honey/ }).click();
+  ok((await addition(0).locator('input[role=combobox]').inputValue()) === 'Orange blossom honey', 'picked');
+  await sheet().getByRole('button', { name: /^Close/ }).first().click(); await sheet().waitFor({ state: 'detached' }).catch(() => {});
+
+  // 10. Simple mode, without stock: no amounts on hand, and sugars used recently instead
+  await p.goto(BASE + '/#/more'); await p.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Simple' }).click();
+  ok(await until(async () => (await all('settings')).some((x) => x.mode === 'simple')), 'Mode: Simple');
+  await p.goto(BASE + '/'); await p.locator('.shelf-item', { hasText: 'Orange Blossom Traditional' }).first().click(); await p.waitForSelector('.hero');
+  await addEntry('Sugar added');
+  const ferments = sheet().getByLabel(/^This will ferment/); if (await ferments.count()) await ferments.uncheck();
+  await addition(0).locator('input[role=combobox]').click();
+  ok(await until(async () => (await groups()).join('|') === 'In this batch|Used recently'), 'Simple: In this batch, then Used recently');
+  ok(!(await options(0)).some((t) => /on hand|in stock/.test(t)), 'with no amounts on hand: ' + (await options(0)).join(', '));
+  ok((await addition(0).locator('.picker-group', { hasText: 'Used recently' }).count()) === 1 && (await options(0)).length >= 2, 'used recently lists your other sugars, by the batch they went in');
 
   ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await b.close();

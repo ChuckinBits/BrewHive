@@ -185,12 +185,33 @@ export interface IngredientValue {
  * quantity and unit, and the cost hint. Returns the fields, the "Your ingredients" sheet to render
  * outside the form, and `commit`, which saves a new name to the library if asked and gives the value.
  */
+/** One row of a short list: an ingredient from your library, or a usual one by name, not saved yet. */
+export interface QuickItem {
+  name: string;
+  item?: LibraryIngredient;
+  /** On the right: how much is on hand, or the batch it was last used in. */
+  detail?: string;
+  /** Greyed: still pickable, but not what usually goes here. */
+  muted?: boolean;
+  /** What picking it sets: the usual amount, and the unit (a usual one's unit, when it isn't saved). */
+  quantity?: string;
+  unit?: string;
+  /** For a usual one: the category it's saved under when the entry is logged. */
+  category?: string;
+}
+export interface QuickGroup {
+  label?: string;
+  items: QuickItem[];
+}
+
 export function useIngredientFields(
-  start: { name: string; amount: string; quantity?: string; unit?: string; ingredientId?: string } | null,
+  /** newCategory: a usual ingredient not in your library yet, saved to it under this category when logged. */
+  start: { name: string; amount: string; quantity?: string; unit?: string; ingredientId?: string; newCategory?: string } | null,
   defaultUnit: string,
   costHint = true,
   /** The shopping list: "Item" in place of "Ingredient", and a typed name that isn't an ingredient is fine as it is. */
-  options: { label?: string; placeholder?: string; anything?: boolean } = {},
+  /** quick: a short list shown first, with "Other ingredient…" for the full picker. */
+  options: { label?: string; placeholder?: string; anything?: boolean; quick?: QuickGroup[] } = {},
 ) {
   // Costs switched off: no "About $12" under the amount.
   const costsOn = useFeature('costs');
@@ -224,6 +245,27 @@ export function useIngredientFields(
   const hintCost = stockCostHint ?? match?.cost ?? null;
   // A name already picked from the list shows the whole list again, to switch to another.
   const suggestions = filterIngredients(library, match ? '' : name, pickCategory, categories);
+  // The short list, until "Other ingredient…" or typing a name that isn't on it.
+  const quick = (options.quick ?? []).filter((g) => g.items.length > 0);
+  const [full, setFull] = useState(false);
+  const typedName = name.trim().toLowerCase();
+  const onQuick = quick.some((g) => g.items.some((q) => q.name.toLowerCase() === typedName));
+  const showQuick = quick.length > 0 && !full && (typedName === '' || !!match || onQuick);
+  // A usual one picked from the short list that isn't in your library yet: saved to it when logged.
+  const [unsaved, setUnsaved] = useState<{ name: string; category: string; unit: string } | null>(
+    start?.newCategory && !start.ingredientId ? { name: start.name, category: start.newCategory, unit: initial.unit } : null,
+  );
+  const pickQuick = (q: QuickItem) => {
+    if (q.item) pick(q.item);
+    else {
+      setName(q.name);
+      setLinkedId(undefined);
+      if (q.category) setUnsaved({ name: q.name, category: q.category, unit: q.unit ?? unit });
+      setPicking(false);
+    }
+    if (q.unit != null) setUnit(q.item?.defaultUnit ?? q.unit);
+    if (q.quantity != null) setQuantity(q.quantity);
+  };
 
   const pick = (item: LibraryIngredient) => {
     setName(item.name);
@@ -236,8 +278,17 @@ export function useIngredientFields(
   const units = INGREDIENT_UNITS.some((u) => u.id === unit) ? INGREDIENT_UNITS : [...INGREDIENT_UNITS, { id: unit, name: unit }];
 
   const commit = async (): Promise<IngredientValue> => {
-    const ingredientId = match?.id;
-    return { name: match ? match.name : name.trim(), quantity: quantity.trim(), unit, amount: joinAmount(quantity, unit), ...(ingredientId ? { ingredientId } : {}) };
+    let ingredientId = match?.id;
+    // Saved before your ingredients have loaded here: look the name up now.
+    const now = match ? null : (await ingredients.list()).find((i) => (i.id === linkedId || !linkedId) && i.name.trim().toLowerCase() === name.trim().toLowerCase()) ?? null;
+    if (now) ingredientId = now.id;
+    else if (!match && unsaved && unsaved.name.toLowerCase() === name.trim().toLowerCase()) {
+      const saved = await ingredients.save({ name: unsaved.name, category: unsaved.category, defaultUnit: unsaved.unit, notes: '' });
+      ingredientId = saved.id;
+      setLinkedId(saved.id);
+      setUnsaved(null);
+    }
+    return { name: match ? match.name : (now?.name ?? name.trim()), quantity: quantity.trim(), unit, amount: joinAmount(quantity, unit), ...(ingredientId ? { ingredientId } : {}) };
   };
 
   const fields = (
@@ -269,7 +320,37 @@ export function useIngredientFields(
         </p>
       )}
       {match && !picking && <PickedActions item={match} ledger={stockView?.ledgers.get(match.id)} onEdit={() => setEditingItem(true)} />}
-      {picking && (
+      {picking && showQuick && (
+        <div className="picker">
+          <ul className="picker-list" id={`${formId}-list`} role="listbox" aria-label={options.label ?? 'Ingredient'}>
+            {quick.map((g, gi) => [
+              g.label ? (
+                <li key={`g${gi}`} role="presentation" className="picker-group">
+                  {g.label}
+                </li>
+              ) : null,
+              ...g.items.map((q) => (
+                <li key={`${gi}-${q.item?.id ?? q.name}`} role="option" aria-selected={q.name.toLowerCase() === typedName}>
+                  <button type="button" className={q.muted ? 'picker-row picker-row-muted' : 'picker-row'} onClick={() => pickQuick(q)}>
+                    <span className="library-name">{q.name}</span>
+                    {q.detail && <span className="muted">{q.detail}</span>}
+                  </button>
+                </li>
+              )),
+            ])}
+          </ul>
+          <div className="picker-foot">
+            <button type="button" className="btn btn-quiet btn-small" onClick={() => setFull(true)}>
+              <Icon name="list" size={18} />
+              Other ingredient…
+            </button>
+            <button type="button" className="btn btn-quiet btn-small" onClick={() => setPicking(false)}>
+              Close list
+            </button>
+          </div>
+        </div>
+      )}
+      {picking && !showQuick && (
         <div className="picker">
           <CategoryChips categories={categories} value={pickCategory} onChange={setPickCategory} />
           <ul className="picker-list" id={`${formId}-list`} role="listbox" aria-label="Your ingredients">

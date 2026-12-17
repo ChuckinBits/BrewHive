@@ -6,7 +6,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { batches, events, ingredients } from '../../db/store.ts';
 import type { Batch, IngredientLine, IngredientStage } from '../../db/types.ts';
-import { useIngredientFields, type IngredientValue } from '../../components/StagedIngredients.tsx';
+import { useIngredientFields, type IngredientValue, type QuickGroup } from '../../components/StagedIngredients.tsx';
 import { currentCost } from '../../components/CostCard.tsx';
 import { Icon } from '../../icons/Icon.tsx';
 import { newId, parseNum } from '../../lib/format.ts';
@@ -17,6 +17,8 @@ export interface AdditionStart {
   quantity: string;
   unit: string;
   ingredientId?: string;
+  /** A usual one not in your library: saved to it under this category when logged. */
+  newCategory?: string;
 }
 
 /** An addition as it stands, read when the entry is saved. */
@@ -34,18 +36,20 @@ interface Props {
   placeholder?: string;
   /** A hint under it, from what's picked, such as the usual dose. */
   hint?: (name: string) => string | null;
+  /** A short list to pick from first, with "Other ingredient…" for the rest. */
+  quick?: QuickGroup[];
   /** Called on every render with the addition as it stands. */
   onChange: (handle: AdditionHandle) => void;
   onRemove?: () => void;
 }
 
-export function AdditionField({ start, defaultUnit, label, placeholder, hint, onChange, onRemove }: Props) {
+export function AdditionField({ start, defaultUnit, label, placeholder, hint, quick, onChange, onRemove }: Props) {
   // An addition that starts empty still passes a start, so it doesn't take the focus from the entry's own fields.
   const f = useIngredientFields(
-    start ? { name: start.name, amount: '', quantity: start.quantity, unit: start.unit, ingredientId: start.ingredientId } : { name: '', amount: '', quantity: '', unit: defaultUnit },
+    start ? { name: start.name, amount: '', quantity: start.quantity, unit: start.unit, ingredientId: start.ingredientId, newCategory: start.newCategory } : { name: '', amount: '', quantity: '', unit: defaultUnit },
     defaultUnit,
     true,
-    { label, placeholder },
+    { label, placeholder, quick },
   );
   useEffect(() => {
     onChange({ name: f.name, quantity: f.quantity, unit: f.unit, commit: f.commit });
