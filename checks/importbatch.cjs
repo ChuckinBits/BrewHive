@@ -24,7 +24,7 @@ const FILE = path.join(__dirname, '..', 'src', 'lib', 'fixtures', 'meadcorner-jo
 
   // From More, and from a new batch.
   await p.goto(BASE + '/#/batches/new');
-  ok(await until(async () => (await p.getByText('Import it instead').count()) === 1), 'a new batch offers importing instead');
+  ok(await until(async () => (await p.getByRole('link', { name: 'Import batch from CSV' }).count()) === 1), 'a new batch offers Import batch from CSV');
   await p.goto(BASE + '/#/more');
   await p.getByRole('link', { name: 'Import a batch' }).click();
   await p.waitForSelector('input[name=import-file]', { state: 'attached' });
@@ -100,9 +100,10 @@ const FILE = path.join(__dirname, '..', 'src', 'lib', 'fixtures', 'meadcorner-jo
   await p.getByRole('button', { name: "Don't ask again" }).click();
   ok(await until(async () => (await p.locator('.missing-photos').count()) === 0 && (await p.locator('.timeline-add-photo').count()) === 0), "Don't ask again stops asking for the photo");
   await p.goto(BASE + '/#/cellar');
-  ok(await until(async () => (await p.getByText('Blueberry melomel').count()) >= 1), 'the bottles are in the Cellar');
-  const cellarText = await text('main, body');
-  ok(/750 mL/.test(cellarText) && /500 mL/.test(cellarText), 'in their sizes: ' + cellarText.slice(0, 200));
+  // Wait for the cellar itself: the import toast also says Blueberry melomel.
+  ok(await until(async () => /750 mL/.test(await text('main'))), 'the bottles are in the Cellar');
+  const cellarText = await text('main');
+  ok(/Blueberry melomel/.test(cellarText) && /500 mL/.test(cellarText), 'in their sizes: ' + cellarText.slice(0, 200));
 
   // Importing the same file again warns about a second copy.
   await p.goto(BASE + '/#/import');

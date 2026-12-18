@@ -10,8 +10,8 @@ a milestone.
 ### Import a batch from MeadCorner
 
 - **More > Import a batch** reads a batch journal exported from MeadCorner
-  as CSV. New batch offers it too: *Logged this batch in MeadCorner? Import
-  it instead.* The file is read on your device and nothing is sent anywhere.
+  as CSV. New batch has it too, as an **Import batch from CSV** button under
+  Start batch. The file is read on your device and nothing is sent anywhere.
 - **A preview before anything is saved.** The name comes from the file name
   ("Blueberry melomel"), with an icon, color, type and style suggested from
   it, all changeable with the same icon picker as a new batch. The stage is

@@ -214,7 +214,7 @@ export function MoreScreen() {
 
       <section className="card">
         <h2>Import from another app</h2>
-        <p className="muted">Bring in a batch you logged in MeadCorner, from its journal's CSV export. You see what comes in before anything is saved.</p>
+        <p className="muted">Bring in a batch you logged somewhere else, from a CSV file. You see what comes in before anything is saved.</p>
         <Link to="/import" className="btn">
           <Icon name="upload" size={20} />
           Import a batch
