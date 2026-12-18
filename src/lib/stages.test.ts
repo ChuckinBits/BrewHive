@@ -8,6 +8,12 @@ const line = (id: string, stage?: IngredientLine['stage'], amount = ''): Ingredi
 const ev = (id: string, date: string, patch: Partial<BatchEvent> = {}): BatchEvent => ({ ...base, id, batchId: 'b', type: 'note', date, value: null, note: '', ...patch });
 const stage = (id: string, date: string, from: BatchStatus, to: BatchStatus) => ev(id, date, { type: 'status', fromStatus: from, toStatus: to });
 
+test('racking offers to move on a stage: from Primary to Secondary or Aging, from Secondary to Aging', () => {
+  assert.deepEqual(rackStages('primary'), ['secondary', 'aging']);
+  assert.deepEqual(rackStages('secondary'), ['aging']);
+  for (const s of ['planned', 'aging', 'bottled', 'archived', 'split'] as BatchStatus[]) assert.deepEqual(rackStages(s), [], s);
+});
+
 test('ingredients group by stage in stage order, skipping empty stages; old lines count as Primary', () => {
   const groups = groupByStage([line('raisins', 'secondary'), line('honey'), line('sugar', 'bottling'), line('yeast', 'primary')]);
   assert.deepEqual(
@@ -188,10 +194,4 @@ test('removing the latest stage change moves the batch back a stage', () => {
   assert.equal(stageAfterRemoving(change('x', '2026-03-01T09:00', 'bottled', 'secondary'), 'secondary', []), 'primary');
   // Not a stage entry: nothing to do.
   assert.equal(stageAfterRemoving({ ...toAging, type: 'note' } as BatchEvent, 'aging', [toAging]), null);
-});
-
-test('racking offers to move on a stage: from Primary to Secondary or Aging, from Secondary to Aging', () => {
-  assert.deepEqual(rackStages('primary'), ['secondary', 'aging']);
-  assert.deepEqual(rackStages('secondary'), ['aging']);
-  for (const s of ['planned', 'aging', 'bottled', 'archived', 'split'] as BatchStatus[]) assert.deepEqual(rackStages(s), [], s);
 });
