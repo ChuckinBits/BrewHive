@@ -5,7 +5,7 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 phone apps, 0.5 sync, 0.6 community) and patch versions are releases within
 a milestone.
 
-## Unreleased
+## v0.3.18 – 2026-12-18
 
 ### Import a batch from MeadCorner
 
@@ -138,6 +138,11 @@ a milestone.
 - **`npm run build:checks`** builds the app the way the browser checks
   expect (Amazon links on any host, from `.env.checks`), so the `amazon`
   check passes locally as it does in CI.
+
+**Updating from v0.3.17:** nothing to do. Your brew log, ingredients and
+stock carry over as they are. If you split a batch that had reminders,
+they stayed on the split batch: Done there now just ticks them off, and
+new splits give each sub-batch its own copy.
 
 ## v0.3.17 – 2026-12-16
 
