@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { BatchEvent, BatchStatus, IngredientLine } from '../db/types.ts';
-import { addedLines, stageAfterRemoving, currentIngredientStage, ingredientStageAt, statusAt, groupByStage, joinAmount, splitAmount, timelineSections, entryFromLine, lineFromEntry } from './stages.ts';
+import { addedLines, rackStages, stageAfterRemoving, currentIngredientStage, ingredientStageAt, statusAt, groupByStage, joinAmount, splitAmount, timelineSections, entryFromLine, lineFromEntry } from './stages.ts';
 
 const base = { createdAt: '2026-11-01T00:00:00Z', updatedAt: '', deletedAt: null };
 const line = (id: string, stage?: IngredientLine['stage'], amount = ''): IngredientLine => ({ id, name: id, amount, stage });
@@ -188,4 +188,10 @@ test('removing the latest stage change moves the batch back a stage', () => {
   assert.equal(stageAfterRemoving(change('x', '2026-03-01T09:00', 'bottled', 'secondary'), 'secondary', []), 'primary');
   // Not a stage entry: nothing to do.
   assert.equal(stageAfterRemoving({ ...toAging, type: 'note' } as BatchEvent, 'aging', [toAging]), null);
+});
+
+test('racking offers to move on a stage: from Primary to Secondary or Aging, from Secondary to Aging', () => {
+  assert.deepEqual(rackStages('primary'), ['secondary', 'aging']);
+  assert.deepEqual(rackStages('secondary'), ['aging']);
+  for (const s of ['planned', 'aging', 'bottled', 'archived', 'split'] as BatchStatus[]) assert.deepEqual(rackStages(s), [], s);
 });

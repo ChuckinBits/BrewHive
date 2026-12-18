@@ -14,6 +14,7 @@ import { batchAbv, currentGravity, finalReading, markedFinals, pendingStabilizeS
 import { USUAL_UNIT, stabilizerOf, usualHint, usualQuantity, type Stabilizer } from '../../lib/stabilizers.ts';
 import { fermentableOf, gravityAfterAddingAll, poundsOf } from '../../lib/sugar.ts';
 import { timelineOf } from '../../lib/split.ts';
+import { rackStages, type RackStage } from '../../lib/stages.ts';
 import { unitsCompatible } from '../../lib/cost.ts';
 import { addHours } from '../../lib/nutrients.ts';
 import { useStock } from '../../lib/useStock.ts';
@@ -60,8 +61,11 @@ interface EventSheetProps {
   onStabilized: () => void;
   /** Called after a new Stage change entry moves the batch to Secondary, to offer racking into a vessel. */
   onSecondary?: () => void;
-  /** Called after a new Racked entry puts the batch in several vessels, to offer sub-batches. */
-  onSeveral?: (fills: VesselFill[], date: string) => void;
+  /**
+   * Called after a new Racked entry that moves the batch on a stage (`stage`) or puts it in several
+   * vessels (`several`, to offer sub-batches), or both.
+   */
+  onRacked?: (stage: RackStage | null, several: VesselFill[] | null, date: string) => void;
 }
 
 /** The stages in order, for working out the next one. */
@@ -98,7 +102,7 @@ const GRID_LABELS: Partial<Record<EventType, string>> = { status: 'Stage change'
 const ENTRY_CHOICES = ENTRY_ORDER.map((id) => ({ id, label: GRID_LABELS[id] ?? EVENT_TYPES.find((t) => t.id === id)?.label ?? id }));
 
 /** Adds a timeline entry, or edits one: its kind, date, reading and note. */
-export function EventSheet({ batch, settings, existing, startType, onClose, onRestart, onLogged, onStabilized, onSecondary, onSeveral }: EventSheetProps) {
+export function EventSheet({ batch, settings, existing, startType, onClose, onRestart, onLogged, onStabilized, onSecondary, onRacked }: EventSheetProps) {
   const isStage = existing?.type === 'status';
   // "Batch rating" entries come from the rating slider; they are edited, not added, here.
   const isReview = existing?.type === 'review';
@@ -152,6 +156,12 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
   const [rating, setRating] = useState<number | null>(existing?.rating ?? null);
   // Racking: the vessel it went into. Shown only once you have vessels (More → Equipment).
   const [rackFills, setRackFills] = useState<VesselFill[]>(existing ? (rackedInto(existing) ?? []) : []);
+  // Racking with some loss: the batch keeps the volume it had before (by default), or takes the amounts.
+  const rackBaseVolume = existing ? (existing.fromVolumeL ?? batch.volumeL ?? null) : (batch.volumeL ?? null);
+  const [keepVolume, setKeepVolume] = useState(!existing || existing.fromVolumeL == null || batch.volumeL == null || Math.abs(batch.volumeL - existing.fromVolumeL) < 0.005);
+  // A new Racked entry can move the batch on a stage: it stays where it is unless you pick one.
+  const [rackStage, setRackStage] = useState<RackStage | 'stay'>('stay');
+  const rackStageChoices = existing ? [] : rackStages(batch.status);
 
   const [taster, setTaster] = useState(existing?.taster ?? '');
   // New tastings set the batch rating by default. Editing an old tasting leaves the batch alone unless ticked.
@@ -582,7 +592,9 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
     if (type === 'rack' && 'vessels' in fields) {
       const into = normalizeFills(rackFills);
       const moves = !existing || (isLatestRack(existing, batchEntries) && sameFills(rackedInto(existing) ?? [], fillsOf(batch)));
-      if (moves && !sameFills(into, fillsOf(batch))) await batches.save(withVessels(batch, into));
+      const total = into.length > 1 && into.every((f) => f.volumeL != null) ? into.reduce((sum, f) => sum + (f.volumeL ?? 0), 0) : null;
+      const asked = total != null && rackBaseVolume != null && Math.abs(total - rackBaseVolume) >= 0.005;
+      if (moves && !sameFills(into, fillsOf(batch))) await batches.save(asked ? withVessels(batch, into, keepVolume ? rackBaseVolume : total) : withVessels(batch, into));
     }
     if (pendingPhotos.length) await savePhotos(pendingPhotos, { batchId: batch.id, eventId: fields.id });
     const reratedBatch = rateBatch || (drivesBatchRating && rating !== batch.rating);
@@ -596,7 +608,12 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
     // Stabilizing ends fermentation: asked once, at the first step (or all at once), not at the second.
     if (type === 'stabilize' && !existing && fields.stabilizeStep !== 2 && (batch.status === 'primary' || batch.status === 'secondary')) onStabilized();
     // Racked into several vessels: offer sub-batches.
-    if (type === 'rack' && !existing && rackFills.length > 1) onSeveral?.(normalizeFills(rackFills), fields.date);
+    // Racked: a move on a stage, if picked, then (into several vessels) the offer of sub-batches.
+    if (type === 'rack' && !existing) {
+      const several = rackFills.length > 1 ? normalizeFills(rackFills) : null;
+      const stage = rackStage === 'stay' || !rackStageChoices.includes(rackStage) ? null : rackStage;
+      if (stage || several) onRacked?.(stage, several, fields.date);
+    }
   };
 
   const whenField = (
@@ -1058,11 +1075,31 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
             value={rackFills}
             onChange={setRackFills}
             changesVolume
-            batch={batch}
+            keepVolume={keepVolume}
+            onKeepVolume={setKeepVolume}
+            batch={{ id: batch.id, volumeL: rackBaseVolume }}
             unit={volumeUnitOf(settings)}
             noneLabel={fillsOf(batch).length || (existing && rackedInto(existing)?.length) ? 'Somewhere not tracked' : 'Not tracked'}
             current={(existing ? rackedFrom(existing) : fillsOf(batch)).map((f) => f.vesselId)}
           />
+        )}
+        {type === 'rack' && rackStageChoices.length > 0 && (
+          <div className="field rack-stage">
+            <span className="field-label">Stage</span>
+            <Segmented<RackStage | 'stay'>
+              label="Stage"
+              value={rackStage}
+              options={[{ id: 'stay', label: `Stay in ${statusLabel(batch.status)}` }, ...rackStageChoices.map((id) => ({ id, label: statusLabel(id) }))]}
+              onChange={setRackStage}
+            />
+            <span className="field-hint">
+              {rackStage === 'stay'
+                ? `Racking doesn't change the stage unless you pick one.`
+                : rackStage === 'aging' && !isFermentationComplete(batch) && !finalReading(batchEntries)
+                  ? 'Moves the batch to Aging when you save, after asking for the final gravity.'
+                  : `Moves the batch to ${statusLabel(rackStage)} when you save.`}
+            </span>
+          </div>
         )}
         {kind !== 'ingredient' && !newStage && whenField}
         <Field label="Note (optional)">

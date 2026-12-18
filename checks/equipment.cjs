@@ -131,12 +131,15 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   // Typed a key at a time, as on a phone: the decimal point has to survive "0.".
   await rackSheet.getByLabel('Amount in Jar C').fill(''); await rackSheet.getByLabel('Amount in Jar C').pressSequentially('0.8', { delay: 60 });
   ok(await until(async () => ((await rackSheet.getByLabel('Amount in Jar C').inputValue()) === '0.8')), 'typing 0.8 a key at a time keeps the decimal point');
-  ok(await until(async () => (await rackSheet.getByText('1.8 gal across 2 vessels: 0.2 gal left behind. The batch becomes 1.8 gal.').count() === 1)), 'leaving 0.2 gal of lees behind: the batch becomes 1.8 gal');
+  ok(await until(async () => (await rackSheet.getByText('1.8 gal across 2 vessels: 0.2 gal left behind.', { exact: true }).count() === 1)), 'leaving 0.2 gal of lees behind: it says so');
+  const volumeChoice = rackSheet.getByRole('group', { name: 'Batch volume' });
+  ok(await until(async () => ((await volumeChoice.getByRole('button', { name: 'Keep 2 gal' }).getAttribute('aria-pressed')) === 'true' && (await volumeChoice.getByRole('button', { name: 'Use 1.8 gal' }).getAttribute('aria-pressed')) === 'false')), 'and asks: Keep 2 gal (picked) or Use 1.8 gal');
+  await volumeChoice.getByRole('button', { name: 'Use 1.8 gal' }).click();
   await p.screenshot({ path: `${out}/equipment-rack-two.png` });
   await rackSheet.getByRole('button', { name: 'Log racking' }).click(); await p.waitForTimeout(400);
   ok(await until(async () => (await p.locator('.timeline-title', { hasText: 'Racked into Jar B and Jar C' }).count() === 1)), 'the timeline says "Racked into Jar B and Jar C"');
   ok(await until(async () => ((await fact('Vessels')) === 'Jar B · 1 galFullJar C · 0.8 gal0.2 gal headspace (20%)')), 'Vessels: Jar B full, Jar C 0.8 gal with 0.2 gal headspace: ' + (await fact('Vessels')));
-  ok(await until(async () => ((await fact('Volume')).startsWith('1.8 gal'))), 'the batch is now 1.8 gal');
+  ok(await until(async () => ((await fact('Volume')).startsWith('1.8 gal'))), 'with Use 1.8 gal picked, the batch is now 1.8 gal');
   await p.goto(BASE + '/#/equipment'); await p.waitForSelector('.equipment-row');
   // Three 1 gal jars are one line, closed, with how many are free; it opens to show each.
   const jars = p.locator('.vessel-group-head', { hasText: '1 gal jar' });

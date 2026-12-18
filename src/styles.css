@@ -2820,6 +2820,13 @@ button.library-row {
   justify-self: start;
 }
 
+/* Racking with some loss (or more than the batch): keep the batch's volume, or use the amounts. */
+.vessel-volume {
+  display: grid;
+  gap: 6px;
+  margin-top: 4px;
+}
+
 /* The batch page lists each vessel on its own line. */
 .vessel-line {
   display: block;

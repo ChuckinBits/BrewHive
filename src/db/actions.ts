@@ -64,19 +64,22 @@ export function withStartDate(batch: Batch, startDate: string): Pick<Batch, 'sta
  * Racks the batch into a vessel (or out of tracking, with null): a Racked entry that records where
  * it went and where it came from, and the batch's vessel follows.
  */
-export async function rackInto(batchId: string, fills: VesselFill[], date = nowLocal(), note = ''): Promise<void> {
+export async function rackInto(batchId: string, fills: VesselFill[], date = nowLocal(), note = '', keepVolume = true): Promise<void> {
   // Read fresh: racking is offered right after a stage change, which saved the batch.
   const batch = await batches.get(batchId);
   if (!batch) return;
   const vessels = normalizeFills(fills);
   await events.save({ batchId, type: 'rack', date, value: null, note, vessels, fromVessels: fillsOf(batch), fromVolumeL: batch.volumeL });
-  await batches.save(withVessels(batch, vessels));
+  await batches.save(withVessels(batch, vessels, keepVolume ? batch.volumeL : undefined));
 }
 
-/** The batch in these vessels: several with amounts that add up differently change its volume (racking losses). */
-export function withVessels(batch: Batch, vessels: VesselFill[]): Batch {
+/**
+ * The batch in these vessels. Several with amounts that add up differently change its volume
+ * (racking losses) unless `volumeL` is given: the volume it keeps.
+ */
+export function withVessels(batch: Batch, vessels: VesselFill[], volumeL: number | null = volumeAfterRack(vessels, batch)): Batch {
   const { vesselId: _older, ...rest } = batch;
-  return { ...rest, vessels, volumeL: volumeAfterRack(vessels, batch) };
+  return { ...rest, vessels, volumeL };
 }
 
 /**
