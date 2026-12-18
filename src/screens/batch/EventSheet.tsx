@@ -20,7 +20,7 @@ import { useStock } from '../../lib/useStock.ts';
 import { fmtAmount } from '../../lib/stock.ts';
 import { ingredientStageAt, lineFromEntry, stageAfterRemoving } from '../../lib/stages.ts';
 import { editParts, partsOf, type AdditionLine } from '../../lib/additions.ts';
-import { fmtDateShort, fmtRating, fmtSG, fmtTemp, fmtVolume, newId, nowLocal, parseNum, plural, tempFromInput, tempToInput } from '../../lib/format.ts';
+import { fmtDateShort, fmtRating, fmtSG, fmtTemp, fmtVolume, newId, nowLocal, parseNum, plural, tempFromInput, tempToInput, today } from '../../lib/format.ts';
 import { FinalReadingFields, NO_FINAL_READING, finalReadingError, saveFinalReading, type FinalReading } from '../../components/FinalReading.tsx';
 import { EVENT_ICONS, isBottledEntry } from './entries.ts';
 import { bottlingCellarEntries } from '../../lib/bottling.ts';
@@ -196,7 +196,7 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
   // An ingredient added to the batch's list goes in the stage the batch was in on the entry's date,
   // unless one is picked.
   const [pickedLineStage, setLineStage] = useState<IngredientStage | null>(null);
-  const lineStage = pickedLineStage ?? ingredientStageAt(date || nowLocal(), batch.status, batchEntries);
+  const lineStage = pickedLineStage ?? ingredientStageAt(date || nowLocal(), batch.status, batchEntries, today());
   const [final, setFinal] = useState<FinalReading>(NO_FINAL_READING);
   // Moving from fermenting to Aging or Bottled this way asks for the final reading, as the stage buttons do.
   const stageAsksFinal = newStage && stageMovesBatch && (stage === 'aging' || stage === 'bottled') && !isFermentationComplete(batch) && !finalReading(timeline);
@@ -828,7 +828,7 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
           </label>
         )}
         {kind === 'ingredient' && !linkedLine && addToList && (
-          <Field label="Stage" hint={pickedLineStage ? undefined : 'Secondary while the batch was in Secondary on this date, otherwise Primary.'}>
+          <Field label="Stage" hint={pickedLineStage ? undefined : 'The stage the batch was in on this date.'}>
             <select value={lineStage} onChange={(e) => setLineStage(e.target.value as IngredientStage)}>
               {INGREDIENT_STAGES.map((st) => (
                 <option key={st.id} value={st.id}>

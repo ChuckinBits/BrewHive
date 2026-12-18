@@ -157,9 +157,9 @@ test('statusAt finds the stage on a date from stage changes', () => {
   assert.equal(statusAt('2026-03-01T09:00', 'bottled', entries), 'secondary');
   assert.equal(statusAt('2026-04-01T12:00', 'bottled', entries), 'secondary');
   assert.equal(statusAt('2026-06-01T12:00', 'bottled', entries), 'bottled');
-  assert.equal(ingredientStageAt('2026-02-10T12:00', 'bottled', entries), 'primary');
-  assert.equal(ingredientStageAt('2026-04-01T12:00', 'bottled', entries), 'secondary');
-  assert.equal(ingredientStageAt('2026-06-01T12:00', 'bottled', entries), 'primary');
+  assert.equal(ingredientStageAt('2026-02-10T12:00', 'bottled', entries, '2026-07-01'), 'primary');
+  assert.equal(ingredientStageAt('2026-04-01T12:00', 'bottled', entries, '2026-07-01'), 'secondary');
+  assert.equal(ingredientStageAt('2026-06-01T12:00', 'bottled', entries, '2026-07-01'), 'bottling', 'bottled on the timeline by then');
   // Logged as Bottled, history added after: its first change says it came from Bottled.
   const logged = [change('2026-03-01T09:00', 'bottled', 'secondary'), change('2026-05-01T09:00', 'secondary', 'bottled')];
   assert.equal(statusAt('2026-02-10T12:00', 'bottled', logged), 'primary');
@@ -188,4 +188,24 @@ test('removing the latest stage change moves the batch back a stage', () => {
   assert.equal(stageAfterRemoving(change('x', '2026-03-01T09:00', 'bottled', 'secondary'), 'secondary', []), 'primary');
   // Not a stage entry: nothing to do.
   assert.equal(stageAfterRemoving({ ...toAging, type: 'note' } as BatchEvent, 'aging', [toAging]), null);
+});
+
+test('ingredientStageAt follows the batch stage, but only Aging and Bottling it knows about', () => {
+  const change = (date: string, fromStatus: BatchEvent['fromStatus'], toStatus: BatchEvent['toStatus']) => ({ id: date, batchId: 'b', type: 'status', date, value: null, note: '', fromStatus, toStatus, createdAt: '', updatedAt: '' }) as BatchEvent;
+  const history = [change('2026-03-01T09:00', 'primary', 'secondary'), change('2026-04-01T09:00', 'secondary', 'aging'), change('2026-06-01T09:00', 'aging', 'bottled')];
+  const today = '2026-07-01';
+  assert.equal(ingredientStageAt('2026-02-01T12:00', 'bottled', history, today), 'primary');
+  assert.equal(ingredientStageAt('2026-03-10T12:00', 'bottled', history, today), 'secondary');
+  assert.equal(ingredientStageAt('2026-05-01T12:00', 'bottled', history, today), 'aging', 'in Aging on that date');
+  assert.equal(ingredientStageAt('2026-06-01T12:00', 'bottled', history, today), 'bottling', 'on the bottling day');
+  // No stage changes: a batch entered after the fact. Only an entry dated today follows its stage.
+  for (const [status, stage] of [['aging', 'aging'], ['bottled', 'bottling']] as const) {
+    assert.equal(ingredientStageAt('2026-07-01T20:00', status, [], today), stage, `${status}, logged today`);
+    assert.equal(ingredientStageAt('2026-03-01T12:00', status, [], today), 'primary', `${status}, backdated`);
+  }
+  assert.equal(ingredientStageAt('2026-07-01T20:00', 'secondary', [], today), 'secondary', 'Secondary as before');
+  // Planned, Primary, Split and Archived stay Primary.
+  for (const status of ['planned', 'primary', 'split', 'archived'] as BatchStatus[]) {
+    assert.equal(ingredientStageAt('2026-07-01T20:00', status, [], today), 'primary', status);
+  }
 });

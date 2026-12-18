@@ -84,11 +84,19 @@ export function stageAfterRemoving(entry: BatchEvent, current: BatchStatus, entr
 }
 
 /**
- * The ingredient stage something added at a date goes in by default: Secondary when the batch was in
- * Secondary then, otherwise Primary (most additions after primary are recorded against it).
+ * The ingredient stage something added at a date goes in by default: the stage the batch was in then
+ * (Secondary, Aging, or Bottling for a bottled batch), otherwise Primary.
+ * Aging and Bottling need to be known: from a stage change on the timeline, or, for a batch with no
+ * stage changes (one entered after the fact), only for an entry dated `today`, logged as it happens.
+ * A backdated entry on such a batch goes in Primary, where most of a batch's ingredients go.
  */
-export function ingredientStageAt(date: string, current: BatchStatus, entries: BatchEvent[]): IngredientStage {
-  return statusAt(date, current, entries) === 'secondary' ? 'secondary' : 'primary';
+export function ingredientStageAt(date: string, current: BatchStatus, entries: BatchEvent[], today: string): IngredientStage {
+  const status = statusAt(date, current, entries);
+  if (status === 'secondary') return 'secondary';
+  if (status !== 'aging' && status !== 'bottled') return 'primary';
+  const hasHistory = entries.some((e) => e.type === 'status' && e.toStatus && !e.deletedAt);
+  if (!hasHistory && date.slice(0, 10) !== today) return 'primary';
+  return status === 'aging' ? 'aging' : 'bottling';
 }
 
 export interface IngredientGroup {
