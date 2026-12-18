@@ -5305,3 +5305,12 @@ body.coaching .app {
 .timeline-add-photo {
   margin: 6px 0 0 44px;
 }
+
+.calc-link {
+  align-self: flex-start;
+}
+
+/* A word for a result, such as Semi-sweet: smaller, so it fits a third of a phone. */
+.stat-word {
+  font-size: 15px;
+}

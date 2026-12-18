@@ -14,7 +14,7 @@ import { Field, TopBar, UnitField, VOLUME_UNITS, toast } from '../components/ui.
 import { DEFAULT_FLAVOR, getFlavor } from '../icons/FlavorIcon.tsx';
 import { cleanIngredients, entryFromLine } from '../lib/stages.ts';
 import { currentCost } from '../components/CostCard.tsx';
-import { TargetField, targetError, targetValues } from '../components/TargetField.tsx';
+import { TargetField, ogSuggestion, suggestedOg, targetError, targetValues } from '../components/TargetField.tsx';
 import { DEFAULT_TARGET_FG, analyzeGravity, batchAbv, finalReading, isFermentationComplete, projectedAbv, targetFinalGravity } from '../lib/batch.ts';
 import { fmtPercent, fmtSG, fmtVolume, newId, nowLocal, parseNum, today, volumeFromInput, volumeToInput } from '../lib/format.ts';
 import { FinalReadingFields, NO_FINAL_READING, finalReadingEntry, finalReadingError, saveFinalReading, type FinalReading } from '../components/FinalReading.tsx';
@@ -225,7 +225,9 @@ function BatchForm({ loaded, settings, back, title, section }: { loaded: Loaded;
   const sameDay =
     asksFinal && validOg != null && finalFg != null && Math.abs(finalFg - validOg) > 0.0005 && (draft.final.date || nowLocal()).slice(0, 10) === draft.startDate;
 
-  const ogHint = loaded.targetOG != null ? `Recipe target: ${fmtSG(loaded.targetOG)}` : 'Optional. You can add it later.';
+  // No OG yet with an ABV target: suggest one, finishing dry. It's only a hint; the OG is still a reading.
+  const ogSuggested = loaded.targetOG == null && draft.og.trim() === '' ? suggestedOg(draft) : null;
+  const ogHint = loaded.targetOG != null ? `Recipe target: ${fmtSG(loaded.targetOG)}` : ogSuggested != null ? ogSuggestion(draft) ?? '' : 'Optional. You can add it later.';
 
   const save = async () => {
     const library = await ingredients.list();
@@ -351,7 +353,7 @@ function BatchForm({ loaded, settings, back, title, section }: { loaded: Loaded;
             onUnit={(volumeUnit) => set({ volumeUnit })}
           />
           <Field label="Original gravity" hint={ogHint}>
-            <input type="text" inputMode="decimal" value={draft.og} placeholder="1.100" onChange={(e) => set({ og: e.target.value })} />
+            <input type="text" inputMode="decimal" value={draft.og} placeholder={ogSuggested != null ? fmtSG(ogSuggested) : '1.100'} onChange={(e) => set({ og: e.target.value })} />
           </Field>
         </div>
         {offerScale && (

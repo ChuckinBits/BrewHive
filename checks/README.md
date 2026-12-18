@@ -56,6 +56,7 @@ Most are named after the issue or release they were written for:
 | `splitsugar` | Sugar added on a sub-batch: the gravity estimate starts from the reading before the split, not the OG |
 | `rackstage` | Racking: moving on a stage from Primary or Secondary, and keeping the batch's volume (or using the amounts) when some is left behind |
 | `importbatch` | Importing a batch from a MeadCorner CSV: preview, choosing entries and ingredients, Undo |
+| `targetog` | A target ABV with no OG: the OG suggested in the batch and recipe forms, the ABV calculator's From a target mode and its honey link |
 | `roundtrip` | Back up, erase, restore: every record and setting comes back as it was |
 | `preview` | The one-file preview (`npm run build:preview`): demo mode, no service worker, nothing loaded from elsewhere but fonts |
 
