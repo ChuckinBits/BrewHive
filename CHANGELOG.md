@@ -86,6 +86,16 @@ a milestone.
   9 oz of honey estimated about 1.067 instead of about 1.019. The ABV so far
   shown with a final reading, and whether there's a final reading yet when
   moving to Aging or Bottled, count the readings from before the split too.
+- **Logging an ingredient on an Aging or Bottled batch** with *Add to batch
+  ingredients* ticked now puts it in that stage: oak cubes added in Aging go
+  in Aging ingredients, priming sugar after bottling in Bottling. It used to
+  pick Primary for anything outside Secondary. The stage still comes from
+  the entry's date, so a backdated entry goes where the batch was then. On a
+  batch with no stage changes on its timeline, such as one entered after the
+  fact, only an entry dated today follows its stage; backdated ones still
+  start in Primary. Sugar and stabilizer lines added from Sugar added and
+  Stabilized follow the same rule. The batch form's ingredient sheet,
+  including for planned batches, is unchanged.
 
 ### For contributors
 

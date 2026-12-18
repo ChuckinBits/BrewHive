@@ -57,6 +57,23 @@ const day = (o) => { const d = new Date(); d.setDate(d.getDate() + o); return `$
   ok(await until(async () => (await d.getByRole('combobox', { name: 'Stage' }).inputValue() === 'aging')), 'a picked stage stays when the date changes');
   await d.getByRole('button', { name: 'Save entry' }).click(); await d.waitFor({ state: 'detached' });
   ok(await until(async () => (await group('Aging ingredients').getByText('Oak cubes').count() === 1)), 'Oak cubes land in Aging ingredients');
+  // After the Bottled stage change on the timeline: Bottling.
+  await addIngredient('Priming sugar', day(0));
+  ok(await until(async () => (await d.getByRole('combobox', { name: 'Stage' }).inputValue() === 'bottling')), 'dated after the Bottled stage change: Stage is Bottling');
+  ok(await until(async () => (await d.getByText('The stage the batch was in on this date.').count() === 1)), 'the hint says it follows the batch stage');
+  // A batch entered in Aging with no stage history: Aging only when logged today, Primary when backdated.
+  await p.goto(BASE + '/#/batches/new'); await p.waitForSelector('form');
+  await p.getByRole('textbox', { name: 'Name' }).fill('Aging brew'); await p.getByLabel('Start date').fill(day(-60));
+  await p.locator('select:has(option[value=aging])').first().selectOption('aging');
+  await p.getByRole('button', { name: /^(Start batch|Save batch|Add batch)$/ }).click(); await p.waitForSelector('.hero');
+  await addIngredient('Oak spiral', day(0));
+  ok(await until(async () => (await d.getByRole('combobox', { name: 'Stage' }).inputValue() === 'aging')), 'Aging batch, no stage history, logged today: Stage is Aging');
+  await d.getByLabel('When', { exact: true }).fill(day(-50) + 'T12:00');
+  ok(await until(async () => (await d.getByRole('combobox', { name: 'Stage' }).inputValue() === 'primary')), 'backdated on a batch with no stage history: Primary');
+  await d.getByLabel('When', { exact: true }).fill(day(0) + 'T12:00');
+  await p.screenshot({ path: out + '/stageat-aging.png' });
+  await d.getByRole('button', { name: 'Save entry' }).click(); await d.waitFor({ state: 'detached' });
+  ok(await until(async () => (await group('Aging ingredients').getByText('Oak spiral').count() === 1)), 'Oak spiral lands in Aging ingredients');
   ok(errors.length === 0, 'no page errors ' + errors.join(' | '));
   await b.close();
 })().catch((e) => { console.error(e.message); process.exit(1); });
