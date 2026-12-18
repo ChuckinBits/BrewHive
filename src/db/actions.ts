@@ -1,12 +1,12 @@
 // Writes that touch more than one record.
 
-import { batches, events, syncOgEntry } from './store.ts';
+import { batches, events, reminders, syncOgEntry } from './store.ts';
 import type { Batch, BatchStatus, VesselFill } from './types.ts';
 import { fillsOf, normalizeFills, volumeAfterRack } from '../lib/equipment.ts';
 import { planReviewEntry, planStatusEntry } from '../lib/batch.ts';
 import { newId, nowLocal } from '../lib/format.ts';
 import { addHours } from '../lib/nutrients.ts';
-import { planSplit, subBatchesOf, type SplitPart } from '../lib/split.ts';
+import { planSplit, splitReminders, subBatchesOf, unsplitReminders, type SplitPart } from '../lib/split.ts';
 
 /**
  * Moves a batch to a new stage and records it on the timeline, keeping at
@@ -90,6 +90,10 @@ export async function splitBatch(parentId: string, parts: SplitPart[], date: str
   const saved: Batch[] = [];
   for (const child of plan.children) saved.push(await batches.save(child));
   await batches.save(plan.parent);
+  // Its open reminders move to the sub-batches, a copy for each.
+  const moved = splitReminders(parent.id, saved.map((c) => c.id), await reminders.list());
+  for (const r of moved.copies) await reminders.save(r);
+  for (const id of moved.remove) await reminders.remove(id);
   return saved;
 }
 
@@ -98,6 +102,10 @@ export async function undoSplit(parentId: string): Promise<void> {
   const parent = await batches.get(parentId);
   if (!parent || parent.status !== 'split') return;
   const children = subBatchesOf(parent, await batches.list());
+  // The reminders the split copied to them come back to the batch, once each.
+  const moved = unsplitReminders(parent.id, children.map((c) => c.id), await reminders.list());
+  for (const r of moved.back) await reminders.save(r);
+  for (const id of moved.remove) await reminders.remove(id);
   for (const child of children) await batches.remove(child.id);
   const { splitAt: _s, statusBeforeSplit, ...rest } = parent;
   await batches.save({ ...rest, status: statusBeforeSplit ?? 'secondary', vessels: children.flatMap((c) => fillsOf(c).map((f) => ({ vesselId: f.vesselId, volumeL: c.volumeL }))) });

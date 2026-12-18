@@ -3,7 +3,8 @@
 
 import type { ReminderKind } from '../db/types.ts';
 
-export type BatchAction = { kind: Exclude<ReminderKind, 'other'> } | { kind: 'dose'; lineId: string };
+/** 'finish': "Backsweeten or bottle", which asks which of the two it was. */
+export type BatchAction = { kind: Exclude<ReminderKind, 'other'> } | { kind: 'dose'; lineId: string } | { kind: 'finish' };
 
 let pending: { batchId: string; action: BatchAction } | null = null;
 

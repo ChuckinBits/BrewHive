@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Batch, BatchEvent, Reminder } from '../db/types.ts';
-import { canSnooze, closedBy, daysAhead, doneNow, dueBadge, dueFor, dueItems, kindOfEntry, nextTime, reminderTitle, snoozed, tickedBy } from './reminders.ts';
+import { canSnooze, closedBy, daysAhead, doneNow, dueBadge, dueFor, dueItems, actionFor, isBacksweetenOrBottle, kindOfEntry, nextTime, reminderTitle, snoozed, suggestion, tickedBy } from './reminders.ts';
 
 const r = (over: Partial<Reminder> = {}): Reminder =>
   ({ id: 'r' + Math.random(), batchId: 'b', kind: 'reading', text: '', dueAt: '2026-12-02T18:00', repeat: 'none', note: '', doneAt: null, createdAt: '', updatedAt: '', deletedAt: null, ...over }) as Reminder;
@@ -69,4 +69,24 @@ test('suggestions after entries', async () => {
   assert.equal(suggestAfter(ev({ type: 'ingredient', ingredient: 'Oak cubes' }), b, [], [])?.text, 'Taste the oak');
   assert.equal(suggestAfter(ev({ type: 'status', toStatus: 'primary' }), batch({ nutrientPlan: { pitchedAt: 'x', og: 1.1, need: 'low', lineIds: [] } }), [], []), null);
   assert.equal(suggestAfter(ev({ type: 'note' }), b, [], []), null);
+});
+
+test('"Backsweeten or bottle": Done asks which, and backsweetening ticks it off', () => {
+  const after = suggestion(ev({ type: 'stabilize' }), batch({ status: 'aging' }), []);
+  const either = r({ kind: 'bottle', text: after?.text ?? '' });
+  const bottle = r({ kind: 'bottle' });
+  assert.ok(isBacksweetenOrBottle(either));
+  assert.ok(!isBacksweetenOrBottle(bottle));
+  assert.ok(!isBacksweetenOrBottle(r({ kind: 'reading', text: 'Backsweeten or bottle' })));
+  const item = (reminder: Reminder, b = batch({ status: 'aging' })) => ({ kind: 'reminder' as const, reminder, batch: b, dueAt: reminder.dueAt });
+  assert.deepEqual(actionFor(item(either)), { kind: 'finish' });
+  assert.deepEqual(actionFor(item(bottle)), { kind: 'bottle' });
+  // A batch that's been split has nothing left to log: Done just ticks its reminders off.
+  assert.equal(actionFor(item(either, batch({ status: 'split' }))), null);
+  assert.equal(actionFor(item(r(), batch({ status: 'split' }))), null);
+  // Backsweetened: ticks off "Backsweeten or bottle" for its batch, not a plain Bottle reminder or another batch's.
+  const other = r({ kind: 'bottle', text: 'Backsweeten or bottle', batchId: 'other' });
+  assert.deepEqual(tickedBy(ev({ type: 'backsweeten', value: 1.01 }), [either, bottle, other]), [either]);
+  // Bottling still ticks it off too.
+  assert.deepEqual(tickedBy(ev({ type: 'status', toStatus: 'bottled' }), [either, bottle]), [either, bottle]);
 });

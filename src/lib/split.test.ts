@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Batch, BatchEvent } from '../db/types.ts';
-import { canUndoSplit, planSplit, scaleLine, shares, splitNames, splitProblem, subBatchesOf, timelineOf } from './split.ts';
+import type { Batch, BatchEvent, Reminder } from '../db/types.ts';
+import { canUndoSplit, planSplit, scaleLine, shares, splitNames, splitProblem, splitReminders, subBatchesOf, timelineOf, unsplitReminders } from './split.ts';
 
 const base = { createdAt: '2026-11-01T00:00:00Z', updatedAt: '2026-11-01T00:00:00Z', deletedAt: null };
 const GAL = 3.785411784;
@@ -94,4 +94,34 @@ test('a split can be undone until something happens on a sub-batch', () => {
   assert.equal(canUndoSplit(parent, kids, []), true);
   assert.equal(canUndoSplit(parent, kids, [ev('x', 'c2', '2026-11-22T10:00')]), false, 'an entry on one');
   assert.equal(canUndoSplit(parent, [kids[0], { ...kids[1], status: 'aging' }], []), false, 'one moved on a stage');
+});
+
+test('splitting moves open reminders to each sub-batch, and undoing brings them back once', () => {
+  const rem = (over: Partial<Reminder>): Reminder =>
+    ({ ...base, id: 'r', batchId: 'p', kind: 'bottle', text: 'Backsweeten or bottle', dueAt: '2026-12-10T18:00', repeat: 'none', note: '', doneAt: null, ...over }) as Reminder;
+  const all = [rem({ id: 'r1' }), rem({ id: 'r2', kind: 'taste', text: '' }), rem({ id: 'done', doneAt: '2026-12-01T10:00' }), rem({ id: 'theirs', batchId: 'x' })];
+  const { copies, remove } = splitReminders('p', ['a', 'b'], all);
+  assert.deepEqual(remove, ['r1', 'r2']);
+  assert.equal(copies.length, 4);
+  assert.deepEqual(
+    copies.map((c) => [c.batchId, c.kind, c.text]),
+    [
+      ['a', 'bottle', 'Backsweeten or bottle'],
+      ['a', 'taste', ''],
+      ['b', 'bottle', 'Backsweeten or bottle'],
+      ['b', 'taste', ''],
+    ],
+  );
+  assert.ok(copies.every((c) => !('id' in c) && c.doneAt === null && c.dueAt === '2026-12-10T18:00'));
+  // Undo: the copies, saved on a and b, come back to p once each.
+  const saved = copies.map((c, i) => ({ ...base, ...c, id: `c${i}` }) as Reminder);
+  const back = unsplitReminders('p', ['a', 'b'], [...saved, rem({ id: 'theirs', batchId: 'x' })]);
+  assert.deepEqual(
+    back.back.map((r) => [r.id, r.batchId]),
+    [
+      ['c0', 'p'],
+      ['c1', 'p'],
+    ],
+  );
+  assert.deepEqual(back.remove, ['c2', 'c3']);
 });
