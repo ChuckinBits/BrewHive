@@ -305,11 +305,6 @@ function BatchForm({ loaded, settings, back, title, section }: { loaded: Loaded;
           void save();
         }}
       >
-        {isNew && !draft.recipeId && (
-          <Link to="/import" className="link-button import-link">
-            Logged this batch in MeadCorner? Import it instead
-          </Link>
-        )}
         <Field label="Name">
           <input type="text" value={draft.name} placeholder="Blackberry Melomel" autoFocus={isNew} onChange={(e) => naming.onName(e.target.value)} />
         </Field>
@@ -438,6 +433,12 @@ function BatchForm({ loaded, settings, back, title, section }: { loaded: Loaded;
         <button type="submit" className="btn btn-primary btn-block">
           {isNew ? 'Start batch' : 'Save changes'}
         </button>
+        {isNew && !draft.recipeId && (
+          <Link to="/import" className="btn btn-block import-link">
+            <Icon name="upload" size={20} />
+            Import batch from CSV
+          </Link>
+        )}
       </form>
 
       {editing && (
