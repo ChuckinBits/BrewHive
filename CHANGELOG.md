@@ -80,6 +80,12 @@ a milestone.
   to stay on the split batch, where nothing could tick them off. Undo split
   brings them back, once each. Done on a reminder already left on a split
   batch just ticks it off.
+- **The gravity estimate on Sugar added for a sub-batch** starts from the
+  last reading before the split, as the batch page does. It started from the
+  OG the sub-batch carried over, so backsweetening a gallon at 1.000 with
+  9 oz of honey estimated about 1.067 instead of about 1.019. The ABV so far
+  shown with a final reading, and whether there's a final reading yet when
+  moving to Aging or Bottled, count the readings from before the split too.
 
 ### For contributors
 
