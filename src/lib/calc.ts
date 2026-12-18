@@ -5,6 +5,14 @@ export function abv(og: number, fg: number): number {
   return Math.max(0, (og - fg) * 131.25);
 }
 
+/**
+ * The original gravity to start at for an ABV, if it finishes at this gravity: the ABV formula
+ * turned around. Leave the finish out for a dry one (1.000).
+ */
+export function ogForAbv(abvPercent: number, fg = 1): number {
+  return fg + abvPercent / 131.25;
+}
+
 /** Share of the sugar the yeast has eaten so far, as a percentage. */
 export function attenuation(og: number, sg: number): number {
   if (og <= 1) return 0;

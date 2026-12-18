@@ -4,7 +4,7 @@
 import { useFeature } from '../db/store.ts';
 import type { TargetMode } from '../db/types.ts';
 import { DRIEST_FG, fmtPoints, pointsNeeded, sweetnessOf } from '../lib/batch.ts';
-import { abv } from '../lib/calc.ts';
+import { abv, ogForAbv } from '../lib/calc.ts';
 import { fmtPercent, fmtSG, parseNum } from '../lib/format.ts';
 import { UnitField } from './ui.tsx';
 
@@ -39,6 +39,22 @@ export function targetValues(draft: TargetDraft, defaultFG: number | null): { ta
   return { targetMode: 'fg', targetFG, targetAbv };
 }
 
+/** With an ABV target: the OG to aim for if it finishes dry (1.000). Null for an FG target or no ABV. */
+export function suggestedOg(draft: TargetDraft): number | null {
+  if (draft.targetMode !== 'abv') return null;
+  const value = parseNum(draft.targetAbv.replace('%', ''));
+  return value != null && value > 0 && value <= 25 ? ogForAbv(value) : null;
+}
+
+/** "Aim for about 1.107 for 14%.", for an OG field left empty with an ABV target. */
+export function ogSuggestion(draft: TargetDraft): string | null {
+  const og = suggestedOg(draft);
+  return og == null ? null : `Aim for about ${fmtSG(og)} for ${pct(parseNum(draft.targetAbv.replace('%', '')) as number)}.`;
+}
+
+/** 14 as "14%", 12.5 as "12.5%". */
+const pct = (n: number) => fmtPercent(n, Number.isInteger(n) ? 0 : 1);
+
 interface Props {
   value: TargetDraft;
   onChange: (patch: Partial<TargetDraft>) => void;
@@ -54,6 +70,13 @@ export function TargetField({ value, onChange, og }: Props) {
   const valid = (n: number | null, low: number, high: number) => (n != null && n >= low && n <= high ? n : null);
 
   let follows = '';
+  if (og == null && isAbv && valid(abvTarget, 0.1, 25) != null) {
+    // No OG yet: where to start, dry and for the usual sweeter finishes.
+    const at = (fg: number) => fmtSG(ogForAbv(abvTarget as number, fg));
+    follows =
+      `Start around ${at(1)} to reach ${pct(abvTarget as number)} if it finishes dry (1.000). ` +
+      `Finishing sweeter needs more: about ${at(1.01)} for semi-sweet (1.010), ${at(1.02)} for sweet (1.020).`;
+  }
   if (og != null) {
     if (isAbv && valid(abvTarget, 0.1, 25) != null) {
       const finish = og - (abvTarget as number) / 131.25;

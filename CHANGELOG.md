@@ -72,6 +72,21 @@ a milestone.
   batch, *Batch volume* offers *Keep 2 gal* (picked) or *Use 1.8 gal*. Split
   into sub-batches, each gets its share of the volume you pick.
 
+### The OG to aim for, from a target ABV
+
+- **Calculators > ABV** has a second mode, **From a target**: type the ABV
+  you want and, for a sweeter mead, the gravity you expect it to finish at
+  (empty means dry, 1.000). It shows the OG to aim for, that OG in Brix and
+  how sweet it finishes: 14% dry is 1.107, 14% finishing at 1.015 is 1.122.
+  **How much honey for 1.107** opens the honey calculator on a new must of
+  that gravity. Opened from a batch aiming for an ABV with no OG yet, it
+  starts on the target with the batch's ABV filled in.
+- **A target ABV with no OG yet suggests one.** In the batch form the
+  target says "Start around 1.107 to reach 14% if it finishes dry (1.000)",
+  with the OG for semi-sweet and sweet finishes too, and the empty OG field
+  shows 1.107 with "Aim for about 1.107 for 14%." The recipe form does the
+  same for Target OG. Nothing is filled in: the OG is still a reading.
+
 ### Fixed
 
 - **Editing a Sugar added entry** now shows *What you added*, filled in with

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { abv, attenuation, brixToSg, cToF, daysBetween, fToC, gallonsToLiters, hydrometerCorrection, litersToGallons, refractometerFG, sgToBrix } from './calc.ts';
+import { abv, attenuation, brixToSg, cToF, daysBetween, fToC, gallonsToLiters, hydrometerCorrection, litersToGallons, ogForAbv, refractometerFG, sgToBrix } from './calc.ts';
 
 const near = (actual: number, expected: number, tolerance: number) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, `${actual} is not within ${tolerance} of ${expected}`);
@@ -53,4 +53,12 @@ test('refractometer after fermentation starts: corrected for alcohol', () => {
   assert.equal(refractometerFG(20, 8).toFixed(3), '1.007');
   // a correction factor divides each reading first
   assert.equal(refractometerFG(20.8, 8.32, 1.04).toFixed(3), refractometerFG(20, 8).toFixed(3));
+});
+
+test('ogForAbv turns the ABV formula around, dry unless a finish is given', () => {
+  assert.equal(ogForAbv(14).toFixed(3), '1.107');
+  assert.equal(ogForAbv(14, 1.015).toFixed(3), '1.122');
+  assert.equal(ogForAbv(0), 1);
+  // Back again: the ABV from that OG to that finish is the target.
+  assert.ok(Math.abs(abv(ogForAbv(12.5, 1.01), 1.01) - 12.5) < 1e-9);
 });
