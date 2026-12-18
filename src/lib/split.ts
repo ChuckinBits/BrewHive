@@ -39,6 +39,18 @@ export function scaleLine(line: IngredientLine, factor: number): IngredientLine 
   return { ...line, quantity: q, unit, amount: line.dose ? doseAmount(line.dose, q) : joinAmount(q, unit) };
 }
 
+/**
+ * A sub-batch's volume. When the amounts add up to something other than the batch's volume (it kept
+ * its volume when racked with some loss), each part gets its share of the batch's volume; otherwise
+ * what went into its vessel.
+ */
+export function childVolume(parent: Pick<Batch, 'volumeL'>, parts: Pick<SplitPart, 'volumeL'>[], share: number, own: number | null): number | null {
+  if (parent.volumeL == null) return own;
+  if (own == null || parts.some((p) => p.volumeL == null)) return own ?? parent.volumeL * share;
+  const total = parts.reduce((s, p) => s + (p.volumeL ?? 0), 0);
+  return Math.abs(total - parent.volumeL) < 0.005 ? own : Math.round(parent.volumeL * share * 1000) / 1000;
+}
+
 /** Why these parts can't be split, or null when they can. */
 export function splitProblem(parts: SplitPart[]): string | null {
   if (parts.length < 2) return 'A split needs at least two vessels.';
@@ -60,7 +72,7 @@ export function planSplit(parent: Batch, parts: SplitPart[], date: string, newId
       ...rest,
       id: newId(),
       name: part.name.trim(),
-      volumeL: part.volumeL ?? (parent.volumeL != null ? parent.volumeL * share[i] : null),
+      volumeL: childVolume(parent, parts, share[i], part.volumeL),
       ingredients: parent.ingredients.map((line) => scaleLine(line, share[i])),
       vessels: [{ vesselId: part.vesselId, volumeL: null }],
       rating: null,

@@ -59,6 +59,19 @@ a milestone.
   by the cup still show no estimate, as a cup's weight depends on how it's
   packed. Costs and stock still never mix weight and volume.
 
+### Racking: moving on a stage, and keeping the volume
+
+- **A Racked entry can move the batch on a stage.** From Primary it offers
+  *Stay in Primary*, *Secondary* or *Aging*; from Secondary, *Stay in
+  Secondary* or *Aging*. It stays where it is unless you pick one. Aging
+  asks for the final gravity first when fermentation isn't done, as the
+  stage buttons do. Racked into several vessels, the move comes before the
+  offer of sub-batches, so they start in the new stage.
+- **Racking with some loss asks about the volume** instead of lowering it.
+  When the amounts in several vessels add up to less (or more) than the
+  batch, *Batch volume* offers *Keep 2 gal* (picked) or *Use 1.8 gal*. Split
+  into sub-batches, each gets its share of the volume you pick.
+
 ### Fixed
 
 - **Editing a Sugar added entry** now shows *What you added*, filled in with

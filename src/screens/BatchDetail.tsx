@@ -60,6 +60,7 @@ import { Link, navigate } from '../lib/router.tsx';
 import { BatchArt, batchSubtitle } from './Batches.tsx';
 import { EVENT_ICONS, entryCategory, eventValue, isBottledEntry, newestFirst } from './batch/entries.ts';
 import { EventSheet } from './batch/EventSheet.tsx';
+import type { RackStage } from '../lib/stages.ts';
 import { FinishSheet } from './batch/FinishSheet.tsx';
 import { BottleSheet } from './batch/BottleSheet.tsx';
 import { carbonationOf, carbonationSummary } from '../lib/carbonation.ts';
@@ -187,6 +188,8 @@ export function BatchDetailScreen({ id }: { id: string }) {
   const [racking, setRacking] = useState(false);
   // After racking into several vessels: offered sub-batches.
   const [splitting, setSplitting] = useState<{ fills: VesselFill[]; date: string } | null>(null);
+  // Racked into several vessels and on to Aging, which asks for the final gravity first: the offer of sub-batches waits until that's done.
+  const [splitAfterFinish, setSplitAfterFinish] = useState<{ fills: VesselFill[]; date: string } | null>(null);
   const [undoingSplit, setUndoingSplit] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const stockView = useStock();
@@ -275,6 +278,25 @@ export function BatchDetailScreen({ id }: { id: string }) {
     setEntry('new');
   };
   actRef.current = act;
+  /**
+   * After a new Racked entry: the stage it was moved on to, then the offer of sub-batches when it went
+   * into several vessels (so they start in the new stage). Aging asks for the final gravity first, as
+   * the stage buttons do, when fermentation isn't done.
+   */
+  const afterRack = async (stage: RackStage | null, several: VesselFill[] | null, date: string) => {
+    const split = several ? { fills: several, date } : null;
+    if (stage === 'aging' && !complete && !finalReading(data.events)) {
+      setSplitAfterFinish(split);
+      return setFinishing(true);
+    }
+    if (stage) {
+      // Read fresh: the racking just saved the batch's vessels (and maybe its volume).
+      const fresh = await batches.get(batch.id);
+      if (fresh) await changeStatus(fresh, stage, {}, date);
+      toast(`Racked and moved to ${statusLabel(stage)}`);
+    }
+    if (split) setSplitting(split);
+  };
   const setStatus = async (status: BatchStatus) => {
     // Bottling asks how many bottles first, then fills the cellar. Tapping Bottled again adds more.
     if (status === 'bottled') return setBottling({ entry: null });
@@ -750,7 +772,7 @@ export function BatchDetailScreen({ id }: { id: string }) {
         </div>
       )}
       {entry && (
-        <EventSheet batch={batch} settings={settings} existing={entry === 'new' ? null : entry} startType={entryType} onClose={() => setEntry(null)} onLogged={offerPrimary} onRestart={() => setRestarting(true)} onStabilized={() => setFinishing('stabilized')} onSecondary={() => hasVessels && setRacking(true)} onSeveral={(fills, date) => setSplitting({ fills, date })} />
+        <EventSheet batch={batch} settings={settings} existing={entry === 'new' ? null : entry} startType={entryType} onClose={() => setEntry(null)} onLogged={offerPrimary} onRestart={() => setRestarting(true)} onStabilized={() => setFinishing('stabilized')} onSecondary={() => hasVessels && setRacking(true)} onRacked={(stage, several, date) => void afterRack(stage, several, date)} />
       )}
       {logging && <LogIngredientSheet batch={batch} line={logging} onClose={() => setLogging(null)} onLogged={offerPrimary} />}
       {loggingDose && <LogIngredientSheet batch={batch} line={loggingDose} when={nowLocal()} onClose={() => setLoggingDose(null)} onLogged={offerPrimary} />}
@@ -769,7 +791,11 @@ export function BatchDetailScreen({ id }: { id: string }) {
           }}
         />
       )}
-      {finishing && <FinishSheet batch={batch} timeline={data.events} stabilized={finishing === 'stabilized'} onClose={() => setFinishing(false)} onSecondary={() => hasVessels && setRacking(true)} />}
+      {finishing && <FinishSheet batch={batch} timeline={data.events} stabilized={finishing === 'stabilized'} onClose={() => {
+            setFinishing(false);
+            if (splitAfterFinish) setSplitting(splitAfterFinish);
+            setSplitAfterFinish(null);
+          }} onSecondary={() => hasVessels && setRacking(true)} />}
       {pitched && (
         <ConfirmSheet
           title="Yeast pitched"
@@ -867,6 +893,7 @@ export function BatchDetailScreen({ id }: { id: string }) {
 /** After moving to Secondary: which vessel it was racked into, logged as a Racked entry. */
 function RackSheet({ batch, unit, onClose, onSeveral }: { batch: Batch; unit: VolumeUnit; onClose: () => void; onSeveral: (fills: VesselFill[], date: string) => void }) {
   const [fills, setFills] = useState<VesselFill[]>([]);
+  const [keepVolume, setKeepVolume] = useState(true);
   const [error, setError] = useState('');
   return (
     <Sheet title="Racked into a new vessel?" onClose={onClose}>
@@ -883,6 +910,8 @@ function RackSheet({ batch, unit, onClose, onSeveral }: { batch: Batch; unit: Vo
             setError('');
           }}
           changesVolume
+          keepVolume={keepVolume}
+          onKeepVolume={setKeepVolume}
           batch={batch}
           unit={unit}
           noneLabel="Choose a vessel"
@@ -899,7 +928,7 @@ function RackSheet({ batch, unit, onClose, onSeveral }: { batch: Batch; unit: Vo
           onClick={async () => {
             if (!fills.length) return setError('Choose the vessel it went into, or tap Not now.');
             const date = nowLocal();
-            await rackInto(batch.id, fills, date);
+            await rackInto(batch.id, fills, date, '', keepVolume);
             toast('Racked');
             onClose();
             // Into several vessels: offer sub-batches.

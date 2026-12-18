@@ -199,3 +199,11 @@ function primaryEndIndex(oldestFirst: BatchEvent[], currentStatus: BatchStatus):
 export function cleanIngredients(lines: IngredientLine[]): IngredientLine[] {
   return lines.map((line) => ({ ...line, name: line.name.trim(), amount: line.amount.trim() })).filter((line) => line.name !== '');
 }
+
+/** The stages a Racked entry can move a batch on to. */
+export type RackStage = 'secondary' | 'aging';
+
+/** What a new Racked entry offers to move the batch on to: from Primary, Secondary or Aging; from Secondary, Aging. */
+export function rackStages(status: BatchStatus): RackStage[] {
+  return status === 'primary' ? ['secondary', 'aging'] : status === 'secondary' ? ['aging'] : [];
+}

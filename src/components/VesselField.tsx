@@ -3,7 +3,7 @@
 // holds another batch.
 
 import { useState } from 'react';
-import { Field } from './ui.tsx';
+import { Field, Segmented } from './ui.tsx';
 import { batches, equipment, useFeature, useQuery } from '../db/store.ts';
 import type { Batch, VesselFill, VolumeUnit } from '../db/types.ts';
 import { fillInOrder, listNames, vesselChoices, vesselWarning } from '../lib/equipment.ts';
@@ -24,11 +24,18 @@ interface Props {
   current?: string[];
   /** Racking: amounts that add up to more or less than the batch change its volume, and the note says so. */
   changesVolume?: boolean;
+  /**
+   * Racking with a choice: when the amounts don't add up to the batch, whether it keeps its volume
+   * (true) or takes what's in the vessels. Without it, the amounts change the volume, as the note says.
+   */
+  keepVolume?: boolean;
+  onKeepVolume?: (keep: boolean) => void;
 }
 
 /** Shows nothing until you have vessels (More → Equipment), so the form stays simple without them. */
-export function VesselField({ label = 'Vessel', value, onChange, batch, unit, noneLabel = 'No vessel', hint, current = [], changesVolume = false }: Props) {
-  const becomes = (total: number) => (changesVolume ? ` The batch becomes ${fmtVolume(total, unit)}.` : '');
+export function VesselField({ label = 'Vessel', value, onChange, batch, unit, noneLabel = 'No vessel', hint, current = [], changesVolume = false, keepVolume, onKeepVolume }: Props) {
+  const asks = changesVolume && onKeepVolume != null;
+  const becomes = (total: number) => (changesVolume && !asks ? ` The batch becomes ${fmtVolume(total, unit)}.` : '');
   const data = useQuery(async () => ({ items: await equipment.list(), batches: await batches.list() }));
   // Amounts typed by hand stop the automatic fill-in-order.
   const [typed, setTyped] = useState(false);
@@ -137,6 +144,21 @@ export function VesselField({ label = 'Vessel', value, onChange, batch, unit, no
                   ? `${fmtVolume(total, unit)} across ${fills.length} vessels: ${fmtVolume(batch.volumeL - total, unit)} left behind.${becomes(total)}`
                   : `${fmtVolume(total, unit)} across ${fills.length} vessels, more than the batch's ${fmtVolume(batch.volumeL, unit)}.${becomes(total)}`}
           </p>
+        )}
+        {asks && several && total != null && batch.volumeL != null && Math.abs(total - batch.volumeL) >= 0.005 && (
+          <div className="vessel-volume">
+            <span className="field-label">Batch volume</span>
+            <Segmented<'keep' | 'use'>
+              label="Batch volume"
+              value={keepVolume === false ? 'use' : 'keep'}
+              options={[
+                { id: 'keep', label: `Keep ${fmtVolume(batch.volumeL, unit)}` },
+                { id: 'use', label: `Use ${fmtVolume(total, unit)}` },
+              ]}
+              onChange={(v) => onKeepVolume(v === 'keep')}
+            />
+            <span className="field-hint">Keep it at {fmtVolume(batch.volumeL, unit)}, or use the {fmtVolume(total, unit)} now in the vessels. Sub-batches share out the volume you pick.</span>
+          </div>
         )}
       </div>
     </Field>
