@@ -13,6 +13,7 @@ import { Icon } from '../../icons/Icon.tsx';
 import { batchAbv, currentGravity, finalReading, markedFinals, pendingStabilizeStep, sweetnessOf, isFermentationComplete } from '../../lib/batch.ts';
 import { USUAL_UNIT, stabilizerOf, usualHint, usualQuantity, type Stabilizer } from '../../lib/stabilizers.ts';
 import { fermentableOf, gravityAfterAddingAll, poundsOf } from '../../lib/sugar.ts';
+import { timelineOf } from '../../lib/split.ts';
 import { unitsCompatible } from '../../lib/cost.ts';
 import { addHours } from '../../lib/nutrients.ts';
 import { useStock } from '../../lib/useStock.ts';
@@ -168,6 +169,10 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
   // A new Stage change entry: records a stage and when, for a past brew or a change made earlier.
   const newStage = !existing && type === 'status';
   const batchEntries = (allEntries ?? []).filter((e) => e.batchId === batch.id && !e.deletedAt);
+  const allBatches = useQuery(() => batches.list());
+  // Readings come from the whole timeline: for a sub-batch, the batch it was split from up to the
+  // split too, so its gravity now is the last reading before the split, not the OG it carried over.
+  const timeline = allBatches && batch.parentId ? timelineOf(batch, allBatches, allEntries ?? []).events : batchEntries;
   const stageEntries = batchEntries.filter((e) => e.type === 'status' && e.toStatus && e.id !== existing?.id);
   // The timeline's latest stage: its newest stage change, or Primary (where its first entries are)
   // when it has none. A new stage change starts on the one after it.
@@ -194,7 +199,7 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
   const lineStage = pickedLineStage ?? ingredientStageAt(date || nowLocal(), batch.status, batchEntries);
   const [final, setFinal] = useState<FinalReading>(NO_FINAL_READING);
   // Moving from fermenting to Aging or Bottled this way asks for the final reading, as the stage buttons do.
-  const stageAsksFinal = newStage && stageMovesBatch && (stage === 'aging' || stage === 'bottled') && !isFermentationComplete(batch) && !finalReading(batchEntries);
+  const stageAsksFinal = newStage && stageMovesBatch && (stage === 'aging' || stage === 'bottled') && !isFermentationComplete(batch) && !finalReading(timeline);
   const kind = isStage ? undefined : isReview ? 'rating' : EVENT_TYPES.find((t) => t.id === type)?.value;
   const pasteurizing = kind === 'method' && method === 'Pasteurization';
   // The batch's current final gravity reading, other than this one.
@@ -285,7 +290,6 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
   };
   // The short lists to pick from. With stock: how much is on hand. Without: what you used recently.
   const stockOn = useFeature('stock');
-  const allBatches = useQuery(() => batches.list());
   const onHand = (id: string | undefined) => {
     const ledger = id ? stockView?.ledgers.get(id) : undefined;
     return ledger ? (ledger.onHand > 0 ? `${fmtAmount(ledger.onHand, ledger.unit)} on hand` : 'not in stock') : undefined;
@@ -368,7 +372,8 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
     const q = parseNum(t.quantity);
     return { sugar, pounds: sugar && q != null ? poundsOf(q, t.unit, sugar) : null };
   });
-  const sgNow = currentGravity(batch, batchEntries);
+  // A sub-batch waits for its batches to load, so it never estimates from the OG it carried over.
+  const sgNow = batch.parentId && !allBatches ? null : currentGravity(batch, timeline);
   // An estimate only when every sugar picked is one it knows, with an amount.
   const knownAdds = sugarAdds.every((a) => a.sugar && a.pounds) ? sugarAdds.map((a) => ({ sugar: a.sugar!, pounds: a.pounds! })) : [];
   const estimatedAfter = !existing && knownAdds.length && gallons && sgNow != null ? gravityAfterAddingAll(gallons, sgNow, knownAdds) : null;
@@ -676,7 +681,7 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
             {stageAsksFinal && (
               <>
                 <h3 className="stage-divider">Final reading</h3>
-                <FinalReadingFields value={{ ...final, date: final.date || date }} onChange={setFinal} abvSoFar={batchAbv(batch, batchEntries)} />
+                <FinalReadingFields value={{ ...final, date: final.date || date }} onChange={setFinal} abvSoFar={batchAbv(batch, timeline)} />
               </>
             )}
           </>
@@ -712,7 +717,7 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
             className="btn btn-quiet btn-small"
             // Start the estimate at the ABV so far, so it's easy to keep or adjust.
             onClick={() => {
-              const soFar = batchAbv(batch, batchEntries);
+              const soFar = batchAbv(batch, timeline);
               setType('estimate');
               setValue(soFar != null ? soFar.toFixed(1) : '');
               setError('');

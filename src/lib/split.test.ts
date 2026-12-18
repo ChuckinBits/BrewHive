@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Batch, BatchEvent } from '../db/types.ts';
+import { currentGravity } from './batch.ts';
+import { HONEY, gravityAfterAdding, poundsOf } from './sugar.ts';
 import { canUndoSplit, planSplit, scaleLine, shares, splitNames, splitProblem, subBatchesOf, timelineOf } from './split.ts';
 
 const base = { createdAt: '2026-11-01T00:00:00Z', updatedAt: '2026-11-01T00:00:00Z', deletedAt: null };
@@ -94,4 +96,18 @@ test('a split can be undone until something happens on a sub-batch', () => {
   assert.equal(canUndoSplit(parent, kids, []), true);
   assert.equal(canUndoSplit(parent, kids, [ev('x', 'c2', '2026-11-22T10:00')]), false, 'an entry on one');
   assert.equal(canUndoSplit(parent, [kids[0], { ...kids[1], status: 'aging' }], []), false, 'one moved on a stage');
+});
+
+test("a sub-batch's gravity now is the last reading before the split, not the OG it carried over", () => {
+  const parent = batch({ og: 1.05, status: 'split', splitAt: '2026-12-01' });
+  const child = batch({ id: 'c', name: 'Bramble A', og: 1.05, parentId: 'p', splitAt: '2026-12-01', volumeL: GAL, status: 'secondary' });
+  const all = [ev('r1', 'p', '2026-11-20', { type: 'gravity', value: 1.0 })];
+  const own = all.filter((e) => e.batchId === child.id);
+  // Its own entries alone have no reading: the OG is all there is.
+  assert.equal(currentGravity(child, own), 1.05);
+  const sg = currentGravity(child, timelineOf(child, [parent, child], all).events);
+  assert.equal(sg, 1.0);
+  // Backsweetening 1 gallon at 1.000 with 9 oz of honey: about 1.019, not 1.067.
+  const after = gravityAfterAdding(1, sg!, poundsOf(9, 'oz', HONEY)!, HONEY);
+  assert.ok(Math.abs(after - 1.019) < 0.001, String(after));
 });
