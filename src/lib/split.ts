@@ -3,7 +3,7 @@
 // split, and its ingredients are the batch's, scaled to its share of the volume, so its costs follow.
 
 import { doseAmount } from './dose.ts';
-import type { Batch, BatchEvent, IngredientLine } from '../db/types.ts';
+import type { Batch, BatchEvent, IngredientLine, Reminder } from '../db/types.ts';
 import { joinAmount, splitAmount } from './stages.ts';
 import { parseNum } from './format.ts';
 
@@ -72,6 +72,41 @@ export function planSplit(parent: Batch, parts: SplitPart[], date: string, newId
     };
   });
   return { parent: { ...parent, status: 'split', statusBeforeSplit: parent.status, splitAt: date, vessels: [] }, children };
+}
+
+/** A reminder as it's saved anew: what it says and when, without the record fields. */
+export type NewReminder = Omit<Reminder, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'>;
+
+/**
+ * What happens to a batch's open reminders when it's split: each sub-batch gets its own copy, since
+ * each vessel needs doing, and the batch's own go (it has nothing left to do).
+ */
+export function splitReminders(parentId: string, childIds: string[], all: Reminder[]): { copies: NewReminder[]; remove: string[] } {
+  const open = all.filter((r) => r.batchId === parentId && !r.doneAt && !r.deletedAt);
+  const copies = childIds.flatMap((batchId) =>
+    open.map(({ id: _i, createdAt: _c, updatedAt: _u, deletedAt: _d, ...r }): NewReminder => ({ ...r, batchId })),
+  );
+  return { copies, remove: open.map((r) => r.id) };
+}
+
+/**
+ * Undoing a split: the sub-batches' open reminders come back to the batch, one for each the split
+ * copied (the same kind, text, time, repeat and note), and the rest go with the sub-batches.
+ */
+export function unsplitReminders(parentId: string, childIds: string[], all: Reminder[]): { back: Reminder[]; remove: string[] } {
+  const open = all.filter((r) => r.batchId != null && childIds.includes(r.batchId) && !r.doneAt && !r.deletedAt);
+  const seen = new Set<string>();
+  const back: Reminder[] = [];
+  const remove: string[] = [];
+  for (const r of open) {
+    const key = JSON.stringify([r.kind, r.text, r.dueAt, r.repeat, r.note]);
+    if (seen.has(key)) remove.push(r.id);
+    else {
+      seen.add(key);
+      back.push({ ...r, batchId: parentId });
+    }
+  }
+  return { back, remove };
 }
 
 /**

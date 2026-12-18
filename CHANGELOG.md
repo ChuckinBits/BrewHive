@@ -71,6 +71,15 @@ a milestone.
   "…" as a new ingredient* opened the New ingredient form, but its Save did
   nothing, so the ingredient wasn't added to your ingredients. It now saves
   it and picks it for the entry.
+- **Done on "Backsweeten or bottle"**, the reminder suggested after
+  stabilizing, asks which you're doing: *Backsweeten* opens Sugar added,
+  *Bottle* opens bottling. It used to open bottling every time. Logging a
+  backsweetening now ticks it off too, as bottling does.
+- **Splitting a batch moves its reminders** to the new batches, a copy for
+  each, so each vessel's reminder closes when you do that vessel. They used
+  to stay on the split batch, where nothing could tick them off. Undo split
+  brings them back, once each. Done on a reminder already left on a split
+  batch just ticks it off.
 - **The gravity estimate on Sugar added for a sub-batch** starts from the
   last reading before the split, as the batch page does. It started from the
   OG the sub-batch carried over, so backsweetening a gallon at 1.000 with

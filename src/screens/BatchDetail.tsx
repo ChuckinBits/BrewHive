@@ -166,6 +166,8 @@ export function BatchDetailScreen({ id }: { id: string }) {
   }, [pendingAct, !!data?.batch]);
   // Bottling: false when closed; otherwise the Bottled timeline entry it was opened from, if any.
   const [bottling, setBottling] = useState<{ entry: BatchEvent | null } | false>(false);
+  // Done on "Backsweeten or bottle": which of the two it was.
+  const [choosingFinish, setChoosingFinish] = useState(false);
   const [planning, setPlanning] = useState(false);
   const packs = usePackaging();
   const [savingRecipe, setSavingRecipe] = useState(false);
@@ -259,7 +261,7 @@ export function BatchDetailScreen({ id }: { id: string }) {
   const vesselUnit = batch.volumeUnit ?? volumeUnitOf(settings);
   // This batch's open reminders, due or not, soonest first; its nutrient doses have their own card.
   const mine = openReminders(allReminders, batch);
-  /** What a reminder's Done opens: the entry it's for, the bottling sheet, stage moves, or a dose's log. */
+  /** What a reminder's Done opens: the entry it's for, the bottling sheet (or a choice of that or backsweetening), stage moves, or a dose's log. */
   const act = (action: BatchAction) => {
     if (action.kind === 'dose') {
       const line = batch.ingredients.find((l) => l.id === action.lineId);
@@ -267,6 +269,7 @@ export function BatchDetailScreen({ id }: { id: string }) {
       return;
     }
     if (action.kind === 'bottle') return setBottling({ entry: null });
+    if (action.kind === 'finish') return setChoosingFinish(true);
     if (action.kind === 'rack' && batch.status === 'primary') return void setStatus('secondary');
     setEntryType(({ reading: 'gravity', rack: 'rack', stabilize: 'stabilize', taste: 'tasting' } as const)[action.kind]);
     setEntry('new');
@@ -802,6 +805,34 @@ export function BatchDetailScreen({ id }: { id: string }) {
         />
       )}
       {planning && <PlanBottlingSheet batch={batch} onClose={() => setPlanning(false)} />}
+      {choosingFinish && (
+        <Sheet title="Backsweeten or bottle" onClose={() => setChoosingFinish(false)}>
+          <div className="form">
+            <p>Which are you doing?</p>
+            <button
+              type="button"
+              className="btn btn-primary btn-block"
+              onClick={() => {
+                setChoosingFinish(false);
+                setEntryType('backsweeten');
+                setEntry('new');
+              }}
+            >
+              Backsweeten
+            </button>
+            <button
+              type="button"
+              className="btn btn-block"
+              onClick={() => {
+                setChoosingFinish(false);
+                setBottling({ entry: null });
+              }}
+            >
+              Bottle
+            </button>
+          </div>
+        </Sheet>
+      )}
       {bottling && (
         <BottleSheet
           batch={batch}

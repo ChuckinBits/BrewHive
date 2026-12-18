@@ -3,10 +3,19 @@
 
 import { REMINDER_KINDS, type Batch, type BatchEvent, type Reminder, type ReminderKind, type ReminderRepeat } from '../db/types.ts';
 import { addHours, dosesOf, type Dose } from './nutrients.ts';
+import type { BatchAction } from './pendingAction.ts';
 
 /** What a reminder says: its own text, or its kind's ("Take a reading"). */
 export function reminderTitle(r: Pick<Reminder, 'kind' | 'text'>): string {
   return r.text.trim() || REMINDER_KINDS.find((k) => r.kind === k.id)?.title || 'Reminder';
+}
+
+/** What the reminder suggested after stabilizing says: Done on it asks which of the two it was. */
+export const BACKSWEETEN_OR_BOTTLE = 'Backsweeten or bottle';
+
+/** The Bottle reminder suggested after stabilizing, where backsweetening is as much what's due as bottling. */
+export function isBacksweetenOrBottle(r: Pick<Reminder, 'kind' | 'text'>): boolean {
+  return r.kind === 'bottle' && r.text.trim().toLowerCase() === BACKSWEETEN_OR_BOTTLE.toLowerCase();
 }
 
 /** The kind of reminder an entry ticks off, if any: a reading, racking (or moving to Secondary), stabilizing, bottling or a tasting. */
@@ -67,13 +76,16 @@ export function canSnooze(r: Reminder, now: string): boolean {
 
 /**
  * Reminders an entry ticks off: open ones for its batch, of its kind, due by the end of the day it's
- * logged. Never the one it set itself, such as a first step of stabilizing's reminder for the second.
+ * logged (for a Backsweetened entry, "Backsweeten or bottle"). Never the one it set itself, such as
+ * a first step of stabilizing's reminder for the second.
  */
 export function tickedBy(e: BatchEvent, open: Reminder[]): Reminder[] {
   const kind = kindOfEntry(e);
-  if (!kind) return [];
+  // Backsweetening ticks off "Backsweeten or bottle", but not a plain Bottle reminder.
+  const ticks = (r: Reminder) => (e.type === 'backsweeten' ? isBacksweetenOrBottle(r) : r.kind === kind);
+  if (!kind && e.type !== 'backsweeten') return [];
   const endOfDay = `${e.date.slice(0, 10)}T23:59`;
-  return open.filter((r) => !r.doneAt && r.batchId === e.batchId && r.kind === kind && r.dueAt <= endOfDay && r.id !== e.followUpId);
+  return open.filter((r) => !r.doneAt && r.batchId === e.batchId && ticks(r) && r.dueAt <= endOfDay && r.id !== e.followUpId);
 }
 
 /** A batch's open reminders close when it's bottled or archived: there's nothing left to do for it. */
@@ -181,7 +193,7 @@ export function suggestion(entry: BatchEvent, batch: Batch, timeline: BatchEvent
   }
   // The first of two steps has its own reminder for the second: the next suggestion waits for that.
   if (entry.type === 'stabilize' && entry.stabilizeStep === 1) return null;
-  if (entry.type === 'stabilize') return { kind: 'bottle', days: 2, text: 'Backsweeten or bottle', prompt: 'Backsweeten or bottle in 2 days, once the sorbate has worked?' };
+  if (entry.type === 'stabilize') return { kind: 'bottle', days: 2, text: BACKSWEETEN_OR_BOTTLE, prompt: 'Backsweeten or bottle in 2 days, once the sorbate has worked?' };
   if (entry.type === 'backsweeten') return { kind: 'reading', days: 14, text: 'Check for refermentation', prompt: 'Check for refermentation in 2 weeks?' };
   if (status === 'aging') return { kind: 'taste', days: 30, repeat: 'monthly', prompt: 'Taste it monthly while it ages?' };
   if (status === 'bottled') {
@@ -189,4 +201,15 @@ export function suggestion(entry: BatchEvent, batch: Batch, timeline: BatchEvent
     return primed ? { kind: 'taste', days: 14, text: "Check a bottle's fizz", prompt: "Check a bottle's fizz in 2 weeks?" } : { kind: 'taste', days: 90, text: 'Try a bottle', prompt: 'Try a bottle in 3 months?' };
   }
   return null;
+}
+
+/**
+ * What Done does for an item: open its entry (for a batch), or tick it off. A batch that's been split
+ * has nothing left to log, so its reminders just tick off.
+ */
+export function actionFor(item: DueItem): BatchAction | null {
+  if (item.kind === 'dose') return { kind: 'dose', lineId: item.dose.line.id };
+  const { reminder, batch } = item;
+  if (!batch || batch.status === 'split' || reminder.kind === 'other') return null;
+  return isBacksweetenOrBottle(reminder) ? { kind: 'finish' } : { kind: reminder.kind };
 }
