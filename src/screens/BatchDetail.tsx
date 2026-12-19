@@ -30,6 +30,7 @@ import { CostFacts } from '../components/CostCard.tsx';
 import { RecipeSheet } from '../components/RecipeSheet.tsx';
 import { ConfirmSheet, RatingBadge, RatingCard, Sheet, Stat, TopBar, toast } from '../components/ui.tsx';
 import { ShareSheet } from '../components/ShareSheet.tsx';
+import { BatchCoverSheet } from '../components/BatchCoverSheet.tsx';
 import { batchFacts } from '../lib/share.ts';
 import { Icon } from '../icons/Icon.tsx';
 import { CategoryIcon } from '../icons/CategoryIcon.tsx';
@@ -139,6 +140,8 @@ export function BatchDetailScreen({ id }: { id: string }) {
   const missingPhotos = (data?.events ?? []).filter((e) => e.photoMissing && !data?.inherited.has(e.id) && photosOf(e.id).length === 0);
   // A timeline entry's photo, open full screen among the batch's photos.
   const [photoOpen, setPhotoOpen] = useState<number | null>(null);
+  const cover = batchPhotos.find((p) => p.id === data?.batch?.coverPhotoId) ?? null;
+  const [coverOpen, setCoverOpen] = useState(false);
   const describePhoto = (p: Photo) => {
     const entry = p.eventId ? data?.events.find((e) => e.id === p.eventId) : undefined;
     return entry ? `${titleOf(entry)} · ${fmtDateShort(entry.date.slice(0, 10))}` : null;
@@ -349,7 +352,9 @@ export function BatchDetailScreen({ id }: { id: string }) {
 
       <section className="hero">
         <RatingBadge rating={batch.rating} reserve />
-        <BatchArt batch={batch} size={168} equipment={data.equipment} timeline={data.events} />
+        <button type="button" className="hero-art-btn" aria-label={cover ? 'Change cover photo' : 'Add a cover photo'} onClick={() => setCoverOpen(true)}>
+          <BatchArt batch={batch} size={168} equipment={data.equipment} timeline={data.events} photo={cover} />
+        </button>
         <p className="hero-sub">
           {batch.style || 'Mead'} · {batchSubtitle(batch)}
         </p>
@@ -899,11 +904,12 @@ export function BatchDetailScreen({ id }: { id: string }) {
           onClose={() => setBottling(false)}
         />
       )}
+      {coverOpen && <BatchCoverSheet batch={batch} choices={batchPhotos} onClose={() => setCoverOpen(false)} />}
       {sharing && shareFacts && (
         <ShareSheet
           facts={shareFacts}
           art={<BatchArt batch={batch} size={132} equipment={data.equipment} timeline={data.events} />}
-          photo={batchPhotos[0] ?? null}
+          photos={cover ? [cover, ...batchPhotos.filter((p) => p !== cover)] : batchPhotos}
           onClose={() => setSharing(false)}
         />
       )}

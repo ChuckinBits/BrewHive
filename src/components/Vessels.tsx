@@ -223,11 +223,13 @@ function Fizz({ columns, top, level }: { columns: [number, number][]; top: numbe
 }
 
 /** A batch in its vessel: clear, with the liquid at its level, an airlock and the flavor label. */
-export function VesselArt({ icon, extraIcons = [], color, level, fermenting: active = false, carbonation, size = 118, shape = 'carboy' }: VesselProps) {
+export function VesselArt({ icon, extraIcons = [], color, level, fermenting: active = false, carbonation, size = 118, shape = 'carboy', photo }: VesselProps) {
   // A carbonated batch is sealed, so it shows its fizz rather than fermenting.
   const carbonated = carbonation != null;
   const fermenting = active && !carbonated;
   const clip = useId();
+  const labelClip = useId();
+  const url = usePhotoUrl(photo);
   const s = SHAPES[shape];
   const top = s.bottom - Math.max(0, Math.min(1, level)) * s.span;
   const a = s.airlockTop;
@@ -236,6 +238,9 @@ export function VesselArt({ icon, extraIcons = [], color, level, fermenting: act
       <defs>
         <clipPath id={clip}>
           <path d={s.body} />
+        </clipPath>
+        <clipPath id={labelClip}>
+          <circle cx={s.label.cx} cy={s.label.cy} r={s.label.r} />
         </clipPath>
       </defs>
       {s.behind}
@@ -270,8 +275,17 @@ export function VesselArt({ icon, extraIcons = [], color, level, fermenting: act
       <path d={s.shine} stroke="#FFFFFF" strokeOpacity="0.5" strokeWidth="3" strokeLinecap="round" fill="none" />
       {s.front}
       {/* Label with the flavor icon */}
-      <circle cx={s.label.cx} cy={s.label.cy} r={s.label.r} fill={LABEL_FILL} stroke={LABEL_INK} strokeWidth="1.5" />
-      <FlavorStack icons={[icon, ...extraIcons]} size={s.label.r * 1.43} x={s.label.cx - s.label.r * 0.715} y={s.label.cy - s.label.r * 0.715} />
+      {url && photo ? (
+        <>
+          <LabelImage url={url} photo={photo} x={s.label.cx - s.label.r} y={s.label.cy - s.label.r} w={s.label.r * 2} h={s.label.r * 2} clip={labelClip} />
+          <circle cx={s.label.cx} cy={s.label.cy} r={s.label.r} fill="none" stroke={LABEL_INK} strokeWidth="1.5" />
+        </>
+      ) : (
+        <>
+          <circle cx={s.label.cx} cy={s.label.cy} r={s.label.r} fill={LABEL_FILL} stroke={LABEL_INK} strokeWidth="1.5" />
+          <FlavorStack icons={[icon, ...extraIcons]} size={s.label.r * 1.43} x={s.label.cx - s.label.r * 0.715} y={s.label.cy - s.label.r * 0.715} />
+        </>
+      )}
     </svg>
   );
 }
@@ -297,9 +311,9 @@ export function Book({ icon, extraIcons = [], color, size = 118, photo }: Common
       {/* Cover, spine and label */}
       <rect className="vessel-line" x="14" y="18" width="60" height="106" rx="4" fill={color} strokeWidth="2" />
       <path d="M18 18h5v106h-5a4 4 0 0 1-4-4V22a4 4 0 0 1 4-4z" fill="#000000" opacity="0.2" />
-      {url ? (
+      {url && photo ? (
         <>
-          <LabelImage url={url} photo={photo as Photo} x={26} y={39} w={42} h={42} clip={clip} />
+          <LabelImage url={url} photo={photo} x={26} y={39} w={42} h={42} clip={clip} />
           <circle cx="47" cy="60" r="21" fill="none" stroke={LABEL_INK} strokeWidth="1.5" />
         </>
       ) : (
@@ -347,9 +361,9 @@ export function Bottle({ icon, extraIcons = [], color, empty = false, carbonatio
       <path className="vessel-line" d={BOTTLE_BODY} fill="none" strokeWidth="2" strokeLinejoin="round" />
       <rect className="vessel-line" x="40.5" y="4" width="15" height="9" rx="2.5" fill="#F2A93B" strokeWidth="1.75" />
       <path d="M35 62V84" stroke="#FFFFFF" strokeOpacity="0.5" strokeWidth="2.5" strokeLinecap="round" fill="none" />
-      {url ? (
+      {url && photo ? (
         <>
-          <LabelImage url={url} photo={photo as Photo} x={31.5} y={68} w={33} h={38} clip={labelClip} />
+          <LabelImage url={url} photo={photo} x={31.5} y={68} w={33} h={38} clip={labelClip} />
           <rect x="31.5" y="68" width="33" height="38" rx="5" fill="none" stroke={LABEL_INK} strokeWidth="1.5" />
         </>
       ) : (

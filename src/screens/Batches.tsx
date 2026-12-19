@@ -2,9 +2,9 @@
 
 import { useCallback, useState } from 'react';
 import { timelineOf } from '../lib/split.ts';
-import { batches, equipment, events, reminders, useFeature, usePrefs, useQuery } from '../db/store.ts';
+import { batches, equipment, events, photos as photoStore, reminders, useFeature, usePrefs, useQuery } from '../db/store.ts';
 import { loadSampleData } from '../db/sample.ts';
-import { BATCH_STATUSES, type Batch, type BatchEvent, type Equipment, type Reminder } from '../db/types.ts';
+import { BATCH_STATUSES, type Batch, type BatchEvent, type Equipment, type Photo, type Reminder } from '../db/types.ts';
 import { Book, Carboy, VesselArt, shapeFor } from '../components/Vessels.tsx';
 import { vesselsOf } from '../lib/equipment.ts';
 import { carbonationOf } from '../lib/carbonation.ts';
@@ -35,11 +35,11 @@ const SORTS = [
 const statusOrder = (b: Batch) => BATCH_STATUSES.findIndex((s) => s.id === b.status);
 
 /** A batch's shelf artwork: the vessel it's in (a carboy when there's none), or a book spine once archived. */
-export function BatchArt({ batch, size, equipment: gear = [], timeline = [] }: { batch: Batch; size?: number; equipment?: Equipment[]; timeline?: BatchEvent[] }) {
-  if (batch.status === 'archived') return <Book icon={batch.icon} extraIcons={batch.extraIcons} color={batch.color} size={size} />;
+export function BatchArt({ batch, size, equipment: gear = [], timeline = [], photo = null }: { batch: Batch; size?: number; equipment?: Equipment[]; timeline?: BatchEvent[]; photo?: Photo | null }) {
+  if (batch.status === 'archived') return <Book icon={batch.icon} extraIcons={batch.extraIcons} color={batch.color} size={size} photo={photo} />;
   const shape = shapeFor(vesselsOf(batch, gear)[0]?.vessel.vesselType);
   const carbonated = carbonationOf(timeline);
-  return <VesselArt shape={shape} icon={batch.icon} extraIcons={batch.extraIcons} color={batch.color} level={fillLevel(batch.status)} fermenting={batch.status === 'primary'} carbonation={carbonated ? (carbonated.carbLevel ?? 'sparkling') : undefined} size={size} />;
+  return <VesselArt shape={shape} icon={batch.icon} extraIcons={batch.extraIcons} color={batch.color} level={fillLevel(batch.status)} fermenting={batch.status === 'primary'} carbonation={carbonated ? (carbonated.carbLevel ?? 'sparkling') : undefined} size={size} photo={photo} />;
 }
 
 export function statusLabel(batch: Batch): string {
@@ -59,7 +59,7 @@ export function batchSubtitle(batch: Batch): string {
 export function BatchesScreen() {
   const { view, sort, setView, setSort } = usePrefs('batches', 'newest');
   const [filter, setFilter] = useState<Filter>('active');
-  const data = useQuery(async () => ({ batches: await batches.list(), events: await events.list(), equipment: await equipment.list(), reminders: await reminders.list() }));
+  const data = useQuery(async () => ({ batches: await batches.list(), events: await events.list(), equipment: await equipment.list(), reminders: await reminders.list(), photos: await photoStore.list() }));
   const [reminding, setReminding] = useState<Reminder | true | null>(null);
   // The bell's drop-down, closed each time Batches opens.
   const [dueOpen, setDueOpen] = useState(false);
@@ -113,7 +113,7 @@ export function BatchesScreen() {
     return {
       key: batch.id,
       to: `/batches/${batch.id}`,
-      visual: <BatchArt batch={batch} equipment={data.equipment} timeline={eventsByBatch.get(batch.id)} />,
+      visual: <BatchArt batch={batch} equipment={data.equipment} timeline={eventsByBatch.get(batch.id)} photo={batch.coverPhotoId ? (data.photos.find((p) => p.id === batch.coverPhotoId && !p.deletedAt && p.bytes > 0) ?? null) : null} />,
       icons: iconsOf(batch),
       title: batch.name,
       subtitle: batchSubtitle(batch),

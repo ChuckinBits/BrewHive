@@ -8,36 +8,39 @@ import { framePlacement } from '../lib/photoLinks.ts';
 
 /** A URL for a blob, while the component using it is shown. */
 export function useBlobUrl(blob: Blob | null | undefined): string | undefined {
-  const [url, setUrl] = useState<string>();
+  const [made, setMade] = useState<{ blob: Blob; url: string }>();
   useEffect(() => {
-    if (!blob) return setUrl(undefined);
-    const next = URL.createObjectURL(blob);
-    setUrl(next);
-    return () => URL.revokeObjectURL(next);
+    if (!blob) return setMade(undefined);
+    const url = URL.createObjectURL(blob);
+    setMade({ blob, url });
+    return () => URL.revokeObjectURL(url);
   }, [blob]);
-  return url;
+  // Only the URL of this blob: the last one is let go of as soon as the blob changes.
+  return made && made.blob === blob ? made.url : undefined;
 }
 
 /** A URL for a saved photo, while it's shown: the small copy (or the photo, if it has none yet), or the photo itself. */
 export function usePhotoUrl(photo: Photo | null | undefined, full = false): string | undefined {
-  const [blob, setBlob] = useState<Blob | null>(null);
+  // The bytes, with the photo they're of: when the photo changes or goes, the old bytes aren't
+  // shown for it while the new ones are read (a removed cover drew with no photo to place it by).
+  const [loaded, setLoaded] = useState<{ id: string; blob: Blob } | null>(null);
   const id = photo && !photo.deletedAt && photo.bytes > 0 ? photo.id : null;
   useEffect(() => {
     let live = true;
     if (!id) {
-      setBlob(null);
+      setLoaded(null);
       return;
     }
     photos.file(id).then(
-      (f) => live && setBlob(f ? (full ? f.full : (f.thumb ?? f.full)) : null),
-      () => live && setBlob(null),
+      (f) => live && setLoaded(f ? { id, blob: full ? f.full : (f.thumb ?? f.full) } : null),
+      () => live && setLoaded(null),
     );
     return () => {
       live = false;
     };
     // A photo's bytes change only when its size does (a restore): read again then.
   }, [id, full, photo?.bytes, photo?.updatedAt]);
-  return useBlobUrl(blob);
+  return useBlobUrl(loaded && loaded.id === id ? loaded.blob : null);
 }
 
 interface Props {

@@ -81,7 +81,7 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 8000)) => {
   ok((await p.locator('.hero svg image').count()) === 0, 'no cover yet: the book has its icon');
   await p.getByRole('button', { name: 'Add a cover photo' }).click();
   const cover = p.getByRole('dialog', { name: 'Cover photo' }); await cover.waitFor();
-  ok(/Photos from batches of Orchard Cyser/.test(await text(cover)), 'Cover photo offers the photos from its batches');
+  ok(/Photos of Orchard Cyser and its batches/.test(await text(cover)), 'Cover photo offers the photos from its batches');
   ok((await cover.getByRole('radio').count()) === 2, 'both of them');
   await cover.getByRole('radio').first().click(); await cover.waitFor({ state: 'detached' });
   ok(await until(async () => (await p.locator('.hero svg image').count()) === 1), "the cover shows in the book's label");
@@ -146,15 +146,26 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 8000)) => {
   await p.goto(BASE + '/#/recipes'); await p.locator('.shelf-item', { hasText: 'Orchard Cyser' }).first().click(); await p.waitForSelector('.hero');
   ok(await until(async () => (await p.locator('.hero svg image').count()) === 1), 'the recipe still has its cover');
 
-  // A new photo for the cover, then Remove: a photo taken only for the cover goes
+  // A new photo for the cover, then Remove: photos taken for the recipe stay, to pick again, until deleted
   await p.getByRole('button', { name: 'Change cover photo' }).click(); await cover.waitFor();
   await pick(cover.getByRole('button', { name: 'New photo' }), [three]);
   ok(await until(async () => (await stored()).some((x) => x.recipeId && !x.batchId && x.kept && x.id !== coverId)), 'a new photo for the cover is the recipe\'s');
-  ok(await until(async () => !(await stored()).find((x) => x.id === coverId).kept), 'and the old cover, no longer on a batch, goes');
+  ok((await stored()).find((x) => x.id === coverId).kept, 'and the old cover, though on no batch, stays');
   await p.getByRole('button', { name: 'Change cover photo' }).click(); await cover.waitFor();
+  ok((await cover.getByRole('radio', { name: /^Taken for this recipe/ }).count()) === 2, 'both photos taken for the recipe can be picked again');
+  ok((await cover.getByRole('button', { name: 'Delete photo' }).count()) === 1, 'the cover taken for the recipe can be deleted here');
   await cover.getByRole('button', { name: 'Remove cover' }).click(); await cover.waitFor({ state: 'detached' });
   ok(await until(async () => (await p.locator('.hero svg image').count()) === 0), 'Remove cover puts the icon back');
-  ok(await until(async () => (await stored()).filter((x) => x.recipeId && x.kept).length === 0), 'and lets go of the photo taken for it');
+  ok((await stored()).filter((x) => x.recipeId && !x.batchId && x.kept).length === 2, 'and keeps the photos taken for it');
+  // Delete photo: picked as the cover again, then deleted
+  await p.getByRole('button', { name: 'Add a cover photo' }).click(); await cover.waitFor();
+  await cover.getByRole('radio', { name: /^Taken for this recipe/ }).first().click(); await cover.waitFor({ state: 'detached' });
+  await p.getByRole('button', { name: 'Change cover photo' }).click(); await cover.waitFor();
+  await cover.getByRole('button', { name: 'Delete photo' }).click();
+  const confirm = p.getByRole('dialog', { name: 'Delete this photo?' });
+  await confirm.getByRole('button', { name: 'Delete photo' }).click();
+  ok(await until(async () => (await p.getByText('Photo deleted').count()) === 1), 'Delete photo asks first, then deletes it');
+  ok(await until(async () => (await stored()).filter((x) => x.recipeId && !x.batchId && x.kept).length === 1 && (await p.locator('.hero svg image').count()) === 0), 'it goes, and the recipe has no cover');
 
   // A cellar bottle's label
   await p.goto(BASE + '/#/cellar'); await p.locator('.shelf-item').first().click(); await p.waitForSelector('.hero');

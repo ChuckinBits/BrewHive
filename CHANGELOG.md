@@ -57,6 +57,40 @@ a milestone.
   "More steps:".
 - **A spinner while the card is drawn,** over the last card, so you can
   tell it's working.
+- **Share one of your photos instead of the card.** A **Picture** row
+  under the preview offers the drawing and every photo of the batch,
+  newest first (for a recipe: its cover, then photos of batches made from
+  it). A photo you pick fills the whole image, with a band at the bottom
+  for the name, what it is, the ABV and "Made with BrewHive", and the
+  whole recipe goes in the caption. **On the card** puts it on the card
+  instead, in place of the drawing. This replaces the Photo switch, which
+  could only use the newest photo. Sharing a recipe offers its photos the
+  same way, even with no cover.
+- **Position a shared photo:** with a photo picked, **Position** opens
+  the same screen as a recipe's cover, shaped like the picture (or the
+  card's square). Drag it, pinch or slide to zoom, and **Done** draws the
+  card again. The part the name band covers is shaded. The position is
+  kept for each photo and shape while the share sheet is open, and isn't
+  saved to the photo, so a cover keeps its own framing.
+
+### Batch cover photos
+
+- **Tap a batch's vessel to give it a cover photo,** as with a recipe's
+  book: pick one of its photos, or take or choose a new one (added to its
+  photos). It shows on the vessel's label on the batch page and the shelf,
+  and on the book once the batch is archived. **Position** moves it in the
+  label; **Remove cover** puts the flavor icon back and keeps the photo.
+- **Save as recipe** brings the batch's cover along. **Update recipe**
+  lists the cover as a change you can untick, and when the batch's cover
+  was removed, offers to remove the recipe's too. The recipe uses the same
+  photo, so it takes no more space and keeps the same position.
+- **A photo taken for a recipe's cover is kept** when another cover
+  replaces it, by the recipe's Cover photo or by Update recipe, and when
+  the cover is removed. It stays in the recipe's Cover photo, marked
+  "Taken for this recipe", to pick again, and in Share. **Delete photo**
+  there deletes it, after asking. Before, it was deleted as soon as it was
+  no longer the cover.
+- Share offers a batch's cover first.
 
 ### Recipes
 
@@ -71,6 +105,13 @@ a milestone.
 - **"Backsweeten or bottle" is suggested for the next day** after
   stabilizing, not in 2 days, since about 24 hours is the usual wait for
   the sorbate to work.
+
+### Fixes
+
+- **Removing a recipe's cover photo** no longer shows "The screen
+  couldn't be drawn". For a moment the book still had the old photo's
+  picture with no photo left to place it by. A photo that changes or goes
+  now never shows the last one's picture.
 
 ## v0.3.18 – 2026-12-18
 
