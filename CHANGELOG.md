@@ -64,7 +64,8 @@ a milestone.
   for the name, what it is, the ABV and "Made with BrewHive", and the
   whole recipe goes in the caption. **On the card** puts it on the card
   instead, in place of the drawing. This replaces the Photo switch, which
-  could only use the newest photo.
+  could only use the newest photo. Sharing a recipe offers its photos the
+  same way, even with no cover.
 
 ### Recipes
 
@@ -79,6 +80,13 @@ a milestone.
 - **"Backsweeten or bottle" is suggested for the next day** after
   stabilizing, not in 2 days, since about 24 hours is the usual wait for
   the sorbate to work.
+
+### Fixes
+
+- **Removing a recipe's cover photo** no longer shows "The screen
+  couldn't be drawn". For a moment the book still had the old photo's
+  picture with no photo left to place it by. A photo that changes or goes
+  now never shows the last one's picture.
 
 ## v0.3.18 – 2026-12-18
 
