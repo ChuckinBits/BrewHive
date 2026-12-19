@@ -57,6 +57,14 @@ a milestone.
   "More steps:".
 - **A spinner while the card is drawn,** over the last card, so you can
   tell it's working.
+- **Share one of your photos instead of the card.** A **Picture** row
+  under the preview offers the drawing and every photo of the batch,
+  newest first (for a recipe: its cover, then photos of batches made from
+  it). A photo you pick fills the whole image, with a band at the bottom
+  for the name, what it is, the ABV and "Made with BrewHive", and the
+  whole recipe goes in the caption. **On the card** puts it on the card
+  instead, in place of the drawing. This replaces the Photo switch, which
+  could only use the newest photo.
 
 ### Recipes
 
