@@ -38,6 +38,25 @@ a milestone.
   from, with that recipe's steps.
 - Costs are never shared. Notes, the photo and your rating are only
   included when you turn them on.
+- **A Steps switch on every card,** on at first. A square card now has
+  the steps too: with ingredients on the left and steps on the right, or,
+  for a longer recipe, everything running down the left column and on
+  into the right. The switch takes the steps out of the text as well.
+- **Ingredients by stage:** when some go in after Primary, the card and
+  the text list them under Primary, Secondary, Aging and so on. When
+  everything goes in at the start, it stays one list.
+- **The text is shown, and can be changed, for every place,** not only
+  Reddit and Nostr: the caption or text sits under the card, with a count
+  where there's a length limit. Copy and Share use what you've written.
+  Each place keeps its own changes while the sheet is open, and **Reset**
+  brings back the text BrewHive made.
+- **When a recipe is too long for the card,** it says so at the bottom:
+  "+ 4 more steps in the caption", or just "+ 4 more steps" when the
+  caption has no room for them. Captions now carry the steps: all of
+  them when they fit, otherwise the ones the card leaves out, under
+  "More steps:".
+- **A spinner while the card is drawn,** over the last card, so you can
+  tell it's working.
 
 ### Recipes
 

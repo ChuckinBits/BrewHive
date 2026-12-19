@@ -58,6 +58,8 @@ Most are named after the issue or release they were written for:
 | `importbatch` | Importing a batch from a MeadCorner CSV: preview, choosing entries and ingredients, Undo |
 | `targetog` | A target ABV with no OG: the OG suggested in the batch and recipe forms, the ABV calculator's From a target mode and its honey link |
 | `roundtrip` | Back up, erase, restore: every record and setting comes back as it was |
+| `share` | Sharing a recipe or batch: card shapes and colors per place, the text formats, Save image and copying, a batch's results and photo, Age for |
+| `sharepolish` | The share sheet: a spinner while the card is drawn, the Steps switch, ingredients by stage, editable text with a count and Reset, and a long recipe's left-out steps in a short caption |
 | `preview` | The one-file preview (`npm run build:preview`): demo mode, no service worker, nothing loaded from elsewhere but fonts |
 
 New features get a check here, in the same style.
