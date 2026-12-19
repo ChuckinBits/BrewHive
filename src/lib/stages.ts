@@ -84,11 +84,19 @@ export function stageAfterRemoving(entry: BatchEvent, current: BatchStatus, entr
 }
 
 /**
- * The ingredient stage something added at a date goes in by default: Secondary when the batch was in
- * Secondary then, otherwise Primary (most additions after primary are recorded against it).
+ * The ingredient stage something added at a date goes in by default: the stage the batch was in then
+ * (Secondary, Aging, or Bottling for a bottled batch), otherwise Primary.
+ * Aging and Bottling need to be known: from a stage change on the timeline, or, for a batch with no
+ * stage changes (one entered after the fact), only for an entry dated `today`, logged as it happens.
+ * A backdated entry on such a batch goes in Primary, where most of a batch's ingredients go.
  */
-export function ingredientStageAt(date: string, current: BatchStatus, entries: BatchEvent[]): IngredientStage {
-  return statusAt(date, current, entries) === 'secondary' ? 'secondary' : 'primary';
+export function ingredientStageAt(date: string, current: BatchStatus, entries: BatchEvent[], today: string): IngredientStage {
+  const status = statusAt(date, current, entries);
+  if (status === 'secondary') return 'secondary';
+  if (status !== 'aging' && status !== 'bottled') return 'primary';
+  const hasHistory = entries.some((e) => e.type === 'status' && e.toStatus && !e.deletedAt);
+  if (!hasHistory && date.slice(0, 10) !== today) return 'primary';
+  return status === 'aging' ? 'aging' : 'bottling';
 }
 
 export interface IngredientGroup {
@@ -130,14 +138,14 @@ export function splitAmount(line: IngredientLine): { quantity: string; unit: str
 }
 
 /** What a timeline entry takes from the ingredient it logs: name, amount and library link. */
-export function entryFromLine(line: IngredientLine): Pick<BatchEvent, 'ingredient' | 'amount' | 'quantity' | 'unit' | 'ingredientId'> {
-  return { ingredient: line.name, amount: line.amount, quantity: line.quantity, unit: line.unit, ingredientId: line.ingredientId };
+export function entryFromLine(line: IngredientLine): Pick<BatchEvent, 'ingredient' | 'amount' | 'quantity' | 'unit' | 'ingredientId' | 'dose'> {
+  return { ingredient: line.name, amount: line.amount, quantity: line.quantity, unit: line.unit, ingredientId: line.ingredientId, dose: line.dose };
 }
 
 /** An ingredient line updated from a timeline entry. The line keeps its stage; its saved price stays unless it's now another ingredient. */
-export function lineFromEntry(line: IngredientLine, entry: Pick<BatchEvent, 'ingredient' | 'amount' | 'quantity' | 'unit' | 'ingredientId'>): IngredientLine {
+export function lineFromEntry(line: IngredientLine, entry: Pick<BatchEvent, 'ingredient' | 'amount' | 'quantity' | 'unit' | 'ingredientId' | 'dose'>): IngredientLine {
   const sameItem = line.ingredientId === entry.ingredientId;
-  return { ...line, name: entry.ingredient ?? line.name, amount: entry.amount ?? '', quantity: entry.quantity, unit: entry.unit, ingredientId: entry.ingredientId, cost: sameItem ? line.cost : undefined };
+  return { ...line, name: entry.ingredient ?? line.name, amount: entry.amount ?? '', quantity: entry.quantity, unit: entry.unit, ingredientId: entry.ingredientId, cost: sameItem ? line.cost : undefined, dose: entry.dose };
 }
 
 // --- Timeline sections --------------------------------------------------------
@@ -190,4 +198,12 @@ function primaryEndIndex(oldestFirst: BatchEvent[], currentStatus: BatchStatus):
 /** Drops ingredients without a name and trims the rest, before saving. */
 export function cleanIngredients(lines: IngredientLine[]): IngredientLine[] {
   return lines.map((line) => ({ ...line, name: line.name.trim(), amount: line.amount.trim() })).filter((line) => line.name !== '');
+}
+
+/** The stages a Racked entry can move a batch on to. */
+export type RackStage = 'secondary' | 'aging';
+
+/** What a new Racked entry offers to move the batch on to: from Primary, Secondary or Aging; from Secondary, Aging. */
+export function rackStages(status: BatchStatus): RackStage[] {
+  return status === 'primary' ? ['secondary', 'aging'] : status === 'secondary' ? ['aging'] : [];
 }

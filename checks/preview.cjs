@@ -1,0 +1,43 @@
+const { chromium } = require('playwright');
+const { execFileSync } = require('child_process');
+const fs = require('fs'); const os = require('os'); const path = require('path'); const http = require('http');
+const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok  ' + m); };
+// The one-file preview (npm run build:preview, scripts/build-preview.mjs): built here, served on
+// its own, it opens in demo mode with no service worker, works with the sample data, and loads
+// nothing from elsewhere but Google Fonts. Unlike the other checks it doesn't use BREWHIVE_URL.
+(async () => {
+  const out = process.argv[2] || '/tmp';
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'brewhive-preview-check-'));
+  execFileSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'build-preview.mjs'), dir], { stdio: 'pipe' });
+  const file = path.join(dir, 'brewhive-preview.html');
+  ok(fs.existsSync(file), 'build:preview writes brewhive-preview.html');
+  const html = fs.readFileSync(file, 'utf8');
+  ok(html.startsWith('<!doctype html>') && html.includes('<meta charset="utf-8">'), 'one HTML document, in UTF-8');
+  ok(!/<script[^>]+src=|<link[^>]+href="\.\//.test(html), 'with no files of its own beside it');
+  ok(!html.includes('Content-Security-Policy'), "with no CSP of its own (the host's applies)");
+  ok(!html.includes('.woff2'), 'and without the bundled fonts');
+
+  const server = http.createServer((req, res) => { res.writeHead(200, { 'content-type': 'text/html' }); res.end(html); });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const url = `http://127.0.0.1:${server.address().port}/`;
+  const b = await chromium.launch();
+  const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-US' })).newPage();
+  const errors = []; p.on('pageerror', (e) => errors.push(e.message));
+  const elsewhere = [];
+  await p.route('**/*', (route) => {
+    const u = route.request().url();
+    if (u.startsWith(url) || u.startsWith('data:') || u.startsWith('blob:')) return route.continue();
+    elsewhere.push(u); return route.abort();
+  });
+  await p.goto(url);
+  await p.getByRole('button', { name: 'Load sample data' }).click(); await p.waitForSelector('.shelf-item');
+  ok(await p.evaluate(() => document.documentElement.dataset.demo === 'true'), 'it opens in demo mode');
+  ok((await p.locator('.shelf-item').count()) > 0, 'the sample batches load on the shelf');
+  ok(await p.locator('.demo-note').evaluateAll((ns) => ns.every((n) => getComputedStyle(n).display === 'none')), 'with no demo note showing');
+  await p.goto(url + '#/more'); await p.waitForSelector('footer.about');
+  ok(await p.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length === 0), 'it registers no service worker');
+  ok(elsewhere.every((u) => u.startsWith('https://fonts.googleapis.com/') || u.startsWith('https://fonts.gstatic.com/')), `it loads nothing from elsewhere but Google Fonts (${elsewhere.length} requests)`);
+  await p.screenshot({ path: `${out}/preview.png` });
+  ok(errors.length === 0, 'no page errors: ' + errors.join(' | '));
+  await b.close(); server.close(); fs.rmSync(dir, { recursive: true, force: true });
+})().catch((e) => { console.error(e.message); process.exit(1); });

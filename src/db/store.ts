@@ -11,6 +11,7 @@ import { newId, nowLocal } from '../lib/format.ts';
 import { closedBy, doneNow, tickedBy } from '../lib/reminders.ts';
 import { unusedIngredients } from '../lib/library.ts';
 import { thumbnailOf } from '../lib/photos.ts';
+import { withDoseTotal } from '../lib/dose.ts';
 import { timelineOf } from '../lib/split.ts';
 import { FEATURES, hasFeature, type FeatureId } from '../lib/features.ts';
 
@@ -48,8 +49,32 @@ function collection<T extends Base>(store: StoreName) {
 }
 
 export const recipes = collection<Recipe>('recipes');
-export const batches = collection<Batch>('batches');
+const batchStore = collection<Batch>('batches');
 const eventStore = collection<BatchEvent>('events');
+/**
+ * Batches. Saving one with a volume fills in the totals of doses (mg/L) that had none, on its ingredient
+ * lines and the timeline entries that logged them.
+ */
+export const batches = {
+  ...batchStore,
+  async save(data: Parameters<typeof batchStore.save>[0]): Promise<Batch> {
+    const filled: string[] = [];
+    const ingredientsNow = (data.ingredients ?? []).map((line) => {
+      const next = withDoseTotal(line, data.volumeL);
+      if (next !== line) filled.push(line.id);
+      return next;
+    });
+    const saved = await batchStore.save(filled.length ? { ...data, ingredients: ingredientsNow } : data);
+    if (filled.length) {
+      for (const e of await eventStore.list()) {
+        if (e.batchId !== saved.id || e.type !== 'ingredient' || !e.ingredientLineId || !filled.includes(e.ingredientLineId) || (e.quantity ?? '').trim()) continue;
+        const line = saved.ingredients.find((l) => l.id === e.ingredientLineId)!;
+        await eventStore.save({ ...e, quantity: line.quantity, unit: line.unit, amount: line.amount });
+      }
+    }
+    return saved;
+  },
+};
 /** Timeline entries. Saving one ticks off the reminders it does, and bottling or archiving closes a batch's. */
 export const events = {
   ...eventStore,

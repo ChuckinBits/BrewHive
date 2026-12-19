@@ -1,12 +1,12 @@
 // Writes that touch more than one record.
 
-import { batches, events, syncOgEntry } from './store.ts';
+import { batches, events, reminders, syncOgEntry } from './store.ts';
 import type { Batch, BatchStatus, VesselFill } from './types.ts';
 import { fillsOf, normalizeFills, volumeAfterRack } from '../lib/equipment.ts';
 import { planReviewEntry, planStatusEntry } from '../lib/batch.ts';
 import { newId, nowLocal } from '../lib/format.ts';
 import { addHours } from '../lib/nutrients.ts';
-import { planSplit, subBatchesOf, type SplitPart } from '../lib/split.ts';
+import { planSplit, splitReminders, subBatchesOf, unsplitReminders, type SplitPart } from '../lib/split.ts';
 
 /**
  * Moves a batch to a new stage and records it on the timeline, keeping at
@@ -64,19 +64,22 @@ export function withStartDate(batch: Batch, startDate: string): Pick<Batch, 'sta
  * Racks the batch into a vessel (or out of tracking, with null): a Racked entry that records where
  * it went and where it came from, and the batch's vessel follows.
  */
-export async function rackInto(batchId: string, fills: VesselFill[], date = nowLocal(), note = ''): Promise<void> {
+export async function rackInto(batchId: string, fills: VesselFill[], date = nowLocal(), note = '', keepVolume = true): Promise<void> {
   // Read fresh: racking is offered right after a stage change, which saved the batch.
   const batch = await batches.get(batchId);
   if (!batch) return;
   const vessels = normalizeFills(fills);
   await events.save({ batchId, type: 'rack', date, value: null, note, vessels, fromVessels: fillsOf(batch), fromVolumeL: batch.volumeL });
-  await batches.save(withVessels(batch, vessels));
+  await batches.save(withVessels(batch, vessels, keepVolume ? batch.volumeL : undefined));
 }
 
-/** The batch in these vessels: several with amounts that add up differently change its volume (racking losses). */
-export function withVessels(batch: Batch, vessels: VesselFill[]): Batch {
+/**
+ * The batch in these vessels. Several with amounts that add up differently change its volume
+ * (racking losses) unless `volumeL` is given: the volume it keeps.
+ */
+export function withVessels(batch: Batch, vessels: VesselFill[], volumeL: number | null = volumeAfterRack(vessels, batch)): Batch {
   const { vesselId: _older, ...rest } = batch;
-  return { ...rest, vessels, volumeL: volumeAfterRack(vessels, batch) };
+  return { ...rest, vessels, volumeL };
 }
 
 /**
@@ -90,6 +93,10 @@ export async function splitBatch(parentId: string, parts: SplitPart[], date: str
   const saved: Batch[] = [];
   for (const child of plan.children) saved.push(await batches.save(child));
   await batches.save(plan.parent);
+  // Its open reminders move to the sub-batches, a copy for each.
+  const moved = splitReminders(parent.id, saved.map((c) => c.id), await reminders.list());
+  for (const r of moved.copies) await reminders.save(r);
+  for (const id of moved.remove) await reminders.remove(id);
   return saved;
 }
 
@@ -98,6 +105,10 @@ export async function undoSplit(parentId: string): Promise<void> {
   const parent = await batches.get(parentId);
   if (!parent || parent.status !== 'split') return;
   const children = subBatchesOf(parent, await batches.list());
+  // The reminders the split copied to them come back to the batch, once each.
+  const moved = unsplitReminders(parent.id, children.map((c) => c.id), await reminders.list());
+  for (const r of moved.back) await reminders.save(r);
+  for (const id of moved.remove) await reminders.remove(id);
   for (const child of children) await batches.remove(child.id);
   const { splitAt: _s, statusBeforeSplit, ...rest } = parent;
   await batches.save({ ...rest, status: statusBeforeSplit ?? 'secondary', vessels: children.flatMap((c) => fillsOf(c).map((f) => ({ vesselId: f.vesselId, volumeL: c.volumeL }))) });

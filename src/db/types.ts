@@ -253,6 +253,15 @@ export function unitLabel(unit: { id: string; name: string }): string {
   return unit.id === '' || unit.id.toLowerCase() === unit.name.toLowerCase() ? unit.name : `${unit.name} (${unit.id})`;
 }
 
+/**
+ * A dose by concentration, such as 20 mg/L of Nagardo. The line's quantity and unit are then the total it
+ * comes to for the batch's volume, in grams, or empty until the batch has a volume.
+ */
+export interface Dose {
+  quantity: string;
+  unit: 'mg/L';
+}
+
 export interface IngredientLine {
   id: string;
   name: string;
@@ -284,6 +293,8 @@ export interface IngredientLine {
    * Only with a price of its own (ownPrice), or for an ingredient whose stock has no price.
    */
   notFromStock?: boolean;
+  /** Dosed by concentration: the quantity and unit are what it came to (see Dose). */
+  dose?: Dose;
 }
 
 /** What an ingredient cost when bought: price for an amount, such as 24.99 for 12 lb. */
@@ -586,6 +597,8 @@ export interface Batch extends Base {
   statusBeforeArchive?: BatchStatus | null;
   /** "Not now" was chosen when the last bottle was poured; cleared when bottles come back. */
   archivePromptDismissed?: boolean;
+  /** The "Target reached" notice was dismissed for this target ABV (%): it shows again if the target changes. */
+  targetNoticeDismissed?: number | null;
   ingredients: IngredientLine[];
   icon: string;
   /** Up to two more icons shown behind the main one, in order. */
@@ -615,6 +628,14 @@ export interface Batch extends Base {
 export interface VesselFill {
   vesselId: string;
   volumeL: number | null;
+}
+
+/** A stabilizer planned for a second step: what and how much. */
+export interface StabilizerPlan {
+  name: string;
+  quantity: string;
+  unit: string;
+  ingredientId?: string;
 }
 
 export interface BatchEvent extends Base {
@@ -665,10 +686,33 @@ export interface BatchEvent extends Base {
   ingredientId?: string;
   /** For "ingredient" entries: the line in the batch's ingredient list this entry ticks off. */
   ingredientLineId?: string;
+  /** For "ingredient" entries: dosed by concentration, as on an ingredient line. */
+  dose?: Dose;
+  /** For "ingredient" entries: not taken off your stock, such as those of a batch imported from another app. */
+  notFromStock?: boolean;
+  /** Imported from another app that had a photo here, which wasn't brought over. Shows Add photo until one is added. */
+  photoMissing?: boolean;
   /** For Bottled entries: the cellar entries the bottling filled, one per size, to edit it later. */
   cellarEntryIds?: string[];
   /** For "stabilize" entries: how it was stabilized, one of STABILIZE_METHODS. */
   method?: string;
+  /**
+   * For chemical stabilizing done in two steps (sulfite, then sorbate a day later): 1 for the first,
+   * 2 for the second. A first step alone doesn't count as stabilized. Missing: done all at once.
+   */
+  stabilizeStep?: 1 | 2;
+  /** For a first step: what goes in at the second, and how many hours later. */
+  later?: StabilizerPlan[];
+  laterHours?: number;
+  /** For a first step: the reminder set for the second. */
+  followUpId?: string;
+  /** For a second step: the first step it finishes. */
+  firstStepId?: string;
+  /**
+   * For "ingredient" entries logged with another entry, such as the stabilizers of a Stabilized
+   * entry or the honey of a Backsweetened one: that entry's id.
+   */
+  partOf?: string;
   /** For pasteurization: how long it was held, in minutes. Its temperature is `value` (°C, typed in `tempUnit`). */
   minutes?: number;
   /** For "carbonate" entries: how, and how fizzy. */

@@ -12,7 +12,7 @@ BrewHive is an open source, private-by-default visual brew log: every batch sits
   <img src="site/img/cellar.webp" width="250" alt="The Cellar: bottles on a shelf, with ratings." />
 </p>
 
-The latest release is **v0.3.16**: a complete local brew log that installs as an app from the browser, with an ingredient library and stock, a shopping list, bottles and supplies, calculators and TOSNA nutrient schedules, reminders, photos, batch costs, your equipment, and batches you can rack into several vessels or split into sub-batches. Simple mode keeps it to a plain brew log, and a short lesson shows you around. The rest of **v0.3** adds more lessons. See the [roadmap](#roadmap) and the [changelog](CHANGELOG.md).
+The latest release is **v0.3.18**: a complete local brew log that installs as an app from the browser, with an ingredient library and stock, a shopping list, bottles and supplies, calculators (including the OG to aim for from a target ABV) and TOSNA nutrient schedules, stabilizing in one or two steps, importing batches from MeadCorner, ingredients that scale with the batch, reminders, photos, batch costs, your equipment, and batches you can rack into several vessels or split into sub-batches. Simple mode keeps it to a plain brew log, and a short lesson shows you around. The rest of **v0.3** adds more lessons. See the [roadmap](#roadmap) and the [changelog](CHANGELOG.md).
 
 ## What it does today
 
@@ -26,7 +26,7 @@ The latest release is **v0.3.16**: a complete local brew log that installs as an
 - **Ingredient stock** *(v0.3.7)*. Log purchases and counts, and batches take off what they use as you log it on the timeline. See how much is on hand with Low and Out, a low-stock warning per ingredient, the average price of what you have (which batch costs use), and each ingredient's history. Batches show Have, Short or Out for what's still to add.
 - **Shopping list** *(v0.3.8)*. Fills itself with what batches are short of and what's low or out, plus anything you add: ingredients, vessels, gear or anything else. Ticking off an ingredient adds the purchase to your stock, and gear or vessels go into your equipment. Copy it or print it for the store. On brewhive.app, what's needed has a link that searches Amazon for it, and so does a low or out ingredient *(v0.3.15)*; *Shopping links* under Shopping list in *More > Customize* turns them off.
 - **Bottles and supplies** *(v0.3.9)*. Empty bottles, corks, caps and capsules in Equipment, with their counts, average price and history. Bottling takes them, the empties you keep from a pour come back, and their price goes into what a bottle costs. Bottling in several sizes works out the counts that fill the batch *(v0.3.10)*. Plan bottling shows what a batch would take and adds what's short to the shopping list.
-- **Calculators** *(v0.3.11)*. ABV, hydrometer temperature correction, refractometer readings (corrected for alcohol once fermenting), honey and sugar for a gravity, backsweetening, priming sugar and fortification. Open them from a batch and its numbers are filled in, with what they work out added to its ingredients or timeline. Tap an amount to see it in pounds, ounces, grams, cups and more.
+- **Calculators** *(v0.3.11)*. ABV (or the OG to aim for from a target ABV), hydrometer temperature correction, refractometer readings (corrected for alcohol once fermenting), honey and sugar for a gravity, backsweetening, priming sugar and fortification. Open them from a batch and its numbers are filled in, with what they work out added to its ingredients or timeline. Tap an amount to see it in pounds, ounces, grams, cups and more.
 - **Nutrient schedules** *(v0.3.11)*. TOSNA 3.0 with Fermaid-O, from the batch's sugar, volume and its yeast's nitrogen need: Go-Ferm at pitching and four doses, each with when it's due. The batch list shows Nutrients due, and logging a dose ticks it off.
 - **Reminders** *(v0.3.12)*. Remind yourself to take a reading, rack, stabilize, bottle or taste a batch, or anything of your own, once, weekly or monthly. A bell on Batches says how many are due, and tapping it shows what's due and coming up *(v0.3.14)*. Done opens the right form, and logging it ticks the reminder off. After you log something, BrewHive suggests what usually comes next (turn that off in More).
 - **Cards that fold** *(v0.3.12)*. Fold a batch's Nutrient schedule, Details, Ingredients or Notes to a one-line summary.
@@ -39,6 +39,7 @@ The latest release is **v0.3.16**: a complete local brew log that installs as an
 - **Shelf view.** Every collection can be shown as a list or as a shelf: carboys for batches, books for recipes and archived batches, and bottles for the cellar. Carboys bubble while a batch is in primary.
 - **Icons and ratings.** Give anything up to three of 30 flavor icons, any color, and a 0 to 10 rating. Picking an icon suggests a name and a style for the type of brew.
 - **Backup.** Save everything to one JSON file and restore it on any device. With photos, the backup is a zip of that file and the photos *(v0.3.13)*.
+- **Import from MeadCorner.** Bring in a batch from a MeadCorner journal's CSV export: its readings, additions, tastings, notes and bottles. A preview shows what comes in, to change or leave out, before anything is saved. The file is read on your device, and photo links in it aren't fetched or kept *(v0.3.18)*.
 - **Works offline.** After the first visit the app loads without a connection, and it can be installed to the home screen on iOS, Android and desktop.
 - **Light and dark themes**, gallons or liters and °F or °C (per batch too), and your currency.
 
@@ -61,7 +62,9 @@ Other commands:
 | `npm run preview` | Serves the built app locally, with offline support switched on |
 | `npm test` | Runs the unit tests (brewing math, costs, ingredient library and more) |
 | `npm run typecheck` | Checks the TypeScript types |
+| `npm run build:checks` | Builds the app the way the browser checks expect |
 | `npm run checks` | Runs the browser checks against the built app (see [checks/README.md](checks/README.md)) |
+| `npm run build:preview` | Builds the whole app as one HTML file for hosted previews (see [CONTRIBUTING.md](CONTRIBUTING.md)) |
 
 ## Put it online
 
@@ -95,6 +98,7 @@ src/
     store.ts        The data API the screens use, plus live-updating hooks
     actions.ts      Changes that touch several records (stage changes, archiving)
     backup.ts       JSON backup and restore
+    importBatch.ts  Saving an imported batch, and undoing it
     sample.ts       Sample data
     starterIngredients.ts  The ingredients a new library starts with
   lib/              Logic with no screen, each with unit tests beside it
@@ -106,6 +110,9 @@ src/
     cost.ts         Ingredient costs and currencies
     library.ts      Ingredient library search and categories
     recipeFromBatch.ts  Saving a batch as a recipe
+    csv.ts          Reading CSV files
+    importing.ts    Importing a batch from another app: what a file becomes
+    meadcorner.ts   Reading a MeadCorner journal (CSV)
     suggest.ts      Name and style suggestions from icons
     format.ts       Dates, units and number formatting
     router.tsx      Tiny hash router
@@ -128,15 +135,15 @@ The app has only two runtime dependencies, React and React DOM. Volumes are stor
 | --- | --- |
 | **v0.1** (released) | Local PWA: recipes, batches, timeline, cellar, shelf views, icons, ratings, backup |
 | **v0.2** (released, latest v0.2.9) | Ingredient library: categories, icons, 100 starter ingredients, costs and batch totals |
-| **v0.3** (in progress, latest v0.3.16) | Equipment screen (vessels and gear, in v0.3.0), splitting batches across vessels (v0.3.1), ingredient inventory (v0.3.7), shopping list (v0.3.8), bottles and supplies (v0.3.9), calculators and nutrient schedules (v0.3.11), reminders (v0.3.12), photos (v0.3.13), Simple / Advanced mode and lessons (v0.3.14) |
+| **v0.3** (in progress, latest v0.3.18) | Equipment screen (vessels and gear, in v0.3.0), splitting batches across vessels (v0.3.1), ingredient inventory (v0.3.7), shopping list (v0.3.8), bottles and supplies (v0.3.9), calculators and nutrient schedules (v0.3.11), reminders (v0.3.12), photos (v0.3.13), Simple / Advanced mode and lessons (v0.3.14), importing from MeadCorner (v0.3.18) |
 | v0.4 | iOS and Android apps with Capacitor |
 | v0.5 | Sync and encrypted backups with BrewHive Cloud, or a self-hosted server |
 | v0.6 | Community recipes on Nostr, with zaps |
-| Later | Smart hydrometers, BeerXML import, printable labels |
+| Later | Smart hydrometers, BeerXML and more import formats, printable labels |
 
 ## Contributing
 
-Issues and pull requests are welcome. Please run `npm test`, `npm run typecheck` and `npm run checks` before opening a pull request; they also run on every pull request.
+Issues and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers setting up, the checks to run before opening a pull request (`npm run typecheck`, `npm test`, `npm run build:checks` and `npm run checks`; they also run on every pull request) and the tools in `scripts/`.
 
 ## Support BrewHive
 

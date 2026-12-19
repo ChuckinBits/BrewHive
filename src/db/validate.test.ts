@@ -241,3 +241,27 @@ test('a recipe keeps a sensible Age for, and drops one it cannot use', () => {
   assert.equal((cleanRecord('recipes', { ...base, ageFor: '6 months' }) as { ageFor: unknown }).ageFor, null);
   assert.ok(!('ageFor' in (cleanRecord('recipes', base) as object)), 'an older recipe without one stays without');
 });
+
+test('a dose in mg/L is kept on lines and entries; anything else is dropped', () => {
+  const batch = cleanRecord('batches', {
+    id: 'b', ...stamp, name: 'B', status: 'aging', startDate: '2026-01-01',
+    ingredients: [
+      { id: 'a', name: 'Nagardo', amount: '20 mg/L', quantity: '', unit: 'g', dose: { quantity: '20', unit: 'mg/L' } },
+      { id: 'c', name: 'Tannin', amount: '1 g', dose: { quantity: '20', unit: 'ppm' } },
+    ],
+  }) as unknown as { ingredients: { dose?: unknown }[] };
+  assert.deepEqual(batch.ingredients[0].dose, { quantity: '20', unit: 'mg/L' });
+  assert.equal('dose' in batch.ingredients[1], false);
+  const entry = cleanRecord('events', { id: 'e', ...stamp, batchId: 'b', type: 'ingredient', date: '2026-01-02T10:00', value: null, note: '', dose: { quantity: '20', unit: 'mg/L' } }) as unknown as { dose?: unknown };
+  assert.deepEqual(entry.dose, { quantity: '20', unit: 'mg/L' });
+  const bad = cleanRecord('events', { id: 'f', ...stamp, batchId: 'b', type: 'ingredient', date: '2026-01-02T10:00', value: null, note: '', dose: 'lots' }) as unknown as Record<string, unknown>;
+  assert.equal('dose' in bad, false);
+});
+
+test('cleanRecord keeps the import flags on entries only when they are true or false', () => {
+  const kept = cleanRecord('events', { id: 'e1', batchId: 'b1', date: '2026-01-01T09:00', type: 'note', note: 'Photo', photoMissing: true, notFromStock: false, ...stamp }) as Record<string, unknown>;
+  assert.equal(kept.photoMissing, true);
+  assert.equal(kept.notFromStock, false);
+  const odd = cleanRecord('events', { id: 'e2', batchId: 'b1', date: '2026-01-01T09:00', type: 'note', note: '', photoMissing: 'yes', notFromStock: 1, ...stamp }) as Record<string, unknown>;
+  assert.ok(!('photoMissing' in odd) && !('notFromStock' in odd));
+});

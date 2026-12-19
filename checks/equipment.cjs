@@ -131,12 +131,15 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   // Typed a key at a time, as on a phone: the decimal point has to survive "0.".
   await rackSheet.getByLabel('Amount in Jar C').fill(''); await rackSheet.getByLabel('Amount in Jar C').pressSequentially('0.8', { delay: 60 });
   ok(await until(async () => ((await rackSheet.getByLabel('Amount in Jar C').inputValue()) === '0.8')), 'typing 0.8 a key at a time keeps the decimal point');
-  ok(await until(async () => (await rackSheet.getByText('1.8 gal across 2 vessels: 0.2 gal left behind. The batch becomes 1.8 gal.').count() === 1)), 'leaving 0.2 gal of lees behind: the batch becomes 1.8 gal');
+  ok(await until(async () => (await rackSheet.getByText('1.8 gal across 2 vessels: 0.2 gal left behind.', { exact: true }).count() === 1)), 'leaving 0.2 gal of lees behind: it says so');
+  const volumeChoice = rackSheet.getByRole('group', { name: 'Batch volume' });
+  ok(await until(async () => ((await volumeChoice.getByRole('button', { name: 'Keep 2 gal' }).getAttribute('aria-pressed')) === 'true' && (await volumeChoice.getByRole('button', { name: 'Use 1.8 gal' }).getAttribute('aria-pressed')) === 'false')), 'and asks: Keep 2 gal (picked) or Use 1.8 gal');
+  await volumeChoice.getByRole('button', { name: 'Use 1.8 gal' }).click();
   await p.screenshot({ path: `${out}/equipment-rack-two.png` });
   await rackSheet.getByRole('button', { name: 'Log racking' }).click(); await p.waitForTimeout(400);
   ok(await until(async () => (await p.locator('.timeline-title', { hasText: 'Racked into Jar B and Jar C' }).count() === 1)), 'the timeline says "Racked into Jar B and Jar C"');
   ok(await until(async () => ((await fact('Vessels')) === 'Jar B · 1 galFullJar C · 0.8 gal0.2 gal headspace (20%)')), 'Vessels: Jar B full, Jar C 0.8 gal with 0.2 gal headspace: ' + (await fact('Vessels')));
-  ok(await until(async () => ((await fact('Volume')).startsWith('1.8 gal'))), 'the batch is now 1.8 gal');
+  ok(await until(async () => ((await fact('Volume')).startsWith('1.8 gal'))), 'with Use 1.8 gal picked, the batch is now 1.8 gal');
   await p.goto(BASE + '/#/equipment'); await p.waitForSelector('.equipment-row');
   // Three 1 gal jars are one line, closed, with how many are free; it opens to show each.
   const jars = p.locator('.vessel-group-head', { hasText: '1 gal jar' });
@@ -173,6 +176,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   // 10b. Gear you have several of is one line with a count; the price is each
   await p.getByRole('button', { name: 'Add gear' }).click();
   await d.getByLabel('Name').fill('Airlock'); await d.getByLabel('How many').fill('10'); await d.getByLabel('Price', { exact: true }).fill('1.50');
+  await d.getByRole('group', { name: 'Price for' }).getByRole('button', { name: 'Each' }).click();
   await d.getByRole('button', { name: 'Add gear' }).click(); await d.waitFor({ state: 'detached' });
   ok(await until(async () => ((await row('Airlock × 10').textContent()).endsWith('$15.00'))), 'ten airlocks are one line, "Airlock × 10", $15.00');
   await row('Airlock × 10').click();
@@ -180,16 +184,16 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await d.getByLabel('How many').fill('12'); await d.getByRole('button', { name: 'Save' }).click(); await d.waitFor({ state: 'detached' });
   ok(await until(async () => ((await row('Airlock × 12').textContent()).endsWith('$18.00'))), 'twelve now: $18.00');
 
-  // 10c. Bought together: type the total, it's divided; switching carries the number across
+  // 10c. Bought together: the price is the total unless Each is picked; a price typed here stays as typed
   await p.getByRole('button', { name: 'Add vessel' }).first().click();
   await d.getByLabel('Type').selectOption({ label: 'Jar' }); await d.getByLabel('Capacity', { exact: true }).fill('0.5');
   await d.getByLabel('How many').fill('6'); await d.getByLabel('Name').fill('Pint jar');
   const priceFor = d.getByRole('group', { name: 'Price for' });
-  await priceFor.getByRole('button', { name: 'Total' }).click();
+  ok((await priceFor.getByRole('button', { name: 'Total' }).getAttribute('aria-pressed')) === 'true', 'several new ones: the price is the total by default');
   await d.getByLabel('Price', { exact: true }).fill('29.94');
   ok(await until(async () => (await d.getByText('$4.99 each.').count() === 1)), 'six jars, $29.94 total: $4.99 each');
   await priceFor.getByRole('button', { name: 'Each' }).click();
-  ok(await until(async () => ((await d.getByLabel('Price', { exact: true }).inputValue()) === '4.99' && await d.getByText('$29.94 in all.').count() === 1)), 'switching to Each shows 4.99, and $29.94 in all');
+  ok(await until(async () => ((await d.getByLabel('Price', { exact: true }).inputValue()) === '29.94' && await d.getByText('$179.64 in all.').count() === 1)), 'switching to Each keeps the 29.94 as typed: $179.64 in all');
   await priceFor.getByRole('button', { name: 'Total' }).click();
   await d.getByLabel('Price', { exact: true }).fill('30');
   await d.getByRole('button', { name: 'Add 6 vessels' }).click(); await d.waitFor({ state: 'detached' });
@@ -198,6 +202,12 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await row('Pint jar 1').click();
   ok(await until(async () => ((await d.getByLabel('Price', { exact: true }).inputValue()) === '5')), 'a $30 total for six: each jar is $5');
   ok(await until(async () => (await d.getByRole('group', { name: 'Price for' }).count() === 0)), 'one vessel on its own has no Each / Total');
+  await p.keyboard.press('Escape'); await d.waitFor({ state: 'detached' });
+  // A saved price opens as each, as it's saved; switching carries it across, since it wasn't typed here
+  await row('Airlock × 12').click();
+  ok(await until(async () => ((await d.getByLabel('Price', { exact: true }).inputValue()) === '1.5' && (await d.getByRole('group', { name: 'Price for' }).getByRole('button', { name: 'Each' }).getAttribute('aria-pressed')) === 'true')), 'editing saved gear: $1.50 each');
+  await d.getByRole('group', { name: 'Price for' }).getByRole('button', { name: 'Total' }).click();
+  ok(await until(async () => (await d.getByLabel('Price', { exact: true }).inputValue()) === '18'), 'switching to Total carries it across: $18 for twelve');
   await p.keyboard.press('Escape'); await d.waitFor({ state: 'detached' });
 
   // 11. Sorting the vessel lines, remembered

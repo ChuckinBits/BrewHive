@@ -7,7 +7,7 @@ import { equipment, useQuery } from '../../db/store.ts';
 import { splitBatch } from '../../db/actions.ts';
 import type { Batch, VesselFill, VolumeUnit } from '../../db/types.ts';
 import { listNames } from '../../lib/equipment.ts';
-import { splitNames, splitProblem } from '../../lib/split.ts';
+import { childVolume, shares, splitNames, splitProblem } from '../../lib/split.ts';
 import { fmtVolume } from '../../lib/format.ts';
 import { navigate } from '../../lib/router.tsx';
 
@@ -27,6 +27,9 @@ export function SplitSheet({ batch, fills, date, unit, onClose }: Props) {
   const [error, setError] = useState('');
   const nameOf = (id: string) => vessels?.get(id)?.name ?? 'a vessel';
   const parts = fills.map((f, i) => ({ name: names[i] ?? '', vesselId: f.vesselId, volumeL: f.volumeL }));
+  // What each sub-batch will be: what went into its vessel, or its share of the volume the batch kept.
+  const share = shares(parts);
+  const volumes = parts.map((p, i) => childVolume(batch, parts, share[i], p.volumeL));
 
   const split = async () => {
     const problem = splitProblem(parts);
@@ -46,7 +49,7 @@ export function SplitSheet({ batch, fills, date, unit, onClose }: Props) {
           on.
         </p>
         {parts.map((part, i) => (
-          <Field key={part.vesselId} label={`${nameOf(part.vesselId)}${part.volumeL != null ? ` · ${fmtVolume(part.volumeL, unit)}` : ''}`}>
+          <Field key={part.vesselId} label={`${nameOf(part.vesselId)}${volumes[i] != null ? ` · ${fmtVolume(volumes[i], unit)}` : ''}`}>
             <input
               type="text"
               value={part.name}

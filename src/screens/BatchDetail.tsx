@@ -62,6 +62,7 @@ import { Link, navigate } from '../lib/router.tsx';
 import { BatchArt, batchSubtitle } from './Batches.tsx';
 import { EVENT_ICONS, entryCategory, eventValue, isBottledEntry, newestFirst } from './batch/entries.ts';
 import { EventSheet } from './batch/EventSheet.tsx';
+import type { RackStage } from '../lib/stages.ts';
 import { FinishSheet } from './batch/FinishSheet.tsx';
 import { BottleSheet } from './batch/BottleSheet.tsx';
 import { carbonationOf, carbonationSummary } from '../lib/carbonation.ts';
@@ -134,6 +135,8 @@ export function BatchDetailScreen({ id }: { id: string }) {
   // This batch's photos: of the batch, its timeline entries and its bottles' labels.
   const batchPhotos = photosNewestFirst((useQuery(() => photoStore.list()) ?? []).filter((p) => p.batchId === id && p.bytes > 0));
   const photosOf = (eventId: string) => batchPhotos.filter((p) => p.eventId === eventId).reverse();
+  // Entries imported from another app whose photo didn't come over, and hasn't been added since.
+  const missingPhotos = (data?.events ?? []).filter((e) => e.photoMissing && !data?.inherited.has(e.id) && photosOf(e.id).length === 0);
   // A timeline entry's photo, open full screen among the batch's photos.
   const [photoOpen, setPhotoOpen] = useState<number | null>(null);
   const describePhoto = (p: Photo) => {
@@ -153,8 +156,11 @@ export function BatchDetailScreen({ id }: { id: string }) {
     const fresh = data.events.filter((e) => e.createdAt >= openedAt && !prompted.current.has(e.id)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     if (fresh.length === 0) return;
     for (const e of fresh) prompted.current.add(e.id);
-    const s = suggestAfter(fresh[0], data.batch, data.events, allReminders);
-    if (s) setSuggested({ entry: fresh[0], s });
+    // Ingredients logged with an entry (a Stabilized entry's stabilizers) aren't what was done: the entry is.
+    const lead = fresh.find((e) => !e.partOf);
+    if (!lead) return;
+    const s = suggestAfter(lead, data.batch, data.events, allReminders);
+    if (s) setSuggested({ entry: lead, s });
   }, [data?.events, data?.batch?.status]);
   useEffect(() => {
     if (!pendingAct || !data?.batch) return;
@@ -163,6 +169,8 @@ export function BatchDetailScreen({ id }: { id: string }) {
   }, [pendingAct, !!data?.batch]);
   // Bottling: false when closed; otherwise the Bottled timeline entry it was opened from, if any.
   const [bottling, setBottling] = useState<{ entry: BatchEvent | null } | false>(false);
+  // Done on "Backsweeten or bottle": which of the two it was.
+  const [choosingFinish, setChoosingFinish] = useState(false);
   const [planning, setPlanning] = useState(false);
   const packs = usePackaging();
   const [savingRecipe, setSavingRecipe] = useState(false);
@@ -182,6 +190,8 @@ export function BatchDetailScreen({ id }: { id: string }) {
   const [racking, setRacking] = useState(false);
   // After racking into several vessels: offered sub-batches.
   const [splitting, setSplitting] = useState<{ fills: VesselFill[]; date: string } | null>(null);
+  // Racked into several vessels and on to Aging, which asks for the final gravity first: the offer of sub-batches waits until that's done.
+  const [splitAfterFinish, setSplitAfterFinish] = useState<{ fills: VesselFill[]; date: string } | null>(null);
   const [undoingSplit, setUndoingSplit] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const stockView = useStock();
@@ -279,7 +289,7 @@ export function BatchDetailScreen({ id }: { id: string }) {
   const vesselUnit = batch.volumeUnit ?? volumeUnitOf(settings);
   // This batch's open reminders, due or not, soonest first; its nutrient doses have their own card.
   const mine = openReminders(allReminders, batch);
-  /** What a reminder's Done opens: the entry it's for, the bottling sheet, stage moves, or a dose's log. */
+  /** What a reminder's Done opens: the entry it's for, the bottling sheet (or a choice of that or backsweetening), stage moves, or a dose's log. */
   const act = (action: BatchAction) => {
     if (action.kind === 'dose') {
       const line = batch.ingredients.find((l) => l.id === action.lineId);
@@ -287,11 +297,31 @@ export function BatchDetailScreen({ id }: { id: string }) {
       return;
     }
     if (action.kind === 'bottle') return setBottling({ entry: null });
+    if (action.kind === 'finish') return setChoosingFinish(true);
     if (action.kind === 'rack' && batch.status === 'primary') return void setStatus('secondary');
     setEntryType(({ reading: 'gravity', rack: 'rack', stabilize: 'stabilize', taste: 'tasting' } as const)[action.kind]);
     setEntry('new');
   };
   actRef.current = act;
+  /**
+   * After a new Racked entry: the stage it was moved on to, then the offer of sub-batches when it went
+   * into several vessels (so they start in the new stage). Aging asks for the final gravity first, as
+   * the stage buttons do, when fermentation isn't done.
+   */
+  const afterRack = async (stage: RackStage | null, several: VesselFill[] | null, date: string) => {
+    const split = several ? { fills: several, date } : null;
+    if (stage === 'aging' && !complete && !finalReading(data.events)) {
+      setSplitAfterFinish(split);
+      return setFinishing(true);
+    }
+    if (stage) {
+      // Read fresh: the racking just saved the batch's vessels (and maybe its volume).
+      const fresh = await batches.get(batch.id);
+      if (fresh) await changeStatus(fresh, stage, {}, date);
+      toast(`Racked and moved to ${statusLabel(stage)}`);
+    }
+    if (split) setSplitting(split);
+  };
   const setStatus = async (status: BatchStatus) => {
     // Bottling asks how many bottles first, then fills the cellar. Tapping Bottled again adds more.
     if (status === 'bottled') return setBottling({ entry: null });
@@ -428,10 +458,16 @@ export function BatchDetailScreen({ id }: { id: string }) {
         )}
       </div>
 
-      {reached && projected?.target != null && (
-        <p className="notice-inline target-reached" role="status">
-          <strong>Target reached.</strong> {fmtPercent(abv)} of the {fmtPercent(projected.target)} you aimed for. Time to stabilize?
-        </p>
+      {reached && projected?.target != null && batch.targetNoticeDismissed !== Number(projected.target.toFixed(2)) && (
+        <div className="notice-inline target-reached" role="status">
+          <p>
+            <strong>Target reached.</strong> {fmtPercent(abv)} of the {fmtPercent(projected.target)} you aimed for.
+          </p>
+          {/* Dismissed for this target: it comes back if the target changes. */}
+          <button type="button" className="icon-btn notice-dismiss" aria-label="Dismiss" onClick={() => void batches.save({ ...batch, targetNoticeDismissed: Number(projected.target!.toFixed(2)) })}>
+            <Icon name="close" size={18} />
+          </button>
+        </div>
       )}
 
       <NutrientCard batch={batch} timeline={data.events} onLog={(line) => setLoggingDose(line)} />
@@ -579,6 +615,17 @@ export function BatchDetailScreen({ id }: { id: string }) {
             </button>
           )}
         </div>
+        {missingPhotos.length > 0 && (
+          <div className="warning missing-photos" role="note">
+            <p>
+              <strong>{missingPhotos.length === 1 ? "1 photo wasn't imported." : `${missingPhotos.length} photos weren't imported.`}</strong> Add {missingPhotos.length === 1 ? 'it' : 'them'} to the
+              entries marked below, if you have {missingPhotos.length === 1 ? 'it' : 'them'}.
+            </p>
+            <button type="button" className="link-button" onClick={() => void Promise.all(missingPhotos.map((e) => events.save({ ...e, photoMissing: false })))}>
+              Don't ask again
+            </button>
+          </div>
+        )}
         {data.events.length === 0 ? (
           <p className="muted">Nothing logged yet. Add a gravity reading or a note to start the timeline.</p>
         ) : (
@@ -635,6 +682,12 @@ export function BatchDetailScreen({ id }: { id: string }) {
                       <Icon name="edit" size={18} />
                     </span>
                   </button>
+                  {event.photoMissing && photosOf(event.id).length === 0 && !data.inherited.has(event.id) && (
+                    <AddPhotoButton target={{ batchId: batch.id, eventId: event.id }} className="btn btn-small timeline-add-photo">
+                      <Icon name="camera" size={16} />
+                      Add photo
+                    </AddPhotoButton>
+                  )}
                   {photosOf(event.id).length > 0 && (
                     <div className="timeline-photos">
                       {photosOf(event.id).map((p) => (
@@ -747,7 +800,7 @@ export function BatchDetailScreen({ id }: { id: string }) {
         </div>
       )}
       {entry && (
-        <EventSheet batch={batch} settings={settings} existing={entry === 'new' ? null : entry} startType={entryType} onClose={() => setEntry(null)} onLogged={offerPrimary} onRestart={() => setRestarting(true)} onStabilized={() => setFinishing('stabilized')} onSecondary={() => hasVessels && setRacking(true)} onSeveral={(fills, date) => setSplitting({ fills, date })} />
+        <EventSheet batch={batch} settings={settings} existing={entry === 'new' ? null : entry} startType={entryType} onClose={() => setEntry(null)} onLogged={offerPrimary} onRestart={() => setRestarting(true)} onStabilized={() => setFinishing('stabilized')} onSecondary={() => hasVessels && setRacking(true)} onRacked={(stage, several, date) => void afterRack(stage, several, date)} />
       )}
       {logging && <LogIngredientSheet batch={batch} line={logging} onClose={() => setLogging(null)} onLogged={offerPrimary} />}
       {loggingDose && <LogIngredientSheet batch={batch} line={loggingDose} when={nowLocal()} onClose={() => setLoggingDose(null)} onLogged={offerPrimary} />}
@@ -766,7 +819,11 @@ export function BatchDetailScreen({ id }: { id: string }) {
           }}
         />
       )}
-      {finishing && <FinishSheet batch={batch} timeline={data.events} stabilized={finishing === 'stabilized'} onClose={() => setFinishing(false)} />}
+      {finishing && <FinishSheet batch={batch} timeline={data.events} stabilized={finishing === 'stabilized'} onClose={() => {
+            setFinishing(false);
+            if (splitAfterFinish) setSplitting(splitAfterFinish);
+            setSplitAfterFinish(null);
+          }} onSecondary={() => hasVessels && setRacking(true)} />}
       {pitched && (
         <ConfirmSheet
           title="Yeast pitched"
@@ -802,6 +859,34 @@ export function BatchDetailScreen({ id }: { id: string }) {
         />
       )}
       {planning && <PlanBottlingSheet batch={batch} onClose={() => setPlanning(false)} />}
+      {choosingFinish && (
+        <Sheet title="Backsweeten or bottle" onClose={() => setChoosingFinish(false)}>
+          <div className="form">
+            <p>Which are you doing?</p>
+            <button
+              type="button"
+              className="btn btn-primary btn-block"
+              onClick={() => {
+                setChoosingFinish(false);
+                setEntryType('backsweeten');
+                setEntry('new');
+              }}
+            >
+              Backsweeten
+            </button>
+            <button
+              type="button"
+              className="btn btn-block"
+              onClick={() => {
+                setChoosingFinish(false);
+                setBottling({ entry: null });
+              }}
+            >
+              Bottle
+            </button>
+          </div>
+        </Sheet>
+      )}
       {bottling && (
         <BottleSheet
           batch={batch}
@@ -844,6 +929,7 @@ export function BatchDetailScreen({ id }: { id: string }) {
 /** After moving to Secondary: which vessel it was racked into, logged as a Racked entry. */
 function RackSheet({ batch, unit, onClose, onSeveral }: { batch: Batch; unit: VolumeUnit; onClose: () => void; onSeveral: (fills: VesselFill[], date: string) => void }) {
   const [fills, setFills] = useState<VesselFill[]>([]);
+  const [keepVolume, setKeepVolume] = useState(true);
   const [error, setError] = useState('');
   return (
     <Sheet title="Racked into a new vessel?" onClose={onClose}>
@@ -860,6 +946,8 @@ function RackSheet({ batch, unit, onClose, onSeveral }: { batch: Batch; unit: Vo
             setError('');
           }}
           changesVolume
+          keepVolume={keepVolume}
+          onKeepVolume={setKeepVolume}
           batch={batch}
           unit={unit}
           noneLabel="Choose a vessel"
@@ -876,7 +964,7 @@ function RackSheet({ batch, unit, onClose, onSeveral }: { batch: Batch; unit: Vo
           onClick={async () => {
             if (!fills.length) return setError('Choose the vessel it went into, or tap Not now.');
             const date = nowLocal();
-            await rackInto(batch.id, fills, date);
+            await rackInto(batch.id, fills, date, '', keepVolume);
             toast('Racked');
             onClose();
             // Into several vessels: offer sub-batches.

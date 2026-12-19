@@ -14,13 +14,14 @@ import { Field, TopBar, UnitField, VOLUME_UNITS, toast } from '../components/ui.
 import { DEFAULT_FLAVOR, getFlavor } from '../icons/FlavorIcon.tsx';
 import { cleanIngredients, entryFromLine } from '../lib/stages.ts';
 import { currentCost } from '../components/CostCard.tsx';
-import { TargetField, targetError, targetValues } from '../components/TargetField.tsx';
+import { TargetField, ogSuggestion, suggestedOg, targetError, targetValues } from '../components/TargetField.tsx';
 import { DEFAULT_TARGET_FG, analyzeGravity, batchAbv, finalReading, isFermentationComplete, projectedAbv, targetFinalGravity } from '../lib/batch.ts';
-import { fmtPercent, fmtSG, newId, nowLocal, parseNum, today, volumeFromInput, volumeToInput } from '../lib/format.ts';
+import { fmtPercent, fmtSG, fmtVolume, newId, nowLocal, parseNum, today, volumeFromInput, volumeToInput } from '../lib/format.ts';
 import { FinalReadingFields, NO_FINAL_READING, finalReadingEntry, finalReadingError, saveFinalReading, type FinalReading } from '../components/FinalReading.tsx';
-import { goBack, navigate } from '../lib/router.tsx';
+import { Link, goBack, navigate } from '../lib/router.tsx';
 import { VesselField } from '../components/VesselField.tsx';
 import { fillsOf, normalizeFills } from '../lib/equipment.ts';
+import { fmtFactor, isYeast, scaleForVolume } from '../lib/scale.ts';
 
 interface Draft {
   name: string;
@@ -157,6 +158,44 @@ function BatchForm({ loaded, settings, back, title, section }: { loaded: Loaded;
   const naming = useNameAndStyle(draft, set);
   const isNew = !loaded.existing;
 
+  // Scaling the ingredients to a new volume: offered when the volume changes from the one they're for
+  // (the recipe's, or the batch's as saved). Yeast stays; ones already added to the timeline stay.
+  const library = useQuery(() => ingredients.list()) ?? [];
+  const volumeNow = volumeFromInput(draft.volume, draft.volumeUnit);
+  const [scale, setScale] = useState<{ atL: number | null; exact: Map<string, number>; dismissedL: number | null }>(() => ({
+    atL: loaded.existing ? loaded.existing.volumeL : volumeFromInput(loaded.draft.volume, loaded.draft.volumeUnit),
+    exact: new Map(),
+    dismissedL: null,
+  }));
+  // The last scaling, to undo: the lines and state before it, and what it did.
+  const [scaled, setScaled] = useState<{ before: { lines: IngredientLine[]; scale: typeof scale }; factor: number; kept: string[]; toL: number } | null>(null);
+  const differs = (a: number | null, b: number | null) => a != null && b != null && a > 0 && b > 0 && Math.abs(a - b) / b > 0.001;
+  const staysAsIs = (l: IngredientLine) => isYeast(l, library) || loggedFor(l.id).length > 0;
+  const scalable = draft.ingredients.filter((l) => !staysAsIs(l));
+  const offerScale = differs(volumeNow, scale.atL) && scalable.length > 0 && scale.dismissedL !== volumeNow && !(scaled && scaled.toL === volumeNow);
+  const fromRecipe = isNew && !!draft.recipeId && scale.atL === volumeFromInput(loaded.draft.volume, loaded.draft.volumeUnit);
+  const scaleNow = () => {
+    if (volumeNow == null || scale.atL == null) return;
+    const factor = volumeNow / scale.atL;
+    const exact = new Map(scale.exact);
+    const lines = draft.ingredients.map((l) => {
+      if (staysAsIs(l)) return l;
+      const r = scaleForVolume(l, factor, volumeNow, scale.exact.get(l.id));
+      if (r.exact != null) exact.set(l.id, r.exact);
+      return r.line;
+    });
+    setScaled({ before: { lines: draft.ingredients, scale }, factor, kept: draft.ingredients.filter(staysAsIs).map((l) => l.name), toL: volumeNow });
+    setScale({ atL: volumeNow, exact, dismissedL: null });
+    set({ ingredients: lines });
+  };
+  const undoScale = () => {
+    if (!scaled) return;
+    set({ ingredients: scaled.before.lines });
+    setScale(scaled.before.scale);
+    setScaled(null);
+  };
+  const volLabel = (l: number | null) => fmtVolume(l, draft.volumeUnit);
+
   // The ABV line updates as the gravities are typed.
   const inRange = (n: number | null) => (n != null && n >= 0.98 && n <= 1.2 ? n : null);
   const validOg = inRange(parseNum(draft.og));
@@ -186,7 +225,9 @@ function BatchForm({ loaded, settings, back, title, section }: { loaded: Loaded;
   const sameDay =
     asksFinal && validOg != null && finalFg != null && Math.abs(finalFg - validOg) > 0.0005 && (draft.final.date || nowLocal()).slice(0, 10) === draft.startDate;
 
-  const ogHint = loaded.targetOG != null ? `Recipe target: ${fmtSG(loaded.targetOG)}` : 'Optional. You can add it later.';
+  // No OG yet with an ABV target: suggest one, finishing dry. It's only a hint; the OG is still a reading.
+  const ogSuggested = loaded.targetOG == null && draft.og.trim() === '' ? suggestedOg(draft) : null;
+  const ogHint = loaded.targetOG != null ? `Recipe target: ${fmtSG(loaded.targetOG)}` : ogSuggested != null ? ogSuggestion(draft) ?? '' : 'Optional. You can add it later.';
 
   const save = async () => {
     const library = await ingredients.list();
@@ -312,9 +353,35 @@ function BatchForm({ loaded, settings, back, title, section }: { loaded: Loaded;
             onUnit={(volumeUnit) => set({ volumeUnit })}
           />
           <Field label="Original gravity" hint={ogHint}>
-            <input type="text" inputMode="decimal" value={draft.og} placeholder="1.100" onChange={(e) => set({ og: e.target.value })} />
+            <input type="text" inputMode="decimal" value={draft.og} placeholder={ogSuggested != null ? fmtSG(ogSuggested) : '1.100'} onChange={(e) => set({ og: e.target.value })} />
           </Field>
         </div>
+        {offerScale && (
+          <div className="scale-note" role="status">
+            <p>
+              {fromRecipe ? `The recipe is for ${volLabel(scale.atL)}.` : `The ingredients are for ${volLabel(scale.atL)}.`} Scale {fromRecipe ? 'its ingredients' : 'them'} to {volLabel(volumeNow)}?
+              {loaded.existing && draft.ingredients.some((l) => loggedFor(l.id).length > 0) ? ' Ones already added stay as they are.' : ''}
+            </p>
+            <div className="scale-actions">
+              <button type="button" className="btn btn-small btn-primary" onClick={scaleNow}>
+                Scale {fmtFactor((volumeNow ?? 1) / (scale.atL ?? 1))}
+              </button>
+              <button type="button" className="btn btn-small btn-quiet" onClick={() => setScale({ ...scale, dismissedL: volumeNow })}>
+                Keep as is
+              </button>
+            </div>
+          </div>
+        )}
+        {scaled && scaled.toL === volumeNow && !offerScale && (
+          <div className="scale-note scale-done" role="status">
+            <p>
+              Ingredients scaled {fmtFactor(scaled.factor)} to {volLabel(scaled.toL)}.{scaled.kept.length ? ` ${scaled.kept.join(', ')} kept as ${scaled.kept.length === 1 ? 'it is' : 'they are'}.` : ''}
+            </p>
+            <button type="button" className="btn btn-small btn-quiet" onClick={undoScale}>
+              Undo
+            </button>
+          </div>
+        )}
         <VesselField
           value={draft.vessels}
           onChange={(vessels) => set({ vessels })}
@@ -368,6 +435,12 @@ function BatchForm({ loaded, settings, back, title, section }: { loaded: Loaded;
         <button type="submit" className="btn btn-primary btn-block">
           {isNew ? 'Start batch' : 'Save changes'}
         </button>
+        {isNew && !draft.recipeId && (
+          <Link to="/import" className="btn btn-block import-link">
+            <Icon name="upload" size={20} />
+            Import batch from CSV
+          </Link>
+        )}
       </form>
 
       {editing && (
@@ -376,6 +449,8 @@ function BatchForm({ loaded, settings, back, title, section }: { loaded: Loaded;
           defaultStage={draft.status === 'secondary' || draft.status === 'aging' ? draft.status : 'primary'}
           defaultUnit={settings.units === 'us' ? 'lb' : 'g'}
           logged={editing === 'new' ? [] : loggedFor(editing.id)}
+          volumeL={volumeFromInput(draft.volume, draft.volumeUnit)}
+          volumeLabel={fmtVolume(volumeFromInput(draft.volume, draft.volumeUnit), draft.volumeUnit)}
           syncLogged={editing === 'new' || !touched.has(editing.id) || syncLines.has(editing.id)}
           pricePaid
           onSave={(line, sync) => {
@@ -385,6 +460,12 @@ function BatchForm({ loaded, settings, back, title, section }: { loaded: Loaded;
             else next.delete(line.id);
             setSyncLines(next);
             setTouched(new Set(touched).add(line.id));
+            // Edited by hand: its amount is what was typed, for any scaling after.
+            if (scale.exact.has(line.id)) {
+              const exact = new Map(scale.exact);
+              exact.delete(line.id);
+              setScale({ ...scale, exact });
+            }
           }}
           onRemove={(id) => set({ ingredients: draft.ingredients.filter((l) => l.id !== id) })}
           onClose={() => setEditing(null)}

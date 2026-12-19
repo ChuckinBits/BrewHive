@@ -176,7 +176,10 @@ export function PackEntrySheet({
   const [reason, setReason] = useState<'broken' | 'gave' | 'other'>(entry?.reason ?? 'broken');
   const [count, setCount] = useState(entry ? String(entry.quantity) : start ? String(start) : '');
   const [price, setPrice] = useState(entry?.price != null ? String(entry.price) : '');
-  const [priceFor, setPriceFor] = useState<'each' | 'total'>(entry ? 'total' : 'each');
+  // The total by default, as on a receipt.
+  const [priceFor, setPriceFor] = useState<'each' | 'total'>('total');
+  // Whether the price was typed here, rather than filled in from the entry being changed.
+  const [priceTyped, setPriceTyped] = useState(false);
   const [date, setDate] = useState(entry?.date ?? nowLocal());
   const [note, setNote] = useState(entry?.note ?? '');
   const [error, setError] = useState('');
@@ -260,7 +263,7 @@ export function PackEntrySheet({
         {kind === 'add' && how === 'bought' && costsOn && (
             <Field label={`Price (${currency}, optional)`} hint={n != null && n > 1 && typed != null ? (priceFor === 'total' ? `${fmtMoney(typed / n, currency)} each.` : `${fmtMoney(typed * n, currency)} in all.`) : undefined}>
               <div className="price-row">
-                <input name="price" type="text" inputMode="decimal" aria-label="Price" value={price} placeholder="12.99" onChange={(e) => (setError(''), setPrice(e.target.value))} />
+                <input name="price" type="text" inputMode="decimal" aria-label="Price" value={price} placeholder="12.99" onChange={(e) => (setError(''), setPriceTyped(true), setPrice(e.target.value))} />
                 {n != null && n > 1 && (
                   <Segmented<'each' | 'total'>
                     label="Price for"
@@ -270,7 +273,8 @@ export function PackEntrySheet({
                       { id: 'total', label: 'Total' },
                     ]}
                     onChange={(next) => {
-                      if (next !== priceFor && typed != null) setPrice(String(Math.round((next === 'total' ? typed * n : typed / n) * 100) / 100));
+                      // A price typed here stays as typed; one filled in is carried across.
+                      if (next !== priceFor && typed != null && !priceTyped) setPrice(String(Math.round((next === 'total' ? typed * n : typed / n) * 100) / 100));
                       setPriceFor(next);
                     }}
                   />
@@ -374,6 +378,11 @@ export function PackagingForm({ item, onClose }: { item: Equipment | null; onClo
   const [closureKind, setClosureKind] = useState<ClosureKind>(item?.closureKind ?? 'cork');
   const [name, setName] = useState(item?.name ?? '');
   const [have, setHave] = useState('');
+  // With how many you have, what they cost: recorded as bought, so costs work. The total by default.
+  const costsOn = useFeature('costs');
+  const currency = currencyOf(useSettings());
+  const [price, setPrice] = useState('');
+  const [priceFor, setPriceFor] = useState<'each' | 'total'>('total');
   const [notes, setNotes] = useState(item?.notes ?? '');
   const [error, setError] = useState('');
   const [deleting, setDeleting] = useState(false);
@@ -387,6 +396,9 @@ export function PackagingForm({ item, onClose }: { item: Equipment | null; onClo
     if (what === 'bottle' && size.trim() && sizeMl == null) return setError('Enter the size, such as 750.');
     const now = have.trim() ? parseNum(have) : null;
     if (have.trim() && (now == null || now < 0 || !Number.isInteger(now))) return setError('Enter how many you have, such as 18, or leave it empty.');
+    const typed = price.trim() ? parseNum(price.replace(/[^0-9.,-]/g, '')) : null;
+    if (price.trim() && (typed == null || typed < 0)) return setError('Enter the price, such as 12.99, or leave it empty.');
+    const paid = typed == null || now == null || now === 0 ? null : priceFor === 'total' || now <= 1 ? typed : typed * now;
     const saved = await equipment.save({
       ...(item ?? {}),
       name: name.trim() || suggested,
@@ -395,7 +407,10 @@ export function PackagingForm({ item, onClose }: { item: Equipment | null; onClo
       ...(what === 'bottle' ? { bottleSizeMl: sizeMl, needsClosure, closureKind: undefined } : { closureKind, bottleSizeMl: null, needsClosure: undefined }),
       notes: notes.trim(),
     });
-    if (now != null) await packaging.save({ equipmentId: saved.id, kind: 'counted', date: nowLocal(), quantity: now, note: '', cellarEntryId: null, pourId: null });
+    // With a price, they were bought: the price is what they cost, so costs and the average work.
+    // Without one, it's just a count of what's on hand.
+    if (now != null && paid != null) await packaging.save({ equipmentId: saved.id, kind: 'bought', date: nowLocal(), quantity: now, price: Math.round(paid * 100) / 100, note: '', cellarEntryId: null, pourId: null });
+    else if (now != null) await packaging.save({ equipmentId: saved.id, kind: 'counted', date: nowLocal(), quantity: now, note: '', cellarEntryId: null, pourId: null });
     toast(item ? 'Saved' : `${saved.name} added`);
     onClose();
     if (!item) navigate(`/equipment/${saved.id}`);
@@ -464,6 +479,33 @@ export function PackagingForm({ item, onClose }: { item: Equipment | null; onClo
         {!item && (
           <Field label="How many you have (optional)">
             <input type="text" inputMode="numeric" value={have} placeholder="0" onChange={(e) => (setError(''), setHave(e.target.value))} />
+          </Field>
+        )}
+        {!item && costsOn && (parseNum(have) ?? 0) > 0 && (
+          <Field
+            label={`Price (${currency}, optional)`}
+            hint={
+              (parseNum(have) ?? 0) > 1 && parseNum(price) != null
+                ? priceFor === 'total'
+                  ? `${fmtMoney(parseNum(price)! / parseNum(have)!, currency)} each. With a price, they're recorded as bought.`
+                  : `${fmtMoney(parseNum(price)! * parseNum(have)!, currency)} in all. With a price, they're recorded as bought.`
+                : "With a price, they're recorded as bought, so their costs count. Without one, it's just a count."
+            }
+          >
+            <div className="price-row">
+              <input name="price" type="text" inputMode="decimal" aria-label="Price" value={price} placeholder="12.99" onChange={(e) => (setError(''), setPrice(e.target.value))} />
+              {(parseNum(have) ?? 0) > 1 && (
+                <Segmented<'each' | 'total'>
+                  label="Price for"
+                  value={priceFor}
+                  options={[
+                    { id: 'each', label: 'Each' },
+                    { id: 'total', label: 'Total' },
+                  ]}
+                  onChange={setPriceFor}
+                />
+              )}
+            </div>
           </Field>
         )}
         <Field label="Notes (optional)">

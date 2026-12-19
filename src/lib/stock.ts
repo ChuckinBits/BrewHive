@@ -46,7 +46,8 @@ export function isUseOf(event: BatchEvent, item: LibraryIngredient): boolean {
 /**
  * An ingredient's stock from its purchases and counts and the timeline entries that used it. Uses
  * before its first purchase or count are left out: tracking starts there. Uses in deleted batches,
- * and of batch lines bought for that batch (notFromStock), don't count.
+ * of batch lines bought for that batch (notFromStock), and entries not taken from stock (an imported
+ * batch's) don't count.
  */
 export function ledgerFor(item: LibraryIngredient, entries: StockEntry[], events: BatchEvent[], batches: Batch[]): Ledger {
   const own = entries.filter((e) => e.ingredientId === item.id && !e.deletedAt).sort(byDate);
@@ -56,7 +57,7 @@ export function ledgerFor(item: LibraryIngredient, entries: StockEntry[], events
   const unit = own[0].unit;
   const start = own[0].date;
   const batchById = new Map(batches.map((b) => [b.id, b]));
-  const fromStock = (e: BatchEvent) => !e.ingredientLineId || !(batchById.get(e.batchId)?.ingredients ?? []).some((l) => l.id === e.ingredientLineId && l.notFromStock);
+  const fromStock = (e: BatchEvent) => !e.notFromStock && (!e.ingredientLineId || !(batchById.get(e.batchId)?.ingredients ?? []).some((l) => l.id === e.ingredientLineId && l.notFromStock));
   const uses = events.filter((e) => isUseOf(e, item) && e.date >= start && batchById.has(e.batchId) && !batchById.get(e.batchId)!.deletedAt && fromStock(e));
 
   // Same date: stock entries first, so buying and using something the same day works out.

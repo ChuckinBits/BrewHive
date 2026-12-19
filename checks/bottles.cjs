@@ -44,7 +44,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await entrySheet('+ Add', async (d) => { await d.getByLabel('How many').fill('12'); await d.getByRole('group', { name: 'Price for' }).getByRole('button', { name: 'Total' }).click(); await d.getByLabel('Price', { exact: true }).fill('12'); });
   ok(await until(async () => (await big()) === '12 empty' && /\$1\.00 each average/.test(await text(p.locator('.stock-facts')))), 'bought 12 for $12: 12 empty, $1.00 each');
   await p.getByRole('button', { name: '+ Add', exact: true }).click();
-  await sheet().getByLabel('How many').fill('12'); await sheet().getByLabel('Price', { exact: true }).fill('2');
+  await sheet().getByLabel('How many').fill('12'); await sheet().getByLabel('Price', { exact: true }).fill('24');
   ok(await until(async () => (await text(sheet().locator('.stock-preview'))) === "You'll have 24. Average becomes $1.50 (was $1.00)."), 'the sheet says the new average: $1.50');
   await sheet().locator('button[type="submit"]').click(); await sheet().waitFor({ state: 'detached' });
   ok(await until(async () => /\$1\.50 each average · last bought at \$2\.00/.test(await text(p.locator('.stock-facts')))), '$1.50 each average, last bought at $2.00');
@@ -68,7 +68,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await page('#9 corks');
   await entrySheet('+ Add', async (d) => { await d.getByLabel('How many').fill('30'); await d.getByRole('group', { name: 'Price for' }).getByRole('button', { name: 'Total' }).click(); await d.getByLabel('Price', { exact: true }).fill('6'); });
   await page('Shrink capsules');
-  await entrySheet('+ Add', async (d) => { await d.getByLabel('How many').fill('8'); await d.getByLabel('Price', { exact: true }).fill('0.10'); });
+  await entrySheet('+ Add', async (d) => { await d.getByLabel('How many').fill('8'); await d.getByLabel('Price', { exact: true }).fill('0.80'); });
   ok(await until(async () => (await big()) === '8 on hand'), 'capsules: 8 on hand');
 
   // 4. Bottling takes them, and keeps their price per bottle
@@ -230,6 +230,23 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok((await sheet().getByLabel('Unit').locator('option').allTextContents()).join('|') === 'mL|Fluid ounce|Cup (237 mL)|Pint (473 mL)|Quart (946 mL)|Liter', 'adding bottles offers mL, fluid ounce, cup, pint, quart and liter');
   await sheet().getByLabel('Unit').selectOption('pint');
   ok(await until(async () => (await sheet().getByLabel('Size').inputValue()) === '1' && /16 oz bottles/.test(await text(sheet()))), 'a pint: 1, called 16 oz bottles');
+
+  // 10. Adding bottles you have: a price makes them bought, the total by default; without one, a count
+  ok((await sheet().getByLabel('Price', { exact: true }).count()) === 0, 'no price until you say how many');
+  await sheet().getByLabel('How many you have (optional)').fill('24');
+  ok((await sheet().getByRole('group', { name: 'Price for' }).getByRole('button', { name: 'Total' }).getAttribute('aria-pressed')) === 'true', 'with 24: a price, the total by default');
+  await sheet().getByLabel('Price', { exact: true }).fill('18');
+  ok(await until(async () => /\$0\.75 each\./.test(await text(sheet()))), '$18 for 24: $0.75 each');
+  await sheet().getByRole('button', { name: 'Add', exact: true }).click(); await sheet().waitFor({ state: 'detached' });
+  ok(await until(async () => (await big()) === '24 empty' && /\$0\.75 each average/.test(await text(p.locator('.stock-facts')))), 'they open with 24 empty at $0.75 each');
+  ok(/Bought 24/.test(await text(p.locator('.stock-history'))), 'recorded as bought');
+  await open('#/equipment');
+  await p.getByRole('button', { name: 'Add bottles or supplies', exact: true }).click();
+  await sheet().getByRole('button', { name: 'Corks, caps and capsules' }).click();
+  await sheet().getByLabel('Name').fill('Spare caps'); await sheet().getByLabel('How many you have (optional)').fill('40');
+  await sheet().getByRole('button', { name: 'Add', exact: true }).click(); await sheet().waitFor({ state: 'detached' });
+  ok(await until(async () => (await big()) === '40' || /40/.test(await big())), 'without a price: 40 on hand');
+  ok(/Counted/.test(await text(p.locator('.stock-history'))) && !/average/.test(await text(p.locator('.stock-facts'))), 'recorded as a count, with no price');
 
   ok(errors.length === 0, 'no page errors: ' + errors.join(' | '));
   await b.close();

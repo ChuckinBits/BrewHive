@@ -7,17 +7,10 @@ import { reminders } from '../db/store.ts';
 import type { Reminder } from '../db/types.ts';
 import { Icon, type IconName } from '../icons/Icon.tsx';
 import { fmtDateTime, nowLocal } from '../lib/format.ts';
-import { canSnooze, doneNow, reminderTitle, snoozed, type DueItem } from '../lib/reminders.ts';
+import { actionFor, canSnooze, doneNow, reminderTitle, snoozed, type DueItem } from '../lib/reminders.ts';
 import type { BatchAction } from '../lib/pendingAction.ts';
 
 const KIND_ICON: Record<string, IconName> = { reading: 'droplet', rack: 'rack', stabilize: 'check', bottle: 'cellar', taste: 'glass', other: 'note', dose: 'nutrient' };
-
-/** What Done does for an item: open its entry (for a batch), or tick it off. */
-export function actionFor(item: DueItem): BatchAction | null {
-  if (item.kind === 'dose') return { kind: 'dose', lineId: item.dose.line.id };
-  const { reminder, batch } = item;
-  return batch && reminder.kind !== 'other' ? { kind: reminder.kind } : null;
-}
 
 export function DueList({
   items,

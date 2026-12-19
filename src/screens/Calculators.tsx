@@ -12,8 +12,8 @@ import { measuresFor, smallVolumeMeasures, smallWeightMeasures, volumeMeasures, 
 import { HONEY, SUGARS, fermentableOf, gravityFromSugar, sugarForGravity, sugarToRaise, waterFor, waterToLower, type Fermentable } from '../lib/sugar.ts';
 import { joinAmount } from '../lib/stages.ts';
 import { Icon, type IconName } from '../icons/Icon.tsx';
-import { L_PER_GAL, abv, attenuation, brixToSg, cToF, fToC, hydrometerCorrection, refractometerFG, sgToBrix } from '../lib/calc.ts';
-import { batchAbv, currentGravity, originalGravity } from '../lib/batch.ts';
+import { L_PER_GAL, abv, attenuation, brixToSg, cToF, fToC, hydrometerCorrection, ogForAbv, refractometerFG, sgToBrix } from '../lib/calc.ts';
+import { batchAbv, countsAsStabilized, currentGravity, originalGravity } from '../lib/batch.ts';
 import { CARB_VOLUMES, SWEETNESS, abvAfterSpirit, primingGrams, residualCO2, spiritToAdd, sweetnessOf } from '../lib/finishing.ts';
 import { fmtDateTime, fmtPercent, fmtSG, newId, nowLocal, parseNum } from '../lib/format.ts';
 
@@ -113,6 +113,15 @@ export function CalculatorsScreen({ batchId, show }: { batchId?: string; /** A c
     else next.add(id);
     return next;
   });
+  // The ABV calculator's honey link: open the honey calculator on a new must of that gravity.
+  const [honeyFor, setHoneyFor] = useState<{ og: number; asked: number } | null>(null);
+  const openHoney = (og: number) => {
+    setHoneyFor((now) => ({ og, asked: (now?.asked ?? 0) + 1 }));
+    setOpen((now) => new Set(now).add('honey'));
+  };
+  useEffect(() => {
+    if (honeyFor) document.getElementById('calc-honey')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }, [honeyFor]);
   // Opened to one calculator: scroll to it once it's there.
   useEffect(() => {
     if (show && data) document.getElementById(`calc-${show}`)?.scrollIntoView({ block: 'start' });
@@ -124,10 +133,10 @@ export function CalculatorsScreen({ batchId, show }: { batchId?: string; /** A c
       <TopBar title="Calculators" back={batch ? `/batches/${batch.id}` : '/more'} />
       {batch && <p className="muted calc-for">For {batch.name}: its gravity is filled in.</p>}
       <OpenCalcs.Provider value={{ isOpen: (id: string) => open.has(id), toggle }}>
-        <AbvCalculator batch={batch} timeline={data?.events ?? []} />
+        <AbvCalculator batch={batch} timeline={data?.events ?? []} onHoney={openHoney} />
         {features.calculators && <HydrometerCalculator batch={batch} />}
         {features.calculators && <RefractometerCalculator batch={batch} timeline={data?.events ?? []} />}
-        <HoneyCalculator batch={batch} timeline={data?.events ?? []} />
+        <HoneyCalculator batch={batch} timeline={data?.events ?? []} asked={honeyFor} />
         {features.nutrients && <NutrientCalculator batch={batch} timeline={data?.events ?? []} />}
         <BacksweetenCalculator batch={batch} timeline={data?.events ?? []} />
         {features.calculators && <PrimingCalculator batch={batch} />}
@@ -137,27 +146,77 @@ export function CalculatorsScreen({ batchId, show }: { batchId?: string; /** A c
   );
 }
 
-function AbvCalculator({ batch, timeline }: { batch: Batch | null; timeline: BatchEvent[] }) {
-  const [og, setOg] = useState(() => gravityText(batch ? originalGravity(batch, timeline) : null));
+type AbvMode = 'gravities' | 'target';
+
+function AbvCalculator({ batch, timeline, onHoney }: { batch: Batch | null; timeline: BatchEvent[]; /** Opens the honey calculator for a must of this gravity. */ onHoney: (og: number) => void }) {
+  const batchOg = batch ? originalGravity(batch, timeline) : null;
+  const [og, setOg] = useState(() => gravityText(batchOg));
   const [fg, setFg] = useState(() => gravityText(batch ? currentGravity(batch, timeline) : null));
+  // A batch aiming for an ABV with no OG yet starts on the target, with its ABV filled in.
+  const [mode, setMode] = useState<AbvMode>(() => (batch && batchOg == null && batch.targetMode === 'abv' && batch.targetAbv != null ? 'target' : 'gravities'));
+  const [targetAbv, setTargetAbv] = useState(() => (batch?.targetAbv != null ? String(batch.targetAbv) : ''));
+  const [expectedFg, setExpectedFg] = useState('');
   const o = parseGravity(og);
   const f = parseGravity(fg);
   const ok = o != null && f != null;
+
+  const wanted = parseNum(targetAbv.replace('%', ''));
+  const abvOk = wanted != null && wanted > 0 && wanted <= 25;
+  // An empty expected FG means dry (1.000); one that isn't a gravity shows nothing.
+  const finish = expectedFg.trim() === '' ? 1 : parseGravity(expectedFg);
+  const aim = abvOk && finish != null ? ogForAbv(wanted, finish) : null;
+  const finishHint = expectedFg.trim() === '' ? 'Leave empty for dry (1.000).' : finish == null ? 'A gravity such as 1.010.' : `${sweetnessOf(finish)}.`;
+
   return (
-    <CalcCard id="abv" icon="glass" title="ABV" summary="ABV and attenuation from two gravities.">
-      <div className="form-pair">
-        <Field label="Original gravity">
-          <input type="text" inputMode="decimal" placeholder="1.100" value={og} onChange={(e) => setOg(e.target.value)} />
-        </Field>
-        <Field label="Final or current gravity">
-          <input type="text" inputMode="decimal" placeholder="1.010" value={fg} onChange={(e) => setFg(e.target.value)} />
-        </Field>
-      </div>
-      <div className="stats stats-3" aria-live="polite">
-        <Stat label="ABV" value={ok ? fmtPercent(abv(o, f)) : '–'} highlight />
-        <Stat label="Attenuation" value={ok ? fmtPercent(attenuation(o, f), 0) : '–'} />
-        <Stat label="OG in Brix" value={o != null ? `${sgToBrix(o).toFixed(1)}°` : '–'} />
-      </div>
+    <CalcCard id="abv" icon="glass" title="ABV" summary="ABV from two gravities, or the OG to aim for from a target ABV.">
+      <Segmented
+        label="Work out the ABV or the OG"
+        value={mode}
+        onChange={setMode}
+        options={[
+          { id: 'gravities', label: 'From two gravities' },
+          { id: 'target', label: 'From a target' },
+        ]}
+      />
+      {mode === 'gravities' ? (
+        <>
+          <div className="form-pair">
+            <Field label="Original gravity">
+              <input type="text" inputMode="decimal" placeholder="1.100" value={og} onChange={(e) => setOg(e.target.value)} />
+            </Field>
+            <Field label="Final or current gravity">
+              <input type="text" inputMode="decimal" placeholder="1.010" value={fg} onChange={(e) => setFg(e.target.value)} />
+            </Field>
+          </div>
+          <div className="stats stats-3" aria-live="polite">
+            <Stat label="ABV" value={ok ? fmtPercent(abv(o, f)) : '–'} highlight />
+            <Stat label="Attenuation" value={ok ? fmtPercent(attenuation(o, f), 0) : '–'} />
+            <Stat label="OG in Brix" value={o != null ? `${sgToBrix(o).toFixed(1)}°` : '–'} />
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="muted">The gravity to start at for the strength you want.</p>
+          <div className="form-pair">
+            <Field label="Target ABV">
+              <input type="text" inputMode="decimal" placeholder="14" value={targetAbv} onChange={(e) => setTargetAbv(e.target.value)} />
+            </Field>
+            <Field label="Expected FG" hint={finishHint}>
+              <input type="text" inputMode="decimal" placeholder="1.000" value={expectedFg} onChange={(e) => setExpectedFg(e.target.value)} />
+            </Field>
+          </div>
+          <div className="stats stats-3" aria-live="polite">
+            <Stat label="Aim for OG" value={aim != null ? fmtSG(aim) : '–'} highlight />
+            <Stat label="In Brix" value={aim != null ? `${sgToBrix(aim).toFixed(1)}°` : '–'} />
+            <Stat label="Finishes" value={aim != null && finish != null ? <span className="stat-word">{sweetnessOf(finish)}</span> : '–'} />
+          </div>
+          {aim != null && (
+            <button type="button" className="btn btn-small btn-quiet calc-link" onClick={() => onHoney(aim)}>
+              How much honey for {fmtSG(aim)} →
+            </button>
+          )}
+        </>
+      )}
     </CalcCard>
   );
 }
@@ -337,7 +396,7 @@ function stageNow(batch: Batch): IngredientStage {
   return batch.status === 'secondary' || batch.status === 'aging' ? batch.status : 'primary';
 }
 
-function HoneyCalculator({ batch, timeline }: { batch: Batch | null; timeline: BatchEvent[] }) {
+function HoneyCalculator({ batch, timeline, asked }: { batch: Batch | null; timeline: BatchEvent[]; /** A gravity the ABV calculator asked for. */ asked: { og: number; asked: number } | null }) {
   const settings = useSettings();
   const us = settings.units !== 'metric';
   const volUnit = us ? 'gal' : 'L';
@@ -354,6 +413,12 @@ function HoneyCalculator({ batch, timeline }: { batch: Batch | null; timeline: B
   const [target, setTarget] = useState(() => gravityText(batch && mode === 'make' ? originalGravity(batch, timeline) : null));
   const [gravityNow, setGravityNow] = useState(() => gravityText(now));
   const [amount, setAmount] = useState('');
+  // Asked from the ABV calculator: a new must of that gravity.
+  useEffect(() => {
+    if (!asked) return;
+    setMode('make');
+    setTarget(gravityText(asked.og));
+  }, [asked]);
 
   const v = parseNum(volume);
   const gallons = v == null || v <= 0 ? null : us ? v : v / L_PER_GAL;
@@ -650,7 +715,7 @@ function BacksweetenCalculator({ batch, timeline }: { batch: Batch | null; timel
   // Under a pound, ounces read better; metric stays in kilograms.
   const amount = (lb: number) => (us && lb < 1 ? { quantity: String(Number((lb * 16).toFixed(1))), unit: 'oz' } : { quantity: String(Number((us ? lb : lb * KG_PER_LB).toFixed(2))), unit: wtUnit });
   const preset = SWEETNESS.find((p) => t != null && Math.abs(p.target - t) < 0.0005)?.id ?? '';
-  const stabilized = timeline.some((e) => e.type === 'stabilize' && !e.deletedAt);
+  const stabilized = timeline.some(countsAsStabilized);
 
   return (
     <CalcCard id="backsweeten" icon="honey" title="Backsweetening" summary="Honey or sugar for the sweetness you want." detail="How much honey or sugar takes a finished batch to the sweetness you want.">

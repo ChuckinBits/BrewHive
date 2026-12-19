@@ -46,11 +46,252 @@ a milestone.
   which opens the recipe's form at that field. The sample recipes have
   one.
 
+## v0.3.18 – 2026-12-18
+
+### Import a batch from MeadCorner
+
+- **More > Import a batch** reads a batch journal exported from MeadCorner
+  as CSV. New batch has it too, as an **Import batch from CSV** button under
+  Start batch. The file is read on your device and nothing is sent anywhere.
+- **A preview before anything is saved.** The name comes from the file name
+  ("Blueberry melomel"), with an icon, color, type and style suggested from
+  it, all changeable with the same icon picker as a new batch. The stage is
+  guessed from the entries (Bottled if there's bottling, Aging if there's a
+  final reading, otherwise Primary) and says why. Volume isn't in the file,
+  so it can be filled in here.
+- **What will be imported** counts the ingredient list and each kind of
+  timeline entry, and updates as you change them.
+- **Ingredients**: repeat additions of the same ingredient are added up
+  into one line ("Fermaid O, 6.75 g, 3 additions"), matched to your
+  ingredients by name for their category and price. Each line's stage comes
+  from when it went in (Primary up to the final reading, Aging after it,
+  Bottling on the bottling day) and can be changed. Delete a line with ×, or
+  all of them with Delete all (Put them back undoes it). The ingredient
+  entries stay on the timeline either way.
+- **Show every entry** lists the entries by day, to untick any to leave
+  out, with Unselect all / Select all.
+- What comes in: the first gravity reading is the OG, the one marked final
+  is the final reading, tastings keep their notes with ratings out of 5
+  doubled to 0 to 10, temperatures and pH come in as readings, and notes
+  keep their title as the first line. Bottling rows saved together make one
+  Bottled entry and Cellar bottles in each size (sizes in ounces or liters
+  are converted to mL), still, petillant or sparkling, with the ABV the
+  readings give. Hydrometer logs are kept to one reading a day.
+- **Imported ingredients aren't taken off your stock**: it's an old batch.
+- **Photos aren't imported.** MeadCorner keeps them online, and BrewHive
+  doesn't fetch from other apps or keep the links. Their captions come in as
+  notes with an **Add photo** button, and the batch says how many weren't
+  imported until they're added (or *Don't ask again*).
+- Importing a file whose batch you already have (same name and start date)
+  warns that it makes a second one. **Undo** on the confirmation takes the
+  whole import back out.
+
+### Several sweeteners when adding sugar
+
+- **Sugar added** (backsweetening or step feeding) takes more than one
+  sweetener: *+ Add another sweetener* adds a line, each with its own quick
+  picks and amount, and each can be removed. Each is logged as its own
+  Ingredient entry and batch ingredient line, so stock and costs stay per
+  ingredient. The estimated gravity counts them all when it knows each
+  sugar and its amount.
+- **The estimate works with maple syrup and honey measured by volume**
+  (fl oz, mL, cups), weighing them at 11 and 12 lb a gallon. It used to
+  show nothing for maple syrup, which is measured in fl oz or mL. Sugars
+  by the cup still show no estimate, as a cup's weight depends on how it's
+  packed. Costs and stock still never mix weight and volume.
+
+### Racking: moving on a stage, and keeping the volume
+
+- **A Racked entry can move the batch on a stage.** From Primary it offers
+  *Stay in Primary*, *Secondary* or *Aging*; from Secondary, *Stay in
+  Secondary* or *Aging*. It stays where it is unless you pick one. Aging
+  asks for the final gravity first when fermentation isn't done, as the
+  stage buttons do. Racked into several vessels, the move comes before the
+  offer of sub-batches, so they start in the new stage.
+- **Racking with some loss asks about the volume** instead of lowering it.
+  When the amounts in several vessels add up to less (or more) than the
+  batch, *Batch volume* offers *Keep 2 gal* (picked) or *Use 1.8 gal*. Split
+  into sub-batches, each gets its share of the volume you pick.
+
+### The OG to aim for, from a target ABV
+
+- **Calculators > ABV** has a second mode, **From a target**: type the ABV
+  you want and, for a sweeter mead, the gravity you expect it to finish at
+  (empty means dry, 1.000). It shows the OG to aim for, that OG in Brix and
+  how sweet it finishes: 14% dry is 1.107, 14% finishing at 1.015 is 1.122.
+  **How much honey for 1.107** opens the honey calculator on a new must of
+  that gravity. Opened from a batch aiming for an ABV with no OG yet, it
+  starts on the target with the batch's ABV filled in.
+- **A target ABV with no OG yet suggests one.** In the batch form the
+  target says "Start around 1.107 to reach 14% if it finishes dry (1.000)",
+  with the OG for semi-sweet and sweet finishes too, and the empty OG field
+  shows 1.107 with "Aim for about 1.107 for 14%." The recipe form does the
+  same for Target OG. Nothing is filled in: the OG is still a reading.
+
+### Fixed
+
+- **Editing a Sugar added entry** now shows *What you added*, filled in with
+  the sweeteners it was logged with, as when the entry was added. Change
+  one and its Ingredient entry and batch ingredient line update with it;
+  add one, including to an entry saved with only a gravity; remove or clear
+  one and it comes off the timeline and the batch's ingredients, back into
+  stock.
+- **Saving a new ingredient from Sugar added or Stabilized** works: *Save
+  "…" as a new ingredient* opened the New ingredient form, but its Save did
+  nothing, so the ingredient wasn't added to your ingredients. It now saves
+  it and picks it for the entry.
+- **Done on "Backsweeten or bottle"**, the reminder suggested after
+  stabilizing, asks which you're doing: *Backsweeten* opens Sugar added,
+  *Bottle* opens bottling. It used to open bottling every time. Logging a
+  backsweetening now ticks it off too, as bottling does.
+- **Splitting a batch moves its reminders** to the new batches, a copy for
+  each, so each vessel's reminder closes when you do that vessel. They used
+  to stay on the split batch, where nothing could tick them off. Undo split
+  brings them back, once each. Done on a reminder already left on a split
+  batch just ticks it off.
+- **The gravity estimate on Sugar added for a sub-batch** starts from the
+  last reading before the split, as the batch page does. It started from the
+  OG the sub-batch carried over, so backsweetening a gallon at 1.000 with
+  9 oz of honey estimated about 1.067 instead of about 1.019. The ABV so far
+  shown with a final reading, and whether there's a final reading yet when
+  moving to Aging or Bottled, count the readings from before the split too.
+- **Logging an ingredient on an Aging or Bottled batch** with *Add to batch
+  ingredients* ticked now puts it in that stage: oak cubes added in Aging go
+  in Aging ingredients, priming sugar after bottling in Bottling. It used to
+  pick Primary for anything outside Secondary. The stage still comes from
+  the entry's date, so a backdated entry goes where the batch was then. On a
+  batch with no stage changes on its timeline, such as one entered after the
+  fact, only an entry dated today follows its stage; backdated ones still
+  start in Primary. Sugar and stabilizer lines added from Sugar added and
+  Stabilized follow the same rule. The batch form's ingredient sheet,
+  including for planned batches, is unchanged.
+
+### For contributors
+
+- **CONTRIBUTING.md**: setting up, the checks to run before a pull
+  request, the tools in `scripts/`, and what to do when Playwright can't
+  download its browser.
+- **`npm run build:preview`** builds the whole app as one HTML file for
+  hosted previews (`scripts/build-preview.mjs`): demo mode, no service
+  worker, fonts from Google Fonts instead of bundled. It uses Vite, so it
+  needs nothing beyond the usual dev dependencies. The new `preview`
+  browser check covers it.
+- **`npm run build:checks`** builds the app the way the browser checks
+  expect (Amazon links on any host, from `.env.checks`), so the `amazon`
+  check passes locally as it does in CI.
+
+**Updating from v0.3.17:** nothing to do. Your brew log, ingredients and
+stock carry over as they are. If you split a batch that had reminders,
+they stayed on the split batch: Done there now just ticks them off, and
+new splits give each sub-batch its own copy.
+
+## v0.3.17 – 2026-12-16
+
+### Stabilizing, backsweetening and step feeding
+
+- **Stabilized, with chemicals, lists the stabilizers** as ingredients:
+  picked from your library with any amount and unit. They come from
+  stock and count in the batch's costs, like any ingredient. Each starts
+  at the usual dose for the batch's volume (1 Campden tablet a gallon,
+  about 0.3 g of K-meta a gallon, ½ tsp sorbate a gallon), shown under
+  it, and can be changed, removed or added to.
+- **All at once, or in two steps.** Two steps logs the sulfite now (Campden
+  tablets or K-meta) and plans the sorbate for later, 24 hours by default,
+  with a reminder: **Add the potassium sorbate**. Stabilizing again then
+  offers the **Second step**, filled in with the planned amount, which can
+  still change. The batch counts as stabilized once the second step is in,
+  and the reminder is ticked off whenever it's logged.
+- **Backsweetened and Step feeding take the honey or sugar** as an
+  optional ingredient with its amount, which comes from stock and counts
+  in costs. From the amount and the batch's volume, the gravity after is
+  estimated ("About 1.012 from 8 oz in 1 gal") until it's measured.
+- Stabilizing in Primary offers Move to Secondary too, beside Move to Aging
+  and Keep it in Primary, for a batch that still needs to clear or take more
+  additions.
+- Removing a Stabilized or Sugar added entry offers to remove its
+  ingredients too (ticked), off the batch's ingredients as well, so they're
+  back in stock. Removing a first step removes its reminder for the second.
+
+### Quick picks for stabilizers and sugars
+
+- Tapping a stabilizer shows just **Campden tablets, Potassium
+  metabisulfite and Potassium sorbate**, with how much of each you have,
+  and **Other ingredient…** for the full list. In the first of two steps
+  the sorbate is greyed as "usually step 2"; in the second it comes
+  first. Picking one sets its usual dose for the batch and its unit.
+- **Potassium metabisulfite is measured in grams**: about 0.3 g a
+  gallon (1.7 g for 5 gallons), where a gallon's 0.05 tsp was too little
+  to measure. A K-meta whose stock you keep in teaspoons still starts in
+  teaspoons, so the stock adds up. New libraries start it in grams.
+- A stabilizer you didn't have in your ingredients is added to them, as
+  an additive, the first time it's logged, so stock and costs follow it.
+- **Backsweetened and Step feeding** list the honey or sugar the batch
+  was made with first, then the honeys and sugars you have in stock,
+  then **Other ingredient…**.
+- Without ingredient stock (Simple mode, or stock switched off), the
+  lists leave out amounts, and in place of what's in stock show the
+  honeys and sugars you used most recently, with the batch each went in.
+
+### Doses in mg/L, and Nagardo
+
+- **Any ingredient can be dosed in mg/L** on a batch or recipe: pick
+  **mg/L** as the unit, enter the dose, and the **Total (g)** for the
+  volume is worked out. Type a total instead and the dose follows. The
+  total is what comes out of stock and counts in costs; the timeline and
+  ingredient list say both, such as "20 mg/L (0.076 g)".
+- Without a volume, the total waits: it's filled in on the line and its
+  timeline entry once the batch has a volume.
+- **Stabilized with Nagardo** adds Nagardo as an ingredient, starting at
+  20 mg/L, logged like the chemical stabilizers.
+- Splitting a batch keeps a dose as it is and shares out its total.
+
+### Scaling ingredients to the volume
+
+- **Changing a batch's volume offers to scale its ingredients**: from
+  the recipe's size when starting a batch from a recipe ("The recipe is
+  for 1 gal. Scale its ingredients to 3 gal?"), or from the batch's own
+  when editing it. **Scale** or **Keep as is**, and **Undo** after.
+- Weights and volumes scale in proportion, counted ones (tablets) round
+  up to whole ones, doses in mg/L stay with their totals worked out
+  again, and **yeast stays as it is**. Ingredients you added yourself
+  scale too; ones already added to the timeline stay as they went in.
+- Scaling again starts from the exact amounts, so going from 1 to 3 to
+  2 gallons gives the same as going straight to 2. A note on an amount
+  ("1 gal, topped up") stays with it.
+
+### Equipment and prices
+
+- **Equipment** now sits right under Ingredients in More.
+- Each list on the Equipment screen has its own add button at the
+  bottom: **Add vessel**, **Add bottles or supplies** and **Add gear**,
+  in place of the row of three at the top.
+- **Prices for several are the total by default**, as on a receipt,
+  when adding gear or vessels, buying bottles and closures, and ticking
+  off the shopping list. Pick **Each** for a price per item.
+- Switching between Each and Total no longer changes a price you typed:
+  it says what you meant. A price filled in from what was saved is still
+  carried across, so it keeps meaning the same. Saved gear opens with
+  its price each, as it's saved.
+- **Adding bottles or supplies takes a price.** Once you say how many
+  you have, a price appears (the total by default). With a price they're
+  recorded as bought, so their costs count; without one, it's a count.
+
+### Batches
+
+- **Target reached** no longer asks "Time to stabilize?", and it has an
+  **×** to dismiss it for the batch. It comes back if the target changes.
+
 ### Fixes
 
 - Every form field now has a name, so browsers no longer warn "A form
   field element should have an id or name attribute" in their developer
   tools. A field takes its name from its label.
+
+**Updating from v0.3.16:** nothing to do. Your brew log, ingredients and
+stock carry over as they are. If your Potassium metabisulfite is set to
+teaspoons in Ingredients, stabilizing still starts it in grams, unless
+you keep its stock in teaspoons; edit it in Ingredients to make grams
+its unit everywhere.
 
 ## v0.3.16 – 2026-12-10
 

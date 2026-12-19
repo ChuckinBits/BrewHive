@@ -7,13 +7,14 @@
 import { useEffect, useId, useState } from 'react';
 import { categoriesOf, currencyOf, ingredients, useFeature, useQuery, useSettings } from '../db/store.ts';
 import { costOf, fmtMoney } from '../lib/cost.ts';
-import { INGREDIENT_STAGES, INGREDIENT_UNITS, unitLabel, type BatchEvent, type IngredientCost, type IngredientLine, type IngredientStage, type LibraryIngredient } from '../db/types.ts';
+import { INGREDIENT_STAGES, INGREDIENT_UNITS, unitLabel, type BatchEvent, type Dose, type IngredientCost, type IngredientLine, type IngredientStage, type LibraryIngredient } from '../db/types.ts';
 import { Icon } from '../icons/Icon.tsx';
 import { fmtDateShort, fmtDateTime, newId, parseNum } from '../lib/format.ts';
 import { categoryOf, filterIngredients } from '../lib/library.ts';
 import { groupByStage, ingredientStageLabel, joinAmount, splitAmount } from '../lib/stages.ts';
 import { CategoryChips, IngredientForm } from '../screens/Ingredients.tsx';
 import { averageCost, fmtAmount, needFor, type Ledger } from '../lib/stock.ts';
+import { doseAmount, doseFromTotal, doseTotal } from '../lib/dose.ts';
 import { useStock } from '../lib/useStock.ts';
 import { StockCard } from './StockCard.tsx';
 import { Field, Sheet } from './ui.tsx';
@@ -178,6 +179,8 @@ export interface IngredientValue {
   unit: string;
   amount: string;
   ingredientId?: string;
+  /** Dosed by concentration: quantity and unit are the total in grams, or empty without a volume. */
+  dose?: Dose;
 }
 
 /**
@@ -185,20 +188,63 @@ export interface IngredientValue {
  * quantity and unit, and the cost hint. Returns the fields, the "Your ingredients" sheet to render
  * outside the form, and `commit`, which saves a new name to the library if asked and gives the value.
  */
+/** One row of a short list: an ingredient from your library, or a usual one by name, not saved yet. */
+export interface QuickItem {
+  name: string;
+  item?: LibraryIngredient;
+  /** On the right: how much is on hand, or the batch it was last used in. */
+  detail?: string;
+  /** Greyed: still pickable, but not what usually goes here. */
+  muted?: boolean;
+  /** What picking it sets: the usual amount, and the unit (a usual one's unit, when it isn't saved). */
+  quantity?: string;
+  unit?: string;
+  /** For a usual one: the category it's saved under when the entry is logged. */
+  category?: string;
+}
+export interface QuickGroup {
+  label?: string;
+  items: QuickItem[];
+}
+
 export function useIngredientFields(
-  start: { name: string; amount: string; quantity?: string; unit?: string; ingredientId?: string } | null,
+  /** newCategory: a usual ingredient not in your library yet, saved to it under this category when logged. */
+  start: { name: string; amount: string; quantity?: string; unit?: string; ingredientId?: string; newCategory?: string; dose?: Dose } | null,
   defaultUnit: string,
   costHint = true,
   /** The shopping list: "Item" in place of "Ingredient", and a typed name that isn't an ingredient is fine as it is. */
-  options: { label?: string; placeholder?: string; anything?: boolean } = {},
+  /** quick: a short list shown first, with "Other ingredient…" for the full picker. */
+  // volumeL: the batch's or recipe's volume, to offer a dose in mg/L (null: no volume yet; undefined: not offered).
+  options: { label?: string; placeholder?: string; anything?: boolean; quick?: QuickGroup[]; volumeL?: number | null; volumeLabel?: string } = {},
 ) {
   // Costs switched off: no "About $12" under the amount.
   const costsOn = useFeature('costs');
   costHint = costHint && costsOn;
   const initial = start ? splitAmount({ id: '', name: start.name, amount: start.amount, quantity: start.quantity, unit: start.unit }) : { quantity: '', unit: defaultUnit };
   const [name, setName] = useState(start?.name ?? '');
-  const [quantity, setQuantity] = useState(initial.quantity);
-  const [unit, setUnit] = useState(initial.unit);
+  const [quantity, setQuantity] = useState(start?.dose ? start.dose.quantity : initial.quantity);
+  const [unit, setUnit] = useState<string>(start?.dose ? start.dose.unit : initial.unit);
+  // A dose in mg/L: the quantity is the dose, and the total in grams follows the volume, or is typed.
+  const dosing = unit === 'mg/L';
+  // A saved total is worked out again from the volume; kept only when there's no volume to work from.
+  const [totalTyped, setTotalTyped] = useState<string | null>(start?.dose && start.quantity?.trim() && !doseTotal(start.dose.quantity, options.volumeL) ? start.quantity : null);
+  const total = dosing ? (totalTyped?.trim() ? totalTyped : doseTotal(quantity, options.volumeL)) : '';
+  const changeQuantity = (v: string) => {
+    setQuantity(v);
+    setTotalTyped(null);
+  };
+  const changeUnit = (u: string) => {
+    setUnit(u);
+    setTotalTyped(null);
+  };
+  const changeTotal = (v: string) => {
+    setTotalTyped(v);
+    const d = doseFromTotal(v, options.volumeL);
+    if (d) setQuantity(d);
+  };
+  // What it comes to, for stock and costs: the total in grams for a dose.
+  const usedQuantity = dosing ? total : quantity;
+  const usedUnit = dosing ? 'g' : unit;
   const formId = useId();
 
   // The ingredient library: pick from it, or save a new name to it.
@@ -224,6 +270,28 @@ export function useIngredientFields(
   const hintCost = stockCostHint ?? match?.cost ?? null;
   // A name already picked from the list shows the whole list again, to switch to another.
   const suggestions = filterIngredients(library, match ? '' : name, pickCategory, categories);
+  // The short list, until "Other ingredient…" or typing a name that isn't on it.
+  const quick = (options.quick ?? []).filter((g) => g.items.length > 0);
+  const [full, setFull] = useState(false);
+  const typedName = name.trim().toLowerCase();
+  const onQuick = quick.some((g) => g.items.some((q) => q.name.toLowerCase() === typedName));
+  const showQuick = quick.length > 0 && !full && (typedName === '' || !!match || onQuick);
+  // A usual one picked from the short list that isn't in your library yet: saved to it when logged.
+  const [unsaved, setUnsaved] = useState<{ name: string; category: string; unit: string } | null>(
+    start?.newCategory && !start.ingredientId ? { name: start.name, category: start.newCategory, unit: initial.unit } : null,
+  );
+  const pickQuick = (q: QuickItem) => {
+    if (q.item) pick(q.item);
+    else {
+      setName(q.name);
+      setLinkedId(undefined);
+      if (q.category) setUnsaved({ name: q.name, category: q.category, unit: q.unit ?? unit });
+      setPicking(false);
+    }
+    if (q.unit != null) setUnit(q.unit);
+    if (q.quantity != null) setQuantity(q.quantity);
+    setTotalTyped(null);
+  };
 
   const pick = (item: LibraryIngredient) => {
     setName(item.name);
@@ -232,12 +300,28 @@ export function useIngredientFields(
     if (!quantity.trim() || !start) setUnit(item.defaultUnit);
     setPicking(false);
   };
-  // Keep a unit from an older entry selectable even if it is not in the usual list.
-  const units = INGREDIENT_UNITS.some((u) => u.id === unit) ? INGREDIENT_UNITS : [...INGREDIENT_UNITS, { id: unit, name: unit }];
+  // Keep a unit from an older entry selectable even if it is not in the usual list. A dose in mg/L where there's a volume to work from.
+  const offered =
+    options.volumeL !== undefined ? [INGREDIENT_UNITS[0], ...[...INGREDIENT_UNITS.slice(1), { id: 'mg/L', name: 'mg/L' }].sort((a, b) => a.name.localeCompare(b.name))] : INGREDIENT_UNITS;
+  const units = offered.some((u) => u.id === unit) ? offered : [...offered, { id: unit, name: unit }];
 
   const commit = async (): Promise<IngredientValue> => {
-    const ingredientId = match?.id;
-    return { name: match ? match.name : name.trim(), quantity: quantity.trim(), unit, amount: joinAmount(quantity, unit), ...(ingredientId ? { ingredientId } : {}) };
+    let ingredientId = match?.id;
+    // Saved before your ingredients have loaded here: look the name up now.
+    const now = match ? null : (await ingredients.list()).find((i) => (i.id === linkedId || !linkedId) && i.name.trim().toLowerCase() === name.trim().toLowerCase()) ?? null;
+    if (now) ingredientId = now.id;
+    else if (!match && unsaved && unsaved.name.toLowerCase() === name.trim().toLowerCase()) {
+      const saved = await ingredients.save({ name: unsaved.name, category: unsaved.category, defaultUnit: unsaved.unit, notes: '' });
+      ingredientId = saved.id;
+      setLinkedId(saved.id);
+      setUnsaved(null);
+    }
+    const finalName = match ? match.name : (now?.name ?? name.trim());
+    if (dosing) {
+      const dose: Dose = { quantity: quantity.trim(), unit: 'mg/L' };
+      return { name: finalName, quantity: total.trim(), unit: 'g', amount: doseAmount(dose, total), dose, ...(ingredientId ? { ingredientId } : {}) };
+    }
+    return { name: finalName, quantity: quantity.trim(), unit, amount: joinAmount(quantity, unit), ...(ingredientId ? { ingredientId } : {}) };
   };
 
   const fields = (
@@ -269,7 +353,37 @@ export function useIngredientFields(
         </p>
       )}
       {match && !picking && <PickedActions item={match} ledger={stockView?.ledgers.get(match.id)} onEdit={() => setEditingItem(true)} />}
-      {picking && (
+      {picking && showQuick && (
+        <div className="picker">
+          <ul className="picker-list" id={`${formId}-list`} role="listbox" aria-label={options.label ?? 'Ingredient'}>
+            {quick.map((g, gi) => [
+              g.label ? (
+                <li key={`g${gi}`} role="presentation" className="picker-group">
+                  {g.label}
+                </li>
+              ) : null,
+              ...g.items.map((q) => (
+                <li key={`${gi}-${q.item?.id ?? q.name}`} role="option" aria-selected={q.name.toLowerCase() === typedName}>
+                  <button type="button" className={q.muted ? 'picker-row picker-row-muted' : 'picker-row'} onClick={() => pickQuick(q)}>
+                    <span className="library-name">{q.name}</span>
+                    {q.detail && <span className="muted">{q.detail}</span>}
+                  </button>
+                </li>
+              )),
+            ])}
+          </ul>
+          <div className="picker-foot">
+            <button type="button" className="btn btn-quiet btn-small" onClick={() => setFull(true)}>
+              <Icon name="list" size={18} />
+              Other ingredient…
+            </button>
+            <button type="button" className="btn btn-quiet btn-small" onClick={() => setPicking(false)}>
+              Close list
+            </button>
+          </div>
+        </div>
+      )}
+      {picking && !showQuick && (
         <div className="picker">
           <CategoryChips categories={categories} value={pickCategory} onChange={setPickCategory} />
           <ul className="picker-list" id={`${formId}-list`} role="listbox" aria-label="Your ingredients">
@@ -295,11 +409,11 @@ export function useIngredientFields(
         </div>
       )}
       <div className="form-pair">
-        <Field label="Quantity">
-          <input type="text" inputMode="decimal" value={quantity} placeholder="3" onChange={(e) => setQuantity(e.target.value)} />
+        <Field label={dosing ? 'Dose' : 'Quantity'}>
+          <input type="text" inputMode="decimal" value={quantity} placeholder={dosing ? '20' : '3'} onChange={(e) => changeQuantity(e.target.value)} />
         </Field>
         <Field label="Unit">
-          <select value={unit} onChange={(e) => setUnit(e.target.value)}>
+          <select value={unit} onChange={(e) => changeUnit(e.target.value)}>
             {units.map((u) => (
               <option key={u.id} value={u.id}>
                 {unitLabel(u)}
@@ -308,10 +422,22 @@ export function useIngredientFields(
           </select>
         </Field>
       </div>
-      {costHint && hintCost && quantity.trim() !== '' && (
+      {dosing && (
+        <Field
+          label="Total (g)"
+          hint={
+            options.volumeL != null && options.volumeL > 0
+              ? `What ${quantity.trim() ? `${quantity.trim()} mg/L` : 'the dose'} comes to in ${options.volumeLabel ?? 'this volume'}. Change either one and the other follows.`
+              : "Worked out once there's a volume."
+          }
+        >
+          <input name="dose-total" type="text" inputMode="decimal" value={total} placeholder={options.volumeL ? '0.08' : ''} disabled={!(options.volumeL != null && options.volumeL > 0)} onChange={(e) => changeTotal(e.target.value)} />
+        </Field>
+      )}
+      {costHint && hintCost && usedQuantity.trim() !== '' && (
         <p className="field-hint">
-          {costOf(parseNum(quantity) ?? 0, unit, hintCost) != null
-            ? `About ${fmtMoney(costOf(parseNum(quantity) ?? 0, unit, hintCost) as number, currencyOf(settings))} at ${stockCostHint ? 'the average price of your stock' : 'your price'} for ${match?.name}.`
+          {costOf(parseNum(usedQuantity) ?? 0, usedUnit, hintCost) != null
+            ? `About ${fmtMoney(costOf(parseNum(usedQuantity) ?? 0, usedUnit, hintCost) as number, currencyOf(settings))} at ${stockCostHint ? 'the average price of your stock' : 'your price'} for ${match?.name}.`
             : `Its ${stockCostHint ? 'stock is' : 'cost is'} in ${hintCost.unit || 'a count'}, so this amount isn't priced.`}
         </p>
       )}
@@ -335,8 +461,8 @@ export function useIngredientFields(
   ) : null;
   // More than is on hand: a warning, not a stop (stock stops at none until a purchase is added).
   const pickedLedger = match ? stockView?.ledgers.get(match.id) : undefined;
-  const typed = parseNum(quantity);
-  const need = pickedLedger && typed != null && typed > 0 ? needFor(pickedLedger, typed, unit) : null;
+  const typed = parseNum(usedQuantity);
+  const need = pickedLedger && typed != null && typed > 0 ? needFor(pickedLedger, typed, usedUnit) : null;
   const stockWarning =
     pickedLedger && need && (need.kind === 'short' || need.kind === 'out') ? (
       <p className="stock-warning" role="status">
@@ -371,7 +497,8 @@ export function useIngredientFields(
         />
       </Sheet>
     ) : null;
-  return { fields, stockWarning, sheet: sheet ?? editSheet, name, commit, match, quantity, unit, units };
+  // quantity and unit: what it comes to (a dose's total in grams); dose: the dose, when dosed.
+  return { fields, stockWarning, sheet: sheet ?? editSheet, name, commit, match, quantity: usedQuantity, unit: usedUnit, units, dose: dosing ? ({ quantity: quantity.trim(), unit: 'mg/L' } as Dose) : undefined };
 }
 
 /** Under a picked ingredient: how much is on hand, when it's tracked, and a way to its page. */
@@ -410,15 +537,18 @@ interface SheetProps {
   syncLogged?: boolean;
   /** Batches: ask what was paid for it, starting from the line's price or your ingredients' price. */
   pricePaid?: boolean;
+  /** The batch's or recipe's volume, to offer a dose in mg/L (null: none yet). */
+  volumeL?: number | null;
+  volumeLabel?: string;
   onSave: (line: IngredientLine, syncLogged: boolean) => void;
   onRemove: (id: string) => void;
   onClose: () => void;
 }
 
 /** Adds or edits one ingredient: what it is, how much, and which stage it goes in. */
-export function IngredientSheet({ line, defaultStage, defaultUnit, logged = [], syncLogged = true, pricePaid = false, onSave, onRemove, onClose }: SheetProps) {
+export function IngredientSheet({ line, defaultStage, defaultUnit, logged = [], syncLogged = true, pricePaid = false, volumeL, volumeLabel, onSave, onRemove, onClose }: SheetProps) {
   // A batch's sheet shows the price paid instead of the library price hint.
-  const ingredient = useIngredientFields(line, defaultUnit, !pricePaid);
+  const ingredient = useIngredientFields(line, defaultUnit, !pricePaid, { volumeL, volumeLabel });
   const settings = useSettings();
   const currency = currencyOf(settings);
   const costsOn = useFeature('costs');

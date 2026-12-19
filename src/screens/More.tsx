@@ -134,7 +134,6 @@ export function MoreScreen() {
       </Link>
       )}
 
-
       <Link to="/ingredients" className="card more-link">
         <span className="timeline-icon">
           <Icon name="honey" size={20} />
@@ -145,6 +144,19 @@ export function MoreScreen() {
         </span>
         <Icon name="chevron" size={18} />
       </Link>
+
+      {features.equipment && (
+      <Link to="/equipment" className="card more-link">
+        <span className="timeline-icon">
+          <Icon name="batches" size={20} />
+        </span>
+        <span className="more-link-text">
+          <strong>Equipment</strong>
+          <span className="muted">Your vessels, which batch is in each, and the rest of your gear.</span>
+        </span>
+        <Icon name="chevron" size={18} />
+      </Link>
+      )}
 
       <Link to="/reminders" className="card more-link">
         <span className="timeline-icon">
@@ -172,18 +184,6 @@ export function MoreScreen() {
         <Icon name="chevron" size={18} />
       </Link>
 
-      {features.equipment && (
-      <Link to="/equipment" className="card more-link">
-        <span className="timeline-icon">
-          <Icon name="batches" size={20} />
-        </span>
-        <span className="more-link-text">
-          <strong>Equipment</strong>
-          <span className="muted">Your vessels, which batch is in each, and the rest of your gear.</span>
-        </span>
-        <Icon name="chevron" size={18} />
-      </Link>
-      )}
 
       <section className="card">
         <h2>Backups</h2>
@@ -210,6 +210,15 @@ export function MoreScreen() {
           Restore from a backup file
         </button>
         <input name="backup-file" ref={fileInput} type="file" accept="application/json,.json,application/zip,.zip" className="visually-hidden" tabIndex={-1} aria-label="Backup file" onChange={(e) => importBackup(e.target.files?.[0])} />
+      </section>
+
+      <section className="card">
+        <h2>Import from another app</h2>
+        <p className="muted">Bring in a batch you logged somewhere else, from a CSV file. You see what comes in before anything is saved.</p>
+        <Link to="/import" className="btn">
+          <Icon name="upload" size={20} />
+          Import a batch
+        </Link>
       </section>
 
       <section className="card">

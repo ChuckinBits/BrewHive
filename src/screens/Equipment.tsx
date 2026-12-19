@@ -66,20 +66,6 @@ export function EquipmentScreen() {
   return (
     <>
       <TopBar title="Equipment" back="/more" />
-      <div className="button-row equipment-add">
-        <button type="button" className="btn btn-primary" onClick={() => setEditing({ item: null, kind: 'vessel' })}>
-          <Icon name="plus" size={20} />
-          Add vessel
-        </button>
-        <button type="button" className="btn" onClick={() => setEditing({ item: null, kind: 'gear' })}>
-          <Icon name="plus" size={20} />
-          Add gear
-        </button>
-        <button type="button" className="btn" onClick={() => setAddingPack(true)}>
-          <Icon name="plus" size={20} />
-          Add bottles or supplies
-        </button>
-      </div>
 
       <section className="card">
         <div className="card-head">
@@ -135,6 +121,10 @@ export function EquipmentScreen() {
             })}
           </ul>
         )}
+        <button type="button" className="btn btn-block list-add" onClick={() => setEditing({ item: null, kind: 'vessel' })}>
+          <Icon name="plus" size={20} />
+          Add vessel
+        </button>
       </section>
 
       <section className="card" aria-label="Bottles and supplies">
@@ -177,6 +167,10 @@ export function EquipmentScreen() {
             })}
           </ul>
         )}
+        <button type="button" className="btn btn-block list-add" onClick={() => setAddingPack(true)}>
+          <Icon name="plus" size={20} />
+          Add bottles or supplies
+        </button>
       </section>
 
       <section className="card">
@@ -204,6 +198,10 @@ export function EquipmentScreen() {
             ))}
           </ul>
         )}
+        <button type="button" className="btn btn-block list-add" onClick={() => setEditing({ item: null, kind: 'gear' })}>
+          <Icon name="plus" size={20} />
+          Add gear
+        </button>
       </section>
 
       {vessels.length + gear.length > 0 && (
@@ -245,9 +243,12 @@ function EquipmentSheet({ item, kind, unit, currency, batches: all, items, onClo
   const [vesselType, setVesselType] = useState<VesselType>(item?.vesselType ?? 'carboy');
   const [capacityUnit, setCapacityUnit] = useState<VolumeUnit>(item?.capacityUnit ?? unit);
   const [capacity, setCapacity] = useState(volumeToInput(item?.capacityL ?? null, item?.capacityUnit ?? unit));
+  // With several, the price can be for each one or for all of them together: the total for new ones,
+  // as on a receipt, and each for saved ones, as they're saved (so a new count keeps each one's price).
   const [price, setPrice] = useState(item?.price != null ? String(Math.round(item.price * 100) / 100) : '');
-  // With several, the price can be typed for each one or for all of them together.
-  const [priceFor, setPriceFor] = useState<'each' | 'total'>('each');
+  const [priceFor, setPriceFor] = useState<'each' | 'total'>(item ? 'each' : 'total');
+  // Whether the price was typed here, rather than filled in from what was saved.
+  const [priceTyped, setPriceTyped] = useState(false);
   const [notes, setNotes] = useState(item?.notes ?? '');
   // Gear's picture: the one picked, or else one that fits the name as it's typed.
   const [picked, setPicked] = useState<GearIcon | null>(item?.icon ?? null);
@@ -286,9 +287,12 @@ function EquipmentSheet({ item, kind, unit, currency, batches: all, items, onClo
         ? `${fmtMoney(typed / Number(count), currency)} each.`
         : `${fmtMoney(typed * Number(count), currency)} in all.`
       : undefined;
-  /** Switching between each and total carries the number across, so it still means the same price. */
+  /**
+   * Switching between each and total: a price typed here is taken to be what was meant, so it stays
+   * as typed; one filled in from what was saved is carried across, so it still means the same price.
+   */
   const switchPriceFor = (next: 'each' | 'total') => {
-    if (next !== priceFor && typed != null) {
+    if (next !== priceFor && typed != null && !priceTyped) {
       const n = Number(count);
       setPrice(String(Math.round((next === 'total' ? typed * n : typed / n) * 100) / 100));
     }
@@ -369,7 +373,7 @@ function EquipmentSheet({ item, kind, unit, currency, batches: all, items, onClo
         {costsOn && (
           <Field label={`Price (${currency}, optional)`} hint={priceHint}>
             <div className="price-row">
-              <input name="price" type="text" inputMode="decimal" aria-label="Price" value={price} placeholder={isVessel ? '39.99' : '12.99'} onChange={(e) => setPrice(e.target.value)} />
+              <input name="price" type="text" inputMode="decimal" aria-label="Price" value={price} placeholder={isVessel ? '39.99' : '12.99'} onChange={(e) => (setPriceTyped(true), setPrice(e.target.value))} />
               {several && (
                 <Segmented<'each' | 'total'>
                   label="Price for"

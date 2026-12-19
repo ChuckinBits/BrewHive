@@ -7,7 +7,7 @@ import { coverChoices, coverPhoto } from '../lib/photoLinks.ts';
 import { CoverSheet } from '../components/CoverSheet.tsx';
 import { BEVERAGE_TYPES, type AgeUnit, type BeverageType, type IngredientLine, type Recipe, type Settings, type TargetMode, type VolumeUnit } from '../db/types.ts';
 import { IconPicker } from '../components/IconPicker.tsx';
-import { TargetField, targetError, targetValues } from '../components/TargetField.tsx';
+import { TargetField, ogSuggestion, suggestedOg, targetError, targetValues } from '../components/TargetField.tsx';
 import { StyleField, useNameAndStyle } from '../components/StyleField.tsx';
 import { EditableIngredients, IngredientSheet, IngredientsByStage } from '../components/StagedIngredients.tsx';
 import { CostCard } from '../components/CostCard.tsx';
@@ -448,8 +448,14 @@ function RecipeForm({ loaded, settings, back, title, focus }: { loaded: Loaded; 
           onUnit={(volumeUnit) => set({ volumeUnit })}
         />
 
-        <Field label="Target OG">
-          <input type="text" inputMode="decimal" value={draft.targetOG} placeholder="1.100" onChange={(e) => set({ targetOG: e.target.value })} />
+        <Field label="Target OG" hint={draft.targetOG.trim() === '' ? ogSuggestion(draft) ?? undefined : undefined}>
+          <input
+            type="text"
+            inputMode="decimal"
+            value={draft.targetOG}
+            placeholder={draft.targetOG.trim() === '' && suggestedOg(draft) != null ? fmtSG(suggestedOg(draft) as number) : '1.100'}
+            onChange={(e) => set({ targetOG: e.target.value })}
+          />
         </Field>
         <TargetField value={draft} onChange={set} og={parseNum(draft.targetOG)} />
 
@@ -498,6 +504,8 @@ function RecipeForm({ loaded, settings, back, title, focus }: { loaded: Loaded; 
           line={editing === 'new' ? null : editing}
           defaultStage="primary"
           defaultUnit={settings.units === 'us' ? 'lb' : 'g'}
+          volumeL={volumeFromInput(draft.batchSize, draft.volumeUnit)}
+          volumeLabel={fmtVolume(volumeFromInput(draft.batchSize, draft.volumeUnit), draft.volumeUnit)}
           onSave={(line) =>
             set({ ingredients: draft.ingredients.some((l) => l.id === line.id) ? draft.ingredients.map((l) => (l.id === line.id ? line : l)) : [...draft.ingredients, line] })
           }
