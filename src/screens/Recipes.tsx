@@ -229,7 +229,11 @@ export function RecipeDetailScreen({ id }: { id: string }) {
         <ShareSheet
           facts={facts}
           art={<Book icon={recipe.icon} extraIcons={recipe.extraIcons} color={recipe.color} size={132} />}
-          photo={coverPhoto(recipe, data.photos)}
+          photos={(() => {
+            const cover = coverPhoto(recipe, data.photos);
+            const rest = coverChoices(recipe.id, data.made.map((b) => b.id), data.photos).filter((p) => p.id !== cover?.id);
+            return cover ? [cover, ...rest] : rest;
+          })()}
           onAddAge={recipe.ageFor ? undefined : () => navigate(`/recipes/${recipe.id}/edit?focus=age`)}
           onClose={() => setSharing(false)}
         />

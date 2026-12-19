@@ -6,17 +6,18 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { photos as photoStore, saveSettings, useSettings } from '../db/store.ts';
 import type { Photo } from '../db/types.ts';
 import { Icon } from '../icons/Icon.tsx';
-import { canvasBlob, drawCard, type CardShape, type CardTheme } from '../lib/card.ts';
+import { canvasBlob, drawCard, drawPhotoCard, type CardShape, type CardTheme } from '../lib/card.ts';
 import { DESTINATIONS, cardFileName, destinationOf, stepsOf, textFor, type DestinationId, type ShareFacts } from '../lib/share.ts';
 import { Making } from './PhotoSheet.tsx';
+import { PhotoImg } from './PhotoImg.tsx';
 import { Segmented, Sheet, Switch, toast } from './ui.tsx';
 
 interface Props {
   facts: ShareFacts;
   /** The vessel or book as the app draws it. Drawn out of sight and copied onto the card. */
   art: ReactNode;
-  /** The photo that can go on the card: a recipe's cover or a batch's newest photo. */
-  photo: Photo | null;
+  /** The photos that can be shared: a batch's, or a recipe's cover and its batches'. Newest first. */
+  photos: Photo[];
   /** Offered when a recipe doesn't say how long to age it: opens its form there. */
   onAddAge?: () => void;
   onClose: () => void;
@@ -33,7 +34,7 @@ const THEMES = [
   { id: 'dark' as const, label: 'Dark' },
 ];
 
-export function ShareSheet({ facts, art, photo, onAddAge, onClose }: Props) {
+export function ShareSheet({ facts, art, photos, onAddAge, onClose }: Props) {
   const settings = useSettings();
   const [destId, setDestId] = useState<DestinationId>(() => destinationOf(settings.shareTo).id);
   const dest = destinationOf(destId);
@@ -43,7 +44,12 @@ export function ShareSheet({ facts, art, photo, onAddAge, onClose }: Props) {
   const [notes, setNotes] = useState(false);
   const [rating, setRating] = useState(false);
   const [steps, setSteps] = useState(true);
-  const [withPhoto, setWithPhoto] = useState(false);
+  // The picture: the app's drawing (null) or one of the photos, on the card or on its own.
+  const [photoId, setPhotoId] = useState<string | null>(null);
+  const photo = photos.find((p) => p.id === photoId) ?? null;
+  const withPhoto = !!photo;
+  const [photoUse, setPhotoUse] = useState<'card' | 'only'>('only');
+  const only = withPhoto && photoUse === 'only';
   const [card, setCard] = useState<{ blob: Blob; url: string } | null>(null);
   const [drawing, setDrawing] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -77,7 +83,10 @@ export function ShareSheet({ facts, art, photo, onAddAge, onClose }: Props) {
     setDrawing(true);
     (async () => {
       const photoBlob = withPhoto && photo ? ((await photoStore.file(photo.id))?.full ?? null) : null;
-      const { canvas, stepsShown } = await drawCard({ facts, options, shape, theme, art: artRef.current?.querySelector('svg') ?? null, photo: photoBlob, restIn });
+      const { canvas, stepsShown } =
+        only && photoBlob
+          ? await drawPhotoCard({ facts, options, shape, theme, photo: new Blob([photoBlob], { type: 'image/jpeg' }) })
+          : await drawCard({ facts, options, shape, theme, art: artRef.current?.querySelector('svg') ?? null, photo: photoBlob, restIn });
       const blob = await canvasBlob(canvas);
       if (!live) return;
       setShown(stepsShown);
@@ -92,7 +101,7 @@ export function ShareSheet({ facts, art, photo, onAddAge, onClose }: Props) {
     return () => {
       live = false;
     };
-  }, [facts, options, shape, theme, withPhoto, photo, restIn]);
+  }, [facts, options, shape, theme, withPhoto, photo, restIn, only]);
   // Each card's picture is let go once a newer one replaces it, or the sheet closes.
   useEffect(() => () => void (card && URL.revokeObjectURL(card.url)), [card]);
 
@@ -188,6 +197,34 @@ export function ShareSheet({ facts, art, photo, onAddAge, onClose }: Props) {
           Add how long to age it
         </button>
       )}
+      {photos.length > 0 && (
+        <div className="share-picture">
+          <div className="share-picture-head">Picture</div>
+          <div className="share-picture-row" role="radiogroup" aria-label="Picture">
+            <button type="button" role="radio" aria-checked={!photo} className={!photo ? 'share-pic share-pic-on' : 'share-pic'} onClick={() => setPhotoId(null)}>
+              <span className="share-pic-drawing">{art}</span>
+              <span className="share-pic-label">Drawing</span>
+            </button>
+            {photos.map((p) => (
+              <button key={p.id} type="button" role="radio" aria-checked={p.id === photoId} className={p.id === photoId ? 'share-pic share-pic-on' : 'share-pic'} onClick={() => setPhotoId(p.id)}>
+                <PhotoImg photo={p} alt={p.caption || 'Photo'} />
+              </button>
+            ))}
+          </div>
+          {photo && (
+            <Segmented
+              label="Photo"
+              value={photoUse}
+              options={[
+                { id: 'only' as const, label: 'Just the photo' },
+                { id: 'card' as const, label: 'On the card' },
+              ]}
+              onChange={setPhotoUse}
+            />
+          )}
+          {only && <p className="field-hint share-photo-hint">The recipe goes in the {dest.text === 'caption' ? 'caption' : 'text'} below the photo.</p>}
+        </div>
+      )}
       <div className="share-text-field">
         <div className="share-text-head">
           <label htmlFor="share-text">{textLabel}</label>
@@ -218,9 +255,8 @@ export function ShareSheet({ facts, art, photo, onAddAge, onClose }: Props) {
         {dest.id === 'custom' && <Segmented label="Shape" value={customShape} options={SHAPES} onChange={setCustomShape} />}
         <Segmented label="Colors" value={theme} options={THEMES} onChange={setTheme} />
       </div>
-      {facts.steps.length > 0 && <Switch label="Steps" on={steps} onChange={setSteps} />}
+      {facts.steps.length > 0 && !only && <Switch label="Steps" on={steps} onChange={setSteps} />}
       {facts.notes && <Switch label="Notes" on={notes} onChange={setNotes} />}
-      {photo && <Switch label="Photo" hint="In place of the drawing" on={withPhoto} onChange={setWithPhoto} />}
       {facts.rating != null && <Switch label="Your rating" on={rating} onChange={setRating} />}
       <p className="field-hint share-never">Costs are never shared.</p>
       <div className="button-row share-actions">{buttons}</div>

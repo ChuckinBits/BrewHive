@@ -903,7 +903,7 @@ export function BatchDetailScreen({ id }: { id: string }) {
         <ShareSheet
           facts={shareFacts}
           art={<BatchArt batch={batch} size={132} equipment={data.equipment} timeline={data.events} />}
-          photo={batchPhotos[0] ?? null}
+          photos={batchPhotos}
           onClose={() => setSharing(false)}
         />
       )}
