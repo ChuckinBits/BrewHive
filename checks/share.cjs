@@ -165,6 +165,25 @@ const pngSize = (file) => { const b = fs.readFileSync(file); return [b.readUInt3
   ok(await until(async () => (await preview.getAttribute('src')) !== before && !(await p.locator('.share-preview[aria-busy="true"]').count())), 'On the card draws the card again');
   ok(isGreen(await pixel(90, 90)) && !isGreen(await pixel(1040, 40)), 'with the photo small, where the drawing was');
   ok((await p.getByRole('switch', { name: 'Steps' }).count()) === 1, 'and the Steps switch is back');
+  // Position: move the photo in the card's square, for this share only
+  const positioning = p.getByRole('dialog', { name: 'Position' });
+  before = await preview.getAttribute('src');
+  await p.getByRole('button', { name: 'Position', exact: true }).click();
+  ok((await positioning.count()) === 1 && (await positioning.locator('.position-shape').evaluate((el) => el.offsetWidth === el.offsetHeight)), 'Position opens, square like the photo on the card');
+  ok(!(await positioning.locator('.position-covered').count()), 'with nothing shaded, as nothing covers it');
+  await positioning.locator('input[name=zoom]').fill('2');
+  await positioning.getByRole('group').press('ArrowLeft');
+  await positioning.getByRole('button', { name: 'Done' }).click();
+  ok(await until(async () => !(await positioning.count()) && (await preview.getAttribute('src')) !== before && !(await p.locator('.share-preview[aria-busy="true"]').count())), 'Done draws the card again');
+  ok(!isGreen(await pixel(90, 90)), 'with the photo zoomed in, its middle in view');
+  ok(!(await p.getByText('Position saved').count()), 'and nothing saved to the photo');
+  const frameOf = () => p.evaluate(async () => { const db = await new Promise((r) => { const q = indexedDB.open('brewhive'); q.onsuccess = () => r(q.result); }); const all = await new Promise((r) => { const q = db.transaction('photos').objectStore('photos').getAll(); q.onsuccess = () => r(q.result); }); db.close(); return all.map((x) => x.frame ?? null); });
+  ok((await frameOf()).every((f) => f === null), 'the photo keeps its own position');
+  await p.getByRole('button', { name: 'Just the photo' }).click();
+  ok(await until(async () => isGreen(await pixel(40, 40))), 'just the photo starts at its own position again');
+  await p.getByRole('button', { name: 'Position', exact: true }).click();
+  ok((await positioning.locator('.position-covered').count()) === 1, 'there, Position shades where the name band goes');
+  await positioning.getByRole('button', { name: 'Close' }).click();
   await picture.getByRole('radio', { name: 'Drawing' }).click();
   ok(!(await p.getByRole('button', { name: 'Just the photo' }).count()), 'back on the drawing, the photo choices go');
   await p.getByRole('button', { name: 'Close' }).click();

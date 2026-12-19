@@ -4,6 +4,8 @@
 
 import type { CardShapeId, ShareFacts, ShareOptions } from './share.ts';
 import { SITE_LINE, stepsOf } from './share.ts';
+import type { PhotoFrame } from '../db/types.ts';
+import { framePlacement } from './photoLinks.ts';
 
 /** square 1:1, tall 4:5, pin 2:3, story 9:16 (a tall card in the middle of the screen). */
 export type CardShape = CardShapeId;
@@ -28,6 +30,8 @@ export interface CardInput {
   art: SVGSVGElement | null;
   /** A photo to show in place of the art. */
   photo: Blob | null;
+  /** Where the photo sits in its square, moved by hand. */
+  frame?: PhotoFrame | null;
   /** Where the rest can be read when it doesn't all fit, as in "in the caption", or '' when nowhere. */
   restIn?: string;
 }
@@ -169,13 +173,11 @@ export async function drawCard(input: CardInput): Promise<DrawnCard> {
     const img = await blobImage(input.photo).catch(() => null);
     if (img) {
       artW = artH;
-      const s = Math.max(artW / img.width, artH / img.height);
-      const sw = artW / s;
-      const sh = artH / s;
+      const at = framePlacement(artW, artH, img.width, img.height, input.frame);
       ctx.save();
       roundRect(ctx, P, P, artW, artH, 28);
       ctx.clip();
-      ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, P, P, artW, artH);
+      ctx.drawImage(img, P + at.x, P + at.y, at.w, at.h);
       ctx.restore();
     }
   }
@@ -401,7 +403,10 @@ export async function drawCard(input: CardInput): Promise<DrawnCard> {
  * Just the photo: the person's own picture filling the card, with the name, what it is and the
  * numbers on a band across the bottom. The recipe itself goes in the caption.
  */
-export async function drawPhotoCard(input: { facts: ShareFacts; options: ShareOptions; shape: CardShape; theme: CardTheme; photo: Blob }): Promise<DrawnCard> {
+/** About how much of a photo card the name band covers, in px: for one line of name and one below it. */
+export const PHOTO_BAND = 300;
+
+export async function drawPhotoCard(input: { facts: ShareFacts; options: ShareOptions; shape: CardShape; theme: CardTheme; photo: Blob; frame?: PhotoFrame | null }): Promise<DrawnCard> {
   const { facts, options, shape } = input;
   const pal = THEMES[input.theme];
   const { display, body } = fonts();
@@ -416,10 +421,8 @@ export async function drawPhotoCard(input: { facts: ShareFacts; options: ShareOp
   ctx.fillStyle = pal.bg;
   ctx.fillRect(0, 0, W, H);
   const img = await blobImage(input.photo);
-  const s = Math.max(W / img.width, H / img.height);
-  const sw = W / s;
-  const sh = H / s;
-  ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, 0, 0, W, H);
+  const at = framePlacement(W, H, img.width, img.height, input.frame);
+  ctx.drawImage(img, at.x, at.y, at.w, at.h);
 
   // The band: the name, what it is with the numbers, and BrewHive.
   const tw = W - 2 * P;

@@ -5359,3 +5359,6 @@ body.coaching .app {
 .share-picture .segmented { display: flex; }
 .share-picture .segmented > button { flex: 1 1 0; }
 .share-photo-hint { margin: -2px 0 0; }
+.share-move { justify-self: start; }
+.position-card { border-radius: 12px; }
+.position-covered { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(255, 252, 245, 0.55); border-top: 1px dashed rgba(42, 31, 20, 0.5); pointer-events: none; }

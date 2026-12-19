@@ -66,6 +66,12 @@ a milestone.
   instead, in place of the drawing. This replaces the Photo switch, which
   could only use the newest photo. Sharing a recipe offers its photos the
   same way, even with no cover.
+- **Position a shared photo:** with a photo picked, **Position** opens
+  the same screen as a recipe's cover, shaped like the picture (or the
+  card's square). Drag it, pinch or slide to zoom, and **Done** draws the
+  card again. The part the name band covers is shaded. The position is
+  kept for each photo and shape while the share sheet is open, and isn't
+  saved to the photo, so a cover keeps its own framing.
 
 ### Recipes
 

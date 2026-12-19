@@ -4,12 +4,13 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { photos as photoStore, saveSettings, useSettings } from '../db/store.ts';
-import type { Photo } from '../db/types.ts';
+import type { Photo, PhotoFrame } from '../db/types.ts';
 import { Icon } from '../icons/Icon.tsx';
-import { canvasBlob, drawCard, drawPhotoCard, type CardShape, type CardTheme } from '../lib/card.ts';
+import { PHOTO_BAND, canvasBlob, cardHeight, drawCard, drawPhotoCard, type CardShape, type CardTheme } from '../lib/card.ts';
 import { DESTINATIONS, cardFileName, destinationOf, stepsOf, textFor, type DestinationId, type ShareFacts } from '../lib/share.ts';
 import { Making } from './PhotoSheet.tsx';
 import { PhotoImg } from './PhotoImg.tsx';
+import { PositionSheet } from './PositionSheet.tsx';
 import { Segmented, Sheet, Switch, toast } from './ui.tsx';
 
 interface Props {
@@ -50,6 +51,13 @@ export function ShareSheet({ facts, art, photos, onAddAge, onClose }: Props) {
   const withPhoto = !!photo;
   const [photoUse, setPhotoUse] = useState<'card' | 'only'>('only');
   const only = withPhoto && photoUse === 'only';
+  // Where each photo sits, moved by hand: in the whole picture (for each shape), or in the card's square.
+  const [frames, setFrames] = useState<Record<string, PhotoFrame>>({});
+  const [moving, setMoving] = useState(false);
+  const frameKey = photo ? `${photo.id}:${only ? shape : 'card'}` : '';
+  const frame = frames[frameKey] ?? null;
+  // The shape it's moved in, at the size it's edited: the whole picture, or the card's square.
+  const moveBox = only ? { w: 216, h: Math.round((216 * cardHeight(shape)) / 1080), label: 'picture' } : { w: 240, h: 240, label: 'card’s square' };
   const [card, setCard] = useState<{ blob: Blob; url: string } | null>(null);
   const [drawing, setDrawing] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -85,8 +93,8 @@ export function ShareSheet({ facts, art, photos, onAddAge, onClose }: Props) {
       const photoBlob = withPhoto && photo ? ((await photoStore.file(photo.id))?.full ?? null) : null;
       const { canvas, stepsShown } =
         only && photoBlob
-          ? await drawPhotoCard({ facts, options, shape, theme, photo: new Blob([photoBlob], { type: 'image/jpeg' }) })
-          : await drawCard({ facts, options, shape, theme, art: artRef.current?.querySelector('svg') ?? null, photo: photoBlob, restIn });
+          ? await drawPhotoCard({ facts, options, shape, theme, photo: new Blob([photoBlob], { type: 'image/jpeg' }), frame })
+          : await drawCard({ facts, options, shape, theme, art: artRef.current?.querySelector('svg') ?? null, photo: photoBlob, frame, restIn });
       const blob = await canvasBlob(canvas);
       if (!live) return;
       setShown(stepsShown);
@@ -101,7 +109,7 @@ export function ShareSheet({ facts, art, photos, onAddAge, onClose }: Props) {
     return () => {
       live = false;
     };
-  }, [facts, options, shape, theme, withPhoto, photo, restIn, only]);
+  }, [facts, options, shape, theme, withPhoto, photo, restIn, only, frame]);
   // Each card's picture is let go once a newer one replaces it, or the sheet closes.
   useEffect(() => () => void (card && URL.revokeObjectURL(card.url)), [card]);
 
@@ -222,6 +230,11 @@ export function ShareSheet({ facts, art, photos, onAddAge, onClose }: Props) {
               onChange={setPhotoUse}
             />
           )}
+          {photo && (
+            <button type="button" className="btn btn-small share-move" onClick={() => setMoving(true)}>
+              Position
+            </button>
+          )}
           {only && <p className="field-hint share-photo-hint">The recipe goes in the {dest.text === 'caption' ? 'caption' : 'text'} below the photo.</p>}
         </div>
       )}
@@ -261,6 +274,9 @@ export function ShareSheet({ facts, art, photos, onAddAge, onClose }: Props) {
       <p className="field-hint share-never">Costs are never shared.</p>
       <div className="button-row share-actions">{buttons}</div>
       {dest.send !== 'text' && !canShareFile && card && <p className="field-hint share-no-menu">This browser can’t share pictures to other apps, so save the image and post it from there.</p>}
+      {moving && photo && (
+        <PositionSheet photo={photo} shape={moveBox} initial={frame} covered={only ? PHOTO_BAND / cardHeight(shape) : 0} onDone={(f) => setFrames((all) => ({ ...all, [frameKey]: f }))} onClose={() => setMoving(false)} />
+      )}
     </Sheet>
   );
 }

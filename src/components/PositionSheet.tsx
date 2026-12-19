@@ -17,14 +17,20 @@ const SHAPES = {
 
 interface Props {
   photo: Photo;
-  shape: keyof typeof SHAPES;
+  shape: keyof typeof SHAPES | { w: number; h: number; label: string };
+  /** Where it starts, when not the photo's own position. */
+  initial?: PhotoFrame | null;
+  /** How much of the bottom something covers, such as a name band (a fraction of the height): shaded. */
+  covered?: number;
+  /** Takes the position instead of saving it with the photo. */
+  onDone?: (frame: PhotoFrame) => void;
   onClose: () => void;
 }
 
-export function PositionSheet({ photo, shape, onClose }: Props) {
-  const box = SHAPES[shape];
+export function PositionSheet({ photo, shape, initial, covered, onDone, onClose }: Props) {
+  const box = typeof shape === 'string' ? SHAPES[shape] : shape;
   const url = usePhotoUrl(photo, true);
-  const [frame, setFrame] = useState<PhotoFrame>(() => moveFrame(photo.frame, box.w, box.h, photo.width, photo.height, 0, 0));
+  const [frame, setFrame] = useState<PhotoFrame>(() => moveFrame(initial !== undefined ? initial : photo.frame, box.w, box.h, photo.width, photo.height, 0, 0));
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<{ distance: number; zoom: number } | null>(null);
   const at = framePlacement(box.w, box.h, photo.width, photo.height, frame);
@@ -59,7 +65,7 @@ export function PositionSheet({ photo, shape, onClose }: Props) {
       <p className="muted">Drag the photo, and pinch or use the slider to zoom, to choose what shows in the {box.label}.</p>
       <div className="position-stage">
         <div
-          className={`position-shape position-${shape}`}
+          className={`position-shape position-${typeof shape === 'string' ? shape : 'card'}`}
           style={{ width: box.w, height: box.h }}
           role="group"
           aria-label={`The photo in the ${box.label}. Arrow keys move it.`}
@@ -78,6 +84,7 @@ export function PositionSheet({ photo, shape, onClose }: Props) {
           }}
         >
           {url && <img src={url} alt="" draggable={false} style={{ left: at.x, top: at.y, width: at.w, height: at.h }} />}
+          {!!covered && <span className="position-covered" style={{ height: `${covered * 100}%` }} />}
         </div>
       </div>
       <label className="position-zoom">
@@ -99,12 +106,17 @@ export function PositionSheet({ photo, shape, onClose }: Props) {
           type="button"
           className="btn btn-primary"
           onClick={async () => {
+            if (onDone) {
+              onDone(frame);
+              onClose();
+              return;
+            }
             await photoStore.save({ ...photo, frame });
             toast('Position saved');
             onClose();
           }}
         >
-          Save position
+          {onDone ? 'Done' : 'Save position'}
         </button>
       </div>
     </Sheet>
