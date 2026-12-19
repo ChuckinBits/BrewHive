@@ -183,7 +183,7 @@ export function batchFacts(input: BatchShareInput): ShareFacts {
 }
 
 /** The stats on one line, as in "OG 1.115 → FG 1.010 · 13.8% ABV · Age 6 mo". */
-export function statsLine(stats: ShareStat[]): string {
+function statsLine(stats: ShareStat[]): string {
   const get = (label: string) => stats.find((s) => s.label === label);
   const parts: string[] = [];
   const og = get('OG');

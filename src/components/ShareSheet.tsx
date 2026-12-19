@@ -182,7 +182,7 @@ export function ShareSheet({ facts, art, photos, onAddAge, onClose }: Props) {
           </button>
         ))}
       </div>
-      <p className="field-hint share-about">{dest.about}</p>
+      <p className="field-hint share-about">{only ? dest.about.replace(' with the steps', ' of your photo') : dest.about}</p>
       <div className={`share-preview share-preview-${shape}${drawing && card ? ' share-preview-drawing' : ''}`} aria-busy={drawing}>
         {card && !failed && <img src={card.url} alt={`The card image for ${facts.name}`} />}
         {failed ? (

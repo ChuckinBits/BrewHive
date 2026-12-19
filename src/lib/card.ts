@@ -3,7 +3,7 @@
 // share.ts, with the app's own vessel or book drawing and, if chosen, a photo.
 
 import type { CardShapeId, ShareFacts, ShareOptions } from './share.ts';
-import { SITE_LINE, statsLine, stepsOf } from './share.ts';
+import { SITE_LINE, stepsOf } from './share.ts';
 
 /** square 1:1, tall 4:5, pin 2:3, story 9:16 (a tall card in the middle of the screen). */
 export type CardShape = CardShapeId;
@@ -426,7 +426,9 @@ export async function drawPhotoCard(input: { facts: ShareFacts; options: ShareOp
   ctx.font = `600 64px ${display}`;
   const nameLines = wrap(ctx, facts.name, tw).slice(0, 2);
   ctx.font = `500 32px ${body}`;
-  const sub = [facts.subtitle, statsLine(facts.stats)].filter(Boolean).join(' · ');
+  // Just the ABV: the rest of the numbers are in the caption.
+  const abv = facts.stats.find((st) => st.label.startsWith('ABV'));
+  const sub = [facts.subtitle, abv ? `${abv.value} ${abv.label}` : ''].filter(Boolean).join(' · ');
   const subLines = wrap(ctx, sub, tw).slice(0, 2);
   const bandH = 56 + nameLines.length * 72 + subLines.length * 44 + 28 + 52 + 48;
   const top = H - bandH;
