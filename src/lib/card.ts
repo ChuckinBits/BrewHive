@@ -3,7 +3,7 @@
 // share.ts, with the app's own vessel or book drawing and, if chosen, a photo.
 
 import type { CardShapeId, ShareFacts, ShareOptions } from './share.ts';
-import { SITE_LINE } from './share.ts';
+import { SITE_LINE, stepsOf } from './share.ts';
 
 /** square 1:1, tall 4:5, pin 2:3, story 9:16 (a tall card in the middle of the screen). */
 export type CardShape = CardShapeId;
@@ -28,6 +28,8 @@ export interface CardInput {
   art: SVGSVGElement | null;
   /** A photo to show in place of the art. */
   photo: Blob | null;
+  /** Where the rest can be read when it doesn't all fit, as in "in the caption", or '' when nowhere. */
+  restIn?: string;
 }
 
 const P = 80; // margin
@@ -120,12 +122,20 @@ interface Block {
   gap: number;
   /** A marker drawn in the margin, such as "•" or "2.". */
   marker?: string;
+  /** What it is, to say what's left out when the card runs out of room. */
+  part?: 'step' | 'other';
 }
 
-export async function drawCard(input: CardInput): Promise<HTMLCanvasElement> {
+export interface DrawnCard {
+  canvas: HTMLCanvasElement;
+  /** How many of the steps are on it, so the caption can carry the rest. */
+  stepsShown: number;
+}
+
+export async function drawCard(input: CardInput): Promise<DrawnCard> {
   // A story is the tall card, in the middle of a full phone screen.
   if (input.shape === 'story') {
-    const inner = await drawCard({ ...input, shape: 'tall' });
+    const { canvas: inner, stepsShown } = await drawCard({ ...input, shape: 'tall' });
     const canvas = document.createElement('canvas');
     canvas.width = CARD_WIDTH;
     canvas.height = cardHeight('story');
@@ -134,7 +144,7 @@ export async function drawCard(input: CardInput): Promise<HTMLCanvasElement> {
     ctx.fillStyle = THEMES[input.theme].bg;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(inner, 0, (canvas.height - inner.height) / 2);
-    return canvas;
+    return { canvas, stepsShown };
   }
   const { facts, options, shape } = input;
   const pal = THEMES[input.theme];
@@ -238,21 +248,34 @@ export async function drawCard(input: CardInput): Promise<HTMLCanvasElement> {
     y += 20;
   }
 
-  // The body: ingredients, then steps on a taller card, then notes if chosen. The text takes the
-  // size that fits it all; past the smallest, it stops with "…".
+  // The body: ingredients (by stage when some go in later), then the steps if chosen, then notes if
+  // chosen. A square card has no room for them one under another, so with steps it uses two columns:
+  // ingredients on the left and steps on the right, or, when that doesn't fit, all of it running down
+  // the left column and on into the right, like a newspaper. The text takes the size that fits it
+  // all; past the smallest, it stops with a line saying how much more there is.
   const footerTop = H - P - 56;
   const limit = footerTop - 28;
-  const blocksAt = (size: number): Block[] => {
+  const steps = stepsOf(facts, options);
+  const sideBySide = shape === 'square' && steps.length > 0 && facts.ingredients.length > 0;
+  const blocksAt = (size: number, part: 'all' | 'ingredients' | 'rest'): Block[] => {
     const out: Block[] = [];
     const heading = (text: string) => out.push({ text, font: `600 ${size + 5}px ${display}`, color: pal.ink, size: size + 5, gap: out.length ? size : 14 });
     const item = (text: string, marker: string) => out.push({ text, font: `400 ${size}px ${body}`, color: pal.ink, size, gap: 4, marker });
-    if (facts.ingredients.length) {
+    // A stage's name over its ingredients: smaller, in the muted color, so it reads as a part of the list.
+    const stage = (text: string) => out.push({ text, font: `600 ${size - 4}px ${body}`, color: pal.muted, size: size - 4, gap: Math.round(size * 0.45) });
+    if (part !== 'rest' && facts.ingredients.length) {
       heading('Ingredients');
-      facts.ingredients.forEach((t) => item(t, '•'));
+      if (facts.ingredientStages.length)
+        for (const s of facts.ingredientStages) {
+          stage(s.label);
+          s.items.forEach((t) => item(t, '•'));
+        }
+      else facts.ingredients.forEach((t) => item(t, '•'));
     }
-    if (shape !== 'square' && facts.steps.length) {
+    if (part === 'ingredients') return out;
+    if (steps.length) {
       heading('Steps');
-      facts.steps.forEach((t, i) => item(t, `${i + 1}.`));
+      steps.forEach((t, i) => out.push({ text: t, font: `400 ${size}px ${body}`, color: pal.ink, size, gap: 4, marker: `${i + 1}.`, part: 'step' }));
     }
     if (options.notes && facts.notes) {
       heading('Notes');
@@ -260,50 +283,95 @@ export async function drawCard(input: CardInput): Promise<HTMLCanvasElement> {
     }
     return out;
   };
-  const indent = 44;
-  const layout = (blocks: Block[]) =>
+  const colGap = 48;
+  const colW = (W - 2 * P - colGap) / 2;
+  const columns = sideBySide ? [{ x: P }, { x: P + colW + colGap }] : [{ x: P }];
+  const width = sideBySide ? colW : W - 2 * P;
+  const indent = sideBySide ? 36 : 44;
+  const layout = (blocks: Block[], width: number) =>
     blocks.map((b) => {
       ctx.font = b.font;
-      return { b, lines: wrap(ctx, b.text, W - P - (P + (b.marker ? indent : 0))) };
+      return { b, lines: wrap(ctx, b.text, width - (b.marker ? indent : 0)) };
     });
-  const heightOf = (laid: ReturnType<typeof layout>) => laid.reduce((n, { b, lines }) => n + b.gap + lines.length * b.size * 1.38, 0);
-  // The largest size that fits: a little bigger when there's room, smaller when there isn't.
-  const sizes = [35, 33, 31, 29, 27, 25];
-  let laid = layout(blocksAt(sizes[0]));
-  for (const size of sizes.slice(1)) {
-    if (y + heightOf(laid) <= limit) break;
-    laid = layout(blocksAt(size));
-  }
-  let cut = false;
-  for (const { b, lines } of laid) {
-    const lineH = b.size * 1.38;
-    const x = P + (b.marker ? indent : 0);
-    if (y + b.gap + lineH > limit) {
-      cut = true;
-      break;
+  type Laid = ReturnType<typeof layout>;
+  const heightOf = (laid: Laid) => laid.reduce((n, { b, lines }) => n + b.gap + lines.length * b.size * 1.38, 0);
+  // The largest size that fits every column: a little bigger when there's room, smaller when there isn't.
+  const sizes = sideBySide ? [31, 29, 27, 25, 23, 21] : [35, 33, 31, 29, 27, 25];
+  const fits = (cols: Laid[]) => cols.every((l) => y + heightOf(l) <= limit);
+  /** All of it in order, filling the left column and running on into the right. */
+  const flowed = (size: number): Laid[] => {
+    const all = layout(blocksAt(size, 'all'), width);
+    let h = 0;
+    let k = 0;
+    for (; k < all.length; k++) {
+      const add = all[k].b.gap + all[k].lines.length * all[k].b.size * 1.38;
+      if (y + h + add > limit) break;
+      h += add;
     }
-    y += b.gap;
-    ctx.font = b.font;
-    for (let i = 0; i < lines.length; i++) {
-      if (y + lineH > limit) {
-        cut = true;
+    // A heading stays with what's under it.
+    while (k > 0 && !all[k - 1].b.marker && all[k - 1].b.font.startsWith('600')) k--;
+    return [all.slice(0, k), all.slice(k).map((l, i) => (i === 0 ? { ...l, b: { ...l.b, gap: 14 } } : l))];
+  };
+  const layAll = (size: number): Laid[] => {
+    if (!sideBySide) return [layout(blocksAt(size, 'all'), width)];
+    const apart = [layout(blocksAt(size, 'ingredients'), width), layout(blocksAt(size, 'rest'), width)];
+    return fits(apart) ? apart : flowed(size);
+  };
+  let laid = layAll(sizes[0]);
+  for (const size of sizes.slice(1)) {
+    if (fits(laid)) break;
+    laid = layAll(size);
+  }
+  const top = y;
+  const restIn = input.restIn ?? 'in the caption';
+  let stepsShown = 0;
+  columns.forEach((col, n) => {
+    const blocks = laid[n];
+    let cy = top;
+    // Where it ran out of room: the first block not drawn. A list item is drawn whole or not at all,
+    // and a heading only with the first line under it.
+    let stop = blocks.length;
+    for (let k = 0; k < blocks.length; k++) {
+      const { b, lines } = blocks[k];
+      const lineH = b.size * 1.38;
+      const next = blocks[k + 1];
+      const need = b.marker
+        ? b.gap + lines.length * lineH
+        : b.gap + lineH + (next && b.font.startsWith('600') ? next.b.gap + next.b.size * 1.38 : 0);
+      if (cy + need > limit) {
+        stop = k;
         break;
       }
-      y += lineH;
-      if (i === 0 && b.marker) {
-        ctx.fillStyle = pal.muted;
-        ctx.fillText(b.marker, P, y - b.size * 0.3);
+      cy += b.gap;
+      ctx.font = b.font;
+      const x = col.x + (b.marker ? indent : 0);
+      let i = 0;
+      for (; i < lines.length && cy + lineH <= limit; i++) {
+        cy += lineH;
+        if (i === 0 && b.marker) {
+          ctx.fillStyle = pal.muted;
+          ctx.fillText(b.marker, col.x, cy - b.size * 0.3);
+        }
+        ctx.fillStyle = b.color;
+        ctx.fillText(lines[i], x, cy - b.size * 0.3);
       }
-      ctx.fillStyle = b.color;
-      ctx.fillText(lines[i], x, y - b.size * 0.3);
+      // A long paragraph, such as the notes, stops part way.
+      if (i < lines.length) {
+        stop = k;
+        break;
+      }
+      if (b.part === 'step') stepsShown++;
     }
-    if (cut) break;
-  }
-  if (cut) {
-    ctx.fillStyle = pal.muted;
-    ctx.font = `400 29px ${body}`;
-    ctx.fillText('…', P + indent, Math.min(y + 36, limit + 18));
-  }
+    if (stop < blocks.length) {
+      const left = blocks.slice(stop).filter(({ b }) => b.marker || b.part !== undefined || !b.font.startsWith('600'));
+      const steps = left.filter(({ b }) => b.part === 'step').length;
+      const more = steps && steps === left.length ? `+ ${steps} more ${steps === 1 ? 'step' : 'steps'}` : restIn ? '+ the rest' : '…';
+      const text = restIn ? `${more} ${restIn}` : more;
+      ctx.fillStyle = pal.muted;
+      ctx.font = `italic 400 26px ${body}`;
+      ctx.fillText(text, col.x, Math.min(cy + 40, limit + 20));
+    }
+  });
 
   // Footer: BrewHive's icon and name, and the rating if chosen.
   const icon = await loadImage(new URL('favicon.svg', document.baseURI).href).catch(() => null);
@@ -326,7 +394,7 @@ export async function drawCard(input: CardInput): Promise<HTMLCanvasElement> {
     ctx.fillStyle = pal.onAccent;
     ctx.fillText(text, W - P - w + 20, fy - 16);
   }
-  return canvas;
+  return { canvas, stepsShown };
 }
 
 export function canvasBlob(canvas: HTMLCanvasElement): Promise<Blob> {

@@ -7,7 +7,8 @@ import { photos as photoStore, saveSettings, useSettings } from '../db/store.ts'
 import type { Photo } from '../db/types.ts';
 import { Icon } from '../icons/Icon.tsx';
 import { canvasBlob, drawCard, type CardShape, type CardTheme } from '../lib/card.ts';
-import { DESTINATIONS, cardFileName, destinationOf, textFor, type DestinationId, type ShareFacts } from '../lib/share.ts';
+import { DESTINATIONS, cardFileName, destinationOf, stepsOf, textFor, type DestinationId, type ShareFacts } from '../lib/share.ts';
+import { Making } from './PhotoSheet.tsx';
 import { Segmented, Sheet, Switch, toast } from './ui.tsx';
 
 interface Props {
@@ -41,13 +42,21 @@ export function ShareSheet({ facts, art, photo, onAddAge, onClose }: Props) {
   const [theme, setTheme] = useState<CardTheme>('light');
   const [notes, setNotes] = useState(false);
   const [rating, setRating] = useState(false);
+  const [steps, setSteps] = useState(true);
   const [withPhoto, setWithPhoto] = useState(false);
   const [card, setCard] = useState<{ blob: Blob; url: string } | null>(null);
+  const [drawing, setDrawing] = useState(true);
   const [failed, setFailed] = useState(false);
+  // The text as changed by hand, for each place it goes. Kept while the sheet is open.
+  const [edits, setEdits] = useState<Partial<Record<DestinationId, string>>>({});
   const artRef = useRef<HTMLDivElement>(null);
   const chipsRef = useRef<HTMLDivElement>(null);
-  const options = useMemo(() => ({ notes, rating }), [notes, rating]);
-  const text = textFor(dest, facts, options);
+  const options = useMemo(() => ({ notes, rating, steps }), [notes, rating, steps]);
+  // How many steps the card has room for: a short caption carries the rest.
+  const [shown, setShown] = useState<number | undefined>(undefined);
+  const made = textFor(dest, facts, { ...options, stepsShown: shown });
+  const edited = edits[destId];
+  const text = edited ?? made;
 
   const pick = (id: DestinationId) => {
     setDestId(id);
@@ -58,24 +67,34 @@ export function ShareSheet({ facts, art, photo, onAddAge, onClose }: Props) {
     chipsRef.current?.querySelector('[aria-checked="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [destId]);
 
+  // Where the rest is, when it doesn't all fit on the card: in the caption or text, if it carries it.
+  const carried = text.includes(facts.ingredients.at(-1) ?? '') && stepsOf(facts, options).slice(shown ?? 0).every((st) => text.includes(st));
+  const restIn = carried ? (dest.text === 'caption' ? 'in the caption' : 'in the text') : '';
+  // Drawn again on each change. The last card stays in view, dimmed, with a spinner over it, until the
+  // new one is ready.
   useEffect(() => {
     let live = true;
-    let made: string | null = null;
-    setCard(null);
+    setDrawing(true);
     (async () => {
       const photoBlob = withPhoto && photo ? ((await photoStore.file(photo.id))?.full ?? null) : null;
-      const canvas = await drawCard({ facts, options, shape, theme, art: artRef.current?.querySelector('svg') ?? null, photo: photoBlob });
+      const { canvas, stepsShown } = await drawCard({ facts, options, shape, theme, art: artRef.current?.querySelector('svg') ?? null, photo: photoBlob, restIn });
       const blob = await canvasBlob(canvas);
       if (!live) return;
-      made = URL.createObjectURL(blob);
-      setCard({ blob, url: made });
+      setShown(stepsShown);
+      setCard({ blob, url: URL.createObjectURL(blob) });
       setFailed(false);
-    })().catch(() => live && setFailed(true));
+      setDrawing(false);
+    })().catch(() => {
+      if (!live) return;
+      setFailed(true);
+      setDrawing(false);
+    });
     return () => {
       live = false;
-      if (made) URL.revokeObjectURL(made);
     };
-  }, [facts, options, shape, theme, withPhoto, photo]);
+  }, [facts, options, shape, theme, withPhoto, photo, restIn]);
+  // Each card's picture is let go once a newer one replaces it, or the sheet closes.
+  useEffect(() => () => void (card && URL.revokeObjectURL(card.url)), [card]);
 
   const file = card ? new File([card.blob], cardFileName(facts.name), { type: 'image/png' }) : null;
   const canShareFile = !!file && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] });
@@ -111,6 +130,7 @@ export function ShareSheet({ facts, art, photo, onAddAge, onClose }: Props) {
   };
 
   const captionLabel = dest.text === 'caption' ? 'Copy caption' : 'Copy as text';
+  const textLabel = dest.text === 'caption' ? 'Caption' : `Text for ${dest.label.split(' · ')[0]}`;
   const to = dest.id === 'custom' ? '' : ` to ${dest.label.split(' · ')[0]}`;
   const saveBtn = (label = 'Save image', main = false) => (
     <button key="save" type="button" className={main ? 'btn btn-primary' : 'btn'} disabled={!card} onClick={save}>
@@ -154,8 +174,13 @@ export function ShareSheet({ facts, art, photo, onAddAge, onClose }: Props) {
         ))}
       </div>
       <p className="field-hint share-about">{dest.about}</p>
-      <div className={`share-preview share-preview-${shape}`}>
-        {card ? <img src={card.url} alt={`The card image for ${facts.name}`} /> : <span className="muted">{failed ? 'The card couldn’t be drawn here.' : 'Drawing the card…'}</span>}
+      <div className={`share-preview share-preview-${shape}${drawing && card ? ' share-preview-drawing' : ''}`} aria-busy={drawing}>
+        {card && !failed && <img src={card.url} alt={`The card image for ${facts.name}`} />}
+        {failed ? (
+          <span className="muted">The card couldn’t be drawn here.</span>
+        ) : (
+          drawing && <Making label="Drawing the card…" ms={withPhoto ? 2500 : 1200} className="share-making" />
+        )}
       </div>
       {onAddAge && (
         <button type="button" className="link-btn share-add-age" onClick={onAddAge}>
@@ -163,15 +188,37 @@ export function ShareSheet({ facts, art, photo, onAddAge, onClose }: Props) {
           Add how long to age it
         </button>
       )}
-      {dest.send === 'text' && (
-        <pre className="share-text" aria-label={`The text for ${dest.label}`}>
-          {text}
-        </pre>
-      )}
+      <div className="share-text-field">
+        <div className="share-text-head">
+          <label htmlFor="share-text">{textLabel}</label>
+          {edited != null && (
+            <button type="button" className="link-button share-reset" onClick={() => setEdits(({ [destId]: _, ...rest }) => rest)}>
+              Reset
+            </button>
+          )}
+          {dest.limit != null && dest.limit <= 5000 && (
+            <span className={text.length > dest.limit ? 'share-count share-count-over' : 'share-count'}>
+              {text.length.toLocaleString()} / {dest.limit.toLocaleString()}
+            </span>
+          )}
+        </div>
+        <textarea
+          id="share-text"
+          className="share-text"
+          value={text}
+          spellCheck
+          onChange={(e) => {
+            const value = e.target.value;
+            setEdits((all) => ({ ...all, [destId]: value }));
+          }}
+        />
+        {edited != null && edited !== made && <p className="field-hint share-edited">Your edits are kept. Reset to pick up changes from the switches.</p>}
+      </div>
       <div className="share-choices">
         {dest.id === 'custom' && <Segmented label="Shape" value={customShape} options={SHAPES} onChange={setCustomShape} />}
         <Segmented label="Colors" value={theme} options={THEMES} onChange={setTheme} />
       </div>
+      {facts.steps.length > 0 && <Switch label="Steps" on={steps} onChange={setSteps} />}
       {facts.notes && <Switch label="Notes" on={notes} onChange={setNotes} />}
       {photo && <Switch label="Photo" hint="In place of the drawing" on={withPhoto} onChange={setWithPhoto} />}
       {facts.rating != null && <Switch label="Your rating" on={rating} onChange={setRating} />}

@@ -5336,4 +5336,13 @@ body.coaching .app {
 .share-chip-on { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 .share-about { margin: 0 0 12px; }
 .share-add-age { display: flex; align-items: center; gap: 6px; margin: -4px auto 12px; padding: 6px 4px; border: 0; background: none; color: var(--accent-ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
-.share-text { max-height: 180px; overflow: auto; margin: 0 0 12px; padding: 12px; border-radius: 12px; background: var(--surface-2); font: 13px/1.5 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.share-text { display: block; box-sizing: border-box; width: 100%; min-height: 140px; max-height: 260px; resize: vertical; margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); color: var(--ink); font: 13px/1.5 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.share-text-field { margin: 0 0 12px; }
+.share-text-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; font-weight: 600; }
+.share-count { margin-left: auto; color: var(--muted); font-size: 0.85rem; font-weight: 400; font-variant-numeric: tabular-nums; }
+.share-count-over { color: var(--danger, #b3261e); font-weight: 600; }
+.share-reset { font-size: 0.9rem; }
+.share-edited { margin: 6px 0 0; }
+.share-preview { position: relative; }
+.share-preview-drawing img { opacity: 0.35; filter: blur(1px); transition: opacity 0.2s; }
+.share-making { white-space: nowrap; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 10px 14px; border-radius: 12px; background: var(--surface); color: var(--ink); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12); }

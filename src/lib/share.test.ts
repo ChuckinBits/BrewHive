@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Batch, IngredientLine, Recipe } from '../db/types.ts';
-import { DESTINATIONS, batchFacts, captionText, cardFileName, destinationOf, discordText, bbcodeText, fmtAgeFor, hashtags, ingredientText, recipeFacts, redditText, shareText, textFor } from './share.ts';
+import { DESTINATIONS, batchFacts, captionText, cardFileName, destinationOf, discordText, bbcodeText, fmtAgeFor, hashtags, ingredientSections, ingredientText, recipeFacts, redditText, shareText, textFor } from './share.ts';
 
 const line = (name: string, quantity: string, unit: string, note = ''): IngredientLine => ({
   id: name,
@@ -168,4 +168,52 @@ test('every destination makes text within its limit', () => {
   }
   assert.equal(destinationOf('nowhere').id, 'instagram');
   assert.ok(textFor(destinationOf('nostr'), facts, { notes: false, rating: false }).endsWith('#mead #meadmaking #homebrew #melomel #brewhive'));
+});
+
+// Ingredients by stage, a Steps switch, and captions that carry the steps a card leaves out.
+const cyser = {
+  ...bramble,
+  name: 'Orchard Cyser',
+  style: 'Cyser',
+  ingredients: [line('Apple juice', '1', 'gal'), { ...line('Cinnamon sticks', '1', ''), stage: 'secondary' }, line('Lalvin D47', '1', 'packet'), { ...line('Oak cubes', '1', 'oz'), stage: 'aging' }],
+  steps: ['Mix.', 'Pitch.', 'Rack onto the cinnamon.'],
+} as unknown as Recipe;
+
+test('ingredients are split by stage only when some go in after Primary', () => {
+  assert.deepEqual(ingredientSections(bramble.ingredients), []);
+  assert.deepEqual(ingredientSections(cyser.ingredients), [
+    { label: 'Primary', items: ['1 gal Apple juice', '1 packet Lalvin D47'] },
+    { label: 'Secondary', items: ['1 Cinnamon sticks'] },
+    { label: 'Aging', items: ['1 oz Oak cubes'] },
+  ]);
+  const facts = recipeFacts(cyser, '1 gal');
+  const off = { notes: false, rating: false };
+  assert.ok(shareText(facts, off).includes('Ingredients\nPrimary:\n- 1 gal Apple juice\n- 1 packet Lalvin D47\nSecondary:\n- 1 Cinnamon sticks\nAging:\n- 1 oz Oak cubes'));
+  assert.ok(captionText(facts, off).includes('Ingredients:\nPrimary:\n• 1 gal Apple juice'));
+  assert.ok(redditText(facts, off).includes('**Ingredients**\n\n*Primary*\n\n- 1 gal Apple juice\n- 1 packet Lalvin D47\n\n*Secondary*\n\n- 1 Cinnamon sticks'));
+  assert.ok(discordText(facts, off).includes('**Ingredients**\n*Primary*\n- 1 gal Apple juice'));
+  assert.ok(bbcodeText(facts, off).includes('[b]Ingredients[/b]\n[i]Primary[/i]\n[list]\n[*]1 gal Apple juice\n[*]1 packet Lalvin D47\n[/list]\n[i]Secondary[/i]'));
+  assert.ok(!shareText(recipeFacts(bramble, '1 gal'), off).includes('Primary'));
+});
+
+test('the Steps switch takes the steps out of every text, and they are in unless turned off', () => {
+  const facts = recipeFacts(cyser, '1 gal');
+  for (const d of DESTINATIONS) {
+    const on = textFor(d, facts, { notes: false, rating: false });
+    const off = textFor(d, facts, { notes: false, rating: false, steps: false });
+    if (!d.limit || d.limit >= 2000) assert.ok(on.includes('Rack onto the cinnamon.'), `${d.id} has the steps`);
+    assert.ok(!off.includes('Rack onto the cinnamon.') && !/Steps/.test(off), `${d.id} leaves them out`);
+  }
+});
+
+test('a short caption carries the steps the card leaves out, or none when even those do not fit', () => {
+  const facts = recipeFacts({ ...cyser, ingredients: [], steps: Array.from({ length: 10 }, (_, i) => `Do part ${i + 1}.`) }, '1 gal');
+  const all = captionText(facts, { notes: false, rating: false, stepsShown: 6 }, 2200);
+  assert.ok(all.includes('Steps:\n1. Do part 1.\n') && all.includes('10. Do part 10.'));
+  const rest = captionText(facts, { notes: false, rating: false, stepsShown: 6 }, 240);
+  assert.ok(rest.includes('More steps:\n7. Do part 7.\n8. Do part 8.\n9. Do part 9.\n10. Do part 10.') && !rest.includes('1. Do part 1.'), rest);
+  assert.ok(rest.length <= 240);
+  const none = captionText(facts, { notes: false, rating: false, stepsShown: 1 }, 120);
+  assert.ok(!none.includes('Do part'));
+  assert.ok(captionText(facts, { notes: false, rating: false }, 240).indexOf('Do part') === -1, 'without knowing what the card shows, no partial list');
 });
