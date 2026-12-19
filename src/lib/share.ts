@@ -307,22 +307,25 @@ export function hashtags(facts: ShareFacts): string[] {
 }
 
 /**
- * A caption to post with the image: the name, what it is and its numbers, the ingredients when there's
- * room, and hashtags. Kept under `limit` characters by leaving things out, least needed first.
+ * A caption to post with the image: the name, what it is and its numbers, the ingredients and steps
+ * when there's room, and hashtags. Kept under `limit` characters by leaving things out, least needed first.
  */
 export function captionText(facts: ShareFacts, options: ShareOptions, limit = 2200): string {
   const tags = hashtags(facts);
   const stats = statsLine(facts.stats);
-  const build = (parts: { subtitle: boolean; ingredients: boolean; notes: boolean; rating: boolean; site: boolean; tags: number }) => {
+  const steps = stepsOf(facts, options);
+  const build = (parts: { subtitle: boolean; ingredients: boolean; steps?: boolean; notes: boolean; rating: boolean; site: boolean; tags: number }) => {
     const head = [facts.name, parts.subtitle ? facts.subtitle : '', stats, parts.rating && options.rating && facts.rating != null ? ratingText(facts.rating) : ''].filter(Boolean);
     const out = [head.join('\n')];
     if (parts.ingredients && facts.ingredients.length) out.push(['Ingredients:', ...ingredientList(facts, (i) => `• ${i}`, (l) => `${l}:`)].join('\n'));
+    if (parts.steps && steps.length) out.push(['Steps:', ...steps.map((st, i) => `${i + 1}. ${st}`)].join('\n'));
     if (parts.notes && options.notes && facts.notes) out.push(facts.notes);
     if (parts.site) out.push(SITE_LINE);
     if (parts.tags) out.push(tags.slice(0, parts.tags).join(' '));
     return out.join('\n\n');
   };
   const tries = [
+    { subtitle: true, ingredients: true, steps: true, notes: true, rating: true, site: true, tags: tags.length },
     { subtitle: true, ingredients: true, notes: true, rating: true, site: true, tags: tags.length },
     { subtitle: true, ingredients: false, notes: true, rating: true, site: true, tags: tags.length },
     { subtitle: true, ingredients: false, notes: false, rating: true, site: true, tags: tags.length },

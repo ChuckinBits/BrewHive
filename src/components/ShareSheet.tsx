@@ -7,7 +7,7 @@ import { photos as photoStore, saveSettings, useSettings } from '../db/store.ts'
 import type { Photo } from '../db/types.ts';
 import { Icon } from '../icons/Icon.tsx';
 import { canvasBlob, drawCard, type CardShape, type CardTheme } from '../lib/card.ts';
-import { DESTINATIONS, cardFileName, destinationOf, textFor, type DestinationId, type ShareFacts } from '../lib/share.ts';
+import { DESTINATIONS, cardFileName, destinationOf, stepsOf, textFor, type DestinationId, type ShareFacts } from '../lib/share.ts';
 import { Making } from './PhotoSheet.tsx';
 import { Segmented, Sheet, Switch, toast } from './ui.tsx';
 
@@ -65,6 +65,8 @@ export function ShareSheet({ facts, art, photo, onAddAge, onClose }: Props) {
     chipsRef.current?.querySelector('[aria-checked="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [destId]);
 
+  // Where the rest is, when it doesn't all fit on the card: in the caption or text, if it carries it.
+  const restIn = text.includes(facts.ingredients.at(-1) ?? '') && stepsOf(facts, options).every((st) => text.includes(st)) ? (dest.text === 'caption' ? 'in the caption' : 'in the text') : '';
   // Drawn again on each change. The last card stays in view, dimmed, with a spinner over it, until the
   // new one is ready.
   useEffect(() => {
@@ -72,7 +74,7 @@ export function ShareSheet({ facts, art, photo, onAddAge, onClose }: Props) {
     setDrawing(true);
     (async () => {
       const photoBlob = withPhoto && photo ? ((await photoStore.file(photo.id))?.full ?? null) : null;
-      const canvas = await drawCard({ facts, options, shape, theme, art: artRef.current?.querySelector('svg') ?? null, photo: photoBlob });
+      const canvas = await drawCard({ facts, options, shape, theme, art: artRef.current?.querySelector('svg') ?? null, photo: photoBlob, restIn });
       const blob = await canvasBlob(canvas);
       if (!live) return;
       setCard({ blob, url: URL.createObjectURL(blob) });
@@ -86,7 +88,7 @@ export function ShareSheet({ facts, art, photo, onAddAge, onClose }: Props) {
     return () => {
       live = false;
     };
-  }, [facts, options, shape, theme, withPhoto, photo]);
+  }, [facts, options, shape, theme, withPhoto, photo, restIn]);
   // Each card's picture is let go once a newer one replaces it, or the sheet closes.
   useEffect(() => () => void (card && URL.revokeObjectURL(card.url)), [card]);
 

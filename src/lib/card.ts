@@ -28,6 +28,8 @@ export interface CardInput {
   art: SVGSVGElement | null;
   /** A photo to show in place of the art. */
   photo: Blob | null;
+  /** Where the rest can be read when it doesn't all fit, as in "in the caption", or '' when nowhere. */
+  restIn?: string;
 }
 
 const P = 80; // margin
@@ -120,6 +122,8 @@ interface Block {
   gap: number;
   /** A marker drawn in the margin, such as "•" or "2.". */
   marker?: string;
+  /** What it is, to say what's left out when the card runs out of room. */
+  part?: 'step' | 'other';
 }
 
 export async function drawCard(input: CardInput): Promise<HTMLCanvasElement> {
@@ -264,7 +268,7 @@ export async function drawCard(input: CardInput): Promise<HTMLCanvasElement> {
     if (part === 'ingredients') return out;
     if (steps.length) {
       heading('Steps');
-      steps.forEach((t, i) => item(t, `${i + 1}.`));
+      steps.forEach((t, i) => out.push({ text: t, font: `400 ${size}px ${body}`, color: pal.ink, size, gap: 4, marker: `${i + 1}.`, part: 'step' }));
     }
     if (options.notes && facts.notes) {
       heading('Notes');
@@ -296,23 +300,29 @@ export async function drawCard(input: CardInput): Promise<HTMLCanvasElement> {
     laid = layAll(size);
   }
   const top = y;
+  const restIn = input.restIn ?? 'in the caption';
   columns.forEach((col, n) => {
+    const blocks = laid[n];
     let cy = top;
-    let cut = false;
-    for (const { b, lines } of laid[n]) {
+    // Where it ran out of room: the first block not drawn. A list item is drawn whole or not at all,
+    // and a heading only with the first line under it.
+    let stop = blocks.length;
+    for (let k = 0; k < blocks.length; k++) {
+      const { b, lines } = blocks[k];
       const lineH = b.size * 1.38;
-      const x = col.x + (b.marker ? indent : 0);
-      if (cy + b.gap + lineH > limit) {
-        cut = true;
+      const next = blocks[k + 1];
+      const need = b.marker
+        ? b.gap + lines.length * lineH
+        : b.gap + lineH + (next && b.font.startsWith('600') ? next.b.gap + next.b.size * 1.38 : 0);
+      if (cy + need > limit) {
+        stop = k;
         break;
       }
       cy += b.gap;
       ctx.font = b.font;
-      for (let i = 0; i < lines.length; i++) {
-        if (cy + lineH > limit) {
-          cut = true;
-          break;
-        }
+      const x = col.x + (b.marker ? indent : 0);
+      let i = 0;
+      for (; i < lines.length && cy + lineH <= limit; i++) {
         cy += lineH;
         if (i === 0 && b.marker) {
           ctx.fillStyle = pal.muted;
@@ -321,12 +331,20 @@ export async function drawCard(input: CardInput): Promise<HTMLCanvasElement> {
         ctx.fillStyle = b.color;
         ctx.fillText(lines[i], x, cy - b.size * 0.3);
       }
-      if (cut) break;
+      // A long paragraph, such as the notes, stops part way.
+      if (i < lines.length) {
+        stop = k;
+        break;
+      }
     }
-    if (cut) {
+    if (stop < blocks.length) {
+      const left = blocks.slice(stop).filter(({ b }) => b.marker || b.part !== undefined || !b.font.startsWith('600'));
+      const steps = left.filter(({ b }) => b.part === 'step').length;
+      const more = steps && steps === left.length ? `+ ${steps} more ${steps === 1 ? 'step' : 'steps'}` : restIn ? '+ the rest' : '…';
+      const text = restIn ? `${more} ${restIn}` : more;
       ctx.fillStyle = pal.muted;
-      ctx.font = `400 29px ${body}`;
-      ctx.fillText('…', col.x + indent, Math.min(cy + 36, limit + 18));
+      ctx.font = `italic 400 26px ${body}`;
+      ctx.fillText(text, col.x, Math.min(cy + 40, limit + 20));
     }
   });
 
