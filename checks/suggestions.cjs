@@ -46,13 +46,13 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     await p.waitForTimeout(800);
     ok((await bar.count()) === 0, 'a reading reminder is already set: no prompt');
 
-    // Stabilized: backsweeten or bottle in 2 days, through Change
+    // Stabilized: backsweeten or bottle tomorrow, through Change
     await openBatch('Orchard Cyser');
     await logType('Stabilized');
-    ok(await until(async () => /Backsweeten or bottle in 2 days/.test(await text(bar))), 'stabilized: "Backsweeten or bottle in 2 days…?"');
+    ok(await until(async () => /Backsweeten or bottle tomorrow/.test(await text(bar))), 'stabilized: "Backsweeten or bottle tomorrow…?"');
     await bar.getByRole('button', { name: 'Change' }).click();
     ok(await until(async () => (await sheet().getByRole('group', { name: 'What' }).getByRole('button', { name: 'Bottle', pressed: true }).count()) === 1), 'Change: the sheet, at Bottle');
-    ok((await sheet().getByLabel('Say it as (optional)').inputValue()) === 'Backsweeten or bottle' && (await sheet().getByRole('button', { name: 'Pick…', pressed: true }).count()) === 1, 'with its words, and 2 days as a picked time');
+    ok((await sheet().getByLabel('Say it as (optional)').inputValue()) === 'Backsweeten or bottle' && (await sheet().getByRole('button', { name: 'Tomorrow', pressed: true }).count()) === 1, 'with its words, at Tomorrow');
     await sheet().getByRole('button', { name: '1 week' }).click();
     await sheet().getByRole('button', { name: 'Add reminder' }).click(); await sheet().waitFor({ state: 'detached' });
     ok(await until(async () => /Backsweeten or bottle/.test(await text(p.locator('.reminders-card')))), 'added, changed to a week');

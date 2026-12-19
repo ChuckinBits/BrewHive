@@ -5,6 +5,14 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 phone apps, 0.5 sync, 0.6 community) and patch versions are releases within
 a milestone.
 
+## Unreleased
+
+### Reminders
+
+- **"Backsweeten or bottle" is suggested for the next day** after
+  stabilizing, not in 2 days, since about 24 hours is the usual wait for
+  the sorbate to work.
+
 ## v0.3.18 – 2026-12-18
 
 ### Import a batch from MeadCorner

@@ -65,7 +65,7 @@ test('suggestions after entries', async () => {
   // already reminded: nothing
   assert.equal(suggestAfter(t[1], b, t, [r({ kind: 'reading' })]), null);
   assert.equal(suggestAfter(ev({ type: 'status', toStatus: 'aging' }), batch({ status: 'aging' }), [], [])?.repeat, 'monthly');
-  assert.equal(suggestAfter(ev({ type: 'stabilize' }), b, [], [])?.days, 2);
+  assert.equal(suggestAfter(ev({ type: 'stabilize' }), b, [], [])?.days, 1);
   assert.equal(suggestAfter(ev({ type: 'ingredient', ingredient: 'Oak cubes' }), b, [], [])?.text, 'Taste the oak');
   assert.equal(suggestAfter(ev({ type: 'status', toStatus: 'primary' }), batch({ nutrientPlan: { pitchedAt: 'x', og: 1.1, need: 'low', lineIds: [] } }), [], []), null);
   assert.equal(suggestAfter(ev({ type: 'note' }), b, [], []), null);
