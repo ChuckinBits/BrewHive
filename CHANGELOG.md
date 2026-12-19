@@ -47,6 +47,12 @@ a milestone.
   which opens the recipe's form at that field. The sample recipes have
   one.
 
+### Reminders
+
+- **"Backsweeten or bottle" is suggested for the next day** after
+  stabilizing, not in 2 days, since about 24 hours is the usual wait for
+  the sorbate to work.
+
 ## v0.3.18 – 2026-12-18
 
 ### Import a batch from MeadCorner

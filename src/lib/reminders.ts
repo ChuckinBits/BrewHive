@@ -193,7 +193,7 @@ export function suggestion(entry: BatchEvent, batch: Batch, timeline: BatchEvent
   }
   // The first of two steps has its own reminder for the second: the next suggestion waits for that.
   if (entry.type === 'stabilize' && entry.stabilizeStep === 1) return null;
-  if (entry.type === 'stabilize') return { kind: 'bottle', days: 2, text: BACKSWEETEN_OR_BOTTLE, prompt: 'Backsweeten or bottle in 2 days, once the sorbate has worked?' };
+  if (entry.type === 'stabilize') return { kind: 'bottle', days: 1, text: BACKSWEETEN_OR_BOTTLE, prompt: 'Backsweeten or bottle tomorrow, once the sorbate has worked?' };
   if (entry.type === 'backsweeten') return { kind: 'reading', days: 14, text: 'Check for refermentation', prompt: 'Check for refermentation in 2 weeks?' };
   if (status === 'aging') return { kind: 'taste', days: 30, repeat: 'monthly', prompt: 'Taste it monthly while it ages?' };
   if (status === 'bottled') {

@@ -34,7 +34,7 @@ export function ReminderSheet({
   const [text, setText] = useState(existing?.text ?? start?.text ?? '');
   // Its own words, when it came with some ("Taste the oak"): they can be changed or cleared.
   const [ownWords] = useState(() => !!(existing?.text || start?.text));
-  // A start that isn't a quick pick (2 days) shows as a picked time.
+  // A start that isn't a quick pick (such as 2 days) shows as a picked time.
   const startPick = WHEN_PICKS.find((p) => p.days === (start?.days ?? 3))?.id ?? 'pick';
   const [pick, setPick] = useState<string>(existing ? 'pick' : startPick);
   const [dueAt, setDueAt] = useState(existing?.dueAt ?? daysAhead(now, start?.days ?? 3));

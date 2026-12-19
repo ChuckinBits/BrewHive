@@ -40,7 +40,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await until(async () => (await p.getByRole('dialog').count()) === 0 || (await sheet().getByRole('button', { name: /^Keep it in/ }).count()) > 0);
   if (await p.getByRole('dialog').count()) await sheet().getByRole('button', { name: /^Keep it in/ }).click();
   const bar = p.locator('.suggest-bar');
-  ok(await until(async () => /Backsweeten or bottle in 2 days/.test(await text(bar))), 'stabilized: "Backsweeten or bottle in 2 days?"');
+  ok(await until(async () => /Backsweeten or bottle tomorrow/.test(await text(bar))), 'stabilized: "Backsweeten or bottle tomorrow?"');
   await bar.getByRole('button', { name: 'Change' }).click();
   await sheet().getByRole('button', { name: 'Pick…' }).click();
   await sheet().getByLabel('Due').fill(local(new Date(Date.now() - 3600_000)));
