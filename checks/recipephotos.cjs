@@ -61,7 +61,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(!(await p.getByText(/couldn.t be drawn/).count()), 'and the screen is still drawn');
   ok(await until(async () => (await p.locator('.hero-art-btn image').count()) === 0), 'the book shows its icon again');
   await p.getByRole('button', { name: 'Share recipe' }).click();
-  ok(await until(async () => (await picture.getByRole('radio').count()) === 2), 'Share still offers the batch photo');
+  ok(await until(async () => (await picture.getByRole('radio').count()) === 3), 'Share still offers both photos, as the one taken for the recipe stays');
 
   ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await b.close();

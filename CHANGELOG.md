@@ -84,6 +84,12 @@ a milestone.
   lists the cover as a change you can untick, and when the batch's cover
   was removed, offers to remove the recipe's too. The recipe uses the same
   photo, so it takes no more space and keeps the same position.
+- **A photo taken for a recipe's cover is kept** when another cover
+  replaces it, by the recipe's Cover photo or by Update recipe, and when
+  the cover is removed. It stays in the recipe's Cover photo, marked
+  "Taken for this recipe", to pick again, and in Share. **Delete photo**
+  there deletes it, after asking. Before, it was deleted as soon as it was
+  no longer the cover.
 - Share offers a batch's cover first.
 
 ### Recipes

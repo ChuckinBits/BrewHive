@@ -59,9 +59,7 @@ export function RecipeSheet({ batch, events, recipe, settings, onClose }: Props)
       // Name, notes and steps stay as they are on the recipe, and so does anything unticked.
       const withCover = picked.has('cover');
       await recipes.save({ ...applyRecipeChanges(recipe, fields, picked), ...stamp, ...(withCover ? { coverPhotoId: cover?.id ?? null } : {}) });
-      // A photo taken only for the old cover goes, as when a cover is changed on the recipe.
-      const old = withCover && recipe.coverPhotoId ? allPhotos.find((p) => p.id === recipe.coverPhotoId) : null;
-      if (old && !old.batchId && old.recipeId === recipe.id) await photoStore.remove(old.id);
+      // A photo taken for the recipe's old cover stays, to pick again in its Cover photo.
       toast(picked.size === all.length ? 'Recipe updated' : `Recipe updated with ${plural(picked.size, 'change', 'changes')}`);
       onClose();
     };

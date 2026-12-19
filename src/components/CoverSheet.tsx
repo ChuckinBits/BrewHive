@@ -1,5 +1,6 @@
 // A recipe's cover photo: pick one from the batches made from it, take or choose a new one, or
-// remove it. Picking a batch photo uses the same photo, so it takes no more space.
+// remove it. Picking a batch photo uses the same photo, so it takes no more space. A photo taken
+// for the recipe stays when another cover replaces it, to pick again, until it's deleted here.
 
 import { photos as photoStore, recipes } from '../db/store.ts';
 import type { Photo, Recipe } from '../db/types.ts';
@@ -7,7 +8,7 @@ import { fmtDateShort } from '../lib/format.ts';
 import { Icon } from '../icons/Icon.tsx';
 import { AddPhotoButton, savePhotos } from './PhotoSheet.tsx';
 import { PhotoImg } from './PhotoImg.tsx';
-import { Sheet, toast } from './ui.tsx';
+import { ConfirmSheet, Sheet, toast } from './ui.tsx';
 import { PositionSheet } from './PositionSheet.tsx';
 import { useState } from 'react';
 
@@ -23,11 +24,11 @@ interface Props {
 export function CoverSheet({ recipe, choices, batchNames, onClose }: Props) {
   const current = choices.find((p) => p.id === recipe.coverPhotoId) ?? null;
   const [positioning, setPositioning] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  // Only a photo taken for this recipe can be deleted here; a batch's photo belongs to its batch.
+  const ownPhoto = current && !current.batchId && current.recipeId === recipe.id;
   const setCover = async (photo: Photo | null) => {
-    const old = current;
     await recipes.save({ ...recipe, coverPhotoId: photo?.id ?? null });
-    // A photo taken only for the cover goes when it's no longer the cover.
-    if (old && old.id !== photo?.id && !old.batchId && old.recipeId === recipe.id) await photoStore.remove(old.id);
     toast(photo ? 'Cover photo set' : 'Cover photo removed');
     onClose();
   };
@@ -35,7 +36,7 @@ export function CoverSheet({ recipe, choices, batchNames, onClose }: Props) {
 
   return (
     <Sheet title="Cover photo" onClose={onClose}>
-      {choices.length > 0 ? <p className="muted">Photos from batches of {recipe.name}</p> : <p className="muted">No batch of {recipe.name} has photos yet. Take or choose one.</p>}
+      {choices.length > 0 ? <p className="muted">Photos of {recipe.name} and its batches</p> : <p className="muted">No batch of {recipe.name} has photos yet. Take or choose one.</p>}
       <div className="cover-grid" role="radiogroup" aria-label="Cover photo">
         {choices.map((p) => (
           <button
@@ -79,10 +80,30 @@ export function CoverSheet({ recipe, choices, batchNames, onClose }: Props) {
             <button type="button" className="btn btn-small btn-danger-quiet" onClick={() => void setCover(null)}>
               Remove cover
             </button>
+            {ownPhoto && (
+              <button type="button" className="btn btn-small btn-danger-quiet" onClick={() => setDeleting(true)}>
+                Delete photo
+              </button>
+            )}
           </span>
         </div>
       )}
       {positioning && current && <PositionSheet photo={current} shape="round" onClose={() => setPositioning(false)} />}
+      {deleting && current && (
+        <ConfirmSheet
+          title="Delete this photo?"
+          message="It was taken for this recipe, so it's in no batch's photos. It will be deleted, and the recipe will have no cover."
+          confirmLabel="Delete photo"
+          onConfirm={async () => {
+            await recipes.save({ ...recipe, coverPhotoId: null });
+            await photoStore.remove(current.id);
+            toast('Photo deleted');
+            setDeleting(false);
+            onClose();
+          }}
+          onClose={() => setDeleting(false)}
+        />
+      )}
     </Sheet>
   );
 }

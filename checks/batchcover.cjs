@@ -32,6 +32,16 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
         tx.oncomplete = r;
       });
     }
+    // The recipe has a cover of its own, taken for it
+    const own = await jpeg('#2050b0');
+    const recipe = await new Promise((r) => { const q = db.transaction('recipes').objectStore('recipes').get(batch.recipeId); q.onsuccess = () => r(q.result); });
+    await new Promise((r) => {
+      const tx = db.transaction(['photos', 'photoFiles', 'recipes'], 'readwrite');
+      tx.objectStore('photos').put({ id: 'rc-own', createdAt: now, updatedAt: now, deletedAt: null, batchId: null, eventId: null, cellarId: null, recipeId: recipe.id, width: 1200, height: 900, bytes: 5000, quality: 'standard', caption: '', takenAt: '2026-11-01T10:00' });
+      tx.objectStore('photoFiles').put({ id: 'rc-own', full: own, thumb: own });
+      tx.objectStore('recipes').put({ ...recipe, coverPhotoId: 'rc-own' });
+      tx.oncomplete = r;
+    });
     db.close();
     return { batchId: batch.id, recipeId: batch.recipeId };
   });
@@ -82,10 +92,12 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   // Update recipe: the cover is a change, ticked
   await p.getByRole('button', { name: 'Update recipe' }).first().click();
   const update = p.getByRole('dialog', { name: 'Update recipe' });
-  const coverBox = update.getByRole('checkbox', { name: 'Cover photo: this batch’s cover' });
+  const coverBox = update.getByRole('checkbox', { name: 'Cover photo → this batch’s cover' });
   ok(await until(async () => (await coverBox.count()) === 1 && (await coverBox.isChecked())), 'Update recipe lists the cover photo, ticked');
   await update.getByRole('button', { name: /^Update recipe/ }).click();
   ok(await until(async () => (await record('recipes', recipeId)).coverPhotoId === 'bc-green'), 'updated, the recipe has the same photo, so the same position');
+  const kept = await record('photos', 'rc-own');
+  ok(kept && kept.deletedAt === null && kept.bytes > 0, 'the cover taken for the recipe stays, to pick again');
 
   // Removing the batch's cover: Update recipe can remove the recipe's to match
   await hero.click();
