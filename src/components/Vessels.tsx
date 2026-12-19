@@ -297,9 +297,9 @@ export function Book({ icon, extraIcons = [], color, size = 118, photo }: Common
       {/* Cover, spine and label */}
       <rect className="vessel-line" x="14" y="18" width="60" height="106" rx="4" fill={color} strokeWidth="2" />
       <path d="M18 18h5v106h-5a4 4 0 0 1-4-4V22a4 4 0 0 1 4-4z" fill="#000000" opacity="0.2" />
-      {url ? (
+      {url && photo ? (
         <>
-          <LabelImage url={url} photo={photo as Photo} x={26} y={39} w={42} h={42} clip={clip} />
+          <LabelImage url={url} photo={photo} x={26} y={39} w={42} h={42} clip={clip} />
           <circle cx="47" cy="60" r="21" fill="none" stroke={LABEL_INK} strokeWidth="1.5" />
         </>
       ) : (
@@ -347,9 +347,9 @@ export function Bottle({ icon, extraIcons = [], color, empty = false, carbonatio
       <path className="vessel-line" d={BOTTLE_BODY} fill="none" strokeWidth="2" strokeLinejoin="round" />
       <rect className="vessel-line" x="40.5" y="4" width="15" height="9" rx="2.5" fill="#F2A93B" strokeWidth="1.75" />
       <path d="M35 62V84" stroke="#FFFFFF" strokeOpacity="0.5" strokeWidth="2.5" strokeLinecap="round" fill="none" />
-      {url ? (
+      {url && photo ? (
         <>
-          <LabelImage url={url} photo={photo as Photo} x={31.5} y={68} w={33} h={38} clip={labelClip} />
+          <LabelImage url={url} photo={photo} x={31.5} y={68} w={33} h={38} clip={labelClip} />
           <rect x="31.5" y="68" width="33" height="38" rx="5" fill="none" stroke={LABEL_INK} strokeWidth="1.5" />
         </>
       ) : (

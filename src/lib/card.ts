@@ -4,6 +4,8 @@
 
 import type { CardShapeId, ShareFacts, ShareOptions } from './share.ts';
 import { SITE_LINE, stepsOf } from './share.ts';
+import type { PhotoFrame } from '../db/types.ts';
+import { framePlacement } from './photoLinks.ts';
 
 /** square 1:1, tall 4:5, pin 2:3, story 9:16 (a tall card in the middle of the screen). */
 export type CardShape = CardShapeId;
@@ -28,6 +30,8 @@ export interface CardInput {
   art: SVGSVGElement | null;
   /** A photo to show in place of the art. */
   photo: Blob | null;
+  /** Where the photo sits in its square, moved by hand. */
+  frame?: PhotoFrame | null;
   /** Where the rest can be read when it doesn't all fit, as in "in the caption", or '' when nowhere. */
   restIn?: string;
 }
@@ -169,13 +173,11 @@ export async function drawCard(input: CardInput): Promise<DrawnCard> {
     const img = await blobImage(input.photo).catch(() => null);
     if (img) {
       artW = artH;
-      const s = Math.max(artW / img.width, artH / img.height);
-      const sw = artW / s;
-      const sh = artH / s;
+      const at = framePlacement(artW, artH, img.width, img.height, input.frame);
       ctx.save();
       roundRect(ctx, P, P, artW, artH, 28);
       ctx.clip();
-      ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, P, P, artW, artH);
+      ctx.drawImage(img, P + at.x, P + at.y, at.w, at.h);
       ctx.restore();
     }
   }
@@ -395,6 +397,87 @@ export async function drawCard(input: CardInput): Promise<DrawnCard> {
     ctx.fillText(text, W - P - w + 20, fy - 16);
   }
   return { canvas, stepsShown };
+}
+
+/**
+ * Just the photo: the person's own picture filling the card, with the name, what it is and the
+ * numbers on a band across the bottom. The recipe itself goes in the caption.
+ */
+/** About how much of a photo card the name band covers, in px: for one line of name and one below it. */
+export const PHOTO_BAND = 300;
+
+export async function drawPhotoCard(input: { facts: ShareFacts; options: ShareOptions; shape: CardShape; theme: CardTheme; photo: Blob; frame?: PhotoFrame | null }): Promise<DrawnCard> {
+  const { facts, options, shape } = input;
+  const pal = THEMES[input.theme];
+  const { display, body } = fonts();
+  await Promise.all([document.fonts.load(`600 60px ${display}`), document.fonts.load(`400 30px ${body}`)]).catch(() => {});
+  const W = CARD_WIDTH;
+  const H = cardHeight(shape);
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('This browser can’t draw the card.');
+  ctx.fillStyle = pal.bg;
+  ctx.fillRect(0, 0, W, H);
+  const img = await blobImage(input.photo);
+  const at = framePlacement(W, H, img.width, img.height, input.frame);
+  ctx.drawImage(img, at.x, at.y, at.w, at.h);
+
+  // The band: the name, what it is with the numbers, and BrewHive.
+  const tw = W - 2 * P;
+  ctx.font = `600 64px ${display}`;
+  const nameLines = wrap(ctx, facts.name, tw).slice(0, 2);
+  ctx.font = `500 32px ${body}`;
+  // Just the ABV: the rest of the numbers are in the caption.
+  const abv = facts.stats.find((st) => st.label.startsWith('ABV'));
+  const sub = [facts.subtitle, abv ? `${abv.value} ${abv.label}` : ''].filter(Boolean).join(' · ');
+  const subLines = wrap(ctx, sub, tw).slice(0, 2);
+  const bandH = 56 + nameLines.length * 72 + subLines.length * 44 + 28 + 52 + 48;
+  const top = H - bandH;
+  const fade = ctx.createLinearGradient(0, top - 120, 0, top);
+  const solid = input.theme === 'dark' ? 'rgba(23,17,11,0.88)' : 'rgba(255,252,245,0.9)';
+  fade.addColorStop(0, solid.replace(/0\.\d+\)$/, '0)'));
+  fade.addColorStop(1, solid);
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, top - 120, W, 120);
+  ctx.fillStyle = solid;
+  ctx.fillRect(0, top, W, bandH);
+  let y = top + 56;
+  ctx.fillStyle = pal.ink;
+  ctx.font = `600 64px ${display}`;
+  for (const l of nameLines) {
+    y += 64;
+    ctx.fillText(l, P, y);
+    y += 8;
+  }
+  ctx.fillStyle = pal.muted;
+  ctx.font = `500 32px ${body}`;
+  for (const l of subLines) {
+    y += 40;
+    ctx.fillText(l, P, y);
+    y += 4;
+  }
+  const icon = await loadImage(new URL('favicon.svg', document.baseURI).href).catch(() => null);
+  const fy = H - 48;
+  let fx = P;
+  if (icon) {
+    ctx.drawImage(icon, P, fy - 48, 48, 48);
+    fx += 62;
+  }
+  ctx.font = `500 27px ${body}`;
+  ctx.fillText(SITE_LINE, fx, fy - 14);
+  if (options.rating && facts.rating != null) {
+    const text = `★ ${String(Number(facts.rating.toFixed(1)))}`;
+    ctx.font = `600 34px ${display}`;
+    const w = ctx.measureText(text).width + 40;
+    ctx.fillStyle = pal.accent;
+    roundRect(ctx, W - P - w, fy - 52, w, 56, 14);
+    ctx.fill();
+    ctx.fillStyle = pal.onAccent;
+    ctx.fillText(text, W - P - w + 20, fy - 12);
+  }
+  return { canvas, stepsShown: 0 };
 }
 
 export function canvasBlob(canvas: HTMLCanvasElement): Promise<Blob> {
