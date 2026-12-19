@@ -7,6 +7,8 @@ a milestone.
 
 ## Unreleased
 
+## v0.3.19 – 2026-12-19
+
 ### Sharing
 
 - **Share a recipe or a batch,** set up for where it's going. The new
@@ -112,6 +114,10 @@ a milestone.
   couldn't be drawn". For a moment the book still had the old photo's
   picture with no photo left to place it by. A photo that changes or goes
   now never shows the last one's picture.
+
+**Updating from v0.3.18:** nothing to do. Your brew log, recipes and
+photos carry over as they are. Recipes and batches simply have new,
+optional fields: how long to age a recipe, and a batch's cover photo.
 
 ## v0.3.18 – 2026-12-18
 
