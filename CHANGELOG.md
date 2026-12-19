@@ -30,7 +30,8 @@ a milestone.
   its color, or with a photo in their place, in light or dark colors. The
   text takes the size that fits. On a phone, **Share** opens your share
   menu with it ready; on a computer, **Save image** downloads it and the
-  text is copied.
+  text is copied, with a line saying the browser can't share pictures
+  to other apps.
 - Share remembers where you last shared, and starts there.
 - A batch shares its real results: its OG and its gravity now or final
   one, the ABV, when it was started and bottled, and the recipe it came

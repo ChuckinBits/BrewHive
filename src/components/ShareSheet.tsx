@@ -177,6 +177,7 @@ export function ShareSheet({ facts, art, photo, onAddAge, onClose }: Props) {
       {facts.rating != null && <Switch label="Your rating" on={rating} onChange={setRating} />}
       <p className="field-hint share-never">Costs are never shared.</p>
       <div className="button-row share-actions">{buttons}</div>
+      {dest.send !== 'text' && !canShareFile && card && <p className="field-hint share-no-menu">This browser can’t share pictures to other apps, so save the image and post it from there.</p>}
     </Sheet>
   );
 }

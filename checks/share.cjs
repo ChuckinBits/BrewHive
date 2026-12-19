@@ -45,6 +45,7 @@ const pngSize = (file) => { const b = fs.readFileSync(file); return [b.readUInt3
     return d.suggestedFilename();
   };
   // Here, as on most computers, there's no share menu: Save image and Copy caption instead.
+  ok(await until(async () => /can’t share pictures to other apps/.test(await p.locator('.share-no-menu').textContent().catch(() => ''))), 'and a line says why: no share menu here');
   ok((await save('share-instagram.png')) === 'bramble-melomel-brewhive.png', 'Save image downloads it, named after the recipe');
   ok(pngSize(`${out}/share-instagram.png`).join('x') === '1080x1350', 'as a 1080 × 1350 PNG');
   const copy = async (name) => { await p.getByRole('button', { name }).click(); await p.waitForTimeout(200); return p.evaluate(() => navigator.clipboard.readText()); };
@@ -161,6 +162,16 @@ const pngSize = (file) => { const b = fs.readFileSync(file); return [b.readUInt3
   await p.getByLabel('Age for', { exact: true }).fill('');
   await p.getByRole('button', { name: /^Save/ }).click();
   ok(await until(async () => !((await p.locator('.hero-sub').textContent()) || '').includes('Age')), 'and emptied, it goes');
+
+  // Where the browser has a share menu: Share, and no line about saving
+  const sp = await ctx.newPage();
+  await sp.addInitScript(() => { navigator.canShare = () => true; navigator.share = async () => {}; });
+  await sp.goto(BASE + '/#/recipes'); await sp.locator('.shelf-item', { hasText: 'Bramble Melomel' }).first().click();
+  await sp.getByRole('button', { name: 'Share recipe' }).click();
+  await sp.getByRole('radiogroup', { name: 'Share to' }).getByRole('radio', { name: 'Instagram', exact: true }).click();
+  ok(await until(async () => (await sp.getByRole('button', { name: 'Share image to Instagram' }).count()) === 1), 'with a share menu, the main button is Share image to Instagram');
+  ok((await sp.locator('.share-no-menu').count()) === 0, 'and there is no line about saving');
+  await sp.close();
 
   ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await b.close();
