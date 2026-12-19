@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { volumeUnitOf } from '../lib/units.ts';
-import { batches, recipes, useQuery } from '../db/store.ts';
+import { batches, photos as photoStore, recipes, useQuery } from '../db/store.ts';
 import type { Batch, BatchEvent, Recipe, Settings } from '../db/types.ts';
 import { fmtVolume, plural } from '../lib/format.ts';
 import { applyRecipeChanges, otherBatchesFrom, recipeChanges, recipeFieldsFromBatch, suggestRecipeName, type RecipeChange } from '../lib/recipeFromBatch.ts';
@@ -26,6 +26,9 @@ export function RecipeSheet({ batch, events, recipe, settings, onClose }: Props)
   // Changes you unticked in Update recipe; everything else is applied.
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
   const allBatches = useQuery(() => batches.list()) ?? [];
+  const allPhotos = useQuery(() => photoStore.list()) ?? [];
+  // The batch's cover goes with it: the same photo, so its position comes too.
+  const cover = batch.coverPhotoId ? (allPhotos.find((p) => p.id === batch.coverPhotoId && !p.deletedAt && p.bytes > 0) ?? null) : null;
 
   const fields = recipeFieldsFromBatch(batch, events);
   const stamp = { updatedFromBatchId: batch.id, updatedFromAt: new Date().toISOString() };
@@ -33,7 +36,7 @@ export function RecipeSheet({ batch, events, recipe, settings, onClose }: Props)
   const saveNew = async () => {
     if (!name.trim()) return setError('Give the recipe a name.');
     // The recipe starts with the batch's rating (fields.rating).
-    const saved = await recipes.save({ ...fields, ...stamp, name: name.trim(), steps: [], notes: batch.notes, isPublished: false });
+    const saved = await recipes.save({ ...fields, ...stamp, name: name.trim(), steps: [], notes: batch.notes, isPublished: false, coverPhotoId: cover?.id ?? null });
     await batches.save({ ...batch, recipeId: saved.id });
     toast('Saved as a recipe');
     onClose();
@@ -42,6 +45,11 @@ export function RecipeSheet({ batch, events, recipe, settings, onClose }: Props)
 
   if (mode === 'update' && recipe) {
     const changes = recipeChanges(recipe, fields, (l) => fmtVolume(l, volumeUnitOf(settings)));
+    const recipeCover = recipe.coverPhotoId ? (allPhotos.find((p) => p.id === recipe.coverPhotoId && !p.deletedAt && p.bytes > 0) ?? null) : null;
+    if (cover && recipe.coverPhotoId !== cover.id) changes.fields.push({ key: 'cover', label: recipeCover ? 'Cover photo → this batch’s cover' : 'Cover photo: this batch’s cover' });
+    // No cover on the batch, but the recipe's is one of its photos (as when the batch's cover was
+    // just removed): the recipe's can go too, to match. A cover from elsewhere is left alone.
+    if (!cover && recipeCover?.batchId === batch.id) changes.fields.push({ key: 'cover', label: 'Remove the cover photo' });
     const upToDate = changes.fields.length === 0 && changes.ingredients.length === 0;
     const others = otherBatchesFrom(recipe.id, allBatches, batch.id);
     const all = [...changes.fields, ...changes.ingredients];
@@ -49,7 +57,11 @@ export function RecipeSheet({ batch, events, recipe, settings, onClose }: Props)
     const update = async () => {
       if (picked.size === 0) return setError('Tick at least one change, or close this to leave the recipe as it is.');
       // Name, notes and steps stay as they are on the recipe, and so does anything unticked.
-      await recipes.save({ ...applyRecipeChanges(recipe, fields, picked), ...stamp });
+      const withCover = picked.has('cover');
+      await recipes.save({ ...applyRecipeChanges(recipe, fields, picked), ...stamp, ...(withCover ? { coverPhotoId: cover?.id ?? null } : {}) });
+      // A photo taken only for the old cover goes, as when a cover is changed on the recipe.
+      const old = withCover && recipe.coverPhotoId ? allPhotos.find((p) => p.id === recipe.coverPhotoId) : null;
+      if (old && !old.batchId && old.recipeId === recipe.id) await photoStore.remove(old.id);
       toast(picked.size === all.length ? 'Recipe updated' : `Recipe updated with ${plural(picked.size, 'change', 'changes')}`);
       onClose();
     };
@@ -124,7 +136,7 @@ export function RecipeSheet({ batch, events, recipe, settings, onClose }: Props)
           void saveNew();
         }}
       >
-        <p className="muted">Saves this batch's style, size, gravities, ingredients with their stages, icon, color and rating as a recipe you can brew again.</p>
+        <p className="muted">Saves this batch's style, size, gravities, ingredients with their stages, icon, color{cover ? ', rating and cover photo' : ' and rating'} as a recipe you can brew again.</p>
         <Field label="Recipe name">
           <input type="text" value={name} autoFocus onChange={(e) => setName(e.target.value)} />
         </Field>

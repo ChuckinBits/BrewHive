@@ -96,6 +96,7 @@ const CHECKS: Record<string, (r: Rec) => boolean> = {
     text(r, 'notes');
     r.ingredients = cleanLines(r.ingredients);
     if (!isText(r.recipeId)) r.recipeId = null;
+    idOrNull(r, 'coverPhotoId');
     for (const key of ['volumeL', 'og', 'targetFG', 'targetAbv', 'rating']) numberOrNull(r, key);
     if (!('rating' in r)) r.rating = null;
     if ('targetNoticeDismissed' in r) numberOrNull(r, 'targetNoticeDismissed');

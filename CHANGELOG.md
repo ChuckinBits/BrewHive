@@ -73,6 +73,19 @@ a milestone.
   kept for each photo and shape while the share sheet is open, and isn't
   saved to the photo, so a cover keeps its own framing.
 
+### Batch cover photos
+
+- **Tap a batch's vessel to give it a cover photo,** as with a recipe's
+  book: pick one of its photos, or take or choose a new one (added to its
+  photos). It shows on the vessel's label on the batch page and the shelf,
+  and on the book once the batch is archived. **Position** moves it in the
+  label; **Remove cover** puts the flavor icon back and keeps the photo.
+- **Save as recipe** brings the batch's cover along. **Update recipe**
+  lists the cover as a change you can untick, and when the batch's cover
+  was removed, offers to remove the recipe's too. The recipe uses the same
+  photo, so it takes no more space and keeps the same position.
+- Share offers a batch's cover first.
+
 ### Recipes
 
 - **Age for:** a recipe can say how long it should age before it's

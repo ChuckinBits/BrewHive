@@ -577,6 +577,8 @@ export interface Recipe extends Base {
 
 export interface Batch extends Base {
   name: string;
+  /** The photo on its vessel's label, one of its own photos. */
+  coverPhotoId?: string | null;
   recipeId: string | null;
   beverageType: BeverageType;
   style: string;

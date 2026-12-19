@@ -223,11 +223,13 @@ function Fizz({ columns, top, level }: { columns: [number, number][]; top: numbe
 }
 
 /** A batch in its vessel: clear, with the liquid at its level, an airlock and the flavor label. */
-export function VesselArt({ icon, extraIcons = [], color, level, fermenting: active = false, carbonation, size = 118, shape = 'carboy' }: VesselProps) {
+export function VesselArt({ icon, extraIcons = [], color, level, fermenting: active = false, carbonation, size = 118, shape = 'carboy', photo }: VesselProps) {
   // A carbonated batch is sealed, so it shows its fizz rather than fermenting.
   const carbonated = carbonation != null;
   const fermenting = active && !carbonated;
   const clip = useId();
+  const labelClip = useId();
+  const url = usePhotoUrl(photo);
   const s = SHAPES[shape];
   const top = s.bottom - Math.max(0, Math.min(1, level)) * s.span;
   const a = s.airlockTop;
@@ -236,6 +238,9 @@ export function VesselArt({ icon, extraIcons = [], color, level, fermenting: act
       <defs>
         <clipPath id={clip}>
           <path d={s.body} />
+        </clipPath>
+        <clipPath id={labelClip}>
+          <circle cx={s.label.cx} cy={s.label.cy} r={s.label.r} />
         </clipPath>
       </defs>
       {s.behind}
@@ -270,8 +275,17 @@ export function VesselArt({ icon, extraIcons = [], color, level, fermenting: act
       <path d={s.shine} stroke="#FFFFFF" strokeOpacity="0.5" strokeWidth="3" strokeLinecap="round" fill="none" />
       {s.front}
       {/* Label with the flavor icon */}
-      <circle cx={s.label.cx} cy={s.label.cy} r={s.label.r} fill={LABEL_FILL} stroke={LABEL_INK} strokeWidth="1.5" />
-      <FlavorStack icons={[icon, ...extraIcons]} size={s.label.r * 1.43} x={s.label.cx - s.label.r * 0.715} y={s.label.cy - s.label.r * 0.715} />
+      {url && photo ? (
+        <>
+          <LabelImage url={url} photo={photo} x={s.label.cx - s.label.r} y={s.label.cy - s.label.r} w={s.label.r * 2} h={s.label.r * 2} clip={labelClip} />
+          <circle cx={s.label.cx} cy={s.label.cy} r={s.label.r} fill="none" stroke={LABEL_INK} strokeWidth="1.5" />
+        </>
+      ) : (
+        <>
+          <circle cx={s.label.cx} cy={s.label.cy} r={s.label.r} fill={LABEL_FILL} stroke={LABEL_INK} strokeWidth="1.5" />
+          <FlavorStack icons={[icon, ...extraIcons]} size={s.label.r * 1.43} x={s.label.cx - s.label.r * 0.715} y={s.label.cy - s.label.r * 0.715} />
+        </>
+      )}
     </svg>
   );
 }
