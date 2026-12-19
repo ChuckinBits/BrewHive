@@ -4,7 +4,7 @@
 import type { AgeFor, Batch, IngredientLine, Recipe } from '../db/types.ts';
 import { abv } from './calc.ts';
 import { fmtDate, fmtPercent, fmtSG } from './format.ts';
-import { joinAmount } from './stages.ts';
+import { groupByStage, ingredientStageLabel, joinAmount, stageOf } from './stages.ts';
 
 export interface ShareStat {
   label: string;
@@ -23,6 +23,11 @@ export interface ShareFacts {
   details: string[];
   stats: ShareStat[];
   ingredients: string[];
+  /**
+   * The ingredients under their stage, such as Primary and Secondary, when any go in after Primary.
+   * Empty when they all go in at the start, so there's nothing to split.
+   */
+  ingredientStages: IngredientSection[];
   steps: string[];
   notes: string;
   rating: number | null;
@@ -31,6 +36,14 @@ export interface ShareFacts {
 export interface ShareOptions {
   notes: boolean;
   rating: boolean;
+  /** Whether the steps are included, on the card and in the text. Included unless turned off. */
+  steps?: boolean;
+}
+
+export interface IngredientSection {
+  /** The stage, as in "Primary" or "Secondary". */
+  label: string;
+  items: string[];
 }
 
 export const SITE_LINE = 'Made with BrewHive · brewhive.app';
@@ -69,6 +82,25 @@ function subtitleOf(beverageType: string, style: string, volume: string): string
 
 const named = (lines: IngredientLine[]) => lines.filter((l) => l.name.trim() !== '');
 
+/** The ingredients by stage, only when some go in after Primary; otherwise none, as one list says it all. */
+export function ingredientSections(lines: IngredientLine[]): IngredientSection[] {
+  const list = named(lines);
+  if (!list.some((l) => stageOf(l) !== 'primary')) return [];
+  return groupByStage(list).map((g) => ({ label: ingredientStageLabel(g.stage), items: g.lines.map(ingredientText) }));
+}
+
+/** The steps to share: none when they're turned off. */
+export const stepsOf = (facts: ShareFacts, options: ShareOptions): string[] => (options.steps === false ? [] : facts.steps);
+
+/**
+ * The ingredient list for text: one list, or a list per stage under its name. `head` writes a stage's
+ * name, `item` one ingredient.
+ */
+function ingredientList(facts: ShareFacts, item: (t: string) => string, head: (label: string) => string): string[] {
+  if (!facts.ingredientStages.length) return facts.ingredients.map(item);
+  return facts.ingredientStages.flatMap((s) => [head(s.label), ...s.items.map(item)]);
+}
+
 /** A recipe, with what it aims for. `volume` is its batch size as shown, such as "1 gal". */
 export function recipeFacts(recipe: Recipe, volume: string): ShareFacts {
   const stats: ShareStat[] = [];
@@ -92,6 +124,7 @@ export function recipeFacts(recipe: Recipe, volume: string): ShareFacts {
     details: [],
     stats,
     ingredients: named(recipe.ingredients).map(ingredientText),
+    ingredientStages: ingredientSections(recipe.ingredients),
     steps: recipe.steps.map((s) => s.trim()).filter(Boolean),
     notes: recipe.notes.trim(),
     rating: recipe.rating,
@@ -137,6 +170,7 @@ export function batchFacts(input: BatchShareInput): ShareFacts {
     details,
     stats,
     ingredients: named(batch.ingredients).map(ingredientText),
+    ingredientStages: ingredientSections(batch.ingredients),
     steps: input.steps.map((s) => s.trim()).filter(Boolean),
     notes: batch.notes.trim(),
     rating: batch.rating,
@@ -170,8 +204,9 @@ export function shareText(facts: ShareFacts, options: ShareOptions): string {
   const stats = statsLine(facts.stats);
   if (stats) out.push(stats);
   if (options.rating && facts.rating != null) out.push(ratingText(facts.rating));
-  if (facts.ingredients.length) out.push('', 'Ingredients', ...facts.ingredients.map((i) => `- ${i}`));
-  if (facts.steps.length) out.push('', 'Steps', ...facts.steps.map((s, i) => `${i + 1}. ${s}`));
+  if (facts.ingredients.length) out.push('', 'Ingredients', ...ingredientList(facts, (i) => `- ${i}`, (l) => `${l}:`));
+  const steps = stepsOf(facts, options);
+  if (steps.length) out.push('', 'Steps', ...steps.map((s, i) => `${i + 1}. ${s}`));
   if (options.notes && facts.notes) out.push('', 'Notes', facts.notes);
   out.push('', SITE_LINE);
   return out.join('\n');
@@ -281,7 +316,7 @@ export function captionText(facts: ShareFacts, options: ShareOptions, limit = 22
   const build = (parts: { subtitle: boolean; ingredients: boolean; notes: boolean; rating: boolean; site: boolean; tags: number }) => {
     const head = [facts.name, parts.subtitle ? facts.subtitle : '', stats, parts.rating && options.rating && facts.rating != null ? ratingText(facts.rating) : ''].filter(Boolean);
     const out = [head.join('\n')];
-    if (parts.ingredients && facts.ingredients.length) out.push(['Ingredients:', ...facts.ingredients.map((i) => `• ${i}`)].join('\n'));
+    if (parts.ingredients && facts.ingredients.length) out.push(['Ingredients:', ...ingredientList(facts, (i) => `• ${i}`, (l) => `${l}:`)].join('\n'));
     if (parts.notes && options.notes && facts.notes) out.push(facts.notes);
     if (parts.site) out.push(SITE_LINE);
     if (parts.tags) out.push(tags.slice(0, parts.tags).join(' '));
@@ -310,8 +345,13 @@ export function redditText(facts: ShareFacts, options: ShareOptions): string {
   const stats = statsLine(facts.stats);
   if (stats) out.push(stats);
   if (options.rating && facts.rating != null) out.push(ratingText(facts.rating));
-  if (facts.ingredients.length) out.push('**Ingredients**', facts.ingredients.map((i) => `- ${i}`).join('\n'));
-  if (facts.steps.length) out.push('**Steps**', facts.steps.map((st, i) => `${i + 1}. ${st}`).join('\n'));
+  if (facts.ingredients.length) {
+    out.push('**Ingredients**');
+    if (facts.ingredientStages.length) for (const s of facts.ingredientStages) out.push(`*${s.label}*`, s.items.map((i) => `- ${i}`).join('\n'));
+    else out.push(facts.ingredients.map((i) => `- ${i}`).join('\n'));
+  }
+  const steps = stepsOf(facts, options);
+  if (steps.length) out.push('**Steps**', steps.map((st, i) => `${i + 1}. ${st}`).join('\n'));
   if (options.notes && facts.notes) out.push('**Notes**', facts.notes.split('\n').join('  \n'));
   out.push('^(Made with [BrewHive](https://brewhive.app))');
   return out.join('\n\n');
@@ -323,8 +363,9 @@ export function discordText(facts: ShareFacts, options: ShareOptions): string {
   const stats = statsLine(facts.stats);
   if (stats) out.push(stats);
   if (options.rating && facts.rating != null) out.push(ratingText(facts.rating));
-  if (facts.ingredients.length) out.push('', '**Ingredients**', ...facts.ingredients.map((i) => `- ${i}`));
-  if (facts.steps.length) out.push('', '**Steps**', ...facts.steps.map((st, i) => `${i + 1}. ${st}`));
+  if (facts.ingredients.length) out.push('', '**Ingredients**', ...ingredientList(facts, (i) => `- ${i}`, (l) => `*${l}*`));
+  const steps = stepsOf(facts, options);
+  if (steps.length) out.push('', '**Steps**', ...steps.map((st, i) => `${i + 1}. ${st}`));
   if (options.notes && facts.notes) out.push('', '**Notes**', facts.notes);
   out.push('', '-# Made with BrewHive · <https://brewhive.app>');
   return out.join('\n');
@@ -336,8 +377,13 @@ export function bbcodeText(facts: ShareFacts, options: ShareOptions): string {
   const stats = statsLine(facts.stats);
   if (stats) out.push(stats);
   if (options.rating && facts.rating != null) out.push(ratingText(facts.rating));
-  if (facts.ingredients.length) out.push('', '[b]Ingredients[/b]', '[list]', ...facts.ingredients.map((i) => `[*]${i}`), '[/list]');
-  if (facts.steps.length) out.push('', '[b]Steps[/b]', '[list=1]', ...facts.steps.map((st) => `[*]${st}`), '[/list]');
+  if (facts.ingredients.length) {
+    out.push('', '[b]Ingredients[/b]');
+    if (facts.ingredientStages.length) for (const s of facts.ingredientStages) out.push(`[i]${s.label}[/i]`, '[list]', ...s.items.map((i) => `[*]${i}`), '[/list]');
+    else out.push('[list]', ...facts.ingredients.map((i) => `[*]${i}`), '[/list]');
+  }
+  const steps = stepsOf(facts, options);
+  if (steps.length) out.push('', '[b]Steps[/b]', '[list=1]', ...steps.map((st) => `[*]${st}`), '[/list]');
   if (options.notes && facts.notes) out.push('', '[b]Notes[/b]', facts.notes);
   out.push('', 'Made with [url=https://brewhive.app]BrewHive[/url]');
   return out.join('\n');

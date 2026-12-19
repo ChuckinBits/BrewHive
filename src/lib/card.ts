@@ -3,7 +3,7 @@
 // share.ts, with the app's own vessel or book drawing and, if chosen, a photo.
 
 import type { CardShapeId, ShareFacts, ShareOptions } from './share.ts';
-import { SITE_LINE } from './share.ts';
+import { SITE_LINE, stepsOf } from './share.ts';
 
 /** square 1:1, tall 4:5, pin 2:3, story 9:16 (a tall card in the middle of the screen). */
 export type CardShape = CardShapeId;
@@ -238,21 +238,33 @@ export async function drawCard(input: CardInput): Promise<HTMLCanvasElement> {
     y += 20;
   }
 
-  // The body: ingredients, then steps on a taller card, then notes if chosen. The text takes the
-  // size that fits it all; past the smallest, it stops with "…".
+  // The body: ingredients (by stage when some go in later), then the steps if chosen, then notes if
+  // chosen. A square card has no room for them one under another, so with steps it sets them side by
+  // side: ingredients on the left, steps and notes on the right. The text takes the size that fits it
+  // all; past the smallest, a column stops with "…".
   const footerTop = H - P - 56;
   const limit = footerTop - 28;
-  const blocksAt = (size: number): Block[] => {
+  const steps = stepsOf(facts, options);
+  const sideBySide = shape === 'square' && steps.length > 0 && facts.ingredients.length > 0;
+  const blocksAt = (size: number, part: 'all' | 'ingredients' | 'rest'): Block[] => {
     const out: Block[] = [];
     const heading = (text: string) => out.push({ text, font: `600 ${size + 5}px ${display}`, color: pal.ink, size: size + 5, gap: out.length ? size : 14 });
     const item = (text: string, marker: string) => out.push({ text, font: `400 ${size}px ${body}`, color: pal.ink, size, gap: 4, marker });
-    if (facts.ingredients.length) {
+    // A stage's name over its ingredients: smaller, in the muted color, so it reads as a part of the list.
+    const stage = (text: string) => out.push({ text, font: `600 ${size - 4}px ${body}`, color: pal.muted, size: size - 4, gap: Math.round(size * 0.45) });
+    if (part !== 'rest' && facts.ingredients.length) {
       heading('Ingredients');
-      facts.ingredients.forEach((t) => item(t, '•'));
+      if (facts.ingredientStages.length)
+        for (const s of facts.ingredientStages) {
+          stage(s.label);
+          s.items.forEach((t) => item(t, '•'));
+        }
+      else facts.ingredients.forEach((t) => item(t, '•'));
     }
-    if (shape !== 'square' && facts.steps.length) {
+    if (part === 'ingredients') return out;
+    if (steps.length) {
       heading('Steps');
-      facts.steps.forEach((t, i) => item(t, `${i + 1}.`));
+      steps.forEach((t, i) => item(t, `${i + 1}.`));
     }
     if (options.notes && facts.notes) {
       heading('Notes');
@@ -260,50 +272,63 @@ export async function drawCard(input: CardInput): Promise<HTMLCanvasElement> {
     }
     return out;
   };
-  const indent = 44;
-  const layout = (blocks: Block[]) =>
+  const colGap = 48;
+  const columns = sideBySide
+    ? [
+        { x: P, w: (W - 2 * P - colGap) / 2, part: 'ingredients' as const },
+        { x: P + (W - 2 * P + colGap) / 2, w: (W - 2 * P - colGap) / 2, part: 'rest' as const },
+      ]
+    : [{ x: P, w: W - 2 * P, part: 'all' as const }];
+  const indent = sideBySide ? 36 : 44;
+  const layout = (blocks: Block[], width: number) =>
     blocks.map((b) => {
       ctx.font = b.font;
-      return { b, lines: wrap(ctx, b.text, W - P - (P + (b.marker ? indent : 0))) };
+      return { b, lines: wrap(ctx, b.text, width - (b.marker ? indent : 0)) };
     });
-  const heightOf = (laid: ReturnType<typeof layout>) => laid.reduce((n, { b, lines }) => n + b.gap + lines.length * b.size * 1.38, 0);
-  // The largest size that fits: a little bigger when there's room, smaller when there isn't.
-  const sizes = [35, 33, 31, 29, 27, 25];
-  let laid = layout(blocksAt(sizes[0]));
+  type Laid = ReturnType<typeof layout>;
+  const heightOf = (laid: Laid) => laid.reduce((n, { b, lines }) => n + b.gap + lines.length * b.size * 1.38, 0);
+  // The largest size that fits every column: a little bigger when there's room, smaller when there isn't.
+  const sizes = sideBySide ? [31, 29, 27, 25, 23, 21] : [35, 33, 31, 29, 27, 25];
+  const layAll = (size: number) => columns.map((c) => layout(blocksAt(size, c.part), c.w));
+  let laid = layAll(sizes[0]);
   for (const size of sizes.slice(1)) {
-    if (y + heightOf(laid) <= limit) break;
-    laid = layout(blocksAt(size));
+    if (laid.every((l) => y + heightOf(l) <= limit)) break;
+    laid = layAll(size);
   }
-  let cut = false;
-  for (const { b, lines } of laid) {
-    const lineH = b.size * 1.38;
-    const x = P + (b.marker ? indent : 0);
-    if (y + b.gap + lineH > limit) {
-      cut = true;
-      break;
-    }
-    y += b.gap;
-    ctx.font = b.font;
-    for (let i = 0; i < lines.length; i++) {
-      if (y + lineH > limit) {
+  const top = y;
+  columns.forEach((col, n) => {
+    let cy = top;
+    let cut = false;
+    for (const { b, lines } of laid[n]) {
+      const lineH = b.size * 1.38;
+      const x = col.x + (b.marker ? indent : 0);
+      if (cy + b.gap + lineH > limit) {
         cut = true;
         break;
       }
-      y += lineH;
-      if (i === 0 && b.marker) {
-        ctx.fillStyle = pal.muted;
-        ctx.fillText(b.marker, P, y - b.size * 0.3);
+      cy += b.gap;
+      ctx.font = b.font;
+      for (let i = 0; i < lines.length; i++) {
+        if (cy + lineH > limit) {
+          cut = true;
+          break;
+        }
+        cy += lineH;
+        if (i === 0 && b.marker) {
+          ctx.fillStyle = pal.muted;
+          ctx.fillText(b.marker, col.x, cy - b.size * 0.3);
+        }
+        ctx.fillStyle = b.color;
+        ctx.fillText(lines[i], x, cy - b.size * 0.3);
       }
-      ctx.fillStyle = b.color;
-      ctx.fillText(lines[i], x, y - b.size * 0.3);
+      if (cut) break;
     }
-    if (cut) break;
-  }
-  if (cut) {
-    ctx.fillStyle = pal.muted;
-    ctx.font = `400 29px ${body}`;
-    ctx.fillText('…', P + indent, Math.min(y + 36, limit + 18));
-  }
+    if (cut) {
+      ctx.fillStyle = pal.muted;
+      ctx.font = `400 29px ${body}`;
+      ctx.fillText('…', col.x + indent, Math.min(cy + 36, limit + 18));
+    }
+  });
 
   // Footer: BrewHive's icon and name, and the rating if chosen.
   const icon = await loadImage(new URL('favicon.svg', document.baseURI).href).catch(() => null);
