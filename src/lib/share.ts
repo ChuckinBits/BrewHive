@@ -38,6 +38,11 @@ export interface ShareOptions {
   rating: boolean;
   /** Whether the steps are included, on the card and in the text. Included unless turned off. */
   steps?: boolean;
+  /**
+   * How many steps the card shows. A caption too short for every step can then carry just the ones
+   * the picture leaves out.
+   */
+  stepsShown?: number;
 }
 
 export interface IngredientSection {
@@ -314,18 +319,28 @@ export function captionText(facts: ShareFacts, options: ShareOptions, limit = 22
   const tags = hashtags(facts);
   const stats = statsLine(facts.stats);
   const steps = stepsOf(facts, options);
-  const build = (parts: { subtitle: boolean; ingredients: boolean; steps?: boolean; notes: boolean; rating: boolean; site: boolean; tags: number }) => {
+  const shown = Math.min(options.stepsShown ?? 0, steps.length);
+  const build = (parts: { subtitle: boolean; ingredients: boolean; steps?: 'all' | 'rest'; notes: boolean; rating: boolean; site: boolean; tags: number }) => {
     const head = [facts.name, parts.subtitle ? facts.subtitle : '', stats, parts.rating && options.rating && facts.rating != null ? ratingText(facts.rating) : ''].filter(Boolean);
     const out = [head.join('\n')];
     if (parts.ingredients && facts.ingredients.length) out.push(['Ingredients:', ...ingredientList(facts, (i) => `• ${i}`, (l) => `${l}:`)].join('\n'));
-    if (parts.steps && steps.length) out.push(['Steps:', ...steps.map((st, i) => `${i + 1}. ${st}`)].join('\n'));
+    if (parts.steps === 'all' && steps.length) out.push(['Steps:', ...steps.map((st, i) => `${i + 1}. ${st}`)].join('\n'));
+    if (parts.steps === 'rest') out.push(['More steps:', ...steps.slice(shown).map((st, i) => `${shown + i + 1}. ${st}`)].join('\n'));
     if (parts.notes && options.notes && facts.notes) out.push(facts.notes);
     if (parts.site) out.push(SITE_LINE);
     if (parts.tags) out.push(tags.slice(0, parts.tags).join(' '));
     return out.join('\n\n');
   };
   const tries = [
-    { subtitle: true, ingredients: true, steps: true, notes: true, rating: true, site: true, tags: tags.length },
+    { subtitle: true, ingredients: true, steps: 'all' as const, notes: true, rating: true, site: true, tags: tags.length },
+    // The steps the picture leaves out, when there's room for those but not all of them.
+    ...(shown > 0 && shown < steps.length
+      ? [
+          { subtitle: true, ingredients: true, steps: 'rest' as const, notes: true, rating: true, site: true, tags: tags.length },
+          { subtitle: true, ingredients: false, steps: 'rest' as const, notes: false, rating: true, site: true, tags: tags.length },
+          { subtitle: true, ingredients: false, steps: 'rest' as const, notes: false, rating: true, site: true, tags: 2 },
+        ]
+      : []),
     { subtitle: true, ingredients: true, notes: true, rating: true, site: true, tags: tags.length },
     { subtitle: true, ingredients: false, notes: true, rating: true, site: true, tags: tags.length },
     { subtitle: true, ingredients: false, notes: false, rating: true, site: true, tags: tags.length },

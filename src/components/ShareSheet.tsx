@@ -52,7 +52,9 @@ export function ShareSheet({ facts, art, photo, onAddAge, onClose }: Props) {
   const artRef = useRef<HTMLDivElement>(null);
   const chipsRef = useRef<HTMLDivElement>(null);
   const options = useMemo(() => ({ notes, rating, steps }), [notes, rating, steps]);
-  const made = textFor(dest, facts, options);
+  // How many steps the card has room for: a short caption carries the rest.
+  const [shown, setShown] = useState<number | undefined>(undefined);
+  const made = textFor(dest, facts, { ...options, stepsShown: shown });
   const edited = edits[destId];
   const text = edited ?? made;
 
@@ -66,7 +68,8 @@ export function ShareSheet({ facts, art, photo, onAddAge, onClose }: Props) {
   }, [destId]);
 
   // Where the rest is, when it doesn't all fit on the card: in the caption or text, if it carries it.
-  const restIn = text.includes(facts.ingredients.at(-1) ?? '') && stepsOf(facts, options).every((st) => text.includes(st)) ? (dest.text === 'caption' ? 'in the caption' : 'in the text') : '';
+  const carried = text.includes(facts.ingredients.at(-1) ?? '') && stepsOf(facts, options).slice(shown ?? 0).every((st) => text.includes(st));
+  const restIn = carried ? (dest.text === 'caption' ? 'in the caption' : 'in the text') : '';
   // Drawn again on each change. The last card stays in view, dimmed, with a spinner over it, until the
   // new one is ready.
   useEffect(() => {
@@ -74,9 +77,10 @@ export function ShareSheet({ facts, art, photo, onAddAge, onClose }: Props) {
     setDrawing(true);
     (async () => {
       const photoBlob = withPhoto && photo ? ((await photoStore.file(photo.id))?.full ?? null) : null;
-      const canvas = await drawCard({ facts, options, shape, theme, art: artRef.current?.querySelector('svg') ?? null, photo: photoBlob, restIn });
+      const { canvas, stepsShown } = await drawCard({ facts, options, shape, theme, art: artRef.current?.querySelector('svg') ?? null, photo: photoBlob, restIn });
       const blob = await canvasBlob(canvas);
       if (!live) return;
+      setShown(stepsShown);
       setCard({ blob, url: URL.createObjectURL(blob) });
       setFailed(false);
       setDrawing(false);
