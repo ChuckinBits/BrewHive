@@ -165,10 +165,14 @@ export function batchesOfVersion(recipe: Recipe, number: number, batches: Batch[
   return batches.filter((b) => !b.deletedAt && b.recipeId === recipe.id && (b.recipeVersion ?? 1) === number);
 }
 
-/** Why the current version can't take changes any more, or null when it can. */
+/**
+ * Why the current version can't take changes any more, or null when it can: a batch was started from
+ * it, or it was shared. The batch a recipe was saved from doesn't count: it was there before the recipe,
+ * so it wasn't brewed from it, and fixing up the recipe it gave (its steps, say) can stay in version 1.
+ */
 export function lockedBecause(recipe: Recipe, batches: Batch[]): { batches: Batch[]; shared: boolean } | null {
   const current = currentOf(recipe);
-  const brewed = batchesOfVersion(recipe, current.number, batches);
+  const brewed = batchesOfVersion(recipe, current.number, batches).filter((b) => !(b.createdAt && recipe.createdAt && b.createdAt < recipe.createdAt));
   if (!brewed.length && !current.shared) return null;
   return { batches: brewed, shared: !!current.shared };
 }

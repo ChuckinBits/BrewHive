@@ -225,3 +225,13 @@ test('compare: every row, with the differences marked', () => {
   assert.ok(rows.some((r) => r.label === 'Step 2' && r.same));
   assert.ok(rows.some((r) => r.label === 'Age for' && r.a === '6 months'));
 });
+
+test('the batch a recipe was saved from does not lock version 1; a batch started from it does', () => {
+  const r = withVersions(recipe({ createdAt: '2026-12-10T12:00:00.000Z' }));
+  const source = batch('src', 1, { createdAt: '2026-11-01T12:00:00.000Z' });
+  const legacySource = batch('old', undefined, { createdAt: '2026-11-02T12:00:00.000Z' });
+  assert.equal(lockedBecause(r, [source, legacySource]), null);
+  assert.equal(pinVersion(moreHoney(r), [source]).number, 1, 'changes go into version 1');
+  assert.deepEqual(lockedBecause(r, [source, batch('new', 1, { createdAt: '2026-12-11T12:00:00.000Z' })])?.batches.map((b) => b.id), ['new']);
+  assert.deepEqual(batchesOfVersion(r, 1, [source]).map((b) => b.id), ['src'], 'it is still listed under version 1');
+});
