@@ -72,6 +72,42 @@ function cleanLines(value: unknown): Rec[] {
   });
 }
 
+const ageFor = (r: Rec) => {
+  if (!('ageFor' in r)) return;
+  const a = r.ageFor as Rec | null;
+  const fine = a != null && typeof a === 'object' && isNumber(a.amount) && (a.amount as number) > 0 && (a.unit === 'weeks' || a.unit === 'months');
+  r.ageFor = fine ? { amount: a.amount, unit: a.unit } : null;
+};
+
+/** A recipe's versions: those with a whole number and a snapshot. Missing or none: the recipe as it is is version 1. */
+function versions(r: Rec) {
+  if (!('versions' in r)) return;
+  const list = Array.isArray(r.versions) ? r.versions.filter(isObject) : [];
+  const seen = new Set<number>();
+  const out = list
+    .filter((v) => isNumber(v.number) && Number.isInteger(v.number) && (v.number as number) > 0 && isObject(v.snapshot) && !seen.has(v.number as number) && seen.add(v.number as number))
+    .map((v) => {
+      const snap = { ...(v.snapshot as Rec) };
+      snap.ingredients = cleanLines(snap.ingredients);
+      snap.steps = Array.isArray(snap.steps) ? snap.steps.filter(isText) : [];
+      for (const key of ['batchSizeL', 'targetOG', 'targetFG', 'targetAbv']) numberOrNull(snap, key);
+      ageFor(snap);
+      const version: Rec = { number: v.number, name: isText(v.name) ? v.name.slice(0, 30) : '', savedAt: isText(v.savedAt) ? v.savedAt : new Date(0).toISOString(), snapshot: snap };
+      if (isText(v.note) && v.note) version.note = v.note;
+      if (v.shared === true) version.shared = true;
+      return version;
+    })
+    .sort((a, b) => (a.number as number) - (b.number as number));
+  if (!out.length) {
+    delete r.versions;
+    delete r.currentVersion;
+    return;
+  }
+  r.versions = out;
+  // The current version is the newest.
+  r.currentVersion = out.at(-1)!.number;
+}
+
 /** What each store's records need, after the id and timestamps. False skips the record. */
 const CHECKS: Record<string, (r: Rec) => boolean> = {
   recipes: (r) => {
@@ -82,10 +118,11 @@ const CHECKS: Record<string, (r: Rec) => boolean> = {
     r.steps = Array.isArray(r.steps) ? r.steps.filter(isText) : [];
     for (const key of ['batchSizeL', 'targetOG', 'targetFG', 'targetAbv']) numberOrNull(r, key);
     idOrNull(r, 'coverPhotoId');
-    if ('ageFor' in r) {
-      const a = r.ageFor as Rec | null;
-      const fine = a != null && typeof a === 'object' && isNumber(a.amount) && (a.amount as number) > 0 && (a.unit === 'weeks' || a.unit === 'months');
-      r.ageFor = fine ? { amount: a.amount, unit: a.unit } : null;
+    ageFor(r);
+    versions(r);
+    if ('basedOn' in r) {
+      const b = r.basedOn;
+      r.basedOn = isObject(b) && isText(b.recipeId) && isText(b.name) && isNumber(b.version) ? { recipeId: b.recipeId, name: b.name, version: b.version, versionName: isText(b.versionName) ? b.versionName : '' } : null;
     }
     return true;
   },
@@ -96,6 +133,7 @@ const CHECKS: Record<string, (r: Rec) => boolean> = {
     text(r, 'notes');
     r.ingredients = cleanLines(r.ingredients);
     if (!isText(r.recipeId)) r.recipeId = null;
+    if ('recipeVersion' in r) numberOrNull(r, 'recipeVersion');
     idOrNull(r, 'coverPhotoId');
     for (const key of ['volumeL', 'og', 'targetFG', 'targetAbv', 'rating']) numberOrNull(r, key);
     if (!('rating' in r)) r.rating = null;

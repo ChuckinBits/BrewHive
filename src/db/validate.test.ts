@@ -265,3 +265,30 @@ test('cleanRecord keeps the import flags on entries only when they are true or f
   const odd = cleanRecord('events', { id: 'e2', batchId: 'b1', date: '2026-01-01T09:00', type: 'note', note: '', photoMissing: 'yes', notFromStock: 1, ...stamp }) as Record<string, unknown>;
   assert.ok(!('photoMissing' in odd) && !('notFromStock' in odd));
 });
+
+test('recipe versions: good ones kept in order, broken ones dropped, the newest is current', () => {
+  const stamp = { id: 'r1', createdAt: 'x', updatedAt: 'x', deletedAt: null };
+  const snap = { batchSizeL: 3.785, targetOG: 1.1, targetFG: 1, ingredients: [{ id: 'l1', name: 'Honey', amount: '3 lb' }, { name: 'no id' }], steps: ['Mix.', 4] };
+  const r = cleanRecord('recipes', {
+    ...stamp,
+    name: 'Bramble',
+    ingredients: [],
+    steps: [],
+    currentVersion: 9,
+    versions: [{ number: 3, name: 'Sweeter', savedAt: 'x', snapshot: snap, shared: true }, { number: 1, name: 5, snapshot: snap }, { number: 'two', snapshot: snap }, { number: 4 }],
+    basedOn: { recipeId: 'r0', name: 'Old', version: 2 },
+  })!;
+  const versions = r.versions as { number: number; name: string; shared?: boolean; snapshot: { ingredients: unknown[]; steps: unknown[] } }[];
+  assert.deepEqual(versions.map((v) => v.number), [1, 3]);
+  assert.equal(versions[0].name, '');
+  assert.equal(versions[1].shared, true);
+  assert.equal(versions[1].snapshot.ingredients.length, 1);
+  assert.deepEqual(versions[1].snapshot.steps, ['Mix.']);
+  assert.equal(r.currentVersion, 3);
+  assert.deepEqual(r.basedOn, { recipeId: 'r0', name: 'Old', version: 2, versionName: '' });
+  const none = cleanRecord('recipes', { ...stamp, name: 'B', ingredients: [], steps: [], versions: [{ number: 0 }], currentVersion: 2 })!;
+  assert.equal('versions' in none, false);
+  assert.equal('currentVersion' in none, false);
+  const b = cleanRecord('batches', { ...stamp, name: 'B #1', startDate: '2026-12-01', status: 'primary', ingredients: [], recipeId: 'r1', recipeVersion: 'two' })!;
+  assert.equal(b.recipeVersion, null);
+});

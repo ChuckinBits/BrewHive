@@ -21,6 +21,8 @@ interface Props {
   photos: Photo[];
   /** Offered when a recipe doesn't say how long to age it: opens its form there. */
   onAddAge?: () => void;
+  /** Called when something was copied, saved or shared: a recipe marks the version it shared. */
+  onShared?: () => void;
   onClose: () => void;
 }
 
@@ -35,7 +37,7 @@ const THEMES = [
   { id: 'dark' as const, label: 'Dark' },
 ];
 
-export function ShareSheet({ facts, art, photos, onAddAge, onClose }: Props) {
+export function ShareSheet({ facts, art, photos, onAddAge, onShared, onClose }: Props) {
   const settings = useSettings();
   const [destId, setDestId] = useState<DestinationId>(() => destinationOf(settings.shareTo).id);
   const dest = destinationOf(destId);
@@ -119,6 +121,7 @@ export function ShareSheet({ facts, art, photos, onAddAge, onClose }: Props) {
   const copyText = async (done: string) => {
     try {
       await navigator.clipboard.writeText(text);
+      onShared?.();
       toast(done);
     } catch {
       toast('Copying isn’t allowed here.');
@@ -132,6 +135,7 @@ export function ShareSheet({ facts, art, photos, onAddAge, onClose }: Props) {
     document.body.append(a);
     a.click();
     a.remove();
+    onShared?.();
   };
   const share = async (withText: boolean) => {
     if (!file) return;
@@ -139,6 +143,7 @@ export function ShareSheet({ facts, art, photos, onAddAge, onClose }: Props) {
     const copying = dest.send === 'image' ? navigator.clipboard?.writeText(text) : null;
     try {
       await navigator.share(withText ? { files: [file], text, title: facts.name } : { files: [file], title: facts.name });
+      onShared?.();
       if (copying) await copying.then(() => toast('Caption copied: paste it with the image'), () => {});
     } catch (e) {
       // Closing the share menu isn't a failure.

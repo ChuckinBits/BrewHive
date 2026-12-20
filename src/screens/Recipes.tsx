@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { volumeUnitOf } from '../lib/units.ts';
-import { batches, loadSettings, photos, recipes, releasePhotos, usePrefs, useQuery, useSettings } from '../db/store.ts';
+import { batches, loadSettings, photos, recipes, releasePhotos, useFeature, usePrefs, useQuery, useSettings } from '../db/store.ts';
+import { ChangesBanner, SaveFirstSheet, VersionTag } from '../components/Versions.tsx';
+import { hasUnsavedChanges, markShared, pinVersion } from '../lib/versions.ts';
 import { coverChoices, coverPhoto } from '../lib/photoLinks.ts';
 import { CoverSheet } from '../components/CoverSheet.tsx';
 import { BEVERAGE_TYPES, type AgeUnit, type BeverageType, type IngredientLine, type Recipe, type Settings, type TargetMode, type VolumeUnit } from '../db/types.ts';
@@ -104,6 +106,9 @@ export function RecipeDetailScreen({ id }: { id: string }) {
   const [deleting, setDeleting] = useState(false);
   const [coverOpen, setCoverOpen] = useState(false);
   const [sharing, setSharing] = useState(false);
+  // Start a batch or Share with unsaved changes asks to save them first.
+  const [saveFirst, setSaveFirst] = useState<'batch' | 'share' | null>(null);
+  const versionsOn = useFeature('versions');
   const recipeForShare = data?.recipe ?? null;
   const facts = useMemo(
     () => (recipeForShare ? recipeFacts(recipeForShare, recipeForShare.batchSizeL != null ? fmtVolume(recipeForShare.batchSizeL, recipeForShare.volumeUnit ?? volumeUnitOf(settings)) : '') : null),
@@ -121,11 +126,21 @@ export function RecipeDetailScreen({ id }: { id: string }) {
     );
   }
   const est = estimatedAbv(recipe);
+  const unsaved = versionsOn && hasUnsavedChanges(recipe);
+  const formatVolume = (l: number | null) => fmtVolume(l, recipe.volumeUnit ?? volumeUnitOf(settings));
+  const share = () => (unsaved ? setSaveFirst('share') : setSharing(true));
+  // What was shared is a version: it can't take changes any more. With versions off, one is saved first if needed.
+  const onShared = async () => {
+    const fresh = await recipes.get(recipe.id);
+    if (!fresh) return;
+    const pinned = pinVersion(fresh, await batches.list(), 'Saved when shared');
+    await recipes.save(markShared(pinned.recipe, pinned.number));
+  };
 
   return (
     <>
       <TopBar title={recipe.name} back="/recipes">
-        <button type="button" className="icon-btn" aria-label="Share recipe" onClick={() => setSharing(true)}>
+        <button type="button" className="icon-btn" aria-label="Share recipe" onClick={share}>
           <Icon name="share" />
         </button>
         <button type="button" className="icon-btn" aria-label="Cover photo" onClick={() => setCoverOpen(true)}>
@@ -146,16 +161,32 @@ export function RecipeDetailScreen({ id }: { id: string }) {
           {recipe.batchSizeL != null && ` · ${fmtVolumeBoth(recipe.batchSizeL, recipe.volumeUnit, volumeUnitOf(settings))}`}
           {recipe.ageFor && ` · Age ${fmtAgeFor(recipe.ageFor)}`}
         </p>
+        {versionsOn && <VersionTag recipe={recipe} />}
+        {recipe.basedOn && (
+          <p className="hero-version">
+            Based on <Link to={`/recipes/${recipe.basedOn.recipeId}`}>{recipe.basedOn.name}</Link>, version {recipe.basedOn.version}
+            {recipe.basedOn.versionName ? ` · ${recipe.basedOn.versionName}` : ''}
+          </p>
+        )}
         {data.source && recipe.updatedFromAt && (
           <p className="hero-note">
             Updated from <Link to={`/batches/${data.source.id}`}>{data.source.name}</Link> on {fmtDateShort(toLocalMinute(recipe.updatedFromAt))}
           </p>
         )}
-        <Link to={`/batches/new?recipe=${recipe.id}`} className="btn btn-primary">
-          <Icon name="batches" size={20} />
-          Start a batch
-        </Link>
+        {unsaved ? (
+          <button type="button" className="btn btn-primary" onClick={() => setSaveFirst('batch')}>
+            <Icon name="batches" size={20} />
+            Start a batch
+          </button>
+        ) : (
+          <Link to={`/batches/new?recipe=${recipe.id}`} className="btn btn-primary">
+            <Icon name="batches" size={20} />
+            Start a batch
+          </Link>
+        )}
       </section>
+
+      {unsaved && <ChangesBanner recipe={recipe} made={data.made} formatVolume={formatVolume} />}
 
       {recipe.targetMode === 'abv' && recipe.targetAbv != null ? (
         <div className="stats stats-3">
@@ -235,7 +266,22 @@ export function RecipeDetailScreen({ id }: { id: string }) {
             return cover ? [cover, ...rest] : rest;
           })()}
           onAddAge={recipe.ageFor ? undefined : () => navigate(`/recipes/${recipe.id}/edit?focus=age`)}
+          onShared={() => void onShared()}
           onClose={() => setSharing(false)}
+        />
+      )}
+      {saveFirst && (
+        <SaveFirstSheet
+          recipe={recipe}
+          made={data.made}
+          purpose={saveFirst}
+          onClose={() => setSaveFirst(null)}
+          onDone={() => {
+            const purpose = saveFirst;
+            setSaveFirst(null);
+            if (purpose === 'batch') navigate(`/batches/new?recipe=${recipe.id}`);
+            else setSharing(true);
+          }}
         />
       )}
       {coverOpen && (

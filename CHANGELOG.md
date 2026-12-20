@@ -7,6 +7,54 @@ a milestone.
 
 ## Unreleased
 
+### Recipe versions
+
+- **Recipes have versions.** The recipe says which one it is, like
+  "Version 2 · Sweeter", and tapping that opens the versions list.
+- **Unsaved changes.** Changing the ingredients, steps, targets, batch
+  size or age shows a banner with what changed. Several edits add up until
+  you save:
+  - **Save to version 2** puts them into the current version, while no
+    batch was brewed from it and it wasn't shared.
+  - **Save as version 3** makes a new one, with an optional short name.
+    Once a version was brewed or shared, this is the only choice, and the
+    banner says why.
+  - **See changes** lists them, and **Discard** goes back to the version.
+  - The name, notes, rating, icon and cover photo save as before.
+- **Starting a batch or sharing** with unsaved changes asks to save them
+  first, so every batch and every share points to a real version. A batch
+  shows the version it came from next to its recipe.
+- **The versions list** shows every version, newest first, with what
+  changed, the batches brewed from it and their ratings. Tap one to see
+  how it differs from the current version, and to:
+  - **Start a batch from it,** without changing the recipe.
+  - **Share this version,** even while working on a newer one.
+  - **Restore** it: a new version, a copy of it. Nothing is lost.
+  - **Make a copy,** a recipe of its own, "Based on" the original.
+  - **Rename** or **Delete** it. The current one can't be deleted, the
+    numbers never change, and you're warned when batches were brewed from
+    it or you shared it.
+- **Compare two versions** side by side: only what differs, or
+  everything, and how each one brewed.
+- The first version is named **Original** once there's a second, unless
+  you named it.
+- **Quiet in Simple mode,** and in Advanced when **Recipe versions** is
+  switched off under Customize: no banner or versions, edits save as
+  before, and starting a batch saves a version for you when the recipe
+  changed since its last batch. Switching versions on shows them all.
+- Existing recipes start at version 1. The sample Bramble Melomel has two.
+
+### Recipes from batches
+
+- **Draft steps from the timeline:** Save as recipe and Update recipe can
+  write the recipe's steps from what was done on the batch, in order and
+  by day, such as "Days 2 and 4: Add Fermaid O, 1.5 g." Additions made
+  the same day are one step. Notes are left out unless you tick
+  **Include notes.** When updating, add them after the recipe's own steps
+  or replace them.
+- Update recipe's changes become unsaved changes on the recipe, ready to
+  save as a version.
+
 ## v0.3.19 – 2026-12-19
 
 ### Sharing

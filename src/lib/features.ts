@@ -4,11 +4,16 @@
 
 import type { Settings } from '../db/types.ts';
 
-export type FeatureId = 'costs' | 'stock' | 'shopping' | 'equipment' | 'nutrients' | 'splitting' | 'targets' | 'calculators' | 'suggestReminders';
+export type FeatureId = 'costs' | 'versions' | 'stock' | 'shopping' | 'equipment' | 'nutrients' | 'splitting' | 'targets' | 'calculators' | 'suggestReminders';
 export type Mode = 'simple' | 'advanced';
 
 export const FEATURES: { id: FeatureId; label: string; hint: string }[] = [
   { id: 'costs', label: 'Costs and prices', hint: 'Prices of ingredients, and what batches and recipes cost.' },
+  {
+    id: 'versions',
+    label: 'Recipe versions',
+    hint: 'Save as version, the versions list and comparing. Off: edits save into the current version, and a new one is saved quietly when you start a batch after changing the recipe.',
+  },
   { id: 'stock', label: 'Ingredient stock', hint: 'How much you have, Have / Short / Out on batches, and low-stock warnings.' },
   { id: 'shopping', label: 'Shopping list', hint: "What batches are short of and what's running low." },
   { id: 'equipment', label: 'Equipment and supplies', hint: 'Vessels and gear, bottles, corks and caps, and planning bottling.' },

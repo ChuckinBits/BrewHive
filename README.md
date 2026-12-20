@@ -19,7 +19,8 @@ The latest release is **v0.3.19**: a complete local brew log that installs as an
 - **Batches.** Track each batch from Planned through Primary, Secondary, Aging and Bottled, then archive it. Log gravity readings, ingredients, nutrients, step feeding, backsweetening, stabilizing, carbonation, racking, tastings and notes on a timeline, divided by stage. See the ABV, a gravity chart and the points of sugar added.
 - **Final gravity.** Moving a batch to Aging or bottling it asks for the final reading, which settles the ABV. No reading? Enter an estimated ABV instead.
 - **Targets.** Aim for a final gravity or an ABV. Aiming for an ABV shows the gravity it finishes at, or how much more sugar it needs, and the batch page says when the target is reached.
-- **Recipes.** Save ingredients by stage, steps and targets, then start a batch from a recipe with one tap. Save a batch as a recipe, and update the recipe as the batch evolves.
+- **Recipes.** Save ingredients by stage, steps and targets, then start a batch from a recipe with one tap. Save a batch as a recipe, and update the recipe as the batch evolves, with its steps drafted from the batch's timeline if you like.
+- **Recipe versions** *(unreleased)*. Changes to ingredients, steps, targets, batch size or age wait as unsaved changes until you save them: into the current version while nothing was brewed from it or shared, or as version 2, 3 and on, with an optional name like "Sweeter". Every batch says which version it came from. See every version with its batches and ratings, compare two side by side, brew any of them, restore, make a copy, rename or delete. Simple mode keeps versions out of sight and saves them for you; Advanced can switch them off too.
 - **Sharing** *(v0.3.19)*. Share a recipe or a batch set up for where it's going: Instagram, Facebook, Threads, X, Bluesky, Mastodon, Pinterest, stories and TikTok, Reddit, Discord, Nostr, forums, Messages, WhatsApp, Signal, Telegram or email. Each gets the right card shape (square, 4:5, 2:3 or 9:16), light or dark, drawn with its own vessel or book or a photo (or just one of your photos, with the recipe in the caption), with the ingredients by stage and the steps if you like, and the right text, which you can edit before it goes: a caption with hashtags, Markdown for Reddit, BBCode for forums, or the recipe as text. A batch shares its real results. Costs are never shared; notes and your rating only when you turn them on. Recipes can also say how long to age them *(v0.3.19)*.
 - **Ingredient library** *(v0.2)*. Your ingredients by category, with default units, a starter list of 100 mead-making ingredients, each with a note on what it does (honeys, fruit, sweeteners, spices, herbs, yeasts, nutrients, additives, tannins, malts and hops), and the recipes and batches that use each one. Pick from the list as you type when adding ingredients.
 - **Costs** *(v0.2)*. Enter what you paid for an ingredient and see what each batch and recipe costs: the total, per 750 mL bottle and per gallon or liter.
@@ -110,6 +111,8 @@ src/
     cost.ts         Ingredient costs and currencies
     library.ts      Ingredient library search and categories
     recipeFromBatch.ts  Saving a batch as a recipe
+    versions.ts     Recipe versions: saving, comparing, restoring
+    draftSteps.ts   A recipe's steps drafted from a batch's timeline
     csv.ts          Reading CSV files
     importing.ts    Importing a batch from another app: what a file becomes
     meadcorner.ts   Reading a MeadCorner journal (CSV)
