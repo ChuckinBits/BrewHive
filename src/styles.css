@@ -5619,3 +5619,130 @@ body.coaching .app {
   color: var(--muted);
   font-size: 14px;
 }
+
+/* --- Recipes that travel: importing and previewing one --------------------- */
+
+.recipe-tools {
+  margin: 0 0 12px;
+}
+
+.recipe-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0 18px;
+  padding: 24px 14px;
+  border: 2px dashed var(--line);
+  border-radius: 14px;
+  color: var(--muted);
+}
+
+.recipe-drop-over {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.recipe-import-note,
+.shared-new-here {
+  margin: 12px 4px;
+}
+
+.shared-new-here {
+  text-align: center;
+}
+
+.shared-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shared-lines li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.shared-lines li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.shared-line-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.shared-line-text .muted {
+  display: block;
+  font-size: 14px;
+}
+
+.shared-have,
+.shared-new {
+  flex: none;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.shared-steps summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  cursor: pointer;
+  list-style: none;
+}
+
+.shared-steps summary::-webkit-details-marker {
+  display: none;
+}
+
+.shared-steps summary h2 {
+  margin: 0;
+}
+
+.shared-steps summary .muted::after {
+  content: ' ›';
+}
+
+.shared-steps[open] summary .muted::after {
+  content: ' ⌄';
+}
+
+.shared-steps[open] .steps-list {
+  margin-top: 12px;
+}
+
+.shared-stays {
+  margin: 12px 0 0;
+  font-size: 14px;
+}
+
+.shared-actions,
+.make-mine {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.version-banner > p {
+  margin: 0;
+}
+
+.version-banner > p + .btn {
+  margin-top: 10px;
+}
+
+.share-file {
+  margin-top: 10px;
+}
+
+.share-author,
+.share-no-links {
+  margin: 8px 0;
+}

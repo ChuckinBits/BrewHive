@@ -1,17 +1,21 @@
 // Share a recipe or batch, set up for where it's going: Instagram gets a tall picture and a caption
-// with hashtags, Reddit text it formats properly, a chat the picture and the recipe. Costs are never
-// shared; notes, a photo and the rating only when turned on.
+// with hashtags, Reddit text it formats properly, a chat the picture and the recipe. Where links can be
+// tapped, one comes along that adds the recipe to someone's own BrewHive; a recipe file does the same.
+// Costs are never shared; notes, a photo, the rating and your name only when turned on.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { photos as photoStore, saveSettings, useSettings } from '../db/store.ts';
+import { downloadFile } from '../db/backup.ts';
+import { ingredients, photos as photoStore, saveSettings, useQuery, useSettings } from '../db/store.ts';
 import type { Photo, PhotoFrame } from '../db/types.ts';
 import { Icon } from '../icons/Icon.tsx';
 import { PHOTO_BAND, canvasBlob, cardHeight, drawCard, drawPhotoCard, type CardShape, type CardTheme } from '../lib/card.ts';
-import { DESTINATIONS, cardFileName, destinationOf, stepsOf, textFor, type DestinationId, type ShareFacts } from '../lib/share.ts';
+import { newId } from '../lib/format.ts';
+import { NAME_MAX, encodeShared, linkFor, recipeFileName, recipeFileText, type ShareChoices, type SharedRecipe } from '../lib/recipeShare.ts';
+import { DESTINATIONS, cardFileName, countedLength, destinationOf, fileSlug, stepsOf, textFor, type DestinationId, type ShareFacts } from '../lib/share.ts';
 import { Making } from './PhotoSheet.tsx';
 import { PhotoImg } from './PhotoImg.tsx';
 import { PositionSheet } from './PositionSheet.tsx';
-import { Segmented, Sheet, Switch, toast } from './ui.tsx';
+import { Field, Segmented, Sheet, Switch, toast } from './ui.tsx';
 
 interface Props {
   facts: ShareFacts;
@@ -19,12 +23,21 @@ interface Props {
   art: ReactNode;
   /** The photos that can be shared: a batch's, or a recipe's cover and its batches'. Newest first. */
   photos: Photo[];
+  /** The recipe that goes along, for the choices made here. */
+  recipe: (choices: ShareChoices) => SharedRecipe;
+  /** The recipe's own share id, if it was shared before. Without one it gets one, given to onShared. */
+  shareId?: string;
+  /** Someone else's recipe, shared on: its author's name ('' if they gave none) goes with it, not yours. */
+  author?: string;
   /** Offered when a recipe doesn't say how long to age it: opens its form there. */
   onAddAge?: () => void;
   /** Called when something was copied, saved or shared: a recipe marks the version it shared. */
-  onShared?: () => void;
+  onShared?: (shareId: string) => void;
   onClose: () => void;
 }
+
+/** Stands for the link in text changed by hand, so it's always the link for the choices as they are now. */
+const LINK_SLOT = '\uE000';
 
 const SHAPES: { id: CardShape; label: string }[] = [
   { id: 'square', label: 'Square' },
@@ -37,8 +50,11 @@ const THEMES = [
   { id: 'dark' as const, label: 'Dark' },
 ];
 
-export function ShareSheet({ facts, art, photos, onAddAge, onShared, onClose }: Props) {
+export function ShareSheet({ facts, art, photos, recipe, shareId, author, onAddAge, onShared: onSharedAs, onClose }: Props) {
   const settings = useSettings();
+  const [id] = useState(() => shareId ?? newId());
+  const onShared = () => onSharedAs?.(id);
+  const library = useQuery(() => ingredients.list());
   const [destId, setDestId] = useState<DestinationId>(() => destinationOf(settings.shareTo).id);
   const dest = destinationOf(destId);
   const [customShape, setCustomShape] = useState<CardShape>('square');
@@ -68,10 +84,29 @@ export function ShareSheet({ facts, art, photos, onAddAge, onShared, onClose }: 
   const artRef = useRef<HTMLDivElement>(null);
   const chipsRef = useRef<HTMLDivElement>(null);
   const options = useMemo(() => ({ notes, rating, steps }), [notes, rating, steps]);
+  const by = author ?? (settings.shareBy ? (settings.shareName ?? '').trim() : '');
+  // The recipe that goes along, and its link. The link is only used while it's for these very choices,
+  // so notes just turned off can't still be in it.
+  const [withLink, setWithLink] = useState(true);
+  const shared = library ? recipe({ id, by, notes, steps, library }) : null;
+  const sharedKey = shared ? JSON.stringify(shared) : '';
+  const [linkMade, setLink] = useState({ key: '', link: '' });
+  const link = linkMade.key === sharedKey ? linkMade.link : '';
+  useEffect(() => {
+    if (!sharedKey) return;
+    let live = true;
+    void encodeShared(JSON.parse(sharedKey) as SharedRecipe).then((code) => live && setLink({ key: sharedKey, link: linkFor(code) }));
+    return () => {
+      live = false;
+    };
+  }, [sharedKey]);
   // How many steps the card has room for: a short caption carries the rest.
   const [shown, setShown] = useState<number | undefined>(undefined);
-  const made = textFor(dest, facts, { ...options, stepsShown: shown });
-  const edited = edits[destId];
+  const linkNow = withLink ? link : '';
+  const made = textFor(dest, facts, { ...options, stepsShown: shown, by, link: linkNow || undefined });
+  const kept = edits[destId];
+  // With the link switched off, the line it was on goes too.
+  const edited = linkNow ? kept?.replaceAll(LINK_SLOT, linkNow) : kept?.replace(new RegExp(`^.*${LINK_SLOT}.*\n*`, 'gm'), '');
   const text = edited ?? made;
 
   const pick = (id: DestinationId) => {
@@ -121,7 +156,7 @@ export function ShareSheet({ facts, art, photos, onAddAge, onShared, onClose }: 
   const copyText = async (done: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      onShared?.();
+      onShared();
       toast(done);
     } catch {
       toast('Copying isn’t allowed here.');
@@ -135,7 +170,7 @@ export function ShareSheet({ facts, art, photos, onAddAge, onShared, onClose }: 
     document.body.append(a);
     a.click();
     a.remove();
-    onShared?.();
+    onShared();
   };
   const share = async (withText: boolean) => {
     if (!file) return;
@@ -143,12 +178,18 @@ export function ShareSheet({ facts, art, photos, onAddAge, onShared, onClose }: 
     const copying = dest.send === 'image' ? navigator.clipboard?.writeText(text) : null;
     try {
       await navigator.share(withText ? { files: [file], text, title: facts.name } : { files: [file], title: facts.name });
-      onShared?.();
+      onShared();
       if (copying) await copying.then(() => toast('Caption copied: paste it with the image'), () => {});
     } catch (e) {
       // Closing the share menu isn't a failure.
       if ((e as Error)?.name !== 'AbortError') toast('It couldn’t be shared. Try Save image.');
     }
+  };
+
+  const saveFile = () => {
+    if (!shared) return;
+    downloadFile({ blob: new Blob([recipeFileText(shared)], { type: 'application/json' }), name: recipeFileName(fileSlug(facts.name)) });
+    onShared();
   };
 
   const captionLabel = dest.text === 'caption' ? 'Copy caption' : 'Copy as text';
@@ -252,8 +293,8 @@ export function ShareSheet({ facts, art, photos, onAddAge, onShared, onClose }: 
             </button>
           )}
           {dest.limit != null && dest.limit <= 5000 && (
-            <span className={text.length > dest.limit ? 'share-count share-count-over' : 'share-count'}>
-              {text.length.toLocaleString()} / {dest.limit.toLocaleString()}
+            <span className={countedLength(text, dest.linkCounts) > dest.limit ? 'share-count share-count-over' : 'share-count'}>
+              {countedLength(text, dest.linkCounts).toLocaleString()} / {dest.limit.toLocaleString()}
             </span>
           )}
         </div>
@@ -262,8 +303,9 @@ export function ShareSheet({ facts, art, photos, onAddAge, onShared, onClose }: 
           className="share-text"
           value={text}
           spellCheck
+          onCopy={onShared}
           onChange={(e) => {
-            const value = e.target.value;
+            const value = linkNow ? e.target.value.replaceAll(linkNow, LINK_SLOT) : e.target.value;
             setEdits((all) => ({ ...all, [destId]: value }));
           }}
         />
@@ -276,12 +318,50 @@ export function ShareSheet({ facts, art, photos, onAddAge, onShared, onClose }: 
       {facts.steps.length > 0 && !only && <Switch label="Steps" on={steps} onChange={setSteps} />}
       {facts.notes && <Switch label="Notes" on={notes} onChange={setNotes} />}
       {facts.rating != null && <Switch label="Your rating" on={rating} onChange={setRating} />}
-      <p className="field-hint share-never">Costs are never shared.</p>
+      {dest.noLinks ? (
+        <p className="field-hint share-no-links">Links can’t be tapped in {dest.id === 'story' ? 'stories' : `${dest.label} posts`}, so the recipe link stays out here.</p>
+      ) : (
+        <Switch label="Recipe link" hint="Lets people add this recipe to their own BrewHive." on={withLink} onChange={setWithLink} />
+      )}
+      {author === undefined ? (
+        <>
+          <Switch label="Shared by" hint="Your name, with the recipe. Off until you turn it on." on={!!settings.shareBy} onChange={(on) => void saveSettings({ shareBy: on })} />
+          {settings.shareBy && <NameInput saved={settings.shareName ?? ''} />}
+        </>
+      ) : (
+        <p className="field-hint share-author">{author ? `This recipe is ${author}’s, so it’s shared under that name.` : 'This recipe was shared with you, and is shared on just as it is.'}</p>
+      )}
+      <p className="field-hint share-never">Costs are never shared, not in the link or the file either.</p>
       <div className="button-row share-actions">{buttons}</div>
+      <button type="button" className="btn btn-block share-file" disabled={!shared} onClick={saveFile}>
+        <Icon name="download" size={20} />
+        Save recipe file
+      </button>
       {dest.send !== 'text' && !canShareFile && card && <p className="field-hint share-no-menu">This browser can’t share pictures to other apps, so save the image and post it from there.</p>}
       {moving && photo && (
         <PositionSheet photo={photo} shape={moveBox} initial={frame} covered={only ? PHOTO_BAND / cardHeight(shape) : 0} onDone={(f) => setFrames((all) => ({ ...all, [frameKey]: f }))} onClose={() => setMoving(false)} />
       )}
     </Sheet>
+  );
+}
+
+/** The name for Shared by, kept for next time as it's typed. */
+function NameInput({ saved }: { saved: string }) {
+  const [name, setName] = useState(saved);
+  return (
+    <Field label="Your name">
+      <input
+        type="text"
+        name="share-name"
+        value={name}
+        maxLength={NAME_MAX}
+        placeholder="As people know you"
+        autoComplete="nickname"
+        onChange={(e) => {
+          setName(e.target.value);
+          void saveSettings({ shareName: e.target.value.trim() });
+        }}
+      />
+    </Field>
   );
 }

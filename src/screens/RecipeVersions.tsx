@@ -8,6 +8,7 @@ import { ShareSheet } from '../components/ShareSheet.tsx';
 import { Book } from '../components/Vessels.tsx';
 import { ConfirmSheet, RatingBadge, Sheet, TopBar, toast } from '../components/ui.tsx';
 import { coverPhoto } from '../lib/photoLinks.ts';
+import { toShared } from '../lib/recipeShare.ts';
 import { recipeFacts } from '../lib/share.ts';
 import { volumeUnitOf } from '../lib/units.ts';
 import { fmtDateShort, fmtVolume, plural, toLocalMinute } from '../lib/format.ts';
@@ -90,7 +91,7 @@ export function RecipeVersionsScreen({ id }: { id: string }) {
           .map((v) => {
             const i = list.indexOf(v);
             const before = i > 0 ? list[i - 1] : null;
-            const what = before ? changeSummary(diffSnapshots(before.snapshot, v.snapshot, formatVolume)) || 'No changes' : 'The first recipe';
+            const what = before ? changeSummary(diffSnapshots(before.snapshot, v.snapshot, formatVolume)) || 'No changes' : recipe.sharedFrom ? 'The first you added' : 'The first recipe';
             const brewed = batchesOfVersion(recipe, v.number, made);
             return (
               <li key={v.number} className={v.number === current ? 'version-card version-current' : 'version-card'}>
@@ -150,9 +151,12 @@ function VersionSheet({ recipe, number, made, photos, onClose }: { recipe: Recip
         facts={facts}
         art={<Book icon={recipe.icon} extraIcons={recipe.extraIcons} color={recipe.color} size={132} />}
         photos={cover ? [cover] : []}
-        onShared={async () => {
+        recipe={(choices) => toShared(at, version, choices)}
+        shareId={recipe.shareId}
+        author={recipe.sharedFrom?.by}
+        onShared={async (shareId) => {
           const fresh = await recipes.get(recipe.id);
-          if (fresh) await recipes.save(markShared(fresh, number));
+          if (fresh) await recipes.save({ ...markShared(fresh, number), shareId: fresh.shareId ?? shareId });
         }}
         onClose={onClose}
       />
@@ -208,7 +212,7 @@ function VersionSheet({ recipe, number, made, photos, onClose }: { recipe: Recip
                 Share this version
               </button>
               <div className="button-row">
-                {!isCurrent && (
+                {!isCurrent && !recipe.sharedFrom && (
                   <button type="button" className="btn" onClick={() => setConfirm('restore')}>
                     Restore
                   </button>
@@ -226,16 +230,18 @@ function VersionSheet({ recipe, number, made, photos, onClose }: { recipe: Recip
                 </button>
               </div>
               <div className="button-row">
-                <button type="button" className="btn" onClick={() => setRenaming(true)}>
-                  Rename
-                </button>
+                {!recipe.sharedFrom && (
+                  <button type="button" className="btn" onClick={() => setRenaming(true)}>
+                    Rename
+                  </button>
+                )}
                 {!isCurrent && (
                   <button type="button" className="btn btn-danger-quiet" onClick={() => setConfirm('delete')}>
                     Delete
                   </button>
                 )}
               </div>
-              {!isCurrent && <p className="field-hint">Restore adds a new version, a copy of this one. Nothing is lost.</p>}
+              {!isCurrent && !recipe.sharedFrom && <p className="field-hint">Restore adds a new version, a copy of this one. Nothing is lost.</p>}
             </div>
           )}
         </div>

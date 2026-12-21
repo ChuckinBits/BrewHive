@@ -5,6 +5,36 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 phone apps, 0.5 sync, 0.6 community) and patch versions are releases within
 a milestone.
 
+## Unreleased
+
+### Sharing that carries the recipe
+
+- **A shared recipe can be added to someone else's BrewHive.** Share puts a
+  recipe link in the text. Opening it shows the recipe, and Add to my recipes
+  saves it. The recipe is inside the link itself, so there's no account and
+  no server sees it.
+  - The **Recipe link** switch leaves it out. Instagram, Threads, Pinterest
+    and stories never get one, as links can't be tapped there.
+  - **Save recipe file** saves the same thing as a `.brewhive` file.
+  - **Shared by** adds your name. It's off until you turn it on.
+  - Costs, ratings and photos are never in it, and notes only when you turn
+    them on.
+  - A batch shares as a recipe too, with its real results in the notes.
+- **Import a recipe**, on Recipes, takes a pasted link or a recipe file. You
+  see it before anything is saved. Ingredients you don't have are ticked to be
+  added to yours; untick any you don't want. Undo takes it all back out.
+- **Recipes you add stay as their author wrote them** and say who shared them.
+  Your rating, notes and cover photo are yours to change. **Make it mine**
+  makes a copy you can edit, which says what it's based on and who by, also
+  when you share it on.
+- **Newer versions.** Opening a newer version of a recipe you added shows what
+  changed. Update keeps your rating, notes, cover photo and batches, and the
+  version you had; Keep both adds it as a separate recipe.
+- A batch brewed from someone else's recipe saves as a new recipe of your own,
+  based on theirs.
+- The format is written down in
+  [docs/recipe-format.md](docs/recipe-format.md), for other apps to use.
+
 ## v0.3.20 – 2026-12-21
 
 ### Recipe versions

@@ -32,6 +32,7 @@ import { RecipeSheet } from '../components/RecipeSheet.tsx';
 import { ConfirmSheet, RatingBadge, RatingCard, Sheet, Stat, TopBar, toast } from '../components/ui.tsx';
 import { ShareSheet } from '../components/ShareSheet.tsx';
 import { BatchCoverSheet } from '../components/BatchCoverSheet.tsx';
+import { batchToShared } from '../lib/recipeShare.ts';
 import { batchFacts } from '../lib/share.ts';
 import { Icon } from '../icons/Icon.tsx';
 import { CategoryIcon } from '../icons/CategoryIcon.tsx';
@@ -755,7 +756,7 @@ export function BatchDetailScreen({ id }: { id: string }) {
         </Link>
         <button type="button" className="btn" onClick={() => setSavingRecipe(true)}>
           <Icon name="recipes" size={20} />
-          {data.recipe ? 'Update recipe' : 'Save as recipe'}
+          {data.recipe && !data.recipe.sharedFrom ? 'Update recipe' : 'Save as recipe'}
         </button>
         {batch.status !== 'archived' && (
           <button type="button" className="btn" onClick={() => setArchiving(true)}>
@@ -924,6 +925,7 @@ export function BatchDetailScreen({ id }: { id: string }) {
           facts={shareFacts}
           art={<BatchArt batch={batch} size={132} equipment={data.equipment} timeline={data.events} />}
           photos={cover ? [cover, ...batchPhotos.filter((p) => p !== cover)] : batchPhotos}
+          recipe={(choices) => batchToShared(batch, shareFacts, { og, fg: complete || finalReading(data.events) != null ? sg : null }, choices)}
           onClose={() => setSharing(false)}
         />
       )}

@@ -72,7 +72,9 @@ const pngSize = (file) => { const b = fs.readFileSync(file); return [b.readUInt3
   ok(text.length <= 500 && text.includes('#mead'), `Threads' caption fits its 500 characters (${text.length})`);
   await chip('X').click();
   text = await copy('Copy caption');
-  ok(text.length <= 280, `X's fits 280 (${text.length})`);
+  // X counts any link as 23 characters
+  const counted = text.replace(/https:\/\/\S+/g, 'x'.repeat(23)).length;
+  ok(text.includes('#/r/') && counted <= 280, `X's fits 280, with the recipe link counted as X does (${counted})`);
 
   // Custom: any shape
   await chip('Custom').click();

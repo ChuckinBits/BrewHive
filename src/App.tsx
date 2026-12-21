@@ -25,6 +25,7 @@ import { CellarDetailScreen, CellarFormScreen, CellarScreen } from './screens/Ce
 import { MoreScreen } from './screens/More.tsx';
 import { ImportScreen } from './screens/Import.tsx';
 import { EquipmentScreen } from './screens/Equipment.tsx';
+import { ImportRecipeScreen, SharedRecipeScreen } from './screens/SharedRecipe.tsx';
 import { RecipeDetailScreen, RecipeFormScreen, RecipesScreen } from './screens/Recipes.tsx';
 import { RecipeCompareScreen, RecipeVersionsScreen } from './screens/RecipeVersions.tsx';
 
@@ -35,20 +36,25 @@ const TABS: { to: string; label: string; icon: IconName }[] = [
   { to: '/more', label: 'More', icon: 'more' },
 ];
 
+/** A recipe opened from someone's link. */
+const isShared = (path: string) => path === '/r' || path.startsWith('/r/');
+
 function activeTab(path: string): string {
-  if (path.startsWith('/recipes')) return '/recipes';
+  if (path.startsWith('/recipes') || isShared(path)) return '/recipes';
   if (path.startsWith('/cellar')) return '/cellar';
   if (path.startsWith('/more') || path.startsWith('/import') || path.startsWith('/ingredients') || path.startsWith('/equipment') || path.startsWith('/shopping') || path.startsWith('/calculators') || path.startsWith('/reminders')) return '/more';
   return '/';
 }
 
-function pickScreen(path: string, query: URLSearchParams): ReactNode {
+function pickScreen(path: string, query: URLSearchParams, isNew: boolean): ReactNode {
   let m: Record<string, string> | null;
   if (path === '/' || path === '/batches') return <BatchesScreen />;
   if (path === '/batches/new') return <BatchFormScreen recipeId={query.get('recipe') ?? undefined} version={query.get('version') ? Number(query.get('version')) : undefined} />;
   if ((m = matchPath('/batches/:id/edit', path))) return <BatchFormScreen id={m.id} section={query.get('section') ?? undefined} />;
   if ((m = matchPath('/batches/:id', path))) return <BatchDetailScreen id={m.id} />;
   if (path === '/recipes') return <RecipesScreen />;
+  if (isShared(path)) return <SharedRecipeScreen code={path.slice(3)} isNew={isNew} />;
+  if (path === '/recipes/import') return <ImportRecipeScreen />;
   if (path === '/recipes/new') return <RecipeFormScreen />;
   if ((m = matchPath('/recipes/:id/edit', path))) return <RecipeFormScreen id={m.id} focus={query.get('focus')} />;
   if ((m = matchPath('/recipes/:id/versions', path))) return <RecipeVersionsScreen id={m.id} />;
@@ -132,25 +138,27 @@ export function App() {
     );
   }
 
-  if (welcoming)
+  // A link to a recipe shows it first, even to someone new. The welcome comes once they go on from it.
+  if (welcoming && !isShared(path))
     return (
       <Welcome
         onDone={() => {
           firstVisit = false;
           setWelcoming(false);
-          navigate('/');
+          // On from a recipe they just added: they stay on it.
+          if (!path.startsWith('/recipes/')) navigate('/');
         }}
       />
     );
 
-  const isForm = path.endsWith('/new') || path.endsWith('/edit');
+  const isForm = path.endsWith('/new') || path.endsWith('/edit') || welcoming;
   const current = activeTab(path);
 
   return (
     <>
       <main className={isForm ? 'app app-no-tabs' : 'app'}>
         {isDemo() && path === '/' && <p className="demo-note">Preview with sample data. What you add stays in this browser only.</p>}
-        <ErrorBoundary resetKey={path}>{pickScreen(path, query)}</ErrorBoundary>
+        <ErrorBoundary resetKey={path}>{pickScreen(path, query, welcoming)}</ErrorBoundary>
       </main>
       {!isForm && (
         <nav className="tabbar" aria-label="Main">

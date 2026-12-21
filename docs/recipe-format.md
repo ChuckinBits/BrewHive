@@ -1,0 +1,76 @@
+# The BrewHive recipe format
+
+A shared recipe is a small piece of JSON. It travels two ways, and any app is
+welcome to read or write it:
+
+- **A link:** `https://brewhive.app/app/#/r/<code>`. The recipe is in the part
+  after the `#`, which browsers never send to a server.
+- **A file:** the JSON as text, named `something.brewhive`.
+
+The code in a link is one character that says how it's packed, then the packed
+JSON (UTF-8) in base64url with no padding:
+
+| First character | The rest is |
+| --- | --- |
+| `1` | The JSON squeezed with raw DEFLATE (RFC 1951) |
+| `0` | The JSON as it is |
+
+## Format 1
+
+```json
+{
+  "brewhive": "recipe",
+  "format": 1,
+  "id": "3f0c6a52-7a51-4c0b-9d5e-2f8f4f0f5a11",
+  "version": 2,
+  "versionName": "More honey",
+  "by": "Chuck",
+  "name": "Bramble Melomel",
+  "type": "mead",
+  "style": "Melomel",
+  "batchSizeL": 3.7854,
+  "volumeUnit": "gal",
+  "targetOG": 1.115,
+  "targetFG": 1.01,
+  "ageFor": { "amount": 6, "unit": "months" },
+  "icon": "blackberry",
+  "color": "#4A2A5E",
+  "ingredients": [
+    { "name": "Clover honey", "quantity": "3", "unit": "lb", "category": "honey" },
+    { "name": "Blackberries", "quantity": "2", "unit": "lb", "note": "frozen", "stage": "secondary" }
+  ],
+  "steps": ["Dissolve the honey in water.", "Pitch the yeast."],
+  "notes": "Better after a year."
+}
+```
+
+`brewhive`, `format`, `id`, `version`, `name`, `type`, `ingredients` and
+`steps` are always there. Everything else is left out when it's empty.
+
+| Field | What it is |
+| --- | --- |
+| `id` | The same for every share of a recipe, so a newer version finds the one someone already has. Random, and not used for anything else |
+| `version` | A whole number from 1 that only goes up |
+| `by` | The name of whoever shared it, only when they chose to say |
+| `type` | One of BrewHive's drink types, such as `mead`, `cider` or `wine` |
+| `batchSizeL` | Always liters; `volumeUnit` (`gal` or `L`) is how the author sees it |
+| `targetFG` or `targetAbv` | What it aims for: one or the other |
+| `ageFor` | `unit` is `weeks` or `months` |
+| `icon`, `extraIcons`, `color` | How BrewHive draws it. The color is `#rrggbb` |
+| `ingredients[].quantity`, `unit`, `note` | The amount, as text. `amount` is there instead when it was typed freely ("a handful") |
+| `ingredients[].stage` | `secondary`, `aging` or `bottling`. Missing means primary |
+| `ingredients[].dose` | An amount per volume, `{ "quantity": "20", "unit": "mg/L" }` |
+| `basedOn` | The recipe it was made from: `name`, `version` and `by` |
+
+Prices, stock, ratings, photos and batches are never part of it. Notes are only
+there when the author turned them on.
+
+## Reading one
+
+Anyone can make a link, so treat what's in it as you would any text from a
+stranger. BrewHive drops fields it doesn't know or that make no sense, refuses
+a `format` higher than it knows, and stops unpacking anything that grows beyond
+1 MB. New optional fields may appear without the format number changing.
+
+The code that reads and writes it is in
+[src/lib/recipeShare.ts](../src/lib/recipeShare.ts).

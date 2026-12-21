@@ -67,9 +67,11 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok((await p.getByLabel('Caption').count()) === 1, 'X shows its caption');
   const count = () => p.locator('.share-count').textContent();
   const made = await caption();
-  ok((await count()) === `${made.length} / 280`, `with a count against X's 280 (${await count()})`);
+  // X counts any link as 23 characters
+  const counted = made.replace(/https:\/\/\S+/g, 'x'.repeat(23)).length;
+  ok((await count()) === `${counted} / 280`, `with a count against X's 280 (${await count()})`);
   await p.getByLabel('Caption').fill('Brewing this again. ' + made);
-  ok((await count()) === `${made.length + 20} / 280`, 'the count follows what is typed');
+  ok((await count()) === `${counted + 20} / 280`, 'the count follows what is typed');
   ok((await p.getByRole('button', { name: 'Reset' }).count()) === 1, 'Reset shows once it is changed');
   ok((await copy('Copy caption')).startsWith('Brewing this again. Orchard Cyser'), 'Copy caption copies the changed text');
   await chip('Bluesky').click();
