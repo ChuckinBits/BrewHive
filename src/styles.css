@@ -5362,3 +5362,260 @@ body.coaching .app {
 .share-move { justify-self: start; }
 .position-card { border-radius: 12px; }
 .position-covered { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(255, 252, 245, 0.55); border-top: 1px dashed rgba(42, 31, 20, 0.5); pointer-events: none; }
+
+/* --- Recipe versions ------------------------------------------------------ */
+
+.version-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.version-tag span {
+  color: var(--accent-ink);
+}
+
+.version-banner {
+  margin: 12px 0;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: 16px;
+  background: var(--accent-soft);
+}
+
+.version-banner h2 {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+
+.version-banner-summary,
+.version-banner-why {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.version-banner-why {
+  margin-top: -4px;
+  font-size: 13px;
+}
+
+.version-banner-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.version-diff {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.version-diff li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.version-diff b {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.diff-add b {
+  background: color-mix(in srgb, #3f8f35 22%, transparent);
+  color: #2f6b25;
+}
+
+.diff-change b {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.diff-remove b {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.diff-remove > span {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+:root[data-theme='dark'] .diff-add b {
+  color: #9fd896;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .diff-add b {
+    color: #9fd896;
+  }
+}
+
+.versions-sub {
+  margin: 0 0 12px;
+}
+
+.version-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.version-card {
+  padding: 4px 16px 10px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.version-current {
+  border: 2px solid var(--accent);
+}
+
+.version-card-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 10px 0 6px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.version-card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 17px;
+}
+
+.version-card-top strong {
+  flex: 1;
+}
+
+.version-card-sum {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.version-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.version-pill-quiet {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.version-brewed {
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+
+.version-brewed-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.version-brewed-none {
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.version-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.version-actions .button-row {
+  margin: 0;
+}
+
+.version-actions .button-row > .btn {
+  flex: 1;
+}
+
+.compare-picks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 4px 0 12px;
+}
+
+.compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.compare-table th,
+.compare-table td {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.compare-table thead th {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.compare-table tbody th {
+  width: 28%;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.compare-diff td {
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+
+.drafted-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 4px 0 10px;
+  padding-left: 22px;
+}
+
+.hero-version {
+  margin-top: -4px;
+  color: var(--muted);
+  font-size: 14px;
+}

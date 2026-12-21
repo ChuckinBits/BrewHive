@@ -573,6 +573,43 @@ export interface Recipe extends Base {
   updatedFromAt?: string | null;
   /** The photo on the cover, usually one from a batch made from it. */
   coverPhotoId?: string | null;
+  /**
+   * Saved versions, oldest first. The recipe's own fields are the working copy: where they differ
+   * from the current version's snapshot, those are unsaved changes. Missing on recipes from before
+   * versions: they have one version, made from the recipe as it is (see src/lib/versions.ts).
+   */
+  versions?: RecipeVersion[];
+  /** The number of the current version, always the highest. Missing means 1. */
+  currentVersion?: number;
+  /** A copy made from a version of another recipe ("Make a copy"): which one. */
+  basedOn?: { recipeId: string; name: string; version: number; versionName: string } | null;
+}
+
+/** What a recipe version keeps: the parts that change how it brews. */
+export interface RecipeSnapshot {
+  batchSizeL: number | null;
+  volumeUnit?: VolumeUnit;
+  targetOG: number | null;
+  targetFG: number | null;
+  targetMode?: TargetMode;
+  targetAbv?: number | null;
+  ingredients: IngredientLine[];
+  steps: string[];
+  ageFor?: AgeFor | null;
+}
+
+/** One saved version of a recipe. Its number never changes, and is never reused. */
+export interface RecipeVersion {
+  number: number;
+  /** A short label, such as "Sweeter". Blank for none. */
+  name: string;
+  /** When it was saved, as an ISO moment. */
+  savedAt: string;
+  snapshot: RecipeSnapshot;
+  /** How it came about, when not saved by hand: "Restored from version 2", "Saved when Bramble Melomel #3 started". */
+  note?: string;
+  /** Shared at least once: it can no longer take changes. */
+  shared?: boolean;
 }
 
 export interface Batch extends Base {
@@ -580,6 +617,8 @@ export interface Batch extends Base {
   /** The photo on its vessel's label, one of its own photos. */
   coverPhotoId?: string | null;
   recipeId: string | null;
+  /** The recipe version it was started from. Missing on batches from before versions, or not from a recipe. */
+  recipeVersion?: number | null;
   beverageType: BeverageType;
   style: string;
   status: BatchStatus;
@@ -838,7 +877,7 @@ export interface Settings {
   /** The sample data loaded, by store, so Clear the sample data takes away just that. */
   sample?: { loadedAt: string; ids: Record<string, string[]> } | null;
   /** In Advanced, features switched off under Customize. Missing means on. */
-  features?: Partial<Record<'costs' | 'stock' | 'shopping' | 'equipment' | 'nutrients' | 'splitting' | 'targets' | 'calculators' | 'suggestReminders', boolean>>;
+  features?: Partial<Record<'costs' | 'versions' | 'stock' | 'shopping' | 'equipment' | 'nutrients' | 'splitting' | 'targets' | 'calculators' | 'suggestReminders', boolean>>;
 }
 
 /** What a reminder is for. Each but Other matches an entry that ticks it off when it's logged. */

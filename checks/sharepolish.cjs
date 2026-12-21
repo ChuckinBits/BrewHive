@@ -96,6 +96,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.getByLabel('Steps').fill(Array.from({ length: 16 }, (_, i) => `Do part ${i + 1} and wait a day.`).join('\n'));
   await p.getByRole('button', { name: /^Save/ }).click();
   await p.getByRole('button', { name: 'Share recipe' }).click();
+  // The new steps are an unsaved change: sharing saves a version first.
+  await p.getByRole('dialog').getByRole('button', { name: /^Save (to|as) version \d+ and share$/ }).first().click();
   await chip('Threads').click();
   ok(await until(async () => /More steps:\n(\d+)\. Do part \1 and/.test(await caption()), 8000), 'Threads: the caption carries the steps the card leaves out, under "More steps:"');
   const first = Number((await caption()).match(/More steps:\n(\d+)\./)[1]);

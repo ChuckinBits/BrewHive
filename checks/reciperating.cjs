@@ -42,7 +42,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.getByRole('button', { name: 'Update recipe' }).click();
   const changes = await p.locator('.change-list li').allTextContents();
   ok(changes.includes(`Rating ${start.match(/Rated (\S+)/)[1]} → 9`), 'the update lists the rating change: ' + changes.join(' | '));
-  ok(await until(async () => (await p.getByText("The recipe's name, notes and steps stay as they are.").count() === 1)), 'and says name, notes and steps stay');
+  ok(await until(async () => (await p.getByText("The recipe's name and notes stay as they are.").count() === 1)), 'and says name and notes stay');
   await p.screenshot({ path: `${process.argv[2] || '/tmp'}/recipe-rating-update.png` });
   await p.getByRole('dialog').getByRole('button', { name: 'Update recipe' }).click(); await p.waitForTimeout(400);
   await p.goto(recipeUrl); await p.waitForSelector('.rating-card');
