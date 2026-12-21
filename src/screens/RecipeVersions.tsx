@@ -80,7 +80,7 @@ export function RecipeVersionsScreen({ id }: { id: string }) {
       <p className="muted versions-sub">{recipe.name}</p>
       {hasUnsavedChanges(recipe) && (
         <p className="warning" role="note">
-          The recipe has unsaved changes since version {current}. <Link to={`/recipes/${id}`}>Save or discard them on the recipe.</Link>
+          The recipe has unsaved changes since v{current}. <Link to={`/recipes/${id}`}>Save or discard them on the recipe.</Link>
         </p>
       )}
       <ul className="version-list">
@@ -161,7 +161,7 @@ function VersionSheet({ recipe, number, made, photos, onClose }: { recipe: Recip
 
   const brewedText = brewed.length ? `brewed ${brewed.length === 1 ? 'once' : `${brewed.length} times`}: ${brewed.map((b) => b.name).join(', ')}${rating != null ? `, rated ${rating}` : ''}` : 'not brewed yet';
   const deleteMessage = [
-    `Version ${number} will be deleted. The list keeps its numbers, so the others don't change.`,
+    `v${number} will be deleted. The list keeps its numbers, so the others don't change.`,
     brewed.length ? `${plural(brewed.length, 'batch was', 'batches were')} brewed from it: ${brewed.map((b) => b.name).join(', ')}. ${brewed.length === 1 ? 'It keeps' : 'They keep'} everything; ${brewed.length === 1 ? 'it' : 'they'}’ll just no longer link to it.` : '',
     version.shared ? 'You shared it. Deleting it here doesn’t remove the copies others have.' : '',
   ]
@@ -180,7 +180,7 @@ function VersionSheet({ recipe, number, made, photos, onClose }: { recipe: Recip
             <p className="notice-inline">This is the current version.</p>
           ) : (
             <>
-              <h3 className="stage-divider">Compared to version {current.number} (current)</h3>
+              <h3 className="stage-divider">Compared to v{current.number} (current)</h3>
               <ChangeList changes={diffSnapshots(current.snapshot, version.snapshot, formatVolume)} />
             </>
           )}
@@ -201,8 +201,8 @@ function VersionSheet({ recipe, number, made, photos, onClose }: { recipe: Recip
             </form>
           ) : (
             <div className="version-actions">
-              <Link to={`/batches/new?recipe=${recipe.id}&version=${number}`} className="btn btn-primary btn-block">
-                Start a batch from version {number}
+              <Link to={`/batches/new?recipe=${recipe.id}&version=${number}`} className="btn btn-primary btn-block" aria-label={`Start a batch from version ${number}`}>
+                Start a batch from v{number}
               </Link>
               <button type="button" className="btn btn-block" onClick={() => setSharing(true)}>
                 Share this version
@@ -242,27 +242,27 @@ function VersionSheet({ recipe, number, made, photos, onClose }: { recipe: Recip
       </Sheet>
       {confirm === 'restore' && (
         <ConfirmSheet
-          title={`Restore version ${number}?`}
-          message={`This adds version ${Math.max(...versionsOf(recipe).map((v) => v.number)) + 1}, a copy of version ${number}, and makes it current. Every version stays.${hasUnsavedChanges(recipe) ? ' Your unsaved changes on the recipe are replaced.' : ''}`}
+          title={`Restore v${number}?`}
+          message={`This adds v${Math.max(...versionsOf(recipe).map((v) => v.number)) + 1}, a copy of v${number}, and makes it current. Every version stays.${hasUnsavedChanges(recipe) ? ' Your unsaved changes on the recipe are replaced.' : ''}`}
           confirmLabel="Restore"
           tone="normal"
           onClose={() => setConfirm(null)}
           onConfirm={async () => {
             const next = await recipes.save(restoreVersion(recipe, number));
-            toast(`Restored as version ${currentNumber(next)}`);
+            toast(`Restored as v${currentNumber(next)}`);
             navigate(`/recipes/${recipe.id}`);
           }}
         />
       )}
       {confirm === 'delete' && (
         <ConfirmSheet
-          title={`Delete version ${number}?`}
+          title={`Delete v${number}?`}
           message={deleteMessage}
-          confirmLabel={`Delete version ${number}`}
+          confirmLabel={`Delete v${number}`}
           onClose={() => setConfirm(null)}
           onConfirm={async () => {
             await recipes.save(deleteVersion(recipe, number));
-            toast(`Version ${number} deleted`);
+            toast(`v${number} deleted`);
             onClose();
           }}
         />

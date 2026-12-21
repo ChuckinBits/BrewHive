@@ -547,7 +547,7 @@ export function BatchDetailScreen({ id }: { id: string }) {
                     {versionOf(data.recipe, batch.recipeVersion) ? (
                       <Link to={`/recipes/${data.recipe.id}/versions`}>{versionLabel(versionOf(data.recipe, batch.recipeVersion)!)}</Link>
                     ) : (
-                      <span className="muted">version {batch.recipeVersion}, since deleted</span>
+                      <span className="muted">v{batch.recipeVersion}, since deleted</span>
                     )}
                   </>
                 )}

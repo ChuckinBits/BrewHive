@@ -164,7 +164,7 @@ export function RecipeDetailScreen({ id }: { id: string }) {
         {versionsOn && <VersionTag recipe={recipe} />}
         {recipe.basedOn && (
           <p className="hero-version">
-            Based on <Link to={`/recipes/${recipe.basedOn.recipeId}`}>{recipe.basedOn.name}</Link>, version {recipe.basedOn.version}
+            Based on <Link to={`/recipes/${recipe.basedOn.recipeId}`}>{recipe.basedOn.name}</Link>, v{recipe.basedOn.version}
             {recipe.basedOn.versionName ? ` · ${recipe.basedOn.versionName}` : ''}
           </p>
         )}

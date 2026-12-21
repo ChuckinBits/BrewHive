@@ -42,15 +42,16 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
 
   // 1. The sample Bramble Melomel has two versions, and nothing unsaved
   await openBramble();
-  ok(await until(async () => (await text('.hero-version')) === 'Version 2 · More honey · 2 versions ›'), 'the recipe says which version it is: ' + (await text('.hero-version')));
+  ok(await until(async () => (await text('.hero-version')) === 'v2 · More honey · 2 versions ›'), 'the recipe says which version it is: ' + (await text('.hero-version')));
+  ok((await p.getByRole('link', { name: 'Version 2 · More honey, 2 versions' }).count()) === 1, 'shown short, as v2, but read out as Version 2');
   ok((await p.locator('.version-banner').count()) === 0, 'with nothing unsaved, no banner');
   ok((await p.getByRole('link', { name: 'Start a batch' }).count()) === 1, 'and Start a batch is a plain link');
 
   // 2. An edit that matters: version 2 was brewed, so only a new version
   await editHoney('4');
-  ok(await until(async () => (await text('.version-banner h2')) === 'Unsaved changes since version 2'), 'changing the honey shows the banner');
+  ok(await until(async () => (await text('.version-banner h2')) === 'Unsaved changes since v2'), 'changing the honey shows the banner');
   ok((await text('.version-banner-summary')) === 'Clover honey 3 lb → 4 lb', 'with what changed: ' + (await text('.version-banner-summary')));
-  ok((await text('.version-banner-why')) === 'Version 2 was brewed in Bramble Melomel #2, so changes become a new version.', 'and why it has to be a new version');
+  ok((await text('.version-banner-why')) === 'v2 was brewed in Bramble Melomel #2, so changes become a new version.', 'and why it has to be a new version');
   ok((await p.getByRole('button', { name: 'Save to version 2' }).count()) === 0 && (await p.getByRole('button', { name: 'Save as version 3' }).count()) === 1, 'only Save as version 3 is offered');
   await p.getByRole('button', { name: 'See changes' }).click();
   ok(await until(async () => (await dialog().locator('.diff-change').textContent()).includes('Clover honey 3 lb → 4 lb')), 'See changes lists it, marked as a change');
@@ -62,14 +63,14 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await dialog().getByLabel('Name (optional)').fill('Sweeter');
   await p.waitForTimeout(350); await p.screenshot({ path: `${out}/versions-2-save.png` });
   await dialog().getByRole('button', { name: 'Save version 3' }).click();
-  ok(await until(async () => (await text('.hero-version')) === 'Version 3 · Sweeter · 3 versions ›' && (await p.locator('.version-banner').count()) === 0), 'saved: Version 3 · Sweeter, and the banner goes');
+  ok(await until(async () => (await text('.hero-version')) === 'v3 · Sweeter · 3 versions ›' && (await p.locator('.version-banner').count()) === 0), 'saved: Version 3 · Sweeter, and the banner goes');
 
   // 4. Version 3 isn't brewed yet: Save to version 3
   await editAge(9);
-  ok(await until(async () => (await text('.version-banner h2')) === 'Unsaved changes to version 3'), 'another change: "Unsaved changes to version 3"');
+  ok(await until(async () => (await text('.version-banner h2')) === 'Unsaved changes to v3'), 'another change: "Unsaved changes to v3"');
   ok((await p.getByRole('button', { name: 'Save to version 3' }).count()) === 1 && (await p.getByRole('button', { name: 'Save as version 4' }).count()) === 1, 'with Save to version 3 and Save as version 4');
   await p.getByRole('button', { name: 'Save to version 3' }).click();
-  ok(await until(async () => (await text('.hero-version')) === 'Version 3 · Sweeter · 3 versions ›' && (await p.locator('.version-banner').count()) === 0), 'Save to version 3 keeps three versions');
+  ok(await until(async () => (await text('.hero-version')) === 'v3 · Sweeter · 3 versions ›' && (await p.locator('.version-banner').count()) === 0), 'Save to version 3 keeps three versions');
 
   // 5. Start a batch with unsaved changes asks first, and the batch says which version
   await editAge(10);
@@ -78,60 +79,60 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.waitForTimeout(350); await p.screenshot({ path: `${out}/versions-3-start.png` });
   await dialog().getByRole('button', { name: 'Save to version 3 and start' }).click(); await p.waitForSelector('form');
   await p.getByLabel('Name').fill('Bramble Melomel #3'); await p.getByRole('button', { name: 'Start batch' }).click(); await p.waitForSelector('.hero');
-  ok(await until(async () => (await p.locator('dd', { hasText: 'Bramble Melomel' }).first().textContent()).includes('Version 3 · Sweeter')), 'the batch says: Bramble Melomel · Version 3 · Sweeter');
+  ok(await until(async () => (await p.locator('dd', { hasText: 'Bramble Melomel' }).first().textContent()).includes('v3 · Sweeter')), 'the batch says: Bramble Melomel · Version 3 · Sweeter');
   await openBramble();
   ok((await p.locator('.version-banner').count()) === 0, 'and the recipe has nothing unsaved');
 
   // 6. Now version 3 is brewed: changes become a new version. Discard puts it back.
   await editHoney('5');
-  ok(await until(async () => (await text('.version-banner-why')).includes('Version 3 was brewed in Bramble Melomel #3')), 'once brewed, version 3 takes no more changes');
+  ok(await until(async () => (await text('.version-banner-why')).includes('v3 was brewed in Bramble Melomel #3')), 'once brewed, version 3 takes no more changes');
   await p.getByRole('button', { name: 'Discard' }).click(); await dialog().getByRole('button', { name: 'Discard changes' }).click();
   ok(await until(async () => (await p.locator('.version-banner').count()) === 0 && (await text('.staged-row:has-text("Clover honey")')).includes('4 lb')), 'Discard goes back to version 3: 4 lb of honey');
 
   // 7. The versions list
   await p.locator('.hero-version a').click(); await p.waitForSelector('.version-list');
   const cards = await p.locator('.version-card-top strong').allTextContents();
-  ok(JSON.stringify(cards) === JSON.stringify(['Version 3 · Sweeter', 'Version 2 · More honey', 'Version 1 · Original']), 'every version, newest first: ' + cards.join(' | '));
+  ok(JSON.stringify(cards) === JSON.stringify(['v3 · Sweeter', 'v2 · More honey', 'v1 · Original']), 'every version, newest first: ' + cards.join(' | '));
   ok((await p.locator('.version-current .version-pill').first().textContent()) === 'Current', 'the current one is marked');
   ok((await p.locator('.version-card').nth(2).textContent()).includes('Bramble Melomel #1'), 'version 1 lists Bramble Melomel #1, brewed from it');
   ok((await p.locator('.version-card').nth(0).textContent()).includes('Bramble Melomel #3'), 'and version 3 the new batch');
   await p.waitForTimeout(350); await p.screenshot({ path: `${out}/versions-4-list.png`, fullPage: true });
 
   // 8. One version: its changes against the current one, and Start a batch from it
-  await p.locator('.version-card-btn', { hasText: 'Version 1 · Original' }).click();
+  await p.locator('.version-card-btn', { hasText: 'v1 · Original' }).click();
   ok(await until(async () => (await dialog().locator('.version-diff').textContent()).includes('Clover honey 4 lb → 2.5 lb')), 'version 1 against the current one: Clover honey 4 lb → 2.5 lb');
   await p.waitForTimeout(350); await p.screenshot({ path: `${out}/versions-5-version.png` });
   await dialog().getByRole('link', { name: 'Start a batch from version 1' }).click(); await p.waitForSelector('form');
   ok(await until(async () => (await p.locator('.staged-row', { hasText: 'Clover honey' }).first().textContent()).includes('2.5 lb')), 'a batch from version 1 starts with its 2.5 lb of honey');
   await p.getByLabel('Name').fill('Bramble Melomel #4'); await p.getByRole('button', { name: 'Start batch' }).click(); await p.waitForSelector('.hero');
-  ok(await until(async () => (await p.locator('dd', { hasText: 'Bramble Melomel' }).first().textContent()).includes('Version 1 · Original')), 'and says it came from Version 1 · Original');
+  ok(await until(async () => (await p.locator('dd', { hasText: 'Bramble Melomel' }).first().textContent()).includes('v1 · Original')), 'and says it came from Version 1 · Original');
   await openBramble();
-  ok((await text('.hero-version')) === 'Version 3 · Sweeter · 3 versions ›', 'the recipe stays on version 3');
+  ok((await text('.hero-version')) === 'v3 · Sweeter · 3 versions ›', 'the recipe stays on version 3');
 
   // 9. Restore version 2: a new version 4, a copy of it
   await p.locator('.hero-version a').click(); await p.waitForSelector('.version-list');
-  await p.locator('.version-card-btn', { hasText: 'Version 2 · More honey' }).click();
+  await p.locator('.version-card-btn', { hasText: 'v2 · More honey' }).click();
   await dialog().getByRole('button', { name: 'Restore' }).click();
-  await p.getByRole('dialog', { name: 'Restore version 2?' }).getByRole('button', { name: 'Restore' }).click(); await p.waitForSelector('.hero');
-  ok(await until(async () => (await text('.hero-version')) === 'Version 4 · 4 versions ›' && (await text('.staged-row:has-text("Clover honey")')).includes('3 lb')), 'restored as version 4, with version 2\'s 3 lb of honey');
+  await p.getByRole('dialog', { name: 'Restore v2?' }).getByRole('button', { name: 'Restore' }).click(); await p.waitForSelector('.hero');
+  ok(await until(async () => (await text('.hero-version')) === 'v4 · 4 versions ›' && (await text('.staged-row:has-text("Clover honey")')).includes('3 lb')), 'restored as version 4, with version 2\'s 3 lb of honey');
 
   // 10. Rename version 4, and delete version 2 with a warning about its batch
   await p.locator('.hero-version a').click(); await p.waitForSelector('.version-list');
-  ok((await p.locator('.version-card').first().textContent()).includes('Restored from version 2'), 'version 4 says it was restored from version 2');
-  await p.locator('.version-card-btn', { hasText: 'Version 4' }).click();
+  ok((await p.locator('.version-card').first().textContent()).includes('Restored from v2'), 'version 4 says it was restored from version 2');
+  await p.locator('.version-card-btn', { hasText: 'v4' }).click();
   await dialog().getByRole('button', { name: 'Rename' }).click();
   await dialog().getByLabel('Name (optional)').fill('Back to basics'); await dialog().getByRole('button', { name: 'Save name' }).click();
-  ok(await until(async () => (await p.locator('.version-card-top strong').first().textContent()) === 'Version 4 · Back to basics'), 'renamed: Version 4 · Back to basics');
+  ok(await until(async () => (await p.locator('.version-card-top strong').first().textContent()) === 'v4 · Back to basics'), 'renamed: Version 4 · Back to basics');
   await dialog().getByRole('button', { name: 'Close' }).click();
-  await p.locator('.version-card-btn', { hasText: 'Version 2 · More honey' }).click();
+  await p.locator('.version-card-btn', { hasText: 'v2 · More honey' }).click();
   await dialog().getByRole('button', { name: 'Delete', exact: true }).click();
-  ok(await until(async () => /Bramble Melomel #2\. It keeps everything; it’ll just no longer link to it\./.test(await p.getByRole('dialog', { name: 'Delete version 2?' }).textContent())), 'deleting warns that Bramble Melomel #2 was brewed from it');
+  ok(await until(async () => /Bramble Melomel #2\. It keeps everything; it’ll just no longer link to it\./.test(await p.getByRole('dialog', { name: 'Delete v2?' }).textContent())), 'deleting warns that Bramble Melomel #2 was brewed from it');
   await p.waitForTimeout(350); await p.screenshot({ path: `${out}/versions-6-delete.png` });
-  await dialog().getByRole('button', { name: 'Delete version 2' }).click();
-  ok(await until(async () => JSON.stringify(await p.locator('.version-card-top strong').allTextContents()) === JSON.stringify(['Version 4 · Back to basics', 'Version 3 · Sweeter', 'Version 1 · Original'])), 'gone, and the numbers stay: 4, 3, 1');
+  await dialog().getByRole('button', { name: 'Delete v2' }).click();
+  ok(await until(async () => JSON.stringify(await p.locator('.version-card-top strong').allTextContents()) === JSON.stringify(['v4 · Back to basics', 'v3 · Sweeter', 'v1 · Original'])), 'gone, and the numbers stay: 4, 3, 1');
   await p.goto(BASE + '/#/batches'); await p.getByRole('button', { name: /^All/ }).click();
   await p.getByRole('link', { name: /Bramble Melomel #2/ }).first().click(); await p.waitForSelector('.hero');
-  ok(await until(async () => (await p.locator('dd', { hasText: 'Bramble Melomel' }).first().textContent()).includes('version 2, since deleted')), 'Bramble Melomel #2 now says its version was deleted');
+  ok(await until(async () => (await p.locator('dd', { hasText: 'Bramble Melomel' }).first().textContent()).includes('v2, since deleted')), 'Bramble Melomel #2 now says its version was deleted');
 
   // 11. Compare two versions side by side
   await openBramble(); await p.locator('.hero-version a').click(); await p.waitForSelector('.version-list');
@@ -146,11 +147,11 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
 
   // 12. Make a copy from version 3: a recipe of its own, credited
   await p.goBack(); await p.waitForSelector('.version-list');
-  await p.locator('.version-card-btn', { hasText: 'Version 3 · Sweeter' }).click();
+  await p.locator('.version-card-btn', { hasText: 'v3 · Sweeter' }).click();
   await dialog().getByRole('button', { name: 'Make a copy' }).click(); await p.waitForSelector('.hero');
   ok(await until(async () => (await p.locator('.topbar-title').textContent()) === 'Bramble Melomel (Sweeter)'), 'the copy is called Bramble Melomel (Sweeter)');
-  ok(await until(async () => (await text('.hero-version:has-text("Based on")')) === 'Based on Bramble Melomel, version 3 · Sweeter'), 'credited: Based on Bramble Melomel, version 3 · Sweeter');
-  ok((await text('.hero-version a.version-tag')) === 'Version 1 · 1 version ›', 'and starts at version 1');
+  ok(await until(async () => (await text('.hero-version:has-text("Based on")')) === 'Based on Bramble Melomel, v3 · Sweeter'), 'credited: Based on Bramble Melomel, version 3 · Sweeter');
+  ok((await text('.hero-version a.version-tag')) === 'v1 · 1 version ›', 'and starts at version 1');
 
   // 13. Steps drafted from a batch's timeline, with notes or without; they become unsaved changes
   await p.goto(BASE + '/#/batches'); await p.getByRole('link', { name: /Bramble Melomel #2/ }).first().click(); await p.waitForSelector('.hero');
@@ -179,14 +180,14 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     await p.getByLabel('Name').fill(name); await p.getByRole('button', { name: 'Start batch' }).click(); await p.waitForSelector('.hero');
   };
   await quietBatch('Bramble Melomel #5');
-  ok(!(await p.locator('dd', { hasText: 'Bramble Melomel' }).first().textContent()).includes('Version'), 'the batch shows no version either');
+  ok(!(await p.locator('dd', { hasText: 'Bramble Melomel' }).first().textContent()).includes(' · v'), 'the batch shows no version either');
   await openBramble(); await editAge(12);
   ok((await p.locator('.version-banner').count()) === 0, 'an edit saves quietly');
   await quietBatch('Bramble Melomel #6');
   await p.goto(BASE + '/#/more'); await p.getByRole('button', { name: /^Customize/ }).click();
   await p.getByRole('switch', { name: /^Recipe versions/ }).click();
   await openBramble();
-  ok(await until(async () => (await text('.hero-version')) === 'Version 5 · 4 versions ›'), 'turned back on: #5 took version 4, unbrewed till then, and #6 a new version 5: ' + (await text('.hero-version')));
+  ok(await until(async () => (await text('.hero-version')) === 'v5 · 4 versions ›'), 'turned back on: #5 took version 4, unbrewed till then, and #6 a new version 5: ' + (await text('.hero-version')));
   await p.locator('.hero-version a').click(); await p.waitForSelector('.version-list');
   ok((await p.locator('.version-card').first().textContent()).includes('Saved when Bramble Melomel #6 started'), 'the list says version 5 was saved when #6 started');
   ok((await p.locator('.version-card').nth(1).textContent()).includes('Bramble Melomel #5'), 'and version 4 lists #5');

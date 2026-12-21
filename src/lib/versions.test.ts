@@ -23,6 +23,7 @@ import {
   saveIntoCurrent,
   snapshotOf,
   versionLabel,
+  versionLabelLong,
   versionsOf,
   withVersions,
 } from './versions.ts';
@@ -76,7 +77,8 @@ test('a recipe from before versions is version 1, as it is, with nothing unsaved
   const r = recipe();
   assert.equal(versionsOf(r).length, 1);
   assert.equal(currentNumber(r), 1);
-  assert.equal(versionLabel(currentOf(r)), 'Version 1');
+  assert.equal(versionLabel(currentOf(r)), 'v1');
+  assert.equal(versionLabelLong(currentOf(r)), 'Version 1');
   assert.equal(hasUnsavedChanges(r), false);
   assert.deepEqual(withVersions(r).currentVersion, 1);
 });
@@ -131,7 +133,7 @@ test('save to the current version, or as a new one; the first gets the name Orig
 
   const next = saveAsNewVersion(r, '  Sweeter  ');
   assert.equal(currentNumber(next), 2);
-  assert.deepEqual(versionsOf(next).map(versionLabel), ['Version 1 · Original', 'Version 2 · Sweeter']);
+  assert.deepEqual(versionsOf(next).map(versionLabel), ['v1 · Original', 'v2 · Sweeter']);
   assert.equal(hasUnsavedChanges(next), false);
   assert.equal(versionsOf(next)[0].snapshot.ingredients[0].amount, '3 lb', 'version 1 keeps what it had');
   assert.equal(saveAsNewVersion(r, 'x'.repeat(50)).versions!.at(-1)!.name.length, 30);
@@ -155,7 +157,7 @@ test('restore moves forward: a new version, a copy of the old one, and nothing i
   const three = restoreVersion(two, 1);
   assert.equal(currentNumber(three), 3);
   assert.equal(versionsOf(three).length, 3);
-  assert.equal(currentOf(three).note, 'Restored from version 1');
+  assert.equal(currentOf(three).note, 'Restored from v1');
   assert.equal(three.ingredients[0].amount, '3 lb');
   assert.equal(hasUnsavedChanges(three), false);
 });

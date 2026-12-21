@@ -10,17 +10,18 @@ a milestone.
 ### Recipe versions
 
 - **Recipes have versions.** The recipe says which one it is, like
-  "Version 2 · Sweeter", and tapping that opens the versions list.
+  "v2 · Sweeter", and tapping that opens the versions list. Versions are
+  shown short, as v1, v2 and v3; screen readers say "Version 2".
 - **Unsaved changes.** Changing the ingredients, steps, targets, batch
   size or age shows a banner with what changed. Several edits add up until
   you save:
-  - **Save to version 2** puts them into the current version, while no
+  - **Save to v2** puts them into the current version, while no
     batch was brewed from it and it wasn't shared.
-  - **Save as version 3** makes a new one, with an optional short name.
+  - **Save as v3** makes a new one, with an optional short name.
     Once a version was brewed or shared, this is the only choice, and the
     banner says why. The batch a recipe was saved from doesn't count: it
     came first, so fixing up the recipe it gave (its steps, say) can still
-    go into version 1.
+    go into v1.
   - **See changes** lists them, and **Discard** goes back to the version.
   - The name, notes, rating, icon and cover photo save as before.
 - **Starting a batch or sharing** with unsaved changes asks to save them

@@ -46,8 +46,13 @@ export function withVersions(recipe: Recipe): Recipe {
   return { ...recipe, versions: versionsOf(recipe), currentVersion: 1 };
 }
 
-/** "Version 3 · Sweeter", or "Version 3". */
+/** "v3 · Sweeter", or "v3": how a version is shown. */
 export function versionLabel(version: Pick<RecipeVersion, 'number' | 'name'>): string {
+  return version.name.trim() ? `v${version.number} · ${version.name.trim()}` : `v${version.number}`;
+}
+
+/** "Version 3 · Sweeter": what screen readers say for it. */
+export function versionLabelLong(version: Pick<RecipeVersion, 'number' | 'name'>): string {
   return version.name.trim() ? `Version ${version.number} · ${version.name.trim()}` : `Version ${version.number}`;
 }
 
@@ -207,7 +212,7 @@ export function discardChanges(recipe: Recipe): Recipe {
 export function restoreVersion(recipe: Recipe, number: number): Recipe {
   const old = versionOf(recipe, number);
   if (!old) return recipe;
-  return saveAsNewVersion(applySnapshot(recipe, old.snapshot), '', `Restored from version ${number}`);
+  return saveAsNewVersion(applySnapshot(recipe, old.snapshot), '', `Restored from v${number}`);
 }
 
 export function renameVersion(recipe: Recipe, number: number, name: string): Recipe {
@@ -247,7 +252,7 @@ export function copyOfVersion(recipe: Recipe, number: number): Omit<Recipe, 'id'
   return {
     ...rest,
     ingredients: at.ingredients.map((l) => ({ ...l })),
-    name: `${recipe.name.trim()} (${version.name.trim() || `version ${version.number}`})`,
+    name: `${recipe.name.trim()} (${version.name.trim() || `v${version.number}`})`,
     rating: null,
     isPublished: false,
     coverPhotoId: null,

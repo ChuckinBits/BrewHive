@@ -16,6 +16,7 @@ import {
   saveIntoCurrent,
   snapshotOf,
   versionLabel,
+  versionLabelLong,
   versionsOf,
   type VersionChange,
 } from '../lib/versions.ts';
@@ -44,7 +45,7 @@ export function VersionTag({ recipe }: { recipe: Recipe }) {
   const count = versionsOf(recipe).length;
   return (
     <p className="hero-version">
-      <Link to={`/recipes/${recipe.id}/versions`} className="version-tag">
+      <Link to={`/recipes/${recipe.id}/versions`} className="version-tag" aria-label={`${versionLabelLong(currentOf(recipe))}, ${plural(count, 'version', 'versions')}`}>
         {versionLabel(currentOf(recipe))}
         <span> · {plural(count, 'version', 'versions')} ›</span>
       </Link>
@@ -70,21 +71,21 @@ export function ChangesBanner({ recipe, made, formatVolume }: BannerProps) {
   const next = Math.max(...versionsOf(recipe).map((v) => v.number)) + 1;
   const saveInto = async () => {
     await recipes.save(saveIntoCurrent(recipe));
-    toast(`Saved to version ${current.number}`);
+    toast(`Saved to v${current.number}`);
   };
   return (
     <section className="version-banner" aria-label="Unsaved changes">
-      <h2>{locked ? `Unsaved changes since version ${current.number}` : `Unsaved changes to version ${current.number}`}</h2>
+      <h2>{locked ? `Unsaved changes since v${current.number}` : `Unsaved changes to v${current.number}`}</h2>
       <p className="version-banner-summary">{changeSummary(changes)}</p>
       {locked && <p className="version-banner-why">{lockedText(current.number, locked)}</p>}
       <div className="version-banner-buttons">
         {!locked && (
-          <button type="button" className="btn btn-primary btn-small" onClick={() => void saveInto()}>
-            Save to version {current.number}
+          <button type="button" className="btn btn-primary btn-small" aria-label={`Save to version ${current.number}`} onClick={() => void saveInto()}>
+            Save to v{current.number}
           </button>
         )}
-        <button type="button" className={locked ? 'btn btn-primary btn-small' : 'btn btn-small'} onClick={() => setNaming(true)}>
-          Save as version {next}
+        <button type="button" className={locked ? 'btn btn-primary btn-small' : 'btn btn-small'} aria-label={`Save as version ${next}`} onClick={() => setNaming(true)}>
+          Save as v{next}
         </button>
         <button type="button" className="btn btn-small" onClick={() => setSeeing(true)}>
           See changes
@@ -95,20 +96,20 @@ export function ChangesBanner({ recipe, made, formatVolume }: BannerProps) {
       </div>
       {naming && <SaveVersionSheet recipe={recipe} changes={changes} onClose={() => setNaming(false)} onSaved={() => setNaming(false)} />}
       {seeing && (
-        <Sheet title={`Changes since version ${current.number}`} onClose={() => setSeeing(false)}>
+        <Sheet title={`Changes since v${current.number}`} onClose={() => setSeeing(false)}>
           <ChangeList changes={changes} />
         </Sheet>
       )}
       {discarding && (
         <ConfirmSheet
           title="Discard these changes?"
-          message={`Ingredients, steps, targets, batch size and age go back to version ${current.number}.`}
+          message={`Ingredients, steps, targets, batch size and age go back to v${current.number}.`}
           confirmLabel="Discard changes"
           onClose={() => setDiscarding(false)}
           onConfirm={async () => {
             await recipes.save(discardChanges(recipe));
             setDiscarding(false);
-            toast(`Back to version ${current.number}`);
+            toast(`Back to v${current.number}`);
           }}
         />
       )}
@@ -120,9 +121,9 @@ export function lockedText(number: number, locked: { batches: Batch[]; shared: b
   if (locked.batches.length) {
     const names = locked.batches.map((b) => b.name);
     const list = names.length > 2 ? `${names.slice(0, 2).join(', ')} and ${plural(names.length - 2, 'more')}` : names.join(' and ');
-    return `Version ${number} was brewed in ${list}, so changes become a new version.`;
+    return `v${number} was brewed in ${list}, so changes become a new version.`;
   }
-  return `You shared version ${number}, so changes become a new version.`;
+  return `You shared v${number}, so changes become a new version.`;
 }
 
 /** Save as version N: what changed, and an optional short name. */
@@ -132,11 +133,11 @@ export function SaveVersionSheet({ recipe, changes, onClose, onSaved }: { recipe
   const next = Math.max(...versionsOf(recipe).map((v) => v.number)) + 1;
   const save = async () => {
     const saved = await recipes.save(saveAsNewVersion(recipe, name));
-    toast(`Saved as version ${next}`);
+    toast(`Saved as v${next}`);
     onSaved(saved);
   };
   return (
-    <Sheet title={`Save as version ${next}`} onClose={onClose}>
+    <Sheet title={`Save as v${next}`} onClose={onClose}>
       <form
         className="form"
         onSubmit={(e) => {
@@ -144,11 +145,11 @@ export function SaveVersionSheet({ recipe, changes, onClose, onSaved }: { recipe
           void save();
         }}
       >
-        <h3 className="stage-divider">What changed since version {current.number}</h3>
+        <h3 className="stage-divider">What changed since v{current.number}</h3>
         <ChangeList changes={changes} />
         <NameField value={name} onChange={setName} />
-        <button type="submit" className="btn btn-primary btn-block">
-          Save version {next}
+        <button type="submit" className="btn btn-primary btn-block" aria-label={`Save version ${next}`}>
+          Save v{next}
         </button>
       </form>
     </Sheet>
@@ -186,16 +187,16 @@ export function SaveFirstSheet({ recipe, made, purpose, onDone, onClose }: { rec
       <div className="form">
         <p>
           {purpose === 'batch' ? 'Every batch points to a real version' : 'What you share is a real version'}
-          {locked ? `. ${lockedText(current.number, locked)}` : `. Version ${current.number} hasn’t been brewed or shared yet, so your changes can go into it.`}
+          {locked ? `. ${lockedText(current.number, locked)}` : `. v${current.number} hasn’t been brewed or shared yet, so your changes can go into it.`}
         </p>
         {locked && <NameField value={name} onChange={setName} />}
         {!locked && (
-          <button type="button" className="btn btn-primary btn-block" onClick={() => void saveInto()}>
-            Save to version {current.number} and {verb}
+          <button type="button" className="btn btn-primary btn-block" aria-label={`Save to version ${current.number} and ${verb}`} onClick={() => void saveInto()}>
+            Save to v{current.number} and {verb}
           </button>
         )}
-        <button type="button" className={locked ? 'btn btn-primary btn-block' : 'btn btn-block'} onClick={() => void saveAs()}>
-          Save as version {next} and {verb}
+        <button type="button" className={locked ? 'btn btn-primary btn-block' : 'btn btn-block'} aria-label={`Save as version ${next} and ${verb}`} onClick={() => void saveAs()}>
+          Save as v{next} and {verb}
         </button>
         <button type="button" className="btn btn-block" onClick={onClose}>
           Cancel
