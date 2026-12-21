@@ -60,8 +60,13 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => ((await p.locator('.stat-value').first().textContent()) === '1.110' && await p.getByText('Vanilla bean', { exact: true }).count() === 1)), 'the recipe now has OG 1.110 and the vanilla bean');
   ok(await until(async () => (await p.getByText('Go easy on the cloves next time.').count() === 1 && (await p.locator('.topbar-title').textContent()) === 'Winter Spice')), 'its name and notes stayed the same');
 
-  // 1: warning when other batches use the recipe
-  await p.getByRole('link', { name: 'Start a batch' }).click(); await p.waitForSelector('form');
+  // Winter Spice is where the recipe came from, not brewed from it: version 1 can still take the update.
+  ok(await until(async () => (await p.locator('.version-banner h2').textContent().catch(() => '')) === 'Unsaved changes to v1'), 'the update shows as unsaved changes to version 1');
+  ok((await p.getByRole('button', { name: 'Save to version 1' }).count()) === 1, 'which the batch it was saved from doesn\'t lock: Save to version 1');
+
+  // 1: warning when other batches use the recipe. Starting one saves the update into version 1 first.
+  await p.getByRole('button', { name: 'Start a batch' }).click();
+  await p.getByRole('dialog').getByRole('button', { name: 'Save to version 1 and start' }).click(); await p.waitForSelector('form');
   await p.getByLabel('Name').fill('Winter Spice #2'); await p.getByRole('button', { name: 'Start batch' }).click(); await p.waitForSelector('.hero');
   await goBatch('Winter Spice(?! #2)');
   await p.getByRole('link', { name: 'Edit batch' }).click(); await p.getByLabel(/^Original gravity/).fill('1.112');

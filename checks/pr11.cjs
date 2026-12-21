@@ -54,8 +54,9 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.getByRole('button', { name: 'Save changes' }).click(); await p.waitForSelector('.hero');
   ok(await until(async () => (JSON.stringify(await dividers()) === JSON.stringify(['Primary ingredients', 'Secondary ingredients', 'Aging ingredients']))), 'the saved recipe shows the new Aging ingredient');
 
-  // Start a batch from the recipe: stages carry over
-  await p.getByRole('link', { name: 'Start a batch' }).click(); await p.waitForSelector('form');
+  // Start a batch from the recipe: stages carry over. The edit is an unsaved change, so it asks to save a version first.
+  await p.getByRole('button', { name: 'Start a batch' }).click();
+  await p.getByRole('dialog').getByRole('button', { name: /^Save (to|as) version \d+ and start$/ }).first().click(); await p.waitForSelector('form');
   ok(await until(async () => (JSON.stringify(await dividers()) === JSON.stringify(['Primary ingredients', 'Secondary ingredients', 'Aging ingredients']))), 'a batch started from the recipe keeps each ingredient\'s stage');
   await p.getByRole('button', { name: 'Start batch' }).click(); await p.waitForSelector('.hero');
   ok(await until(async () => (await p.getByRole('button', { name: 'Log Orange blossom honey as added' }).count() === 1 && await p.getByRole('button', { name: /Log Vanilla bean/ }).count() === 0)), 'on the new batch, Primary ingredients are tappable and Aging ones are not');

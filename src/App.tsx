@@ -26,6 +26,7 @@ import { MoreScreen } from './screens/More.tsx';
 import { ImportScreen } from './screens/Import.tsx';
 import { EquipmentScreen } from './screens/Equipment.tsx';
 import { RecipeDetailScreen, RecipeFormScreen, RecipesScreen } from './screens/Recipes.tsx';
+import { RecipeCompareScreen, RecipeVersionsScreen } from './screens/RecipeVersions.tsx';
 
 const TABS: { to: string; label: string; icon: IconName }[] = [
   { to: '/', label: 'Batches', icon: 'batches' },
@@ -44,12 +45,14 @@ function activeTab(path: string): string {
 function pickScreen(path: string, query: URLSearchParams): ReactNode {
   let m: Record<string, string> | null;
   if (path === '/' || path === '/batches') return <BatchesScreen />;
-  if (path === '/batches/new') return <BatchFormScreen recipeId={query.get('recipe') ?? undefined} />;
+  if (path === '/batches/new') return <BatchFormScreen recipeId={query.get('recipe') ?? undefined} version={query.get('version') ? Number(query.get('version')) : undefined} />;
   if ((m = matchPath('/batches/:id/edit', path))) return <BatchFormScreen id={m.id} section={query.get('section') ?? undefined} />;
   if ((m = matchPath('/batches/:id', path))) return <BatchDetailScreen id={m.id} />;
   if (path === '/recipes') return <RecipesScreen />;
   if (path === '/recipes/new') return <RecipeFormScreen />;
   if ((m = matchPath('/recipes/:id/edit', path))) return <RecipeFormScreen id={m.id} focus={query.get('focus')} />;
+  if ((m = matchPath('/recipes/:id/versions', path))) return <RecipeVersionsScreen id={m.id} />;
+  if ((m = matchPath('/recipes/:id/compare', path))) return <RecipeCompareScreen id={m.id} a={query.get('a')} b={query.get('b')} />;
   if ((m = matchPath('/recipes/:id', path))) return <RecipeDetailScreen id={m.id} />;
   if (path === '/cellar') return <CellarScreen />;
   if (path === '/cellar/new') return <CellarFormScreen />;

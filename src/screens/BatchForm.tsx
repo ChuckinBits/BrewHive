@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { volumeUnitOf } from '../lib/units.ts';
 import { recordStatusEntry, withStartDate } from '../db/actions.ts';
+import { pinVersion, recipeAt, versionOf } from '../lib/versions.ts';
 import { batches, events, ingredients, loadSettings, recipes, syncOgEntry, timelineFor, useQuery, useSettings } from '../db/store.ts';
 import { BATCH_STATUSES, BEVERAGE_TYPES, type Batch, type BatchEvent, type BatchStatus, type BeverageType, type IngredientLine, type Settings, type TargetMode, type VesselFill, type VolumeUnit } from '../db/types.ts';
 import { IconPicker } from '../components/IconPicker.tsx';
@@ -54,10 +55,12 @@ interface Loaded {
   timeline: BatchEvent[];
   /** Its whole timeline, a sub-batch's from before the split too: what the ABV and final reading come from. */
   history: BatchEvent[];
+  /** A new batch from a version picked in the recipe's versions list. */
+  version?: number;
 }
 
 /** `section: 'ingredients'` opens the form scrolled to its ingredients. */
-export function BatchFormScreen({ id, recipeId, section }: { id?: string; recipeId?: string; section?: string }) {
+export function BatchFormScreen({ id, recipeId, version, section }: { id?: string; recipeId?: string; version?: number; section?: string }) {
   const settings = useSettings();
   const loaded = useQuery<Loaded | null>(async () => {
     const volumeUnit = volumeUnitOf(await loadSettings());
@@ -92,9 +95,12 @@ export function BatchFormScreen({ id, recipeId, section }: { id?: string; recipe
         },
       };
     }
-    const recipe = recipeId ? await recipes.get(recipeId) : undefined;
+    // From a version in the versions list: that version's ingredients, steps and targets.
+    const found = recipeId ? await recipes.get(recipeId) : undefined;
+    const recipe = found && version != null && versionOf(found, version) ? recipeAt(found, version) : found;
     return {
       existing: null,
+      version: recipe && found && recipe !== found ? version : undefined,
       targetOG: recipe?.targetOG ?? null,
       timeline: [],
       history: [],
@@ -121,7 +127,7 @@ export function BatchFormScreen({ id, recipeId, section }: { id?: string; recipe
         vessels: [],
       },
     };
-  }, [id, recipeId]);
+  }, [id, recipeId, version]);
 
   const back = id ? `/batches/${id}` : recipeId ? `/recipes/${recipeId}` : '/';
   const title = id ? 'Edit batch' : 'New batch';
@@ -252,10 +258,24 @@ function BatchForm({ loaded, settings, back, title, section }: { loaded: Loaded;
     }
     const finishedAt = nowLocal();
 
+    // A new batch points to a real version of its recipe: the one picked, or the current one, saved
+    // first if the recipe has changed since (into it while nothing points to it, otherwise as a new one).
+    let recipeVersion = loaded.existing?.recipeVersion;
+    if (!loaded.existing && draft.recipeId) {
+      const recipe = await recipes.get(draft.recipeId);
+      if (recipe && loaded.version != null && versionOf(recipe, loaded.version)) recipeVersion = loaded.version;
+      else if (recipe) {
+        const pinned = pinVersion(recipe, await batches.list(), `Saved when ${name} started`);
+        if (pinned.changed) await recipes.save(pinned.recipe);
+        recipeVersion = pinned.number;
+      }
+    }
+
     const saved = await batches.save({
       ...(loaded.existing ?? { rating: null }),
       name,
       recipeId: draft.recipeId,
+      ...(recipeVersion != null ? { recipeVersion } : {}),
       beverageType: draft.beverageType,
       style: draft.style.trim(),
       status: draft.status,

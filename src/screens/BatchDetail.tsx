@@ -11,6 +11,7 @@ import { SplitSheet } from './batch/SplitSheet.tsx';
 import { VesselField } from '../components/VesselField.tsx';
 import { getAll } from '../db/idb.ts';
 import { fillsOf, fmtHeadspace, headspace, listNames, rackedInto, vesselsOf, vesselTypeLabel } from '../lib/equipment.ts';
+import { recipeAt, versionLabel, versionOf } from '../lib/versions.ts';
 import { batches, categoriesOf, equipment, events, ingredients, photos as photoStore, recipes, releasePhotos, reminders, saveSettings, useFeatures, useQuery, useSettings } from '../db/store.ts';
 import { PhotoStrip, photosNewestFirst } from '../components/PhotoStrip.tsx';
 import { AddPhotoButton } from '../components/PhotoSheet.tsx';
@@ -76,6 +77,7 @@ const STATUS_FOR_STAGE: Record<IngredientStage, BatchStatus> = { primary: 'prima
 export function BatchDetailScreen({ id }: { id: string }) {
   const settings = useSettings();
   const features = useFeatures();
+  const versionsOn = features.versions;
   const data = useQuery(async () => {
     const batch = await batches.get(id);
     if (!batch) return { batch: null, events: [], inherited: new Set<string>(), recipe: null, equipment: [], allBatches: [] as Batch[] };
@@ -218,7 +220,8 @@ export function BatchDetailScreen({ id }: { id: string }) {
       estimated: abvEstimate(b, data.events) != null,
       bottled: bottled ?? null,
       recipeName: data.recipe?.name ?? null,
-      steps: data.recipe?.steps ?? [],
+      // The steps of the version it was brewed from, when that's known.
+      steps: data.recipe ? (b.recipeVersion != null && versionOf(data.recipe, b.recipeVersion) ? recipeAt(data.recipe, b.recipeVersion).steps : data.recipe.steps) : [],
     });
   }, [data, settings]);
 
@@ -538,6 +541,16 @@ export function BatchDetailScreen({ id }: { id: string }) {
               <dt>Recipe</dt>
               <dd>
                 <Link to={`/recipes/${data.recipe.id}`}>{data.recipe.name}</Link>
+                {versionsOn && batch.recipeVersion != null && (
+                  <>
+                    {' · '}
+                    {versionOf(data.recipe, batch.recipeVersion) ? (
+                      <Link to={`/recipes/${data.recipe.id}/versions`}>{versionLabel(versionOf(data.recipe, batch.recipeVersion)!)}</Link>
+                    ) : (
+                      <span className="muted">v{batch.recipeVersion}, since deleted</span>
+                    )}
+                  </>
+                )}
               </dd>
             </>
           )}

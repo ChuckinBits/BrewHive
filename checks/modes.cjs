@@ -35,10 +35,10 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 5000)) => {
   await p.goto(BASE + '/#/more');
   ok((await mode().getByRole('button', { name: 'Advanced' }).getAttribute('aria-pressed')) === 'true', 'with no mode set, it is Advanced');
   const customize = p.getByRole('button', { name: /^Customize/ });
-  ok(/9 of 9 on/.test(await text(customize)) && (await customize.getAttribute('aria-expanded')) === 'false', 'Customize is folded: 9 of 9 on');
+  ok(/10 of 10 on/.test(await text(customize)) && (await customize.getAttribute('aria-expanded')) === 'false', 'Customize is folded: 10 of 10 on');
   await customize.click();
   const switches = p.locator('#customize-list > .switch-row').getByRole('switch');
-  ok((await switches.count()) === 9, 'Customize lists 9 features');
+  ok((await switches.count()) === 10, 'Customize lists 10 features');
   ok((await switches.evaluateAll((l) => l.every((s) => s.getAttribute('aria-checked') === 'true'))), 'all on');
   ok((await p.getByRole('link', { name: /Shopping list/ }).count()) === 1 && (await p.getByRole('link', { name: /Equipment/ }).count()) === 1, 'More has Shopping list and Equipment');
   await p.screenshot({ path: out + '/modes-advanced.png', fullPage: true });
@@ -85,7 +85,7 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 5000)) => {
   await openBatch('Orange Blossom Traditional');
   ok((await p.locator('dt', { hasText: 'Ingredient cost' }).count()) === 0 && (await p.getByRole('heading', { name: 'Nutrient schedule' }).count()) === 1, 'no cost, but the nutrient schedule stays');
   await p.goto(BASE + '/#/more');
-  ok(/8 of 9 on/.test(await text(p.getByRole('button', { name: /^Customize/ }))), 'Customize says 8 of 9 on');
+  ok(/9 of 10 on/.test(await text(p.getByRole('button', { name: /^Customize/ }))), 'Customize says 9 of 10 on');
   await p.getByRole('button', { name: /^Customize/ }).click();
   await p.getByRole('switch', { name: 'Shopping list' }).click();
   ok(await until(async () => (await p.getByRole('link', { name: /Shopping list/ }).count()) === 0), 'Shopping list off: gone from More');

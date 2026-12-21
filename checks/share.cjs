@@ -206,6 +206,8 @@ const pngSize = (file) => { const b = fs.readFileSync(file); return [b.readUInt3
   await sp.addInitScript(() => { navigator.canShare = () => true; navigator.share = async () => {}; });
   await sp.goto(BASE + '/#/recipes'); await sp.locator('.shelf-item', { hasText: 'Bramble Melomel' }).first().click();
   await sp.getByRole('button', { name: 'Share recipe' }).click();
+  // The age was changed above, an unsaved change: sharing saves a version first.
+  await sp.getByRole('dialog').getByRole('button', { name: /^Save (to|as) version \d+ and share$/ }).first().click();
   await sp.getByRole('radiogroup', { name: 'Share to' }).getByRole('radio', { name: 'Instagram', exact: true }).click();
   ok(await until(async () => (await sp.getByRole('button', { name: 'Share image to Instagram' }).count()) === 1), 'with a share menu, the main button is Share image to Instagram');
   ok((await sp.locator('.share-no-menu').count()) === 0, 'and there is no line about saving');

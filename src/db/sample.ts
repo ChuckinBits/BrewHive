@@ -3,13 +3,14 @@
 
 import { getAll, putMany, type StoreName } from './idb.ts';
 import { cellar, ensureOgEntries, ensureStarterIngredients, equipment, ingredients, loadSettings, packaging, photos, releasePhotos, saveSettings, shopping, stock } from './store.ts';
-import type { Batch, BatchEvent, BatchStatus, CellarEntry, Equipment, EventType, GearIcon, IngredientCost, IngredientLine, IngredientStage, LibraryIngredient, PackagingEntry, Pour, Recipe, Reminder, Settings, StockEntry, VesselType } from './types.ts';
+import type { Batch, BatchEvent, BatchStatus, CellarEntry, Equipment, EventType, GearIcon, IngredientCost, IngredientLine, IngredientStage, LibraryIngredient, PackagingEntry, Pour, Recipe, RecipeSnapshot, Reminder, Settings, StockEntry, VesselType } from './types.ts';
 import { L_PER_GAL } from '../lib/calc.ts';
 import { costOf } from '../lib/cost.ts';
 import { daysFromToday, newId } from '../lib/format.ts';
 import { addHours, fermaidOGrams, goFerm } from '../lib/nutrients.ts';
 import { entryFromLine, joinAmount } from '../lib/stages.ts';
 import { planSplit } from '../lib/split.ts';
+import { snapshotOf } from '../lib/versions.ts';
 
 // Ingredients only the samples use (the rest are starter ingredients), priced so the samples show costs. Fixed ids: added once, never overwriting yours.
 const SAMPLE_INGREDIENTS: Pick<LibraryIngredient, 'id' | 'name' | 'category' | 'defaultUnit' | 'notes' | 'cost'>[] = [
@@ -201,6 +202,18 @@ async function writeSampleData(): Promise<void> {
     notes: 'Deep purple and jammy. Gets much better with a year in the bottle.',
     ageFor: { amount: 6, unit: 'months' },
   });
+  // Bramble Melomel has two versions: the first had less honey and a shorter age, and #1 was brewed from it.
+  const brambleV1: RecipeSnapshot = {
+    ...snapshotOf(blackberry),
+    ingredients: blackberry.ingredients.map((l) => (l.name === 'Clover honey' ? { ...l, id: newId(), quantity: '2.5', amount: '2.5 lb' } : { ...l, id: newId() })),
+    targetOG: 1.104,
+    ageFor: { amount: 4, unit: 'months' },
+  };
+  blackberry.versions = [
+    { number: 1, name: 'Original', savedAt: new Date(`${daysFromToday(-230)}T12:00:00`).toISOString(), snapshot: brambleV1 },
+    { number: 2, name: 'More honey', savedAt: new Date(`${daysFromToday(-12)}T12:00:00`).toISOString(), snapshot: snapshotOf(blackberry) },
+  ];
+  blackberry.currentVersion = 2;
 
   const cyser = recipe({
     name: 'Orchard Cyser',
@@ -224,6 +237,7 @@ async function writeSampleData(): Promise<void> {
   const b1 = batch({
     name: 'Bramble Melomel #2',
     recipeId: blackberry.id,
+    recipeVersion: 2,
     beverageType: 'mead',
     style: 'Melomel',
     status: 'primary',
@@ -357,6 +371,7 @@ async function writeSampleData(): Promise<void> {
   const b0 = batch({
     name: 'Bramble Melomel #1',
     recipeId: blackberry.id,
+    recipeVersion: 1,
     beverageType: 'mead',
     style: 'Melomel',
     status: 'archived',
@@ -365,7 +380,7 @@ async function writeSampleData(): Promise<void> {
     volumeL: L_PER_GAL,
     og: 1.104,
     targetFG: 1.0,
-    ingredients: priced(staged(blackberry.ingredients)),
+    ingredients: priced(staged(brambleV1.ingredients)),
     icon: 'blackberry',
     color: '#4A2A5E',
     rating: null,

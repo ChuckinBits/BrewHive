@@ -14,6 +14,7 @@ import { thumbnailOf } from '../lib/photos.ts';
 import { withDoseTotal } from '../lib/dose.ts';
 import { timelineOf } from '../lib/split.ts';
 import { FEATURES, hasFeature, type FeatureId } from '../lib/features.ts';
+import { withVersions } from '../lib/versions.ts';
 
 function collection<T extends Base>(store: StoreName) {
   return {
@@ -48,7 +49,22 @@ function collection<T extends Base>(store: StoreName) {
   };
 }
 
-export const recipes = collection<Recipe>('recipes');
+const recipeStore = collection<Recipe>('recipes');
+/**
+ * Recipes. A recipe from before versions gets its versions written out the first time it's saved, from
+ * the recipe as it was, so the edit being saved shows as a change to version 1. A new one starts at version 1.
+ */
+export const recipes = {
+  ...recipeStore,
+  async save(data: Parameters<typeof recipeStore.save>[0]): Promise<Recipe> {
+    if (data.versions?.length) return recipeStore.save(data);
+    const stored = data.id ? await recipeStore.get(data.id) : undefined;
+    if (stored?.versions?.length) return recipeStore.save({ ...data, versions: stored.versions, currentVersion: stored.currentVersion });
+    const base = stored ?? ({ ...data, createdAt: data.createdAt ?? new Date().toISOString() } as Recipe);
+    const v = withVersions(base);
+    return recipeStore.save({ ...data, versions: v.versions, currentVersion: v.currentVersion });
+  },
+};
 const batchStore = collection<Batch>('batches');
 const eventStore = collection<BatchEvent>('events');
 /**
