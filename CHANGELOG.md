@@ -5,7 +5,7 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 phone apps, 0.5 sync, 0.6 community) and patch versions are releases within
 a milestone.
 
-## Unreleased
+## v0.3.20 – 2026-12-21
 
 ### Recipe versions
 
@@ -65,6 +65,11 @@ a milestone.
   "About 3 days (Dec 23)". The days are counted from your last reading,
   so the date is where they land, and it stays the same from one day to
   the next until you take another reading.
+
+**Updating from v0.3.19:** nothing to do. Your brew log, recipes and
+photos carry over as they are. Each recipe you have starts at version 1,
+just as it is now. In Simple mode nothing looks different; in Advanced,
+**Recipe versions** can be switched off under More > Customize.
 
 ## v0.3.19 – 2026-12-19
 
