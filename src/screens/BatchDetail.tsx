@@ -556,7 +556,8 @@ export function BatchDetailScreen({ id }: { id: string }) {
           {toTarget && (
             <>
               <dt>To {fmtSG(toTarget.targetFG)}</dt>
-              <dd>{toTarget.days < 1 ? 'Less than a day' : `About ${Math.ceil(toTarget.days)} ${Math.ceil(toTarget.days) === 1 ? 'day' : 'days'}`}</dd>
+              {/* Counted from the last reading, so the date stays put as the days go by. */}
+              <dd>{`${toTarget.days < 1 ? 'Less than a day' : `About ${plural(Math.ceil(toTarget.days), 'day')}`} (${fmtDateShort(toTarget.date)})`}</dd>
             </>
           )}
           <CostFacts lines={batch.ingredients} volumeL={batch.volumeL} batchId={batch.id} />

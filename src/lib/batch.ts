@@ -2,6 +2,7 @@
 
 import type { Batch, BatchEvent, BatchStatus, TargetMode } from '../db/types.ts';
 import { abv } from './calc.ts';
+import { toDateInput } from './format.ts';
 
 /** The final gravity assumed when the user has not set a target: fully dry. */
 export const DEFAULT_TARGET_FG = 1.0;
@@ -474,10 +475,11 @@ export function attenuation(batch: Batch, events: BatchEvent[]): number | null {
 }
 
 /**
- * About how many days until the target FG (1.000 without one) at the current rate. Fermentation slows,
- * so it's optimistic. Null unless fermenting with a rate, or once the target is reached.
+ * About how many days until the target FG (1.000 without one) at the current rate, counted from the
+ * last reading, and the day (yyyy-mm-dd) that lands on. Fermentation slows, so it's optimistic. Null
+ * unless fermenting with a rate, or once the target is reached.
  */
-export function daysToTarget(batch: Batch, events: BatchEvent[]): { days: number; targetFG: number } | null {
+export function daysToTarget(batch: Batch, events: BatchEvent[]): { days: number; targetFG: number; date: string } | null {
   if (!isFermenting(batch.status) || finalReading(events)) return null;
   const rate = fermentationRate(batch, events);
   const sg = currentGravity(batch, events);
@@ -486,7 +488,12 @@ export function daysToTarget(batch: Batch, events: BatchEvent[]): { days: number
   const targetFG = projectedAbv(og, batch)?.targetFG ?? DEFAULT_TARGET_FG;
   const points = (sg - targetFG) * 1000;
   if (points <= 0.5) return null;
-  return { days: points / rate, targetFG };
+  const days = points / rate;
+  // The rate needs two chart points, so the last one is there: the latest reading.
+  const from = chartPoints(batch, events).at(-1) as GravityPoint;
+  // To the minute, so a rounding error a hair short of midnight doesn't land on the day before.
+  const date = toDateInput(new Date(Math.round((hoursOf(from.date) + days * 24) * 60) * 60_000));
+  return { days, targetFG, date };
 }
 
 /**
