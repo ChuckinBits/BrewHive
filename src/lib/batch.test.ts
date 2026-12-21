@@ -486,6 +486,9 @@ test('attenuation counts fermenting additions', () => {
 test('days to target at the current rate', () => {
   const b = batch();
   near(daysToTarget(b, [reading('2026-11-05T00:00', 1.06)])?.days, 6, '60 pts left at 10 a day');
+  assert.equal(daysToTarget(b, [reading('2026-11-05T00:00', 1.06)])?.date, '2026-11-11', 'the day those 6 days land on, from the reading');
+  assert.equal(daysToTarget(b, [reading('2026-11-05T18:00', 1.06)])?.date, '2026-11-12', 'a reading late in the day: 7.1 days on, the evening of the 12th');
+  assert.equal(daysToTarget(b, [reading('2026-11-05T00:00', 1.06), reading('2026-11-07T00:00', 1.058)])?.date, '2027-01-04', 'slowing to 1 a day: 58 days from the last reading, into next year');
   near(daysToTarget({ ...b, targetFG: 1.01 }, [reading('2026-11-05T00:00', 1.06)])?.days, 5, 'to a 1.010 target');
   assert.equal(daysToTarget({ ...b, status: 'aging' }, [reading('2026-11-05T00:00', 1.06)]), null, 'not while aging');
   assert.equal(daysToTarget(b, [reading('2026-11-05T00:00', 0.999)]), null, 'target reached');

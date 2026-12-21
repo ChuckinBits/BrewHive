@@ -58,6 +58,14 @@ a milestone.
 - Update recipe's changes become unsaved changes on the recipe, ready to
   save as a version.
 
+### Batches
+
+- **The days to the target gravity now give a date too.** In a batch's
+  Details, the "To 1.000" row (or your target gravity) reads like
+  "About 3 days (Dec 23)". The days are counted from your last reading,
+  so the date is where they land, and it stays the same from one day to
+  the next until you take another reading.
+
 ## v0.3.19 – 2026-12-19
 
 ### Sharing

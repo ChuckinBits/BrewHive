@@ -16,6 +16,9 @@ const sugarAs = async (p, type) => { if (type !== 'feeding' && type !== 'backswe
 const entryLabel = (arg) => (typeof arg === 'string' ? (ENTRY_LABELS[arg] ?? arg) : arg.label);
 const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok  ' + m); };
 const pad = (n) => String(n).padStart(2, '0');
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+// "Dec 23", with the year when it isn't this year, as fmtDateShort shows a yyyy-mm-dd.
+const short = (ymd) => { const [y, m, dd] = ymd.split('-').map(Number); return `${MONTHS[m - 1]} ${dd}${y === new Date().getFullYear() ? '' : ', ' + y}`; };
 const day = (offset) => { const d = new Date(); d.setDate(d.getDate() + offset); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 (async () => {
   const out = process.argv[2];
@@ -43,7 +46,8 @@ const day = (offset) => { const d = new Date(); d.setDate(d.getDate() + offset);
   await details.locator('dt', { hasText: /^Attenuation$/ }).waitFor({ timeout: 4000 });
   ok(await until(async () => (await fact('Attenuation') === '60%')), 'attenuation 60%: ' + await fact('Attenuation'));
   ok(await until(async () => (await fact('Fermentation rate') === '10 pts/day')), 'rate 10 pts/day over 6 days: ' + await fact('Fermentation rate'));
-  ok(await until(async () => (await fact('To 1.000') === 'About 4 days')), 'about 4 days to 1.000: ' + await fact('To 1.000'));
+  // Counted from the reading 4 days ago, so the 4 days land on today.
+  ok(await until(async () => (await fact('To 1.000') === `About 4 days (${short(day(0))})`)), 'about 4 days to 1.000, today: ' + await fact('To 1.000'));
   await details.scrollIntoViewIfNeeded(); await p.screenshot({ path: out + '/v022-details.png' });
 
   // Backsweetening: sweetness shows; unticked stays off the chart
