@@ -151,6 +151,7 @@ function VersionSheet({ recipe, number, made, photos, onClose }: { recipe: Recip
         facts={facts}
         art={<Book icon={recipe.icon} extraIcons={recipe.extraIcons} color={recipe.color} size={132} />}
         photos={cover ? [cover] : []}
+        color={recipe.color}
         recipe={(choices) => toShared(at, version, choices)}
         shareId={recipe.shareId}
         author={recipe.sharedFrom?.by}

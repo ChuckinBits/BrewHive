@@ -1,13 +1,16 @@
 # The BrewHive recipe format
 
-A shared recipe is a small piece of JSON. It travels two ways, and any app is
+A shared recipe is a small piece of JSON. It travels three ways, and any app is
 welcome to read or write it:
 
 - **A link:** `https://brewhive.app/app/#/r/<code>`. The recipe is in the part
   after the `#`, which browsers never send to a server.
 - **A file:** the JSON as text, named `something.brewhive`.
+- **A card image:** the PNG that Share makes, with the same code as a link's in
+  a `tEXt` chunk under the keyword `brewhive-recipe`. Apps that remake
+  pictures drop it, so it lasts only while the file itself is passed on.
 
-The code in a link is one character that says how it's packed, then the packed
+The code is one character that says how it's packed, then the packed
 JSON (UTF-8) in base64url with no padding:
 
 | First character | The rest is |

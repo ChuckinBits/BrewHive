@@ -20,8 +20,18 @@ a milestone.
   - Costs, ratings and photos are never in it, and notes only when you turn
     them on.
   - A batch shares as a recipe too, with its real results in the notes.
-- **Import a recipe**, on Recipes, takes a pasted link or a recipe file. You
-  see it before anything is saved. Ingredients you don't have are ticked to be
+- **The card image carries the recipe too.** Save the image and send the file,
+  and it can be imported like a recipe file. Many apps take it out when they
+  send a picture (Instagram and most chats do), so the link is the sure way.
+  With Recipe link off, it isn't in the image either.
+- **A card for your website.** Share has a new place, Website: the recipe as a
+  card in HTML, with its drawing and an Add to BrewHive button. Copy HTML to
+  paste it into a page, or save it as a file. It has no scripts, and nothing
+  loads from other sites.
+- **A card for your email.** Email now copies the card itself, to paste into
+  a message, with Copy as text and Save image beside it.
+- **Import a recipe**, on Recipes, takes a pasted link, a recipe file or a
+  BrewHive card image. You see it before anything is saved. Ingredients you don't have are ticked to be
   added to yours; untick any you don't want. Undo takes it all back out.
 - **Recipes you add stay as their author wrote them** and say who shared them.
   Your rating, notes and cover photo are yours to change. **Make it mine**

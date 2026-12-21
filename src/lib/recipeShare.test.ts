@@ -18,6 +18,7 @@ import {
   standingOf,
   toShared,
   updateFromShared,
+  withRecipeInside,
   type ShareChoices,
   type SharedRecipe,
 } from './recipeShare.ts';
@@ -113,6 +114,13 @@ test('files: a recipe reads back, a backup and anything else say what they are',
   assert.deepEqual(await readRecipeFile(new Blob([recipeFileText(s)])), readShared(s));
   await assert.rejects(readRecipeFile(new Blob(['{"app":"brewhive","batches":[]}'])), /backup, not a recipe/);
   await assert.rejects(readRecipeFile(new Blob(['name,date'])), /no BrewHive recipe/);
+});
+
+test('a card image carries the recipe; a picture without one says why', async () => {
+  const png = new Blob([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')]);
+  assert.deepEqual(await readRecipeFile(await withRecipeInside(png, await encodeShared(share()))), readShared(share()));
+  await assert.rejects(readRecipeFile(png), /no recipe inside this picture/);
+  await assert.rejects(readRecipeFile(new Blob([Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0, 0])])), /no recipe inside this picture/);
 });
 
 test('a recipe from outside is checked: wrong values go, a newer format asks to update', () => {

@@ -309,6 +309,7 @@ export function RecipeDetailScreen({ id }: { id: string }) {
             return cover ? [cover, ...rest] : rest;
           })()}
           onAddAge={recipe.ageFor || recipe.sharedFrom ? undefined : () => navigate(`/recipes/${recipe.id}/edit?focus=age`)}
+          color={recipe.color}
           recipe={(choices) => {
             const pinned = pinVersion(recipe, data.made);
             return toShared(recipe, { number: pinned.number, name: currentOf(pinned.recipe).name }, choices);

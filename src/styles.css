@@ -5742,7 +5742,29 @@ body.coaching .app {
   margin-top: 10px;
 }
 
-.share-author,
-.share-no-links {
+.share-author {
   margin: 8px 0;
+}
+
+.share-html {
+  margin: 0 0 14px;
+}
+
+.share-html-code textarea {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 12px;
+}
+
+.share-html + [hidden],
+.share-text-field[hidden] {
+  display: none;
+}
+
+.share-actions-email {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.share-actions-email > .btn:first-child {
+  grid-column: 1 / -1;
 }

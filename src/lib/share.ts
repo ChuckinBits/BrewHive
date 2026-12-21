@@ -206,7 +206,7 @@ function statsLine(stats: ShareStat[]): string {
   return parts.join(' · ');
 }
 
-const ratingText = (r: number) => `Rated ${String(Number(r.toFixed(1)))}/10`;
+export const ratingText = (r: number) => `Rated ${String(Number(r.toFixed(1)))}/10`;
 
 /** The recipe or batch as plain text, for a message, an email or anywhere else. */
 export function shareText(facts: ShareFacts, options: ShareOptions): string {
@@ -269,6 +269,7 @@ export type DestinationId =
   | 'signal'
   | 'telegram'
   | 'email'
+  | 'website'
   | 'custom';
 
 export interface Destination {
@@ -286,8 +287,9 @@ export interface Destination {
   /**
    * What the main button does. image: shares the picture, with the text copied to paste beside it.
    * text: copies the text, with the picture to save as well. both: shares the picture with the text.
+   * html: copies the card as HTML, for a page. email: copies the card itself, to paste into an email.
    */
-  send: 'image' | 'text' | 'both';
+  send: 'image' | 'text' | 'both' | 'html' | 'email';
   /** One line on what it makes. */
   about: string;
 }
@@ -309,7 +311,8 @@ export const DESTINATIONS: Destination[] = [
   { id: 'story', label: 'Story · TikTok', shape: 'story', text: 'caption', limit: 150, noLinks: true, send: 'image', about: 'Full screen, 9:16, for Instagram and Facebook stories, TikTok, Snapchat and WhatsApp status.' },
   { id: 'nostr', label: 'Nostr', shape: 'square', text: 'nostr', send: 'text', about: 'A note with hashtags to paste into your Nostr app. Save the image too, if your app can attach one.' },
   { id: 'forum', label: 'Forum', shape: 'square', text: 'bbcode', send: 'text', about: 'Text in BBCode, for forums like Homebrew Talk. Save the image too, to attach it.' },
-  { id: 'email', label: 'Email', shape: 'square', text: 'plain', send: 'both', about: 'The image and the recipe as text, for an email.' },
+  { id: 'email', label: 'Email', shape: 'square', text: 'plain', send: 'email', about: 'A card to paste into your email. The people you send it to can add the recipe.' },
+  { id: 'website', label: 'Website', shape: 'square', text: 'plain', send: 'html', about: 'A card for your blog or site, as HTML. No scripts, and nothing loads from other sites.' },
   { id: 'custom', label: 'Custom', shape: null, text: 'plain', send: 'both', about: 'Pick the shape yourself.' },
 ];
 

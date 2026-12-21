@@ -1,4 +1,4 @@
-// A recipe someone shared: Import (a recipe file, or a link pasted in), and the preview that a link
+// A recipe someone shared: Import (a recipe file, a card image, or a link pasted in), and the preview that a link
 // opens. Nothing is saved until you add it.
 
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
@@ -78,9 +78,9 @@ export function ImportRecipeScreen() {
         </p>
       )}
       <section className="card">
-        <p className="muted">From someone’s link or recipe file. You see it before anything is saved.</p>
+        <p className="muted">From someone’s link, recipe file or BrewHive card image. You see it before anything is saved.</p>
         {/* No accept: phones gray out .brewhive files when given one. */}
-        <input name="recipe-file" ref={fileInput} type="file" className="visually-hidden" tabIndex={-1} aria-label="Recipe file" onChange={(e) => void readFile(e.target.files?.[0])} />
+        <input name="recipe-file" ref={fileInput} type="file" className="visually-hidden" tabIndex={-1} aria-label="Recipe file or card image" onChange={(e) => void readFile(e.target.files?.[0])} />
         <div
           className={over ? 'recipe-drop recipe-drop-over' : 'recipe-drop'}
           onDragOver={drag(true)}
@@ -90,7 +90,7 @@ export function ImportRecipeScreen() {
             void readFile(e.dataTransfer.files[0]);
           }}
         >
-          <span>Drop a recipe file here</span>
+          <span>Drop a recipe file or card image here</span>
           <button type="button" className="btn btn-primary" onClick={() => fileInput.current?.click()}>
             <Icon name="upload" size={20} />
             Choose a file

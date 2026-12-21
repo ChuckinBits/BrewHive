@@ -925,6 +925,7 @@ export function BatchDetailScreen({ id }: { id: string }) {
           facts={shareFacts}
           art={<BatchArt batch={batch} size={132} equipment={data.equipment} timeline={data.events} />}
           photos={cover ? [cover, ...batchPhotos.filter((p) => p !== cover)] : batchPhotos}
+          color={batch.color}
           recipe={(choices) => batchToShared(batch, shareFacts, { og, fg: complete || finalReading(data.events) != null ? sg : null }, choices)}
           onClose={() => setSharing(false)}
         />

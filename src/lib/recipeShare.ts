@@ -23,6 +23,7 @@ import {
 } from '../db/types.ts';
 import { matchIngredient } from './importing.ts';
 import type { ShareFacts } from './share.ts';
+import { pngText, withPngText } from './pngText.ts';
 import { joinAmount } from './stages.ts';
 import { VERSION_NAME_MAX, copyOfVersion, currentNumber, currentOf, sameSnapshot, snapshotOf, versionOf } from './versions.ts';
 
@@ -290,8 +291,26 @@ export function codeIn(pasted: string): string | null {
 export const recipeFileName = (slug: string): string => `${slug}.brewhive`;
 export const recipeFileText = (shared: SharedRecipe): string => JSON.stringify(shared, null, 2) + '\n';
 
-/** A recipe file someone chose or dropped. */
+/** What a card image keeps its recipe under: the same code as a link's. */
+const PNG_KEY = 'brewhive-recipe';
+const MAX_IMAGE = 30_000_000;
+
+/** The card image with the recipe inside, so the picture itself can be imported. */
+export async function withRecipeInside(png: Blob, code: string): Promise<Blob> {
+  return new Blob([withPngText(new Uint8Array(await png.arrayBuffer()), PNG_KEY, code)], { type: 'image/png' });
+}
+
+/** Pictures by how their files start: PNG, JPEG, WebP, GIF, HEIC. */
+const isImage = (head: string) => /^(\x89PNG|\xff\xd8|RIFF....WEBP|GIF8|....ftyp)/s.test(head);
+
+/** A recipe file or card image someone chose or dropped. */
 export async function readRecipeFile(file: Blob): Promise<SharedRecipe> {
+  const head = String.fromCharCode(...new Uint8Array(await file.slice(0, 12).arrayBuffer()));
+  if (isImage(head)) {
+    const code = file.size <= MAX_IMAGE ? pngText(new Uint8Array(await file.arrayBuffer()), PNG_KEY) : null;
+    if (!code) throw new Error('There’s no recipe inside this picture. Many apps take it out when they send one, so ask for the link or the recipe file.');
+    return decodeShared(code);
+  }
   if (file.size > MAX_TEXT) throw new Error(NOT_A_RECIPE);
   let value: unknown;
   try {
