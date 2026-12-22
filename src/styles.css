@@ -5738,6 +5738,14 @@ body.coaching .app {
   margin-top: 10px;
 }
 
+.share-warning {
+  margin: 4px 0 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  font-size: 14px;
+}
+
 .share-file {
   margin-top: 10px;
 }

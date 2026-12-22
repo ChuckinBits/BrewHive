@@ -17,6 +17,7 @@ import {
   codeIn,
   decodeShared,
   encodeShared,
+  leftOutWords,
   libraryFor,
   linkFor,
   newIngredients,
@@ -165,6 +166,7 @@ function Preview({ shared, isNew }: { shared: SharedRecipe; isNew: boolean }) {
   if (!data) return <TopBar title={shared.name} back="/recipes" />;
 
   const standing = standingOf(shared, data.recipes);
+  const left = leftOutWords(shared.leftOut);
   const missing = newIngredients(shared, data.library);
   const unit = shared.volumeUnit ?? volumeUnitOf(settings);
   const author = shared.by || 'Someone';
@@ -290,6 +292,15 @@ function Preview({ shared, isNew }: { shared: SharedRecipe; isNew: boolean }) {
           <ChangeList changes={diffSnapshots(currentOf(standing.recipe).snapshot, snapshot, (l) => fmtVolume(l, unit))} />
           <p className="notice-inline shared-stays">
             Your rating, notes, cover photo and batches stay{versionsOn && versionOf(standing.recipe, currentNumber(standing.recipe)) ? `. v${currentNumber(standing.recipe)} stays in the versions list` : ''}.
+          </p>
+        </section>
+      )}
+
+      {shared.leftOut && (
+        <section className="version-banner" aria-label="Part of this recipe is missing">
+          <h2>Part of this recipe is missing</h2>
+          <p>
+            {left ? `It has ${left.has}, and BrewHive takes up to ${left.limit}. ${left.gone} ${left.gone === 'The last one' ? 'is' : 'are'} left out here.` : 'Its very long steps or notes are cut short here.'}
           </p>
         </section>
       )}

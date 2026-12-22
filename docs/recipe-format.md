@@ -60,10 +60,17 @@ JSON (UTF-8) in base64url with no padding:
 | `ingredients[].quantity`, `unit`, `note` | The amount, as text. `amount` is there instead when it was typed freely ("a handful") |
 | `ingredients[].stage` | `secondary`, `aging` or `bottling`. Missing means primary |
 | `ingredients[].dose` | An amount per volume, `{ "quantity": "20", "unit": "mg/L" }` |
+| `leftOut` | Only when something didn't fit: how many `ingredients` and `steps` were past the limit, and `text: true` when long text was cut short |
 | `basedOn` | The recipe it was made from: `name`, `version` and `by` |
 
 Prices, stock, ratings, photos and batches are never part of it. Notes are only
 there when the author turned them on.
+
+## Limits
+
+Up to 200 ingredients and 200 steps, 2,000 characters a step and 10,000 for the
+notes. What's past that is left out when a recipe is shared and when it's read,
+and `leftOut` says so.
 
 ## Reading one
 

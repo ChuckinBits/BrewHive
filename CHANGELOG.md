@@ -20,6 +20,9 @@ a milestone.
   - Costs, ratings and photos are never in it, and notes only when you turn
     them on.
   - A batch shares as a recipe too, with its real results in the notes.
+  - A very long recipe says when its link is long enough that some apps may
+    cut it short, or too long for a Discord message. Past 200 ingredients or
+    steps, both you and the person who opens it see what's left out.
 - **Import a recipe**, on Recipes, takes a pasted link or a recipe file. You
   see it before anything is saved. Ingredients you don't have are ticked to be
   added to yours; untick any you don't want. Undo takes it all back out.

@@ -30,6 +30,12 @@ export const FORMAT = 1;
 /** Where links open. Any BrewHive can read one pasted into Import, so a copy hosted elsewhere works too. */
 export const LINK_START = 'https://brewhive.app/app/#/r/';
 export const NAME_MAX = 40;
+/** The most ingredients, and the most steps, a shared recipe has. */
+export const LIST_MAX = 200;
+const STEP_MAX = 2000;
+const NOTES_MAX = 10_000;
+/** Past this many characters, a link may be cut short by the app it's sent through. */
+export const LONG_LINK = 1800;
 
 export interface SharedIngredient {
   name: string;
@@ -72,6 +78,15 @@ export interface SharedRecipe {
   notes?: string;
   /** The recipe it was made from, when it's someone's own copy of another. */
   basedOn?: { name: string; version: number; by?: string };
+  /** What didn't fit, so whoever opens it is told. */
+  leftOut?: LeftOut;
+}
+
+/** How many ingredients and steps were past the limit, and whether long text was cut short. */
+export interface LeftOut {
+  ingredients?: number;
+  steps?: number;
+  text?: boolean;
 }
 
 export interface ShareChoices {
@@ -81,6 +96,35 @@ export interface ShareChoices {
   notes: boolean;
   steps: boolean;
   library: LibraryIngredient[];
+}
+
+/** What to say about it: "230 ingredients", the limit, and what's gone. Null when it's all there. */
+export function leftOutWords(left: LeftOut | undefined): { has: string; limit: string; gone: string } | null {
+  const kinds = [
+    { name: 'ingredients', more: left?.ingredients ?? 0 },
+    { name: 'steps', more: left?.steps ?? 0 },
+  ].filter((k) => k.more > 0);
+  if (!kinds.length) return null;
+  return {
+    has: kinds.map((k) => `${LIST_MAX + k.more} ${k.name}`).join(' and '),
+    limit: kinds.length > 1 ? `${LIST_MAX} of each` : String(LIST_MAX),
+    gone: kinds.length > 1 ? 'The rest' : kinds[0].more === 1 ? 'The last one' : `The last ${kinds[0].more}`,
+  };
+}
+
+/** Keeps a recipe's lists and text to what a shared one can have, and notes what didn't fit. */
+function fit(ingredients: SharedIngredient[], steps: string[], notes: string, before: LeftOut = {}) {
+  const left: LeftOut = tidy({
+    ingredients: (before.ingredients ?? 0) + Math.max(0, ingredients.length - LIST_MAX) || undefined,
+    steps: (before.steps ?? 0) + Math.max(0, steps.length - LIST_MAX) || undefined,
+    text: before.text || notes.length > NOTES_MAX || steps.slice(0, LIST_MAX).some((s) => s.length > STEP_MAX) || undefined,
+  });
+  return {
+    ingredients: ingredients.slice(0, LIST_MAX),
+    steps: steps.slice(0, LIST_MAX).map((s) => s.slice(0, STEP_MAX)),
+    notes: notes.slice(0, NOTES_MAX),
+    leftOut: Object.keys(left).length ? left : undefined,
+  };
 }
 
 const CATEGORY_IDS = DEFAULT_CATEGORIES.map((c) => c.id);
@@ -112,6 +156,11 @@ function sharedLine(line: IngredientLine, library: LibraryIngredient[]): SharedI
 export function toShared(recipe: Recipe, version: { number: number; name: string }, choices: ShareChoices): SharedRecipe {
   const by = (recipe.sharedFrom ? recipe.sharedFrom.by : choices.by).trim().slice(0, NAME_MAX);
   const abvMode = recipe.targetMode === 'abv';
+  const { ingredients, steps, notes, leftOut } = fit(
+    recipe.ingredients.filter((l) => l.name.trim()).map((l) => sharedLine(l, choices.library)),
+    choices.steps ? recipe.steps.map((s) => s.trim()).filter(Boolean) : [],
+    choices.notes ? recipe.notes.trim() : '',
+  );
   return {
     brewhive: 'recipe',
     format: FORMAT,
@@ -131,10 +180,11 @@ export function toShared(recipe: Recipe, version: { number: number; name: string
     icon: recipe.icon,
     ...(recipe.extraIcons?.length ? { extraIcons: recipe.extraIcons } : {}),
     color: recipe.color,
-    ingredients: recipe.ingredients.filter((l) => l.name.trim()).map((l) => sharedLine(l, choices.library)),
-    steps: choices.steps ? recipe.steps.map((s) => s.trim()).filter(Boolean) : [],
-    ...(choices.notes && recipe.notes.trim() ? { notes: recipe.notes.trim() } : {}),
+    ingredients,
+    steps,
+    ...(notes ? { notes } : {}),
     ...(recipe.basedOn ? { basedOn: { name: recipe.basedOn.name, version: recipe.basedOn.version, ...(recipe.basedOn.by ? { by: recipe.basedOn.by } : {}) } } : {}),
+    ...(leftOut ? { leftOut } : {}),
   };
 }
 
@@ -188,6 +238,8 @@ export function readShared(value: unknown): SharedRecipe {
   const ageAmount = within(age.amount, 0.1, 600);
   const based = isObject(value.basedOn) ? value.basedOn : {};
   const basedName = text(based.name, 200);
+  const left = isObject(value.leftOut) ? value.leftOut : {};
+  const count = (v: unknown) => Math.floor(within(v, 1, 1e6) ?? 0) || undefined;
   return tidy<SharedRecipe>({
     brewhive: 'recipe',
     format: FORMAT,
@@ -207,24 +259,27 @@ export function readShared(value: unknown): SharedRecipe {
     icon: text(value.icon, 40),
     extraIcons: list(value.extraIcons, 2).filter((i): i is string => typeof i === 'string' && i.length <= 40),
     color: /^#[0-9a-f]{6}$/i.test(String(value.color)) ? String(value.color) : undefined,
-    ingredients: list(value.ingredients, 200).flatMap((v): SharedIngredient[] => {
-      if (!isObject(v) || !text(v.name, 200)) return [];
-      const dose = isObject(v.dose) && v.dose.unit === 'mg/L' && text(v.dose.quantity, 20) ? { quantity: text(v.dose.quantity, 20), unit: 'mg/L' as const } : undefined;
-      return [
-        tidy<SharedIngredient>({
-          name: text(v.name, 200),
-          amount: text(v.amount, 200),
-          quantity: text(v.quantity, 20),
-          unit: text(v.unit, 20),
-          note: text(v.note, 200),
-          stage: INGREDIENT_STAGES.find((s) => s.id === v.stage)?.id,
-          dose,
-          category: CATEGORY_IDS.includes(String(v.category)) ? String(v.category) : undefined,
-        }),
-      ];
-    }),
-    steps: list(value.steps, 200).map((s) => text(s, 2000)).filter(Boolean),
-    notes: text(value.notes, 10_000),
+    ...fit(
+      list(value.ingredients, 10_000).flatMap((v): SharedIngredient[] => {
+        if (!isObject(v) || !text(v.name, 200)) return [];
+        const dose = isObject(v.dose) && v.dose.unit === 'mg/L' && text(v.dose.quantity, 20) ? { quantity: text(v.dose.quantity, 20), unit: 'mg/L' as const } : undefined;
+        return [
+          tidy<SharedIngredient>({
+            name: text(v.name, 200),
+            amount: text(v.amount, 200),
+            quantity: text(v.quantity, 20),
+            unit: text(v.unit, 20),
+            note: text(v.note, 200),
+            stage: INGREDIENT_STAGES.find((s) => s.id === v.stage)?.id,
+            dose,
+            category: CATEGORY_IDS.includes(String(v.category)) ? String(v.category) : undefined,
+          }),
+        ];
+      }),
+      list(value.steps, 10_000).map((s) => text(s, MAX_TEXT)).filter(Boolean),
+      text(value.notes, MAX_TEXT),
+      { ingredients: count(left.ingredients), steps: count(left.steps), text: left.text === true },
+    ),
     basedOn: basedName ? tidy({ name: basedName, version: within(based.version, 1, 1e6) ?? 1, by: text(based.by, NAME_MAX) }) : undefined,
   });
 }

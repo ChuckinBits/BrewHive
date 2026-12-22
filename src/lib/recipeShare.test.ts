@@ -6,6 +6,7 @@ import {
   codeIn,
   decodeShared,
   encodeShared,
+  leftOutWords,
   libraryFor,
   linkFor,
   makeMine,
@@ -121,6 +122,28 @@ test('a recipe from outside is checked: wrong values go, a newer format asks to 
   assert.throws(() => readShared({ ...share(), format: 2 }), /newer BrewHive/);
   assert.throws(() => readShared({ ...share(), version: 1.5 }), /damaged/);
   assert.throws(() => readShared({ ...share(), name: '' }), /damaged/);
+});
+
+test('past 200 ingredients or steps, the rest is left out and it says how many', async () => {
+  const many = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `m${i}`, name: `Fruit ${i}`, amount: '1 lb' }));
+  const big = share(recipe({ ingredients: many(230), steps: Array.from({ length: 201 }, (_, i) => `Step ${i}`) }));
+  assert.deepEqual([big.ingredients.length, big.steps.length, big.leftOut], [200, 200, { ingredients: 30, steps: 1 }]);
+  assert.deepEqual(leftOutWords(big.leftOut), { has: '230 ingredients and 201 steps', limit: '200 of each', gone: 'The rest' });
+  // Still known after a link, and when someone else's file or link is the one that's too big
+  assert.deepEqual((await decodeShared(await encodeShared(big))).leftOut, { ingredients: 30, steps: 1 });
+  const theirs = readShared({ ...share(), ingredients: many(201) });
+  assert.deepEqual(leftOutWords(theirs.leftOut), { has: '201 ingredients', limit: '200', gone: 'The last one' });
+  assert.deepEqual(readShared(JSON.parse(JSON.stringify(theirs))), theirs);
+  assert.equal(share(recipe({ ingredients: many(200) })).leftOut, undefined);
+  assert.equal(readShared({ ...share(), leftOut: { ingredients: 'x', steps: -4 } }).leftOut, undefined);
+});
+
+test('very long steps and notes are cut short, and it says so', () => {
+  const s = share(recipe({ steps: ['x'.repeat(2001)] }));
+  assert.deepEqual([s.steps[0].length, s.leftOut], [2000, { text: true }]);
+  assert.equal(leftOutWords(s.leftOut), null);
+  assert.deepEqual(share(recipe({ notes: 'x'.repeat(10_001) }), undefined, { notes: true }).leftOut, { text: true });
+  assert.equal(share(recipe({ notes: 'x'.repeat(10_001) })).leftOut, undefined);
 });
 
 test('added, it keeps the author, the version number and links to your ingredients', () => {
