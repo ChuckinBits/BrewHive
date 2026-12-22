@@ -211,17 +211,8 @@ export function MoreScreen() {
           <Icon name="upload" size={20} />
           Restore from a backup file
         </button>
-        <p className="field-hint">You see what's in it before anything is saved.</p>
+        <p className="field-hint">Restoring adds the backup to what's here; it doesn't wipe your batches and recipes. If the same one is in both, the newer copy is kept. You see every change before anything is saved.</p>
         <input name="backup-file" ref={fileInput} type="file" accept="application/json,.json,application/zip,.zip" className="visually-hidden" tabIndex={-1} aria-label="Backup file" onChange={(e) => void pickBackup(e.target.files?.[0])} />
-      </section>
-
-      <section className="card">
-        <h2>Import from another app</h2>
-        <p className="muted">Bring in a batch you logged somewhere else, from a CSV file. You see what comes in before anything is saved.</p>
-        <Link to="/import" className="btn">
-          <Icon name="upload" size={20} />
-          Import a batch
-        </Link>
       </section>
 
       <section className="card">

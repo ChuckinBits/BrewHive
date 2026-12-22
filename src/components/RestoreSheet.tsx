@@ -6,7 +6,7 @@ import { ensureThumbs } from '../db/store.ts';
 import type { StoreName } from '../db/idb.ts';
 import { fmtDateShort, fmtDateTime, plural, toLocalMinute } from '../lib/format.ts';
 import { formatBytes } from '../lib/photos.ts';
-import { countOf, summarize, type ChangeRow } from '../lib/restorePlan.ts';
+import { countOf, summarize, whatHappensToYours, type ChangeRow } from '../lib/restorePlan.ts';
 import { Sheet, Switch, toast } from './ui.tsx';
 
 export interface PickedBackup {
@@ -112,16 +112,21 @@ export function RestoreSheet({ picked, onSaveFirst, onClose }: { picked: PickedB
         {also.length > 0 && <p className="muted restore-also">Also {also.length > 1 ? `${also.slice(0, -1).join(', ')} and ${also.at(-1)}` : also[0]}.</p>}
 
         <h3>What happens on this device</h3>
+        {!plan.freshDevice && <p className="restore-yours">{whatHappensToYours(plan)}</p>}
         <ul className="version-diff restore-changes">
           {plan.freshDevice && added > 0 ? (
             <Change tone="add" mark="+" title="All of it is added" detail="There's nothing of yours here yet to replace or delete." />
           ) : (
             <>
               {added > 0 && <Change tone="add" mark="+" title={`${added} added`} detail={summarize(plan.added)} />}
-              {replaced > 0 && <Change tone="change" mark="~" title={`${replaced} replaced`} rest=" with a newer copy" detail={summarize(plan.replaced)} />}
-              {deleted > 0 && <Change tone="remove" mark="−" title={`${deleted} deleted`} rest=", because the backup says so" detail={summarize(plan.deleted)} />}
-              {plan.kept > 0 && <Change tone="same" mark="=" rest={`${plan.kept} left as ${plan.kept === 1 ? 'it is' : 'they are'}`} detail="The same, or newer here" />}
-              {changes + plan.kept === 0 && <Change tone="same" mark="=" rest="Nothing changes" detail="There's nothing in it to add." />}
+              {replaced > 0 && <Change tone="change" mark="~" title={`${replaced} replaced`} rest=" because the backup's copy is newer" detail={summarize(plan.replaced)} />}
+              {deleted > 0 && <Change tone="remove" mark="−" title={`${deleted} deleted`} rest={` because ${deleted === 1 ? 'it was' : 'they were'} deleted in the backup`} detail={summarize(plan.deleted)} />}
+              <Change
+                tone="same"
+                mark="="
+                rest={changes ? 'Everything else here stays as it is' : 'Everything here stays as it is'}
+                detail={plan.kept ? `${plan.kept} in the backup ${plan.kept === 1 ? 'is' : 'are'} the same or newer here.` : "What isn't in the backup is never touched."}
+              />
             </>
           )}
           {backup.skipped > 0 && <Change tone="same" mark="!" rest={`${plural(backup.skipped, 'record')} can't be read`} detail="Left out when you restore." />}

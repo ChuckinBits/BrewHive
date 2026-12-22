@@ -76,9 +76,10 @@ const wrap = (data) => ({ app: 'brewhive', formatVersion: 1, exportedAt: '2026-1
   await pick('second.json', second); await sheet.waitFor(); t = await text(sheet);
   // Restoring added the OG's timeline entry for the first batch, so it isn't in the backup.
   ok(/3 added ?Cherry Bochet and 2 timeline entries/.test(t), 'it names what is added');
-  ok(/1 replaced with a newer copy ?Old name/.test(t), 'what is replaced, by the name it has here');
-  ok(/1 deleted, because the backup says so ?Test cider/.test(t), 'what is deleted');
-  ok(/3 left as they are/.test(t), 'and how much is left: a newer copy with the same contents is not a change');
+  ok(/1 replaced because the backup's copy is newer ?Old name/.test(t), 'what is replaced, by the name it has here');
+  ok(/1 deleted because it was deleted in the backup ?Test cider/.test(t), 'what is deleted');
+  ok(/Everything else here stays as it is ?3 in the backup are the same or newer here/.test(t), 'and that the rest stays: a newer copy with the same contents is not a change');
+  ok(/This adds to what you have\. 1 recipe is replaced and 1 recipe is deleted\. The other 1 batch and 1 recipe stay\./.test(t), 'and what happens to your batches and recipes, in words');
   ok(/replaces and deletes things here/.test(t), 'the warning says it replaces and deletes');
   await p.waitForTimeout(300); // the sheet has slid up
   await p.screenshot({ path: `${out}/restore-changes.png` });
@@ -97,7 +98,7 @@ const wrap = (data) => ({ app: 'brewhive', formatVersion: 1, exportedAt: '2026-1
 
   // The same file again: nothing to do
   await pick('second.json', second); await sheet.waitFor(); t = await text(sheet);
-  ok(!/ added|replaced|deleted/.test(t.replace(/Only restore.*/, '')) && (await button('See every change').count()) === 0 && (await own.count()) === 0, 'the same backup again changes nothing, settings included');
+  ok(!/ added|replaced|deleted/.test(t.replace(/Only restore.*/, '').replace('None of your batches or recipes are replaced or deleted', '')) && (await button('See every change').count()) === 0 && (await own.count()) === 0, 'the same backup again changes nothing, settings included');
   await button('Cancel').click();
 
   // Zips: a real photo inside restores; one that unpacks to far too much doesn't

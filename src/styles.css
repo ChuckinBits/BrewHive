@@ -5801,6 +5801,10 @@ body.coaching .app {
   overflow-wrap: anywhere;
 }
 
+.restore-yours {
+  margin: 0 0 12px;
+}
+
 .restore-also {
   margin: 0;
   font-size: 14px;

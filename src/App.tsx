@@ -42,7 +42,7 @@ const isShared = (path: string) => path === '/r' || path.startsWith('/r/');
 function activeTab(path: string): string {
   if (path.startsWith('/recipes') || isShared(path)) return '/recipes';
   if (path.startsWith('/cellar')) return '/cellar';
-  if (path.startsWith('/more') || path.startsWith('/import') || path.startsWith('/ingredients') || path.startsWith('/equipment') || path.startsWith('/shopping') || path.startsWith('/calculators') || path.startsWith('/reminders')) return '/more';
+  if (path.startsWith('/more') || path.startsWith('/ingredients') || path.startsWith('/equipment') || path.startsWith('/shopping') || path.startsWith('/calculators') || path.startsWith('/reminders')) return '/more';
   return '/';
 }
 

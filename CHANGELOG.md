@@ -55,6 +55,8 @@ a milestone.
   was saved, what's in it, and what would be added, replaced or deleted on this
   device. **See every change** lists them by name. Nothing is saved until you
   tap Restore.
+- It says in words what happens to the batches and recipes you have: a backup
+  is added to them, and when the same one is in both, the newer copy is kept.
 - When something of yours would be replaced or deleted, BrewHive says so and
   offers to save a backup of this device first.
 - **Use this backup's settings too** is a switch now. Restoring used to replace
@@ -64,6 +66,11 @@ a milestone.
   still restore.
 - Everything but the photos is restored together or not at all, so running out
   of space can't leave half of it.
+
+### Less on More
+
+- **Import from another app** is gone from More. Import batch from CSV is at
+  the bottom of a new batch, and Import a recipe is on Recipes.
 
 ## v0.3.20 – 2026-12-21
 

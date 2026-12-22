@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanRecord } from '../db/validate.ts';
-import { countOf, planRestore, restoreAction, summarize, type BackupRecord } from './restorePlan.ts';
+import { countOf, planRestore, restoreAction, summarize, whatHappensToYours, type BackupRecord } from './restorePlan.ts';
 
 const OLD = '2026-01-01T00:00:00.000Z';
 const NEW = '2026-02-01T00:00:00.000Z';
@@ -56,4 +56,14 @@ test('a long name is cut, and long lists are summed up', () => {
   const plan = planRestore({ recipes: { mine: [], incoming: [recipe('a', { name: 'x'.repeat(5000) }), recipe('b'), recipe('c'), recipe('d'), recipe('e')] } });
   assert.equal(plan.added[0].name.length, 80);
   assert.match(summarize(plan.added), /Recipe b, Recipe c and 2 more$/);
+});
+
+test('what happens to your batches and recipes, in words', () => {
+  const newer = { updatedAt: NEW };
+  const mine = { batches: [batch('b1', 'One'), batch('b2', 'Two')], recipes: [recipe('r1'), recipe('r2')] };
+  const plan = (batches: BackupRecord[], recipes: BackupRecord[]) => planRestore({ batches: { mine: mine.batches, incoming: batches }, recipes: { mine: mine.recipes, incoming: recipes } });
+  assert.equal(whatHappensToYours(plan([batch('b3', 'Three')], [])), 'This adds to what you have. None of your batches or recipes are replaced or deleted.');
+  assert.equal(whatHappensToYours(plan([], [recipe('r1')])), 'None of your batches or recipes are replaced or deleted.');
+  assert.equal(whatHappensToYours(plan([batch('b1', 'New', newer), batch('b3', 'Three')], [recipe('r1', { ...newer, deletedAt: NEW })])), 'This adds to what you have. 1 batch is replaced and 1 recipe is deleted. The other 1 batch and 1 recipe stay.');
+  assert.equal(whatHappensToYours(plan([batch('b1', 'New', newer), batch('b2', 'New', newer)], [recipe('r1', { ...newer, name: 'New' }), recipe('r2', { ...newer, name: 'New' })])), '2 batches and 2 recipes are replaced.');
 });

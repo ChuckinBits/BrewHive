@@ -39,7 +39,7 @@ export function ImportScreen() {
 
   return (
     <>
-      <TopBar title="Import a batch" back="/more" />
+      <TopBar title="Import a batch" back="/batches/new" />
       <input name="import-file" ref={fileInput} type="file" accept=".csv,text/csv" className="visually-hidden" tabIndex={-1} aria-label="CSV file" onChange={(e) => read(e.target.files?.[0])} />
       {error && (
         <p className="warning import-error" role="alert">

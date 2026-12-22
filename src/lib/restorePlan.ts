@@ -33,6 +33,8 @@ export interface RestorePlan {
   deleted: ChangeRow[];
   /** In the backup, but the same here or newer here. */
   kept: number;
+  /** Your batches and recipes here now, whether or not they're in the backup. */
+  yours: { batches: number; recipes: number };
   /** Nothing of your own here yet: only starter ingredients nobody has touched. */
   freshDevice: boolean;
 }
@@ -90,7 +92,7 @@ export interface StoreCopies {
 const isUntouchedStarter = (r: BackupRecord) => r.id.startsWith('starter-') && r.createdAt === r.updatedAt;
 
 export function planRestore(stores: Partial<Record<StoreName, StoreCopies>>): RestorePlan {
-  const plan: RestorePlan = { counts: {}, added: [], replaced: [], deleted: [], kept: 0, freshDevice: true };
+  const plan: RestorePlan = { counts: {}, added: [], replaced: [], deleted: [], kept: 0, yours: { batches: 0, recipes: 0 }, freshDevice: true };
   const batchNames = new Map<string, string>();
   for (const b of [...(stores.batches?.mine ?? []), ...(stores.batches?.incoming ?? [])]) batchNames.set(b.id, nameOf('batches', b));
 
@@ -98,6 +100,7 @@ export function planRestore(stores: Partial<Record<StoreName, StoreCopies>>): Re
     const copies = stores[store];
     if (!copies) continue;
     if (copies.mine.some((r) => !r.deletedAt && !isUntouchedStarter(r))) plan.freshDevice = false;
+    if (store === 'batches' || store === 'recipes') plan.yours[store] = copies.mine.filter((r) => !r.deletedAt).length;
     const mine = new Map(copies.mine.map((r) => [r.id, r]));
     const groups = new Map<string, ChangeRow>();
     // Should a file have the same record twice, the last one is the one saved.
@@ -137,6 +140,34 @@ export function planRestore(stores: Partial<Record<StoreName, StoreCopies>>): Re
 }
 
 export const countOf = (rows: ChangeRow[]) => rows.reduce((n, r) => n + r.count, 0);
+
+/** "2 batches and 1 recipe", leaving out what there are none of. */
+const batchesAndRecipes = (batches: number, recipes: number) => [batches && plural(batches, 'batch', 'batches'), recipes && plural(recipes, 'recipe')].filter(Boolean).join(' and ');
+
+/**
+ * What restoring means for the batches and recipes already here, in words: "This adds to what you
+ * have. 1 recipe is replaced and 1 batch is deleted. The other 10 batches and 2 recipes stay."
+ */
+export function whatHappensToYours(plan: RestorePlan): string {
+  const said = plan.added.length ? ['This adds to what you have.'] : [];
+  const { batches, recipes } = plan.yours;
+  if (batches + recipes === 0) return said.join(' ');
+  const count = (rows: ChangeRow[], kind: string) => rows.filter((r) => r.kind === kind && !r.unit).length;
+  let [otherBatches, otherRecipes] = [batches, recipes];
+  const changes: string[] = [];
+  for (const [rows, verb] of [[plan.replaced, 'replaced'], [plan.deleted, 'deleted']] as const) {
+    const [b, r] = [count(rows, 'batch'), count(rows, 'recipe')];
+    otherBatches -= b;
+    otherRecipes -= r;
+    if (b + r) changes.push(`${batchesAndRecipes(b, r)} ${b + r === 1 ? 'is' : 'are'} ${verb}`);
+  }
+  if (changes.length === 0) said.push('None of your batches or recipes are replaced or deleted.');
+  else {
+    said.push(`${changes.join(' and ')}.`);
+    if (otherBatches + otherRecipes) said.push(`The other ${batchesAndRecipes(otherBatches, otherRecipes)} ${otherBatches + otherRecipes === 1 ? 'stays' : 'stay'}.`);
+  }
+  return said.join(' ');
+}
 
 /** A few changes in a line: "Cherry Bochet, Bramble Melomel, 2 more and 12 timeline entries". */
 export function summarize(rows: ChangeRow[], most = 3): string {
