@@ -13,7 +13,7 @@ import { Icon } from '../../icons/Icon.tsx';
 import { batchAbv, currentGravity, finalReading, markedFinals, pendingStabilizeStep, sweetnessOf, isFermentationComplete } from '../../lib/batch.ts';
 import { USUAL_UNIT, stabilizerOf, usualHint, usualQuantity, type Stabilizer } from '../../lib/stabilizers.ts';
 import { fermentableOf, gravityAfterAddingAll, poundsOf } from '../../lib/sugar.ts';
-import { timelineOf } from '../../lib/split.ts';
+import { parentOf, splitDateProblem, timelineOf } from '../../lib/split.ts';
 import { rackStages, type RackStage } from '../../lib/stages.ts';
 import { unitsCompatible } from '../../lib/cost.ts';
 import { addHours } from '../../lib/nutrients.ts';
@@ -101,6 +101,11 @@ const gridChoice = (type: EventType): EventType => (type === 'estimate' ? 'gravi
 const GRID_LABELS: Partial<Record<EventType, string>> = { status: 'Stage change', feeding: 'Sugar added' };
 const ENTRY_CHOICES = ENTRY_ORDER.map((id) => ({ id, label: GRID_LABELS[id] ?? EVENT_TYPES.find((t) => t.id === id)?.label ?? id }));
 
+/** A batch that was split has moved on: its stage and vessels are its sub-batches', so these aren't added to it. */
+const NOT_ON_SPLIT: EventType[] = ['status', 'rack'];
+/** The last minute of what a split batch shares, for a new entry's date to start at. */
+const latestShared = (splitAt: string) => (splitAt.length === 10 ? `${splitAt}T00:00` : splitAt.slice(0, 16));
+
 /** Adds a timeline entry, or edits one: its kind, date, reading and note. */
 export function EventSheet({ batch, settings, existing, startType, onClose, onRestart, onLogged, onStabilized, onSecondary, onRacked }: EventSheetProps) {
   const isStage = existing?.type === 'status';
@@ -112,7 +117,7 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
   const [reminding, setReminding] = useState(false);
   // A new stage change starts on the stage after the timeline's latest (see below), unless one is picked.
   const [pickedStage, setStage] = useState<BatchStatus | null>(existing ? (existing.toStatus ?? stageFromNote(existing.note ?? '') ?? batch.status) : null);
-  const [date, setDate] = useState(existing ? existing.date.slice(0, 16) : nowLocal());
+  const [date, setDate] = useState(existing ? existing.date.slice(0, 16) : batch.status === 'split' && batch.splitAt ? latestShared(batch.splitAt) : nowLocal());
   const [value, setValue] = useState(existing ? valueToInput(existing, settings) : '');
   const [place, setPlace] = useState(existing?.place ?? '');
   const [tempUnit, setTempUnit] = useState<TempUnit>(existing?.tempUnit ?? settings.tempUnit);
@@ -391,6 +396,9 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
     sugarsTyped.length === 1 ? `${sugarsTyped[0].quantity} ${sugarsTyped[0].unit}` : sugarsTyped.map((t) => `${t.quantity} ${t.unit} ${t.name.trim()}`).join(' and ');
 
   const save = async () => {
+    // Before a split is shared history; after it, each sub-batch's own.
+    const misplaced = splitDateProblem(batch, allBatches ? parentOf(batch, allBatches) : undefined, date || nowLocal(), existing?.date);
+    if (misplaced) return setError(misplaced);
     let parsed: number | null = null;
     if (kind === 'sg') {
       parsed = parseNum(value);
@@ -603,7 +611,7 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
     onLogged?.({ ...(existing ?? {}), ...fields, type }, existing);
     // Sugar that ferments, added to a batch past fermentation: offer to move it back to Secondary.
     const fermentedBefore = existing?.type === 'feeding' || existing?.ferments === true;
-    if (fermentingSugar && !fermentedBefore && isFermentationComplete(batch)) onRestart();
+    if (fermentingSugar && !fermentedBefore && batch.status !== 'split' && isFermentationComplete(batch)) onRestart();
     // Stabilizing stops fermentation, so offer to finish it: the final reading and the move to Aging.
     // Stabilizing ends fermentation: asked once, at the first step (or all at once), not at the second.
     if (type === 'stabilize' && !existing && fields.stabilizeStep !== 2 && (batch.status === 'primary' || batch.status === 'secondary')) onStabilized();
@@ -652,7 +660,7 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
             <legend className="field-label">What happened?</legend>
             <div className="entry-grid" role="radiogroup" aria-label="What happened?">
               {/* An older Fining, Nutrients or Yeast pitched entry keeps its own type. */}
-              {[...ENTRY_CHOICES, ...(ENTRY_CHOICES.some((t) => t.id === gridChoice(type)) ? [] : [{ id: type, label: eventLabel(type) }])].map((t) => (
+              {[...ENTRY_CHOICES.filter((t) => batch.status !== 'split' || !NOT_ON_SPLIT.includes(t.id) || t.id === type), ...(ENTRY_CHOICES.some((t) => t.id === gridChoice(type)) ? [] : [{ id: type, label: eventLabel(type) }])].map((t) => (
                 <button
                   key={t.id}
                   type="button"

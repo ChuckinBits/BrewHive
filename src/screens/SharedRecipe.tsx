@@ -10,8 +10,8 @@ import { Book } from '../components/Vessels.tsx';
 import { Field, Stat, TopBar, toast } from '../components/ui.tsx';
 import { DEFAULT_FLAVOR, getFlavor } from '../icons/FlavorIcon.tsx';
 import { Icon } from '../icons/Icon.tsx';
-import { abv } from '../lib/calc.ts';
-import { fmtPercent, fmtSG, fmtVolume, fmtVolumeBoth, newId, plural } from '../lib/format.ts';
+import { abv, withFed } from '../lib/calc.ts';
+import { fmtFed, fmtPercent, fmtSG, fmtVolume, fmtVolumeBoth, newId, plural } from '../lib/format.ts';
 import { matchIngredient } from '../lib/importing.ts';
 import {
   codeIn,
@@ -173,7 +173,7 @@ function Preview({ shared, isNew }: { shared: SharedRecipe; isNew: boolean }) {
   const label = versionLabel({ number: shared.version, name: shared.versionName ?? '' });
   const icon = shared.icon ?? DEFAULT_FLAVOR;
   const color = shared.color ?? getFlavor(icon).color;
-  const est = shared.targetAbv ?? (shared.targetOG !== undefined && shared.targetFG !== undefined ? abv(shared.targetOG, shared.targetFG) : null);
+  const est = shared.targetAbv ?? (shared.targetOG !== undefined && shared.targetFG !== undefined ? abv(withFed(shared.targetOG, shared.fedPoints), shared.targetFG) : null);
   const yours = 'recipe' in standing ? standing.recipe : null;
   // Whether adding it is on offer, with the ingredients that would come too.
   const adding = !(standing.is === 'yours' || (standing.is === 'have' && standing.same));
@@ -307,10 +307,10 @@ function Preview({ shared, isNew }: { shared: SharedRecipe; isNew: boolean }) {
 
       {(shared.targetOG !== undefined || est != null) && (
         <div className="stats stats-3">
-          <Stat label="Target OG" value={fmtSG(shared.targetOG ?? null)} />
+          <Stat label="Target OG" value={fmtSG(shared.targetOG ?? null)} extra={shared.fedPoints ? `${fmtFed(shared.fedPoints)} fed` : undefined} />
           {shared.targetAbv === undefined && <Stat label="Target FG" value={fmtSG(shared.targetFG ?? null)} />}
           <Stat label={shared.targetAbv !== undefined ? 'Target ABV' : 'Est. ABV'} value={fmtPercent(est)} />
-          {shared.targetAbv !== undefined && <Stat label="Finishes ≈" value={shared.targetOG !== undefined ? fmtSG(shared.targetOG - shared.targetAbv / 131.25) : '–'} />}
+          {shared.targetAbv !== undefined && <Stat label="Finishes ≈" value={shared.targetOG !== undefined ? fmtSG(withFed(shared.targetOG, shared.fedPoints) - shared.targetAbv / 131.25) : '–'} />}
         </div>
       )}
 

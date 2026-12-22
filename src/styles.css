@@ -3974,6 +3974,49 @@ p.stock-on-list {
   margin-bottom: 4px;
 }
 
+/* A sub-batch's history from before the split, set apart under its own entries. */
+.before-split {
+  margin-top: 16px;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+}
+
+.before-split > h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.before-split-toggle {
+  flex-wrap: wrap;
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+}
+
+.before-split-count {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.before-split > .field-hint {
+  margin: 0 0 6px;
+}
+
+.staged-shared {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+input[readonly] {
+  border-style: dashed;
+  background: transparent;
+  color: var(--muted);
+}
+
 /* A reminder suggested after logging: above the tab bar, until added or skipped. */
 .suggest-bar {
   position: fixed;

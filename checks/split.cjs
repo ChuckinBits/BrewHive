@@ -47,6 +47,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const aUrl = p.url();
   ok(await until(async () => ((await p.locator('.topbar').textContent()).includes('Bramble Melomel #2 A'))), 'it opens Bramble Melomel #2 A');
   ok(await until(async () => ((await p.locator('.split-from').textContent()).startsWith('Split from Bramble Melomel #2 on'))), 'which says where it came from');
+  await p.getByRole('button', { name: /^Before the split/ }).click();
   ok(await until(async () => (await p.locator('.timeline-title', { hasText: 'Racked into Jar C and Jar D' }).count() === 1 && await p.locator('.timeline-title', { hasText: 'Original gravity' }).count() === 1)), 'its timeline has the racking and the OG from before the split');
   ok(await until(async () => ((await p.locator('.stat-value').first().textContent()) === '1.114')), 'and its OG is 1.114, from that history');
   ok(await until(async () => ((await fact('Volume')).startsWith('0.5 gal') && (await fact('Vessel')) === 'Jar C0.5 gal headspace (50%)')), 'it is 0.5 gal in Jar C, with 0.5 gal headspace');
@@ -59,7 +60,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.getByRole('button', { name: /^Racked into Jar C and Jar D, .*, from Bramble Melomel #2$/ }).click();
   await p.waitForURL(parentUrl); await p.waitForSelector('.hero');
   ok(await until(async () => ((await p.locator('.split-note').textContent()).includes('Into Bramble Melomel #2 A and Bramble Melomel #2 B'))), 'the batch says it was split into A and B');
-  ok(await until(async () => (await p.getByRole('group', { name: 'Status' }).count() === 0 && await p.getByRole('button', { name: 'Add entry' }).count() === 0)), 'with no stage buttons and no Add entry');
+  ok(await until(async () => (await p.getByRole('group', { name: 'Status' }).count() === 0 && await p.getByRole('button', { name: 'Add entry' }).count() === 1)), 'with no stage buttons; Add entry is for its shared history');
   ok(await until(async () => (await p.getByRole('button', { name: 'Undo split' }).count() === 1)), 'and Undo split, since nothing has been logged on them');
   await p.screenshot({ path: `${out}/split-3-parent.png` });
 

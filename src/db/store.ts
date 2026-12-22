@@ -12,7 +12,7 @@ import { closedBy, doneNow, tickedBy } from '../lib/reminders.ts';
 import { unusedIngredients } from '../lib/library.ts';
 import { thumbnailOf } from '../lib/photos.ts';
 import { withDoseTotal } from '../lib/dose.ts';
-import { timelineOf } from '../lib/split.ts';
+import { followParent, parentOf, sharedOg, timelineOf } from '../lib/split.ts';
 import { FEATURES, hasFeature, type FeatureId } from '../lib/features.ts';
 import { withVersions } from '../lib/versions.ts';
 
@@ -69,7 +69,8 @@ const batchStore = collection<Batch>('batches');
 const eventStore = collection<BatchEvent>('events');
 /**
  * Batches. Saving one with a volume fills in the totals of doses (mg/L) that had none, on its ingredient
- * lines and the timeline entries that logged them.
+ * lines and the timeline entries that logged them. Saving one that was split takes changes to what it
+ * shares (the OG, the start date and its ingredients) to its sub-batches.
  */
 export const batches = {
   ...batchStore,
@@ -80,6 +81,7 @@ export const batches = {
       if (next !== line) filled.push(line.id);
       return next;
     });
+    const before = data.id ? await batchStore.get(data.id) : undefined;
     const saved = await batchStore.save(filled.length ? { ...data, ingredients: ingredientsNow } : data);
     if (filled.length) {
       for (const e of await eventStore.list()) {
@@ -88,9 +90,24 @@ export const batches = {
         await eventStore.save({ ...e, quantity: line.quantity, unit: line.unit, amount: line.amount });
       }
     }
+    if (before) await updateSplits(before, saved);
     return saved;
   },
 };
+
+/** Takes changes to a split batch's shared history to its sub-batches, and theirs. */
+async function updateSplits(before: Batch, after: Batch): Promise<void> {
+  const children = (await batchStore.list()).filter((b) => b.parentId === after.id && b.splitAt);
+  if (!children.length) return;
+  const all = await eventStore.list();
+  for (const child of children) {
+    const own = all.filter((e) => e.batchId === child.id);
+    const next = followParent(before, after, child, new Set(own.flatMap((e) => e.ingredientLineId ?? [])));
+    if (next !== child) await batches.save(next);
+    // The OG's entry is the shared one: a sub-batch has none of its own.
+    if (after.og != null) for (const e of own) if (e.og) await eventStore.remove(e.id);
+  }
+}
 /** Timeline entries. Saving one ticks off the reminders it does, and bottling or archiving closes a batch's. */
 export const events = {
   ...eventStore,
@@ -261,6 +278,11 @@ const ogDate = (startDate: string) => `${startDate}T00:00`;
  */
 export async function syncOgEntry(batch: Batch, previousStartDate?: string): Promise<void> {
   const entry = (await getAll<BatchEvent>('events')).find((e) => e.batchId === batch.id && e.og && !e.deletedAt);
+  // A sub-batch reads its OG from the batch it was split from, whose entry is on its timeline already.
+  if (sharedOg(batch, await batches.list()) != null) {
+    if (entry) await events.remove(entry.id);
+    return;
+  }
   if (batch.og == null) {
     if (entry) await events.remove(entry.id);
     return;
@@ -273,6 +295,21 @@ export async function syncOgEntry(batch: Batch, previousStartDate?: string): Pro
   if (entry.value !== batch.og || date !== entry.date) await events.save({ ...entry, value: batch.og, date });
 }
 
+/**
+ * Gives every sub-batch the OG of the batch it was split from, and takes out OG entries of its own:
+ * before v0.3.21, sub-batches kept a copy of the OG that could fall behind, and editing one added a
+ * second entry. Writes nothing when they already agree.
+ */
+async function alignSplits(): Promise<void> {
+  const all = await batches.list();
+  const shared = new Map(all.filter((b) => parentOf(b, all)).map((b) => [b.id, sharedOg(b, all)]));
+  const now = new Date().toISOString();
+  const behind = all.filter((b) => shared.get(b.id) != null && b.og !== shared.get(b.id));
+  if (behind.length) await putMany('batches', behind.map((b) => ({ ...b, og: shared.get(b.id)!, updatedAt: now })));
+  const extra = (await events.list()).filter((e) => e.og && shared.get(e.batchId) != null);
+  if (extra.length) await putMany('events', extra.map((e) => ({ ...e, deletedAt: now, updatedAt: now })));
+}
+
 /** Batches with an OG but no OG entry (from before there were any) get one on their start date. */
 /** v0.3.2 renamed the Jug vessel type to Jar: vessels saved as jugs become jars. Names stay as typed. */
 export async function renameJugsToJars(): Promise<void> {
@@ -281,6 +318,7 @@ export async function renameJugsToJars(): Promise<void> {
 }
 
 export async function ensureOgEntries(): Promise<void> {
+  await alignSplits();
   const all = await getAll<BatchEvent>('events');
   const has = new Set(all.filter((e) => e.og && !e.deletedAt).map((e) => e.batchId));
   // A sub-batch reads its OG from the batch it was split from, so it never gets its own.

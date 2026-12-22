@@ -59,7 +59,7 @@ import {
   projectedAbv,
   targetReached,
 } from '../lib/batch.ts';
-import { addedLines, currentIngredientStage, splitAmount, timelineSections } from '../lib/stages.ts';
+import { addedLines, currentIngredientStage, splitAmount, timelineSections, type TimelineSection } from '../lib/stages.ts';
 import { fmtDate, fmtDateShort, fmtDateTime, fmtPercent, fmtSG, fmtVolume, fmtVolumeBoth, nowLocal, parseNum, plural, today } from '../lib/format.ts';
 import { Link, navigate } from '../lib/router.tsx';
 import { BatchArt, batchSubtitle } from './Batches.tsx';
@@ -75,7 +75,17 @@ import { NutrientCard } from './batch/NutrientCard.tsx';
 /** The batch stage an ingredient stage's "Move to" button moves to. */
 const STATUS_FOR_STAGE: Record<IngredientStage, BatchStatus> = { primary: 'primary', secondary: 'secondary', aging: 'aging', bottling: 'bottled' };
 
-export function BatchDetailScreen({ id }: { id: string }) {
+const BEFORE_OPEN_KEY = 'brewhive.before-split-open';
+function readBeforeOpen(): boolean {
+  try {
+    return localStorage.getItem(BEFORE_OPEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** `openEntry` is a timeline entry to go to and open, as when a split's shared history is tapped. */
+export function BatchDetailScreen({ id, openEntry }: { id: string; openEntry?: string | null }) {
   const settings = useSettings();
   const features = useFeatures();
   const versionsOn = features.versions;
@@ -158,7 +168,8 @@ export function BatchDetailScreen({ id }: { id: string }) {
   const actRef = useRef<(action: BatchAction) => void>(() => {});
   // Something new on the timeline since the page opened, from any sheet or button: suggest once.
   useEffect(() => {
-    if (!data?.batch || !features.suggestReminders) return;
+    // A batch that was split has nothing coming up: its sub-batches do.
+    if (!data?.batch || data.batch.status === 'split' || !features.suggestReminders) return;
     const fresh = data.events.filter((e) => e.createdAt >= openedAt && !prompted.current.has(e.id)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     if (fresh.length === 0) return;
     for (const e of fresh) prompted.current.add(e.id);
@@ -175,6 +186,21 @@ export function BatchDetailScreen({ id }: { id: string }) {
   }, [pendingAct, !!data?.batch]);
   // Bottling: false when closed; otherwise the Bottled timeline entry it was opened from, if any.
   const [bottling, setBottling] = useState<{ entry: BatchEvent | null } | false>(false);
+  // The Bottled entry opens bottling, to add bottles; its own date and removal are a tap further.
+  const openForEditing = (event: BatchEvent) => (isBottledEntry(event) ? setBottling({ entry: event }) : setEntry(event));
+  useEffect(() => {
+    if (!openEntry || !data?.batch) return;
+    const event = data.events.find((e) => e.id === openEntry && e.batchId === id);
+    if (event) {
+      const row = document.getElementById(`entry-${event.id}`);
+      row?.scrollIntoView({ block: 'center' });
+      // Closing the entry comes back to its row.
+      row?.querySelector('button')?.focus({ preventScroll: true });
+      openForEditing(event);
+    }
+    // Opened once: Back, or a reload, doesn't open it again.
+    navigate(`/batches/${id}`, { replace: true });
+  }, [openEntry, !!data?.batch]);
   // Done on "Backsweeten or bottle": which of the two it was.
   const [choosingFinish, setChoosingFinish] = useState(false);
   const [planning, setPlanning] = useState(false);
@@ -198,6 +224,16 @@ export function BatchDetailScreen({ id }: { id: string }) {
   const [splitting, setSplitting] = useState<{ fills: VesselFill[]; date: string } | null>(null);
   // Racked into several vessels and on to Aging, which asks for the final gravity first: the offer of sub-batches waits until that's done.
   const [splitAfterFinish, setSplitAfterFinish] = useState<{ fills: VesselFill[]; date: string } | null>(null);
+  // Closed to start, so a sub-batch shows what happened since the split; remembered for all of them.
+  const [beforeOpen, setBeforeOpen] = useState(readBeforeOpen);
+  const toggleBefore = () => {
+    setBeforeOpen(!beforeOpen);
+    try {
+      localStorage.setItem(BEFORE_OPEN_KEY, beforeOpen ? '0' : '1');
+    } catch {
+      // Not remembered, but still opened.
+    }
+  };
   const [undoingSplit, setUndoingSplit] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const stockView = useStock();
@@ -338,6 +374,84 @@ export function BatchDetailScreen({ id }: { id: string }) {
     if (status === 'secondary' && batch.status === 'primary' && hasVessels) setRacking(true);
   };
 
+  // A sub-batch's timeline in two parts: its own entries, and what it shares with the batch it was split
+  // from. Stages are worked out over the whole of it, so each part keeps the right ones.
+  const allSections = timelineSections(data.events, batch.status);
+  const only = (keep: (e: BatchEvent) => boolean) => allSections.map((s) => ({ ...s, events: s.events.filter(keep) })).filter((s) => s.events.length > 0);
+  const sections = only((e) => !data.inherited.has(e.id));
+  const before = only((e) => data.inherited.has(e.id));
+  const timelineRow = (event: BatchEvent) => {
+    // Old stage entries keep their wording in the note, which is already the title.
+    const showNote = event.note && !(event.type === 'status' && !event.toStatus);
+    return (
+      <li key={event.id} id={`entry-${event.id}`} className="timeline-row">
+        <button
+          type="button"
+          className="timeline-entry"
+          // An entry from before a split belongs to the batch it was split from: it opens there.
+          onClick={() => (data.inherited.has(event.id) ? navigate(`/batches/${event.batchId}?entry=${encodeURIComponent(event.id)}`) : openForEditing(event))}
+          aria-label={data.inherited.has(event.id) ? `${titleOf(event)}, ${fmtDate(event.date)}, from ${data.allBatches.find((b) => b.id === event.batchId)?.name ?? 'the batch it was split from'}` : isBottledEntry(event) ? `Bottling, ${fmtDate(event.date)}` : `Edit ${titleOf(event)}, ${fmtDate(event.date)}`}
+        >
+          <span className="timeline-icon">
+            {iconFor(event)}
+          </span>
+          <span className="timeline-body">
+            <span className="timeline-head">
+              <strong className="timeline-title">
+                <span>
+                  {titleOf(event)}
+                  {eventValue(event, settings) && <span className="timeline-value"> {eventValue(event, settings)}</span>}
+                  {sweetShown.has(event.id) && event.value != null && <span className="timeline-sweet"> · {sweetnessOf(event.value).label}</span>}
+                  {event.type === 'gravity' && event.id === final?.id && (
+                    <>
+                      {' '}
+                      <span className="final-chip">Final</span>
+                    </>
+                  )}
+                  {event.type === 'gravity' && event.og && (
+                    <>
+                      {' '}
+                      <span className="og-chip">OG</span>
+                    </>
+                  )}
+                </span>
+                {(event.type === 'tasting' || event.type === 'review') && <RatingBadge rating={event.rating} small />}
+              </strong>
+              <time dateTime={event.date}>{fmtDateShort(event.date)}</time>
+            </span>
+            {/* Backsweetening usually isn't meant to ferment, so only the exception is marked. */}
+            {event.type === 'backsweeten' && event.ferments === true && <span className="timeline-note">Expected to ferment</span>}
+            {showNote && <span className="timeline-note">{event.note}</span>}
+          </span>
+          <span className="timeline-edit">
+            <Icon name={data.inherited.has(event.id) ? 'chevron' : 'edit'} size={18} />
+          </span>
+        </button>
+        {event.photoMissing && photosOf(event.id).length === 0 && !data.inherited.has(event.id) && (
+          <AddPhotoButton target={{ batchId: batch.id, eventId: event.id }} className="btn btn-small timeline-add-photo">
+            <Icon name="camera" size={16} />
+            Add photo
+          </AddPhotoButton>
+        )}
+        {photosOf(event.id).length > 0 && (
+          <div className="timeline-photos">
+            {photosOf(event.id).map((p) => (
+              <button key={p.id} type="button" className="timeline-photo" aria-label={`Open the photo${p.caption ? `: ${p.caption}` : ''} from ${titleOf(event)}`} onClick={() => setPhotoOpen(batchPhotos.indexOf(p))}>
+                <PhotoImg photo={p} alt="" />
+              </button>
+            ))}
+          </div>
+        )}
+      </li>
+    );
+  };
+  const sectionOf = (section: TimelineSection, index: number) => (
+    <section key={`${section.stage}-${index}`} aria-label={`${statusLabel(section.stage)} stage`}>
+      <h3 className="stage-divider">{statusLabel(section.stage)}</h3>
+      <ol className="timeline">{section.events.map(timelineRow)}</ol>
+    </section>
+  );
+
   return (
     <>
       <TopBar title={batch.name} back="/">
@@ -376,7 +490,7 @@ export function BatchDetailScreen({ id }: { id: string }) {
 
       {parentBatch && (
         <p className="split-from muted">
-          Split from <Link to={`/batches/${parentBatch.id}`}>{parentBatch.name}</Link> on {fmtDate(batch.splitAt)}. Its history up to then is part of this timeline.
+          Split from <Link to={`/batches/${parentBatch.id}`}>{parentBatch.name}</Link> on {fmtDate(batch.splitAt)}. Its history up to then is shared by every split.
         </p>
       )}
 
@@ -392,7 +506,7 @@ export function BatchDetailScreen({ id }: { id: string }) {
                   <Link to={`/batches/${b.id}`}>{b.name}</Link>
                 </span>
               ))}
-              . They carry on from here.
+              . They carry on from here, and what you change here shows in each.
             </span>
           </span>
           {undoable && (
@@ -628,12 +742,10 @@ export function BatchDetailScreen({ id }: { id: string }) {
       <section className="card">
         <div className="card-head">
           <h2>Timeline</h2>
-          {batch.status !== 'split' && (
-            <button type="button" className="btn btn-primary btn-small" onClick={() => setEntry('new')}>
-              <Icon name="plus" size={18} />
-              Add entry
-            </button>
-          )}
+          <button type="button" className="btn btn-primary btn-small" onClick={() => setEntry('new')}>
+            <Icon name="plus" size={18} />
+            Add entry
+          </button>
         </div>
         {missingPhotos.length > 0 && (
           <div className="warning missing-photos" role="note">
@@ -650,79 +762,31 @@ export function BatchDetailScreen({ id }: { id: string }) {
           <p className="muted">Nothing logged yet. Add a gravity reading or a note to start the timeline.</p>
         ) : (
           <div className="timeline-sections">
-            {timelineSections(data.events, batch.status).map((section, index) => (
-              <section key={`${section.stage}-${index}`} aria-label={`${statusLabel(section.stage)} stage`}>
-                <h3 className="stage-divider">{statusLabel(section.stage)}</h3>
-                <ol className="timeline">
-                  {section.events.map((event) => {
-              // Old stage entries keep their wording in the note, which is already the title.
-              const showNote = event.note && !(event.type === 'status' && !event.toStatus);
-              return (
-                <li key={event.id} className="timeline-row">
-                  <button
-                    type="button"
-                    className="timeline-entry"
-                    // The Bottled entry opens bottling, to add bottles; its own date and removal are a tap further.
-                    // An entry from before a split belongs to the batch it was split from: open that batch.
-                    onClick={() => (data.inherited.has(event.id) ? navigate(`/batches/${event.batchId}`) : isBottledEntry(event) ? setBottling({ entry: event }) : setEntry(event))}
-                    aria-label={data.inherited.has(event.id) ? `${titleOf(event)}, ${fmtDate(event.date)}, from ${parentBatch?.name ?? 'the batch it was split from'}` : isBottledEntry(event) ? `Bottling, ${fmtDate(event.date)}` : `Edit ${titleOf(event)}, ${fmtDate(event.date)}`}
-                  >
-                    <span className="timeline-icon">
-                      {iconFor(event)}
+            {sections.length === 0 && <p className="muted timeline-none">Nothing logged since the split.</p>}
+            {sections.map(sectionOf)}
+            {before.length > 0 && (
+              <section className="before-split" aria-label="Before the split">
+                <h3>
+                  <button type="button" className="fold-toggle before-split-toggle" aria-expanded={beforeOpen} onClick={toggleBefore}>
+                    <span className={`fold-chevron${beforeOpen ? ' open' : ''}`} aria-hidden="true">
+                      <Icon name="chevron" size={16} />
                     </span>
-                    <span className="timeline-body">
-                      <span className="timeline-head">
-                        <strong className="timeline-title">
-                          <span>
-                            {titleOf(event)}
-                            {eventValue(event, settings) && <span className="timeline-value"> {eventValue(event, settings)}</span>}
-                            {sweetShown.has(event.id) && event.value != null && <span className="timeline-sweet"> · {sweetnessOf(event.value).label}</span>}
-                            {event.type === 'gravity' && event.id === final?.id && (
-                              <>
-                                {' '}
-                                <span className="final-chip">Final</span>
-                              </>
-                            )}
-                            {event.type === 'gravity' && event.og && (
-                              <>
-                                {' '}
-                                <span className="og-chip">OG</span>
-                              </>
-                            )}
-                          </span>
-                          {(event.type === 'tasting' || event.type === 'review') && <RatingBadge rating={event.rating} small />}
-                        </strong>
-                        <time dateTime={event.date}>{fmtDateShort(event.date)}</time>
-                      </span>
-                      {/* Backsweetening usually isn't meant to ferment, so only the exception is marked. */}
-                      {event.type === 'backsweeten' && event.ferments === true && <span className="timeline-note">Expected to ferment</span>}
-                      {showNote && <span className="timeline-note">{event.note}</span>}
-                    </span>
-                    <span className="timeline-edit">
-                      <Icon name="edit" size={18} />
+                    Before the split
+                    <span className="before-split-count">
+                      {plural(data.inherited.size, 'entry', 'entries')} · {fmtDateShort(batch.splitAt!)}
                     </span>
                   </button>
-                  {event.photoMissing && photosOf(event.id).length === 0 && !data.inherited.has(event.id) && (
-                    <AddPhotoButton target={{ batchId: batch.id, eventId: event.id }} className="btn btn-small timeline-add-photo">
-                      <Icon name="camera" size={16} />
-                      Add photo
-                    </AddPhotoButton>
-                  )}
-                  {photosOf(event.id).length > 0 && (
-                    <div className="timeline-photos">
-                      {photosOf(event.id).map((p) => (
-                        <button key={p.id} type="button" className="timeline-photo" aria-label={`Open the photo${p.caption ? `: ${p.caption}` : ''} from ${titleOf(event)}`} onClick={() => setPhotoOpen(batchPhotos.indexOf(p))}>
-                          <PhotoImg photo={p} alt="" />
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </li>
-              );
-                  })}
-                </ol>
+                </h3>
+                {beforeOpen && (
+                  <>
+                    <p className="field-hint">
+                      Shared by every split. Tap an entry to edit it on {parentBatch ? <Link to={`/batches/${parentBatch.id}`}>{parentBatch.name}</Link> : 'the original batch'}.
+                    </p>
+                    {before.map(sectionOf)}
+                  </>
+                )}
               </section>
-            ))}
+            )}
           </div>
         )}
       </section>
@@ -926,7 +990,7 @@ export function BatchDetailScreen({ id }: { id: string }) {
           art={<BatchArt batch={batch} size={132} equipment={data.equipment} timeline={data.events} />}
           photos={cover ? [cover, ...batchPhotos.filter((p) => p !== cover)] : batchPhotos}
           color={batch.color}
-          recipe={(choices) => batchToShared(batch, shareFacts, { og, fg: complete || finalReading(data.events) != null ? sg : null }, choices)}
+          recipe={(choices) => batchToShared(batch, shareFacts, { og, fedPoints: Math.round(addedSugar * 1000) || null, fg: complete || finalReading(data.events) != null ? sg : null }, choices)}
           onClose={() => setSharing(false)}
         />
       )}

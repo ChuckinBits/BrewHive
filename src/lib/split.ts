@@ -5,7 +5,8 @@
 import { doseAmount } from './dose.ts';
 import type { Batch, BatchEvent, IngredientLine, Reminder } from '../db/types.ts';
 import { joinAmount, splitAmount } from './stages.ts';
-import { parseNum } from './format.ts';
+import { fmtDate, parseNum } from './format.ts';
+import { withStartDate } from './nutrients.ts';
 
 /** One part of a split: its name, the vessel it's in and how much. */
 export interface SplitPart {
@@ -146,6 +147,79 @@ export function timelineOf(batch: Batch, allBatches: Batch[], allEvents: BatchEv
     child = parent;
   }
   return { events: merged, inherited };
+}
+
+/** The batch a sub-batch shares its history with: the one it was split from, while that's still there. */
+export function parentOf(batch: Pick<Batch, 'parentId' | 'splitAt'>, all: Batch[]): Batch | undefined {
+  return batch.parentId && batch.splitAt ? all.find((b) => b.id === batch.parentId && !b.deletedAt) : undefined;
+}
+
+/** The OG a sub-batch shares: that of the batch it was split from, or of the one that was split from. Null when none has one. */
+export function sharedOg(batch: Batch, all: Batch[], seen = new Set<string>()): number | null {
+  const parent = parentOf(batch, all);
+  if (!parent || seen.has(parent.id)) return null;
+  seen.add(parent.id);
+  return sharedOg(parent, all, seen) ?? parent.og;
+}
+
+/** How much of the batch a sub-batch is, from the first ingredient both have an amount of, else by volume. */
+function shareOf(parent: Batch, child: Batch): number {
+  for (const line of parent.ingredients) {
+    const mine = child.ingredients.find((l) => l.id === line.id);
+    const [whole, part] = [line, mine].map((l) => (l ? parseNum(splitAmount(l).quantity) : null));
+    if (whole && part) return part / whole;
+  }
+  return parent.volumeL && child.volumeL ? Math.min(1, child.volumeL / parent.volumeL) : 1;
+}
+
+/**
+ * A sub-batch after the batch it was split from was changed from `before` to `after`: it takes the same
+ * OG, start date and ingredients (its share of them), as that history belongs to both. Ingredients it
+ * logged itself since the split (`ownLines`, their ids) are its own, and stay. Returns the same
+ * sub-batch when there's nothing to change.
+ */
+export function followParent(before: Batch, after: Batch, child: Batch, ownLines: ReadonlySet<string>): Batch {
+  let next = child;
+  if (after.og != null ? child.og !== after.og : before.og != null && child.og === before.og) next = { ...next, og: after.og };
+  if (before.startDate !== after.startDate && child.startDate === before.startDate) next = { ...next, ...withStartDate(next, after.startDate) };
+
+  const was = new Map(before.ingredients.map((l) => [l.id, l]));
+  const now = new Map(after.ingredients.map((l) => [l.id, l]));
+  const changed = after.ingredients.filter((l) => was.has(l.id) && JSON.stringify(was.get(l.id)) !== JSON.stringify(l) && !ownLines.has(l.id));
+  const added = after.ingredients.filter((l) => !was.has(l.id) && !child.ingredients.some((c) => c.id === l.id));
+  const gone = new Set(before.ingredients.filter((l) => !now.has(l.id) && !ownLines.has(l.id)).map((l) => l.id));
+  if (changed.length || added.length || child.ingredients.some((l) => gone.has(l.id))) {
+    const share = shareOf(before, child);
+    const lines = child.ingredients
+      .filter((l) => !gone.has(l.id))
+      .map((l) => {
+        const line = changed.find((c) => c.id === l.id);
+        return line ? scaleLine(line, shareOf({ ...before, ingredients: [was.get(l.id)!] }, { ...child, ingredients: [l] })) : l;
+      });
+    next = { ...next, ingredients: [...lines, ...added.map((l) => scaleLine(l, share))] };
+  }
+  return next;
+}
+
+/** To the minute, and a date on its own as the start (or end) of that day, so the two compare. */
+const minute = (date: string, end = false) => (date.length === 10 ? `${date}T${end ? '23:59' : '00:00'}` : date.slice(0, 16));
+
+/**
+ * Why an entry can't have this date, or null when it can. What came before a split is shared, so it's
+ * logged on the batch that was split; what came after belongs to each sub-batch. `was` is the date an
+ * entry being edited already has: one that was on the wrong side can stay there.
+ */
+export function splitDateProblem(batch: Batch, parent: Batch | undefined, date: string, was?: string): string | null {
+  if (!batch.splitAt) return null;
+  if (parent) {
+    const early = (d: string) => minute(d) < minute(batch.splitAt!);
+    if (early(date) && !(was && early(was))) return `That's before the split on ${fmtDate(batch.splitAt)}. Log it on ${parent.name}, so every split has it, or pick a later time.`;
+  }
+  if (batch.status === 'split') {
+    const late = (d: string) => minute(d) > minute(batch.splitAt!, true);
+    if (late(date) && !(was && late(was))) return `That's after the split on ${fmtDate(batch.splitAt)}. Log it on the batches it was split into, or pick an earlier time.`;
+  }
+  return null;
 }
 
 /** The sub-batches a batch was split into, in name order. */

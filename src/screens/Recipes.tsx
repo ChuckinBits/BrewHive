@@ -23,8 +23,8 @@ import { Book } from '../components/Vessels.tsx';
 import { ConfirmSheet, EmptyState, Fab, Field, RatingBadge, RatingCard, Stat, TopBar, UnitField, VOLUME_UNITS, toast } from '../components/ui.tsx';
 import { DEFAULT_FLAVOR, getFlavor, iconsOf } from '../icons/FlavorIcon.tsx';
 import { Icon } from '../icons/Icon.tsx';
-import { L_PER_GAL, abv } from '../lib/calc.ts';
-import { fmtDateShort, fmtPercent, fmtSG, fmtVolume, fmtVolumeBoth, parseNum, plural, volumeFromInput, volumeToInput, toLocalMinute } from '../lib/format.ts';
+import { L_PER_GAL, abv, withFed } from '../lib/calc.ts';
+import { fmtDateShort, fmtFed, fmtPercent, fmtSG, fmtVolume, fmtVolumeBoth, parseNum, plural, volumeFromInput, volumeToInput, toLocalMinute } from '../lib/format.ts';
 import { goBack, Link, navigate } from '../lib/router.tsx';
 import { batchSubtitle } from './Batches.tsx';
 
@@ -41,7 +41,7 @@ const SORTS = [
 
 /** The ABV the recipe aims for: its target ABV, or what its OG and FG give. */
 const estimatedAbv = (recipe: Recipe) =>
-  recipe.targetMode === 'abv' && recipe.targetAbv != null ? recipe.targetAbv : recipe.targetOG != null && recipe.targetFG != null ? abv(recipe.targetOG, recipe.targetFG) : null;
+  recipe.targetMode === 'abv' && recipe.targetAbv != null ? recipe.targetAbv : recipe.targetOG != null && recipe.targetFG != null ? abv(withFed(recipe.targetOG, recipe.fedPoints), recipe.targetFG) : null;
 
 export function RecipesScreen() {
   const { view, sort, setView, setSort } = usePrefs('recipes', 'name');
@@ -228,14 +228,14 @@ export function RecipeDetailScreen({ id }: { id: string }) {
 
       {recipe.targetMode === 'abv' && recipe.targetAbv != null ? (
         <div className="stats stats-3">
-          <Stat label="Target OG" value={fmtSG(recipe.targetOG)} />
+          <Stat label="Target OG" value={fmtSG(recipe.targetOG)} extra={recipe.fedPoints ? `${fmtFed(recipe.fedPoints)} fed` : undefined} />
           <Stat label="Target ABV" value={fmtPercent(recipe.targetAbv)} />
-          <Stat label="Finishes ≈" value={recipe.targetOG != null ? fmtSG(recipe.targetOG - recipe.targetAbv / 131.25) : '–'} />
+          <Stat label="Finishes ≈" value={recipe.targetOG != null ? fmtSG(withFed(recipe.targetOG, recipe.fedPoints) - recipe.targetAbv / 131.25) : '–'} />
         </div>
       ) : (
         (recipe.targetOG != null || recipe.targetFG != null) && (
           <div className="stats stats-3">
-            <Stat label="Target OG" value={fmtSG(recipe.targetOG)} />
+            <Stat label="Target OG" value={fmtSG(recipe.targetOG)} extra={recipe.fedPoints ? `${fmtFed(recipe.fedPoints)} fed` : undefined} />
             <Stat label="Target FG" value={fmtSG(recipe.targetFG)} />
             <Stat label="Est. ABV" value={fmtPercent(est)} />
           </div>
@@ -369,6 +369,7 @@ interface Draft {
   batchSize: string;
   volumeUnit: VolumeUnit;
   targetOG: string;
+  fedPoints: string;
   targetMode: TargetMode;
   targetFG: string;
   targetAbv: string;
@@ -401,6 +402,7 @@ export function RecipeFormScreen({ id, focus }: { id?: string; focus?: string | 
           batchSize: volumeToInput(volumeUnit === 'gal' ? L_PER_GAL : 4, volumeUnit),
           volumeUnit,
           targetOG: '',
+          fedPoints: '',
           targetMode: 'fg',
           targetFG: '',
           targetAbv: '',
@@ -426,6 +428,7 @@ export function RecipeFormScreen({ id, focus }: { id?: string; focus?: string | 
         batchSize: volumeToInput(recipe.batchSizeL, recipe.volumeUnit ?? volumeUnit),
         volumeUnit: recipe.volumeUnit ?? volumeUnit,
         targetOG: recipe.targetOG != null ? fmtSG(recipe.targetOG) : '',
+        fedPoints: recipe.fedPoints ? String(recipe.fedPoints) : '',
         targetMode: recipe.targetMode ?? 'fg',
         targetFG: recipe.targetFG != null ? fmtSG(recipe.targetFG) : '',
         targetAbv: recipe.targetAbv != null ? String(recipe.targetAbv) : '',
@@ -480,6 +483,12 @@ function RecipeForm({ loaded, settings, back, title, focus }: { loaded: Loaded; 
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
   const naming = useNameAndStyle(draft, set);
   const isNew = !loaded.existing;
+  // Sugar fed later raises where it finishes, so the target is worked out from the OG with it added.
+  const targetsOn = useFeature('targets');
+  const typedOg = parseNum(draft.targetOG);
+  const fullOg = withFed(typedOg, parseNum(draft.fedPoints));
+  const fedHint =
+    typedOg != null && fullOg != null && fullOg > typedOg ? `Points of gravity from sugar fed later: ${fmtSG(typedOg)} comes to ${fmtSG(fullOg)} in all.` : 'Points of gravity from sugar fed later, such as 25 for 1.052 to 1.077.';
 
   const save = async () => {
     const name = draft.name.trim();
@@ -493,6 +502,8 @@ function RecipeForm({ loaded, settings, back, title, focus }: { loaded: Loaded; 
         return setError(`${label} should be a gravity between 0.980 and 1.200, such as 1.100.`);
       }
     }
+    const fedPoints = parseNum(draft.fedPoints);
+    if (draft.fedPoints.trim() !== '' && (fedPoints == null || fedPoints < 0 || fedPoints > 200)) return setError('Step feeding should be points of gravity between 0 and 200, such as 25.');
     const ageAmount = parseNum(draft.ageFor);
     if (draft.ageFor.trim() !== '' && (ageAmount == null || ageAmount <= 0 || ageAmount > 600)) return setError('Age for should be a number of weeks or months, such as 6.');
     const saved = await recipes.save({
@@ -503,6 +514,7 @@ function RecipeForm({ loaded, settings, back, title, focus }: { loaded: Loaded; 
       batchSizeL: volumeFromInput(draft.batchSize, draft.volumeUnit),
       volumeUnit: draft.volumeUnit,
       targetOG,
+      fedPoints: Math.round(fedPoints ?? 0) || null,
       ...target,
       // Recipes use current prices, so lines don't keep a saved cost.
       ingredients: cleanIngredients(draft.ingredients).map(({ cost: _cost, ...line }) => line),
@@ -569,7 +581,12 @@ function RecipeForm({ loaded, settings, back, title, focus }: { loaded: Loaded; 
             onChange={(e) => set({ targetOG: e.target.value })}
           />
         </Field>
-        <TargetField value={draft} onChange={set} og={parseNum(draft.targetOG)} />
+        {(targetsOn || loaded.draft.fedPoints !== '') && (
+          <Field label="Step feeding adds (optional)" hint={fedHint}>
+            <input type="text" inputMode="decimal" value={draft.fedPoints} placeholder="25" onChange={(e) => set({ fedPoints: e.target.value })} />
+          </Field>
+        )}
+        <TargetField value={draft} onChange={set} og={fullOg} />
 
         <fieldset className="ingredient-editor">
           <legend className="field-label">Ingredients</legend>

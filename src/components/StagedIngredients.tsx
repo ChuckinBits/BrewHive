@@ -21,11 +21,13 @@ import { Field, Sheet } from './ui.tsx';
 
 interface EditableProps {
   lines: IngredientLine[];
+  /** Lines shared with the batch this one was split from: shown, not opened. */
+  shared?: ReadonlySet<string>;
   onEdit: (line: IngredientLine) => void;
 }
 
 /** In the batch form: every ingredient opens for editing. */
-export function EditableIngredients({ lines, onEdit }: EditableProps) {
+export function EditableIngredients({ lines, onEdit, shared }: EditableProps) {
   return (
     <div className="staged-ingredients">
       {groupByStage(lines).map((group) => (
@@ -34,13 +36,21 @@ export function EditableIngredients({ lines, onEdit }: EditableProps) {
           <ul className="staged-list">
             {group.lines.map((line) => (
               <li key={line.id}>
-                <button type="button" className="staged-row" onClick={() => onEdit(line)}>
-                  <span className="staged-name">{line.name}</span>
-                  <span className="muted">{line.amount}</span>
-                  <span className="staged-action staged-action-quiet">
-                    <Icon name="edit" size={18} />
-                  </span>
-                </button>
+                {shared?.has(line.id) ? (
+                  <div className="staged-row">
+                    <span className="staged-name">{line.name}</span>
+                    <span className="muted">{line.amount}</span>
+                    <span className="staged-shared">Shared</span>
+                  </div>
+                ) : (
+                  <button type="button" className="staged-row" onClick={() => onEdit(line)}>
+                    <span className="staged-name">{line.name}</span>
+                    <span className="muted">{line.amount}</span>
+                    <span className="staged-action staged-action-quiet">
+                      <Icon name="edit" size={18} />
+                    </span>
+                  </button>
+                )}
               </li>
             ))}
           </ul>

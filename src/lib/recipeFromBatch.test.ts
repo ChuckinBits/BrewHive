@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { recipeFacts } from './share.ts';
 import type { Batch, BatchEvent, Recipe } from '../db/types.ts';
 import { applyRecipeChanges, otherBatchesFrom, ratingForUpdate, recipeChanges, recipeFieldsFromBatch, suggestRecipeName } from './recipeFromBatch.ts';
 
@@ -178,4 +179,21 @@ test('unticked changes leave the recipe as it was', () => {
 test('nothing picked changes nothing', () => {
   const before = recipe();
   assert.deepEqual(applyRecipeChanges(before, changed(), new Set()), before);
+});
+
+test('sugar fed after the OG goes into the recipe as points, and an update brings it over', () => {
+  const fed = batch({ og: 1.052, targetMode: 'abv', targetAbv: 10 });
+  const events = [{ ...base, id: 'f', batchId: fed.id, type: 'feeding', date: '2026-11-27T15:00', value: 1.077, note: '' }] as BatchEvent[];
+  const next = recipeFieldsFromBatch(fed, events);
+  assert.equal(next.targetOG, 1.052);
+  assert.equal(next.fedPoints, 25);
+  assert.equal(recipeFieldsFromBatch(fed, []).fedPoints, null);
+  const old = recipe({ targetOG: 1.052 });
+  const change = recipeChanges(old, next, vol).fields.find((c) => c.key === 'fed');
+  assert.equal(change?.label, 'Step feeding none → +25 pts');
+  assert.equal(applyRecipeChanges(old, next, new Set(['fed'])).fedPoints, 25);
+  assert.equal(applyRecipeChanges(old, next, new Set()).fedPoints, undefined);
+  // On the share card, the finish counts it: 1.001, not 0.976.
+  const card = recipeFacts({ ...old, ...next }, '').stats;
+  assert.equal(card.find((s) => s.label === 'FG')?.value, '≈ 1.001');
 });

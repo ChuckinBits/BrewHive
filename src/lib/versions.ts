@@ -4,7 +4,7 @@
 // change, so a batch's "Started from version 3" always means the same recipe.
 
 import type { Batch, IngredientLine, Recipe, RecipeSnapshot, RecipeVersion } from '../db/types.ts';
-import { fmtSG } from './format.ts';
+import { fmtFed, fmtSG } from './format.ts';
 import { fmtAgeFor } from './share.ts';
 import { ingredientStageLabel, stageOf } from './stages.ts';
 
@@ -17,6 +17,7 @@ export function snapshotOf(recipe: Pick<Recipe, keyof RecipeSnapshot>): RecipeSn
     batchSizeL: recipe.batchSizeL,
     volumeUnit: recipe.volumeUnit,
     targetOG: recipe.targetOG,
+    fedPoints: recipe.fedPoints ?? null,
     targetFG: recipe.targetFG,
     targetMode: recipe.targetMode ?? 'fg',
     targetAbv: recipe.targetAbv ?? null,
@@ -65,6 +66,7 @@ function normal(s: RecipeSnapshot) {
   return JSON.stringify({
     size: round(s.batchSizeL, 3),
     og: round(s.targetOG, 3),
+    fed: s.fedPoints || null,
     fg: round(s.targetFG, 3),
     mode: s.targetMode === 'abv' ? 'abv' : 'fg',
     abv: s.targetMode === 'abv' ? round(s.targetAbv, 1) : null,
@@ -94,6 +96,7 @@ export function diffSnapshots(from: RecipeSnapshot, to: RecipeSnapshot, formatVo
   const fromMode = from.targetMode === 'abv' ? 'abv' : 'fg';
   const toMode = to.targetMode === 'abv' ? 'abv' : 'fg';
   if (round(from.targetOG, 3) !== round(to.targetOG, 3)) change(`Target OG ${fmtSG(from.targetOG)} → ${fmtSG(to.targetOG)}`);
+  if ((from.fedPoints ?? 0) !== (to.fedPoints ?? 0)) change(`Step feeding ${fmtFed(from.fedPoints) || 'none'} → ${fmtFed(to.fedPoints) || 'none'}`);
   if (fromMode !== toMode) change(`Aims for ${fromMode.toUpperCase()} → ${toMode.toUpperCase()}`);
   if (toMode === 'fg' && round(from.targetFG, 3) !== round(to.targetFG, 3)) change(`Target FG ${fmtSG(from.targetFG)} → ${fmtSG(to.targetFG)}`);
   if (toMode === 'abv' && round(from.targetAbv, 1) !== round(to.targetAbv, 1)) change(`Target ABV ${from.targetAbv != null ? `${from.targetAbv}%` : 'none'} → ${to.targetAbv != null ? `${to.targetAbv}%` : 'none'}`);
@@ -280,6 +283,7 @@ export function compareRows(a: RecipeSnapshot, b: RecipeSnapshot, formatVolume: 
   const row = (label: string, x: string, y: string) => rows.push({ label, a: x || '–', b: y || '–', same: x === y });
   row('Batch size', a.batchSizeL != null ? formatVolume(a.batchSizeL) : '', b.batchSizeL != null ? formatVolume(b.batchSizeL) : '');
   row('Target OG', a.targetOG != null ? fmtSG(a.targetOG) : '', b.targetOG != null ? fmtSG(b.targetOG) : '');
+  if (a.fedPoints || b.fedPoints) row('Step feeding', fmtFed(a.fedPoints), fmtFed(b.fedPoints));
   const finish = (s: RecipeSnapshot) => (s.targetMode === 'abv' ? (s.targetAbv != null ? `${s.targetAbv}% ABV` : '') : s.targetFG != null ? `FG ${fmtSG(s.targetFG)}` : '');
   row('Aims for', finish(a), finish(b));
   row('Age for', fmtAgeFor(a.ageFor), fmtAgeFor(b.ageFor));

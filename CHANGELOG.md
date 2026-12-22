@@ -7,6 +7,35 @@ a milestone.
 
 ## Unreleased
 
+### Splits share one history
+
+- **What came before a split is changed in one place.** The OG, the start
+  date, the timeline up to the split and the ingredients already added are
+  read-only on the splits. Change them on the batch that was split and every
+  split follows, each with its share of the ingredients.
+- **A split's timeline starts at the split.** The shared history is folded
+  under **Before the split**, below what was logged since. Tap it to open; it
+  stays the way you leave it. Tap an entry in it to go to that entry on the
+  original batch, open for editing.
+- **Add entry** is on a batch that was split, for something you forgot to log
+  before the split. An entry dated on the wrong side of the split says where
+  it belongs.
+- Fixed: splits kept the OG from the day of the split when it was corrected
+  on the original, saving any change to a split added a second OG to its
+  timeline, and removing that one made the next reading the OG. Splits you
+  already have are put right when BrewHive opens: they take the original's OG.
+
+### Step feeding in recipes
+
+- **Recipes keep what was fed.** Saving or updating a recipe from a batch
+  with step feeding says so under its Target OG, like "+25 pts fed", and
+  counts it in the ABV and in where it finishes. Before, a batch fed from
+  1.052 to 1.077 gave a recipe that finished at 0.976.
+- **Step feeding adds** is a new optional field when editing a recipe. It
+  counts as a change to the version, and goes with a recipe you share.
+- A recipe you saved before from a batch with step feeding gets it with
+  **Update recipe** on that batch.
+
 ### Sharing that carries the recipe
 
 - **A shared recipe can be added to someone else's BrewHive.** Share puts a

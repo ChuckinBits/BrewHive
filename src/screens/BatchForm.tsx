@@ -3,9 +3,11 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { volumeUnitOf } from '../lib/units.ts';
-import { recordStatusEntry, withStartDate } from '../db/actions.ts';
+import { recordStatusEntry } from '../db/actions.ts';
+import { withStartDate } from '../lib/nutrients.ts';
+import { parentOf, sharedOg, timelineOf } from '../lib/split.ts';
 import { pinVersion, recipeAt, versionOf } from '../lib/versions.ts';
-import { batches, events, ingredients, loadSettings, recipes, syncOgEntry, timelineFor, useQuery, useSettings } from '../db/store.ts';
+import { batches, events, ingredients, loadSettings, recipes, syncOgEntry, useQuery, useSettings } from '../db/store.ts';
 import { BATCH_STATUSES, BEVERAGE_TYPES, type Batch, type BatchEvent, type BatchStatus, type BeverageType, type IngredientLine, type Settings, type TargetMode, type VesselFill, type VolumeUnit } from '../db/types.ts';
 import { IconPicker } from '../components/IconPicker.tsx';
 import { EditableIngredients, IngredientSheet } from '../components/StagedIngredients.tsx';
@@ -17,7 +19,7 @@ import { cleanIngredients, entryFromLine } from '../lib/stages.ts';
 import { currentCost } from '../components/CostCard.tsx';
 import { TargetField, ogSuggestion, suggestedOg, targetError, targetValues } from '../components/TargetField.tsx';
 import { DEFAULT_TARGET_FG, analyzeGravity, batchAbv, finalReading, isFermentationComplete, projectedAbv, targetFinalGravity } from '../lib/batch.ts';
-import { fmtPercent, fmtSG, fmtVolume, newId, nowLocal, parseNum, today, volumeFromInput, volumeToInput } from '../lib/format.ts';
+import { fmtFed, fmtPercent, fmtSG, fmtVolume, newId, nowLocal, parseNum, today, volumeFromInput, volumeToInput } from '../lib/format.ts';
 import { FinalReadingFields, NO_FINAL_READING, finalReadingEntry, finalReadingError, saveFinalReading, type FinalReading } from '../components/FinalReading.tsx';
 import { Link, goBack, navigate } from '../lib/router.tsx';
 import { VesselField } from '../components/VesselField.tsx';
@@ -51,10 +53,14 @@ interface Loaded {
   draft: Draft;
   existing: Batch | null;
   targetOG: number | null;
+  /** The recipe's points from step feeding, for the OG's hint. */
+  targetFed?: number | null;
   /** The batch's own timeline entries, which an edit can change. Empty for a new batch. */
   timeline: BatchEvent[];
   /** Its whole timeline, a sub-batch's from before the split too: what the ABV and final reading come from. */
   history: BatchEvent[];
+  /** For a sub-batch: the batch it was split from, and what of its shared history shows here read-only. */
+  shared: { parent: Batch; og: boolean; startDate: boolean; lines: ReadonlySet<string> } | null;
   /** A new batch from a version picked in the recipe's versions list. */
   version?: number;
 }
@@ -67,11 +73,23 @@ export function BatchFormScreen({ id, recipeId, version, section }: { id?: strin
     if (id) {
       const batch = await batches.get(id);
       if (!batch) return null;
+      const allBatches = await batches.list();
+      const { events: history, inherited } = timelineOf(batch, allBatches, await events.list());
+      const parent = parentOf(batch, allBatches);
       return {
         existing: batch,
         targetOG: null,
-        timeline: (await events.list()).filter((e) => e.batchId === batch.id),
-        history: await timelineFor(batch),
+        timeline: history.filter((e) => e.batchId === batch.id),
+        history,
+        shared: parent
+          ? {
+              parent,
+              og: sharedOg(batch, allBatches) != null,
+              // A batch split while still Planned starts when each part does.
+              startDate: batch.status !== 'planned' && batch.startDate === parent.startDate,
+              lines: new Set(history.flatMap((e) => (inherited.has(e.id) && e.ingredientLineId ? [e.ingredientLineId] : []))),
+            }
+          : null,
         draft: {
           name: batch.name,
           recipeId: batch.recipeId,
@@ -102,8 +120,10 @@ export function BatchFormScreen({ id, recipeId, version, section }: { id?: strin
       existing: null,
       version: recipe && found && recipe !== found ? version : undefined,
       targetOG: recipe?.targetOG ?? null,
+      targetFed: recipe?.fedPoints ?? null,
       timeline: [],
       history: [],
+      shared: null,
       draft: {
         name: recipe?.name ?? '',
         recipeId: recipe?.id ?? null,
@@ -176,7 +196,9 @@ function BatchForm({ loaded, settings, back, title, section }: { loaded: Loaded;
   // The last scaling, to undo: the lines and state before it, and what it did.
   const [scaled, setScaled] = useState<{ before: { lines: IngredientLine[]; scale: typeof scale }; factor: number; kept: string[]; toL: number } | null>(null);
   const differs = (a: number | null, b: number | null) => a != null && b != null && a > 0 && b > 0 && Math.abs(a - b) / b > 0.001;
-  const staysAsIs = (l: IngredientLine) => isYeast(l, library) || loggedFor(l.id).length > 0;
+  // Added before a split: shared with the other sub-batches, so it's changed on the batch it was split from.
+  const shared = loaded.shared;
+  const staysAsIs = (l: IngredientLine) => isYeast(l, library) || loggedFor(l.id).length > 0 || !!shared?.lines.has(l.id);
   const scalable = draft.ingredients.filter((l) => !staysAsIs(l));
   const offerScale = differs(volumeNow, scale.atL) && scalable.length > 0 && scale.dismissedL !== volumeNow && !(scaled && scaled.toL === volumeNow);
   const fromRecipe = isNew && !!draft.recipeId && scale.atL === volumeFromInput(loaded.draft.volume, loaded.draft.volumeUnit);
@@ -233,7 +255,7 @@ function BatchForm({ loaded, settings, back, title, section }: { loaded: Loaded;
 
   // No OG yet with an ABV target: suggest one, finishing dry. It's only a hint; the OG is still a reading.
   const ogSuggested = loaded.targetOG == null && draft.og.trim() === '' ? suggestedOg(draft) : null;
-  const ogHint = loaded.targetOG != null ? `Recipe target: ${fmtSG(loaded.targetOG)}` : ogSuggested != null ? ogSuggestion(draft) ?? '' : 'Optional. You can add it later.';
+  const ogHint = loaded.targetOG != null ? `Recipe target: ${fmtSG(loaded.targetOG)}${loaded.targetFed ? `, then ${fmtFed(loaded.targetFed)} fed` : ''}` : ogSuggested != null ? ogSuggestion(draft) ?? '' : 'Optional. You can add it later.';
 
   const save = async () => {
     const library = await ingredients.list();
@@ -283,7 +305,8 @@ function BatchForm({ loaded, settings, back, title, section }: { loaded: Loaded;
       ...(loaded.existing ? withStartDate(loaded.existing, draft.startDate || today()) : { startDate: draft.startDate || today() }),
       volumeL: volumeFromInput(draft.volume, draft.volumeUnit),
       volumeUnit: draft.volumeUnit,
-      og,
+      // A shared OG stays exactly as it is, not as rounded for the field.
+      og: shared?.og ? (loaded.existing?.og ?? og) : og,
       ...target,
       targetFG: target.targetFG ?? DEFAULT_TARGET_FG,
       // Each line keeps the price it had when first saved with the batch; new ones take today's.
@@ -358,7 +381,7 @@ function BatchForm({ loaded, settings, back, title, section }: { loaded: Loaded;
             </select>
           </Field>
           <Field label={draft.status === 'planned' ? 'Planned start' : 'Start date'}>
-            <input type="date" value={draft.startDate} onChange={(e) => set({ startDate: e.target.value })} />
+            <input type="date" value={draft.startDate} readOnly={shared?.startDate} onChange={(e) => set({ startDate: e.target.value })} />
           </Field>
         </div>
 
@@ -372,15 +395,21 @@ function BatchForm({ loaded, settings, back, title, section }: { loaded: Loaded;
             units={VOLUME_UNITS}
             onUnit={(volumeUnit) => set({ volumeUnit })}
           />
-          <Field label="Original gravity" hint={ogHint}>
-            <input type="text" inputMode="decimal" value={draft.og} placeholder={ogSuggested != null ? fmtSG(ogSuggested) : '1.100'} onChange={(e) => set({ og: e.target.value })} />
+          <Field label="Original gravity" hint={shared?.og ? undefined : ogHint}>
+            <input type="text" inputMode="decimal" value={draft.og} readOnly={shared?.og} placeholder={ogSuggested != null ? fmtSG(ogSuggested) : '1.100'} onChange={(e) => set({ og: e.target.value })} />
           </Field>
         </div>
+        {shared && (shared.og || shared.startDate || draft.ingredients.some((l) => shared.lines.has(l.id))) && (
+          <p className="field-hint shared-note">
+            What came before the split, like {[shared.startDate && 'the start date', shared.og && 'the OG'].filter(Boolean).join(', ') || 'the first ingredients'}{shared.lines.size > 0 && (shared.og || shared.startDate) ? ' and ingredients already added' : ''}, is shared. Change it on{' '}
+            <Link to={`/batches/${shared.parent.id}`}>{shared.parent.name}</Link> and every split follows.
+          </p>
+        )}
         {offerScale && (
           <div className="scale-note" role="status">
             <p>
               {fromRecipe ? `The recipe is for ${volLabel(scale.atL)}.` : `The ingredients are for ${volLabel(scale.atL)}.`} Scale {fromRecipe ? 'its ingredients' : 'them'} to {volLabel(volumeNow)}?
-              {loaded.existing && draft.ingredients.some((l) => loggedFor(l.id).length > 0) ? ' Ones already added stay as they are.' : ''}
+              {loaded.existing && draft.ingredients.some((l) => loggedFor(l.id).length > 0 || shared?.lines.has(l.id)) ? ' Ones already added stay as they are.' : ''}
             </p>
             <div className="scale-actions">
               <button type="button" className="btn btn-small btn-primary" onClick={scaleNow}>
@@ -436,7 +465,7 @@ function BatchForm({ loaded, settings, back, title, section }: { loaded: Loaded;
 
         <fieldset className="ingredient-editor" ref={ingredientsRef}>
           <legend className="field-label">Ingredients</legend>
-          <EditableIngredients lines={draft.ingredients} onEdit={(line) => setEditing(line)} />
+          <EditableIngredients lines={draft.ingredients} shared={shared?.lines} onEdit={(line) => setEditing(line)} />
           <button type="button" className="btn btn-small" onClick={() => setEditing('new')}>
             <Icon name="plus" size={18} />
             Add ingredient

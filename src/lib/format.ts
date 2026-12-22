@@ -158,3 +158,8 @@ export function parseNum(text: string): number | null {
 export function plural(count: number, one: string, many = one + 's'): string {
   return `${count} ${count === 1 ? one : many}`;
 }
+
+/** Points of sugar fed after the OG: "+25 pts", or '' for none. */
+export function fmtFed(points: number | null | undefined): string {
+  return points ? `+${points} pts` : '';
+}
