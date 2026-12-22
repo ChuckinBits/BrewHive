@@ -171,6 +171,30 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await r.getByRole('dialog', { name: 'Save as recipe' }).getByRole('button', { name: /^Save/ }).click();
   ok(await until(async () => /Based on Bramble Melomel by Chuck/.test(await flat(r.locator('.hero')))), 'a batch of it saves as a new recipe of yours, based on it');
 
+  // A very long recipe: hints when sharing it, and a warning when part of it doesn't fit
+  await r.goto(BASE + '/#/recipes');
+  const put = (steps, lines) => r.evaluate(async ([steps, lines]) => {
+    const db = await new Promise((res) => { const o = indexedDB.open('brewhive'); o.onsuccess = () => res(o.result); });
+    const now = new Date().toISOString();
+    const rec = { id: 'big', createdAt: now, updatedAt: now, deletedAt: null, name: 'Feast Metheglin', beverageType: 'mead', style: '', batchSizeL: 19, targetOG: 1.12, targetFG: 1.01, rating: null, notes: '', isPublished: false, icon: 'traditional', color: '#e8a33a', steps, ingredients: Array.from({ length: lines }, (_, i) => ({ id: 'x' + i, name: 'Fruit ' + i, amount: i + ' lb' })) };
+    await new Promise((res) => { const t = db.transaction('recipes', 'readwrite'); t.objectStore('recipes').put(rec); t.oncomplete = res; }); db.close();
+  }, [steps, lines]);
+  const words = Array.from({ length: 30 }, (_, i) => `Step ${i}: ` + Array.from({ length: 12 }, (_, j) => ((i * 7919 + j * 104729) % 1679616).toString(36)).join(' '));
+  const openBig = async (to) => { await r.goto(BASE + '/#/recipes/big'); await r.reload(); await r.getByRole('button', { name: 'Share recipe' }).click(); await r.getByRole('radio', { name: to, exact: true }).click(); };
+  const warns = (re) => until(async () => (await r.locator('.share-warning').allTextContents()).some((t) => re.test(t)));
+  await put(words, 10); await openBig('Messages');
+  ok(await warns(/^This is a long link \([\d,]+ characters\)\. Some apps cut long links short/), 'a long link says some apps may cut it short');
+  await r.getByRole('radio', { name: 'Discord', exact: true }).click();
+  ok(await warns(/^Too long for a Discord message\. Turn the link off/), 'and on Discord, that it’s too long for a message');
+  await r.getByRole('switch', { name: 'Recipe link' }).click();
+  ok(await until(async () => (await r.locator('.share-warning').count()) === 0), 'with the link off, neither');
+  await put(['Mix.'], 230); await openBig('Messages');
+  ok(await warns(/has 230 ingredients, and a shared recipe can have up to 200\. The last 30 won’t reach/), 'past 200 ingredients, sharing says what’s left out');
+  const bigCode = await until(async () => codeOf(await r.locator('#share-text').inputValue()));
+  await r.goto(BASE + `/#/r/${bigCode}`);
+  await r.goto(BASE + `/#/r/${pack({ ...read(bigCode), id: 'someone-elses' })}`);
+  ok(await until(async () => /It has 230 ingredients, and BrewHive takes up to 200\. The last 30 are left out here\./.test(await flat(r.getByRole('region', { name: 'Part of this recipe is missing' })))), 'and so does the preview, for the person opening it');
+
   // A damaged link opened straight, and the Home Screen note on an iPhone
   await r.goto(BASE + '/#/r/1abc');
   ok(await says(/damaged or was cut short/), 'a damaged link says so');

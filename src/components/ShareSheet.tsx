@@ -12,7 +12,7 @@ import { Icon } from '../icons/Icon.tsx';
 import { PHOTO_BAND, artSvg, canvasBlob, cardHeight, drawCard, drawPhotoCard, type CardShape, type CardTheme } from '../lib/card.ts';
 import { newId } from '../lib/format.ts';
 import { htmlCard, htmlPage } from '../lib/htmlCard.ts';
-import { NAME_MAX, encodeShared, linkFor, recipeFileName, recipeFileText, withRecipeInside, type ShareChoices, type SharedRecipe } from '../lib/recipeShare.ts';
+import { LONG_LINK, NAME_MAX, encodeShared, leftOutWords, linkFor, recipeFileName, recipeFileText, withRecipeInside, type ShareChoices, type SharedRecipe } from '../lib/recipeShare.ts';
 import { DESTINATIONS, cardFileName, countedLength, destinationOf, fileSlug, stepsOf, textFor, type DestinationId, type ShareFacts } from '../lib/share.ts';
 import { Making } from './PhotoSheet.tsx';
 import { PhotoImg } from './PhotoImg.tsx';
@@ -118,6 +118,8 @@ export function ShareSheet({ facts, art, photos, color, recipe, shareId, author,
   // With the link switched off, the line it was on goes too.
   const edited = linkNow ? kept?.replaceAll(LINK_SLOT, linkNow) : kept?.replace(new RegExp(`^.*${LINK_SLOT}.*\n*`, 'gm'), '');
   const text = edited ?? made;
+  const tooLong = dest.id === 'discord' && !!linkNow && text.length > dest.limit!;
+  const left = leftOutWords(shared?.leftOut);
 
   const pick = (id: DestinationId) => {
     setDestId(id);
@@ -402,6 +404,28 @@ export function ShareSheet({ facts, art, photos, color, recipe, shareId, author,
         <Switch label="Recipe link" hint={`Links can’t be tapped in ${dest.id === 'story' ? 'stories' : `${dest.label} posts`}, so here it only goes inside the image file.`} on={withLink} onChange={setWithLink} />
       ) : (
         <Switch label="Recipe link" hint={`Lets people add this recipe to their own BrewHive.${dest.send === 'html' ? '' : ' The image file has it inside too.'}`} on={withLink} onChange={setWithLink} />
+      )}
+      {tooLong ? (
+        <p className="share-warning" role="note">
+          <strong>Too long for a Discord message.</strong> {text.length - linkNow.length <= dest.limit! ? 'Turn the link off' : 'Shorten the text'}, and send the recipe file with it instead.
+        </p>
+      ) : (
+        !dest.noLinks &&
+        // In the HTML card the link is behind a button, where nothing cuts it.
+        !asHtml &&
+        linkNow.length > LONG_LINK && (
+          <p className="share-warning" role="note">
+            <strong>This is a long link</strong> ({linkNow.length.toLocaleString()} characters). Some apps cut long links short, so sending the recipe file is safer. Save it below.
+          </p>
+        )
+      )}
+      {(left || shared?.leftOut) && (
+        <p className="share-warning" role="note">
+          <strong>Too big to share whole.</strong>{' '}
+          {left
+            ? `This recipe has ${left.has}, and a shared recipe can have up to ${left.limit}. ${left.gone} won’t reach the people you send it to, by link, file or image.`
+            : 'Its very long steps or notes are cut short for the people you send it to, by link, file or image.'}
+        </p>
       )}
       {author === undefined ? (
         <>
