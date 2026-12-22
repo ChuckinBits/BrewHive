@@ -122,7 +122,12 @@ const CHECKS: Record<string, (r: Rec) => boolean> = {
     versions(r);
     if ('basedOn' in r) {
       const b = r.basedOn;
-      r.basedOn = isObject(b) && isText(b.recipeId) && isText(b.name) && isNumber(b.version) ? { recipeId: b.recipeId, name: b.name, version: b.version, versionName: isText(b.versionName) ? b.versionName : '' } : null;
+      r.basedOn = isObject(b) && isText(b.recipeId) && isText(b.name) && isNumber(b.version) ? { recipeId: b.recipeId, name: b.name, version: b.version, versionName: isText(b.versionName) ? b.versionName : '', ...(isText(b.by) && b.by ? { by: b.by } : {}) } : null;
+    }
+    if ('shareId' in r && !(isText(r.shareId) && r.shareId)) delete r.shareId;
+    if ('sharedFrom' in r) {
+      const s = r.sharedFrom;
+      r.sharedFrom = isObject(s) && isText(s.addedAt) ? { by: isText(s.by) ? s.by : '', addedAt: s.addedAt } : null;
     }
     return true;
   },
@@ -385,6 +390,8 @@ export function cleanSettings(incoming: unknown, current: Settings): Settings {
   }
   if (oneOf(incoming.photoQuality, ['standard', 'sharp', 'full'])) out.photoQuality = incoming.photoQuality as Settings['photoQuality'];
   if (isText(incoming.shareTo) && /^[a-z]{1,20}$/.test(incoming.shareTo)) out.shareTo = incoming.shareTo;
+  if (isText(incoming.shareName)) out.shareName = incoming.shareName.slice(0, 40);
+  if (typeof incoming.shareBy === 'boolean') out.shareBy = incoming.shareBy;
   if (oneOf(incoming.vesselSort, ['type', 'size', 'name', 'free'])) out.vesselSort = incoming.vesselSort as Settings['vesselSort'];
   return out;
 }

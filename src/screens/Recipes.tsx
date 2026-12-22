@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { volumeUnitOf } from '../lib/units.ts';
 import { batches, loadSettings, photos, recipes, releasePhotos, useFeature, usePrefs, useQuery, useSettings } from '../db/store.ts';
 import { ChangesBanner, SaveFirstSheet, VersionTag } from '../components/Versions.tsx';
-import { hasUnsavedChanges, markShared, pinVersion } from '../lib/versions.ts';
+import { currentOf, hasUnsavedChanges, markShared, pinVersion } from '../lib/versions.ts';
 import { coverChoices, coverPhoto } from '../lib/photoLinks.ts';
 import { CoverSheet } from '../components/CoverSheet.tsx';
 import { BEVERAGE_TYPES, type AgeUnit, type BeverageType, type IngredientLine, type Recipe, type Settings, type TargetMode, type VolumeUnit } from '../db/types.ts';
@@ -14,6 +14,8 @@ import { StyleField, useNameAndStyle } from '../components/StyleField.tsx';
 import { EditableIngredients, IngredientSheet, IngredientsByStage } from '../components/StagedIngredients.tsx';
 import { CostCard } from '../components/CostCard.tsx';
 import { ShareSheet } from '../components/ShareSheet.tsx';
+import { MakeMineSheet, RecipeNotesSheet } from '../components/MineSheet.tsx';
+import { toShared } from '../lib/recipeShare.ts';
 import { fmtAgeFor, recipeFacts } from '../lib/share.ts';
 import { cleanIngredients } from '../lib/stages.ts';
 import { Collection, SortSelect, ViewToggle, byRating, type ShelfEntry } from '../components/Shelf.tsx';
@@ -79,6 +81,9 @@ export function RecipesScreen() {
             <Link to="/recipes/new" className="btn btn-primary">
               Write a recipe
             </Link>
+            <Link to="/recipes/import" className="btn">
+              Import a recipe
+            </Link>
           </div>
         </EmptyState>
       ) : (
@@ -86,6 +91,11 @@ export function RecipesScreen() {
           <div className="toolbar">
             <span className="muted">{plural(list.length, 'recipe')}</span>
             <SortSelect value={sort} options={SORTS} onChange={setSort} />
+          </div>
+          <div className="recipe-tools">
+            <Link to="/recipes/import" className="btn btn-small">
+              Import a recipe
+            </Link>
           </div>
           <Collection view={view} items={items} />
           <Fab to="/recipes/new" label="New recipe" />
@@ -101,11 +111,15 @@ export function RecipeDetailScreen({ id }: { id: string }) {
     const recipe = (await recipes.get(id)) ?? null;
     const made = recipe ? (await batches.list()).filter((b) => b.recipeId === id).sort((a, b) => b.startDate.localeCompare(a.startDate)) : [];
     const source = recipe?.updatedFromBatchId ? ((await batches.get(recipe.updatedFromBatchId)) ?? null) : null;
-    return { recipe, made, source, photos: await photos.list() };
+    const hasOriginal = !!recipe?.basedOn?.recipeId && !!(await recipes.get(recipe.basedOn.recipeId));
+    return { recipe, made, source, hasOriginal, photos: await photos.list() };
   }, [id]);
   const [deleting, setDeleting] = useState(false);
   const [coverOpen, setCoverOpen] = useState(false);
   const [sharing, setSharing] = useState(false);
+  // Someone else's recipe: Edit and Make it mine offer a copy to change.
+  const [mining, setMining] = useState<'copy' | 'edit' | null>(null);
+  const [notesOpen, setNotesOpen] = useState(false);
   // Start a batch or Share with unsaved changes asks to save them first.
   const [saveFirst, setSaveFirst] = useState<'batch' | 'share' | null>(null);
   const versionsOn = useFeature('versions');
@@ -130,11 +144,11 @@ export function RecipeDetailScreen({ id }: { id: string }) {
   const formatVolume = (l: number | null) => fmtVolume(l, recipe.volumeUnit ?? volumeUnitOf(settings));
   const share = () => (unsaved ? setSaveFirst('share') : setSharing(true));
   // What was shared is a version: it can't take changes any more. With versions off, one is saved first if needed.
-  const onShared = async () => {
+  const onShared = async (shareId: string) => {
     const fresh = await recipes.get(recipe.id);
     if (!fresh) return;
     const pinned = pinVersion(fresh, await batches.list(), 'Saved when shared');
-    await recipes.save(markShared(pinned.recipe, pinned.number));
+    await recipes.save({ ...markShared(pinned.recipe, pinned.number), shareId: fresh.shareId ?? shareId });
   };
 
   return (
@@ -146,9 +160,15 @@ export function RecipeDetailScreen({ id }: { id: string }) {
         <button type="button" className="icon-btn" aria-label="Cover photo" onClick={() => setCoverOpen(true)}>
           <Icon name="camera" />
         </button>
-        <Link to={`/recipes/${recipe.id}/edit`} className="icon-btn" aria-label="Edit recipe">
-          <Icon name="edit" />
-        </Link>
+        {recipe.sharedFrom ? (
+          <button type="button" className="icon-btn" aria-label="Edit recipe" onClick={() => setMining('edit')}>
+            <Icon name="edit" />
+          </button>
+        ) : (
+          <Link to={`/recipes/${recipe.id}/edit`} className="icon-btn" aria-label="Edit recipe">
+            <Icon name="edit" />
+          </Link>
+        )}
       </TopBar>
 
       <section className="hero">
@@ -161,10 +181,23 @@ export function RecipeDetailScreen({ id }: { id: string }) {
           {recipe.batchSizeL != null && ` · ${fmtVolumeBoth(recipe.batchSizeL, recipe.volumeUnit, volumeUnitOf(settings))}`}
           {recipe.ageFor && ` · Age ${fmtAgeFor(recipe.ageFor)}`}
         </p>
+        {recipe.sharedFrom && (
+          <p className="hero-note">
+            {recipe.sharedFrom.by ? (
+              <>
+                Shared by <strong>{recipe.sharedFrom.by}</strong>
+              </>
+            ) : (
+              'Shared with you'
+            )}{' '}
+            · added {fmtDateShort(toLocalMinute(recipe.sharedFrom.addedAt))}
+          </p>
+        )}
         {versionsOn && <VersionTag recipe={recipe} />}
         {recipe.basedOn && (
           <p className="hero-version">
-            Based on <Link to={`/recipes/${recipe.basedOn.recipeId}`}>{recipe.basedOn.name}</Link>, v{recipe.basedOn.version}
+            Based on {data.hasOriginal ? <Link to={`/recipes/${recipe.basedOn.recipeId}`}>{recipe.basedOn.name}</Link> : recipe.basedOn.name}
+            {recipe.basedOn.by ? ` by ${recipe.basedOn.by}` : ''}, v{recipe.basedOn.version}
             {recipe.basedOn.versionName ? ` · ${recipe.basedOn.versionName}` : ''}
           </p>
         )}
@@ -183,6 +216,11 @@ export function RecipeDetailScreen({ id }: { id: string }) {
             <Icon name="batches" size={20} />
             Start a batch
           </Link>
+        )}
+        {recipe.sharedFrom && (
+          <button type="button" className="btn" onClick={() => setMining('copy')}>
+            Make it mine
+          </button>
         )}
       </section>
 
@@ -226,10 +264,15 @@ export function RecipeDetailScreen({ id }: { id: string }) {
         </section>
       )}
 
-      {recipe.notes && (
+      {(recipe.notes || recipe.sharedFrom) && (
         <section className="card">
           <h2>Notes</h2>
-          <p className="prose">{recipe.notes}</p>
+          {recipe.notes && <p className="prose">{recipe.notes}</p>}
+          {recipe.sharedFrom && (
+            <button type="button" className="btn btn-small" onClick={() => setNotesOpen(true)}>
+              {recipe.notes ? 'Edit notes' : 'Add notes'}
+            </button>
+          )}
         </section>
       )}
 
@@ -265,11 +308,20 @@ export function RecipeDetailScreen({ id }: { id: string }) {
             const rest = coverChoices(recipe.id, data.made.map((b) => b.id), data.photos).filter((p) => p.id !== cover?.id);
             return cover ? [cover, ...rest] : rest;
           })()}
-          onAddAge={recipe.ageFor ? undefined : () => navigate(`/recipes/${recipe.id}/edit?focus=age`)}
-          onShared={() => void onShared()}
+          onAddAge={recipe.ageFor || recipe.sharedFrom ? undefined : () => navigate(`/recipes/${recipe.id}/edit?focus=age`)}
+          color={recipe.color}
+          recipe={(choices) => {
+            const pinned = pinVersion(recipe, data.made);
+            return toShared(recipe, { number: pinned.number, name: currentOf(pinned.recipe).name }, choices);
+          }}
+          shareId={recipe.shareId}
+          author={recipe.sharedFrom?.by}
+          onShared={(shareId) => void onShared(shareId)}
           onClose={() => setSharing(false)}
         />
       )}
+      {mining && <MakeMineSheet recipe={recipe} edit={mining === 'edit'} onClose={() => setMining(null)} />}
+      {notesOpen && <RecipeNotesSheet recipe={recipe} onClose={() => setNotesOpen(false)} />}
       {saveFirst && (
         <SaveFirstSheet
           recipe={recipe}
@@ -397,6 +449,16 @@ export function RecipeFormScreen({ id, focus }: { id?: string; focus?: string | 
       <>
         <TopBar title={title} back="/recipes" />
         <p className="notice">This recipe no longer exists.</p>
+      </>
+    );
+  }
+  if (loaded.existing?.sharedFrom) {
+    return (
+      <>
+        <TopBar title={title} back={back} />
+        <p className="notice">
+          This recipe is kept as {loaded.existing.sharedFrom.by || 'its author'} wrote it. <Link to={back}>Open it</Link> and tap Make it mine for a copy you can change.
+        </p>
       </>
     );
   }

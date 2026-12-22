@@ -70,6 +70,14 @@ async function blobImage(blob: Blob): Promise<HTMLImageElement> {
  * line colors from the stylesheet, which a picture made from it can't see, so they're written in.
  */
 export async function artImage(svg: SVGSVGElement, palette: Palette): Promise<HTMLImageElement> {
+  // Drawn large, so it stays sharp at the card's size.
+  return blobImage(new Blob([artMarkup(svg, palette, svg.viewBox.baseVal.height * 4)], { type: 'image/svg+xml' }));
+}
+
+/** The drawing as SVG text for a web page, in the card's colors. */
+export const artSvg = (svg: SVGSVGElement, theme: CardTheme, height: number): string => artMarkup(svg, THEMES[theme], height);
+
+function artMarkup(svg: SVGSVGElement, palette: Palette, height: number): string {
   const copy = svg.cloneNode(true) as SVGSVGElement;
   copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
   copy.querySelectorAll('.bubbles').forEach((g) => g.remove());
@@ -80,12 +88,10 @@ export async function artImage(svg: SVGSVGElement, palette: Palette): Promise<HT
     if (cls.includes('airlock-bubble')) el.setAttribute('fill', palette.accent);
     el.removeAttribute('class');
   }
-  // Drawn large, so it stays sharp at the card's size.
   const box = svg.viewBox.baseVal;
-  copy.setAttribute('width', String(box.width * 4));
-  copy.setAttribute('height', String(box.height * 4));
-  const text = new XMLSerializer().serializeToString(copy);
-  return blobImage(new Blob([text], { type: 'image/svg+xml' }));
+  copy.setAttribute('width', String(Math.round((box.width * height) / box.height)));
+  copy.setAttribute('height', String(height));
+  return new XMLSerializer().serializeToString(copy);
 }
 
 /** Splits text into lines that fit a width, at the canvas's current font. */

@@ -22,6 +22,7 @@ The latest release is **v0.3.20**: a complete local brew log that installs as an
 - **Recipes.** Save ingredients by stage, steps and targets, then start a batch from a recipe with one tap. Save a batch as a recipe, and update the recipe as the batch evolves, with its steps drafted from the batch's timeline if you like.
 - **Recipe versions** *(v0.3.20)*. Changes to ingredients, steps, targets, batch size or age wait as unsaved changes until you save them: into the current version while nothing was brewed from it or shared, or as v2, v3 and on, with an optional name like "Sweeter". Every batch says which version it came from. See every version with its batches and ratings, compare two side by side, brew any of them, restore, make a copy, rename or delete. Simple mode keeps versions out of sight and saves them for you; Advanced can switch them off too.
 - **Sharing** *(v0.3.19)*. Share a recipe or a batch set up for where it's going: Instagram, Facebook, Threads, X, Bluesky, Mastodon, Pinterest, stories and TikTok, Reddit, Discord, Nostr, forums, Messages, WhatsApp, Signal, Telegram or email. Each gets the right card shape (square, 4:5, 2:3 or 9:16), light or dark, drawn with its own vessel or book or a photo (or just one of your photos, with the recipe in the caption), with the ingredients by stage and the steps if you like, and the right text, which you can edit before it goes: a caption with hashtags, Markdown for Reddit, BBCode for forums, or the recipe as text. A batch shares its real results. Costs are never shared; notes and your rating only when you turn them on. Recipes can also say how long to age them *(v0.3.19)*.
+- **Recipes that travel** *(new)*. A shared recipe carries a link, a `.brewhive` file or the card image itself, any of which adds it to someone else's BrewHive: they see it first, choose which new ingredients to keep, and get it as its author wrote it, with **Make it mine** for a copy to change and an update when a newer version comes along. The recipe is inside the link itself, so there's no account and no server sees it. For a website or an email, Share makes the card as HTML, with a button that adds the recipe. The [format](docs/recipe-format.md) is open to other apps.
 - **Ingredient library** *(v0.2)*. Your ingredients by category, with default units, a starter list of 100 mead-making ingredients, each with a note on what it does (honeys, fruit, sweeteners, spices, herbs, yeasts, nutrients, additives, tannins, malts and hops), and the recipes and batches that use each one. Pick from the list as you type when adding ingredients.
 - **Costs** *(v0.2)*. Enter what you paid for an ingredient and see what each batch and recipe costs: the total, per 750 mL bottle and per gallon or liter.
 - **Ingredient stock** *(v0.3.7)*. Log purchases and counts, and batches take off what they use as you log it on the timeline. See how much is on hand with Low and Out, a low-stock warning per ingredient, the average price of what you have (which batch costs use), and each ingredient's history. Batches show Have, Short or Out for what's still to add.
@@ -39,8 +40,8 @@ The latest release is **v0.3.20**: a complete local brew log that installs as an
 - **Cellar.** Bottling a batch adds it to the cellar, in as many bottle sizes as you filled. Log each bottle you drink, gift or enter in a competition, and edit or remove pours.
 - **Shelf view.** Every collection can be shown as a list or as a shelf: carboys for batches, books for recipes and archived batches, and bottles for the cellar. Carboys bubble while a batch is in primary.
 - **Icons and ratings.** Give anything up to three of 30 flavor icons, any color, and a 0 to 10 rating. Picking an icon suggests a name and a style for the type of brew.
-- **Backup.** Save everything to one JSON file and restore it on any device. With photos, the backup is a zip of that file and the photos *(v0.3.13)*.
-- **Import from MeadCorner.** Bring in a batch from a MeadCorner journal's CSV export: its readings, additions, tastings, notes and bottles. A preview shows what comes in, to change or leave out, before anything is saved. The file is read on your device, and photo links in it aren't fetched or kept *(v0.3.18)*.
+- **Backup.** Save everything to one JSON file and restore it on any device. With photos, the backup is a zip of that file and the photos *(v0.3.13)*. Before anything is restored you see what's in the file and what it would add, replace or delete.
+- **Import from MeadCorner.** At the bottom of a new batch, bring one in from a MeadCorner journal's CSV export: its readings, additions, tastings, notes and bottles. A preview shows what comes in, to change or leave out, before anything is saved. The file is read on your device, and photo links in it aren't fetched or kept *(v0.3.18)*.
 - **Works offline.** After the first visit the app loads without a connection, and it can be installed to the home screen on iOS, Android and desktop.
 - **Light and dark themes**, gallons or liters and °F or °C (per batch too), and your currency.
 
@@ -112,12 +113,15 @@ src/
     library.ts      Ingredient library search and categories
     recipeFromBatch.ts  Saving a batch as a recipe
     versions.ts     Recipe versions: saving, comparing, restoring
+    recipeShare.ts  Recipes that travel: the link, the file and adding one
     draftSteps.ts   A recipe's steps drafted from a batch's timeline
     csv.ts          Reading CSV files
     importing.ts    Importing a batch from another app: what a file becomes
     meadcorner.ts   Reading a MeadCorner journal (CSV)
     suggest.ts      Name and style suggestions from icons
     format.ts       Dates, units and number formatting
+    htmlCard.ts     The share card as HTML, for a website or an email
+    pngText.ts      The recipe kept inside a card image
     router.tsx      Tiny hash router
     theme.ts        Applies the light / dark theme
     demo.ts         Demo mode switch for hosted previews

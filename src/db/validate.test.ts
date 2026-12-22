@@ -292,3 +292,14 @@ test('recipe versions: good ones kept in order, broken ones dropped, the newest 
   const b = cleanRecord('batches', { ...stamp, name: 'B #1', startDate: '2026-12-01', status: 'primary', ingredients: [], recipeId: 'r1', recipeVersion: 'two' })!;
   assert.equal(b.recipeVersion, null);
 });
+
+test('a shared recipe: who shared it and its share id are kept, broken ones dropped', () => {
+  const base = { id: 'r1', createdAt: 'x', updatedAt: 'x', deletedAt: null, name: 'Bramble', ingredients: [], steps: [] };
+  const good = cleanRecord('recipes', { ...base, shareId: 's1', sharedFrom: { by: 'Chuck', addedAt: 'x', extra: 1 }, basedOn: { recipeId: '', name: 'Old', version: 2, by: 'Sam' } })!;
+  assert.equal(good.shareId, 's1');
+  assert.deepEqual(good.sharedFrom, { by: 'Chuck', addedAt: 'x' });
+  assert.deepEqual(good.basedOn, { recipeId: '', name: 'Old', version: 2, versionName: '', by: 'Sam' });
+  const bad = cleanRecord('recipes', { ...base, shareId: 5, sharedFrom: 'Chuck' })!;
+  assert.ok(!('shareId' in bad));
+  assert.equal(bad.sharedFrom, null);
+});

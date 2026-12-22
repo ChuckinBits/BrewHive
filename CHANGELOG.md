@@ -5,6 +5,73 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 phone apps, 0.5 sync, 0.6 community) and patch versions are releases within
 a milestone.
 
+## Unreleased
+
+### Sharing that carries the recipe
+
+- **A shared recipe can be added to someone else's BrewHive.** Share puts a
+  recipe link in the text. Opening it shows the recipe, and Add to my recipes
+  saves it. The recipe is inside the link itself, so there's no account and
+  no server sees it.
+  - The **Recipe link** switch leaves it out. Instagram, Threads, Pinterest
+    and stories never get one, as links can't be tapped there.
+  - **Save recipe file** saves the same thing as a `.brewhive` file.
+  - **Shared by** adds your name. It's off until you turn it on.
+  - Costs, ratings and photos are never in it, and notes only when you turn
+    them on.
+  - A batch shares as a recipe too, with its real results in the notes.
+  - A very long recipe says when its link is long enough that some apps may
+    cut it short, or too long for a Discord message. Past 200 ingredients or
+    steps, both you and the person who opens it see what's left out.
+- **The card image carries the recipe too.** Save the image and send the file,
+  and it can be imported like a recipe file. Many apps take it out when they
+  send a picture (Instagram and most chats do), so the link is the sure way.
+  With Recipe link off, it isn't in the image either.
+- **A card for your website.** Share has a new place, Website: the recipe as a
+  card in HTML, with its drawing and an Add to BrewHive button. Copy HTML to
+  paste it into a page, or save it as a file. It has no scripts, and nothing
+  loads from other sites.
+- **A card for your email.** Email now copies the card itself, to paste into
+  a message, with Copy as text and Save image beside it.
+- **Import a recipe**, on Recipes, takes a pasted link, a recipe file or a
+  BrewHive card image. You see it before anything is saved. Ingredients you
+  don't have are ticked to be added to yours; untick any you don't want. Undo
+  takes it all back out.
+- **Recipes you add stay as their author wrote them** and say who shared them.
+  Your rating, notes and cover photo are yours to change. **Make it mine**
+  makes a copy you can edit, which says what it's based on and who by, also
+  when you share it on.
+- **Newer versions.** Opening a newer version of a recipe you added shows what
+  changed. Update keeps your rating, notes, cover photo and batches, and the
+  version you had; Keep both adds it as a separate recipe.
+- A batch brewed from someone else's recipe saves as a new recipe of your own,
+  based on theirs.
+- The format is written down in
+  [docs/recipe-format.md](docs/recipe-format.md), for other apps to use.
+
+### Safer restoring
+
+- **See what's in a backup before restoring it.** Picking a file shows when it
+  was saved, what's in it, and what would be added, replaced or deleted on this
+  device. **See every change** lists them by name. Nothing is saved until you
+  tap Restore.
+- It says in words what happens to the batches and recipes you have: a backup
+  is added to them, and when the same one is in both, the newer copy is kept.
+- When something of yours would be replaced or deleted, BrewHive says so and
+  offers to save a backup of this device first.
+- **Use this backup's settings too** is a switch now. Restoring used to replace
+  your units, theme and mode without saying so.
+- A zip made to unpack to far more than a backup should is stopped before it
+  can freeze your device, and nothing is changed. Large backups with photos
+  still restore.
+- Everything but the photos is restored together or not at all, so running out
+  of space can't leave half of it.
+
+### Less on More
+
+- **Import from another app** is gone from More. Import batch from CSV is at
+  the bottom of a new batch, and Import a recipe is on Recipes.
+
 ## v0.3.20 – 2026-12-21
 
 ### Recipe versions

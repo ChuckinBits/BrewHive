@@ -4,11 +4,12 @@ import { ShoppingBadges } from '../components/ShoppingBadges.tsx';
 import { amazonHere } from '../components/AmazonLinks.tsx';
 import { AMAZON_DISCLOSURE } from '../lib/amazon.ts';
 import { Fragment, useRef, useState } from 'react';
-import { LARGE_BACKUP_BYTES, backupFile, backupSize, downloadFile, restoreFile } from '../db/backup.ts';
+import { BackupTooBigError, LARGE_BACKUP_BYTES, backupFile, backupSize, downloadFile, openBackup } from '../db/backup.ts';
 import { clearAll } from '../db/idb.ts';
 import { hasSampleData, loadSampleData } from '../db/sample.ts';
+import { BackupRefusedSheet, RestoreSheet, type PickedBackup } from '../components/RestoreSheet.tsx';
 import { ClearSampleSheet, LessonList } from '../components/Lessons.tsx';
-import { currencyOf, ensureStarterIngredients, ensureThumbs, rememberTheme, saveSettings, useQuery, useSettings } from '../db/store.ts';
+import { currencyOf, ensureStarterIngredients, rememberTheme, saveSettings, useQuery, useSettings } from '../db/store.ts';
 import { formatBytes } from '../lib/photos.ts';
 import { PHOTO_QUALITIES } from '../db/types.ts';
 import { CURRENCIES } from '../lib/cost.ts';
@@ -53,15 +54,16 @@ export function MoreScreen() {
     }
   };
 
-  const importBackup = async (file: File | undefined) => {
+  const [restoring, setRestoring] = useState<PickedBackup | null>(null);
+  const [refused, setRefused] = useState<File | null>(null);
+  /** Reads the file picked and shows what's in it; nothing is saved until Restore is tapped there. */
+  const pickBackup = async (file: File | undefined) => {
     if (!file) return;
     try {
-      const { written, skipped } = await restoreFile(file);
-      toast(`Backup restored: ${plural(written, 'record')}${skipped ? `. Skipped ${plural(skipped, 'record')} that couldn't be read.` : ''}`);
-      // Photos come back without their small copies for lists: make them now, quietly.
-      void ensureThumbs();
+      setRestoring({ name: file.name, size: file.size, backup: await openBackup(file) });
     } catch (error) {
-      toast(error instanceof Error ? error.message : 'The backup could not be read.');
+      if (error instanceof BackupTooBigError) setRefused(file);
+      else toast(error instanceof Error ? error.message : 'The backup could not be read.');
     }
     if (fileInput.current) fileInput.current.value = '';
   };
@@ -209,16 +211,8 @@ export function MoreScreen() {
           <Icon name="upload" size={20} />
           Restore from a backup file
         </button>
-        <input name="backup-file" ref={fileInput} type="file" accept="application/json,.json,application/zip,.zip" className="visually-hidden" tabIndex={-1} aria-label="Backup file" onChange={(e) => importBackup(e.target.files?.[0])} />
-      </section>
-
-      <section className="card">
-        <h2>Import from another app</h2>
-        <p className="muted">Bring in a batch you logged somewhere else, from a CSV file. You see what comes in before anything is saved.</p>
-        <Link to="/import" className="btn">
-          <Icon name="upload" size={20} />
-          Import a batch
-        </Link>
+        <p className="field-hint">Restoring adds the backup to what's here; it doesn't wipe your batches and recipes. If the same one is in both, the newer copy is kept. You see every change before anything is saved.</p>
+        <input name="backup-file" ref={fileInput} type="file" accept="application/json,.json,application/zip,.zip" className="visually-hidden" tabIndex={-1} aria-label="Backup file" onChange={(e) => void pickBackup(e.target.files?.[0])} />
       </section>
 
       <section className="card">
@@ -389,6 +383,17 @@ export function MoreScreen() {
         )}
       </footer>
 
+      {restoring && <RestoreSheet picked={restoring} onSaveFirst={() => exportBackup(true)} onClose={() => setRestoring(null)} />}
+      {refused && (
+        <BackupRefusedSheet
+          file={refused}
+          onAnother={() => {
+            setRefused(null);
+            fileInput.current?.click();
+          }}
+          onClose={() => setRefused(null)}
+        />
+      )}
       {erasing && (
         <ConfirmSheet
           title="Erase everything?"

@@ -5619,3 +5619,283 @@ body.coaching .app {
   color: var(--muted);
   font-size: 14px;
 }
+
+/* --- Recipes that travel: importing and previewing one --------------------- */
+
+.recipe-tools {
+  margin: 0 0 12px;
+}
+
+.recipe-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0 18px;
+  padding: 24px 14px;
+  border: 2px dashed var(--line);
+  border-radius: 14px;
+  color: var(--muted);
+}
+
+.recipe-drop-over {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.recipe-import-note,
+.shared-new-here {
+  margin: 12px 4px;
+}
+
+.shared-new-here {
+  text-align: center;
+}
+
+.shared-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shared-lines li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.shared-lines li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.shared-line-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.shared-line-text .muted {
+  display: block;
+  font-size: 14px;
+}
+
+.shared-have,
+.shared-new {
+  flex: none;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.shared-steps summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  cursor: pointer;
+  list-style: none;
+}
+
+.shared-steps summary::-webkit-details-marker {
+  display: none;
+}
+
+.shared-steps summary h2 {
+  margin: 0;
+}
+
+.shared-steps summary .muted::after {
+  content: ' ›';
+}
+
+.shared-steps[open] summary .muted::after {
+  content: ' ⌄';
+}
+
+.shared-steps[open] .steps-list {
+  margin-top: 12px;
+}
+
+.shared-stays {
+  margin: 12px 0 0;
+  font-size: 14px;
+}
+
+.shared-actions,
+.make-mine {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.version-banner > p {
+  margin: 0;
+}
+
+.version-banner > p + .btn {
+  margin-top: 10px;
+}
+
+.share-warning {
+  margin: 4px 0 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  font-size: 14px;
+}
+
+.share-file {
+  margin-top: 10px;
+}
+
+.share-author {
+  margin: 8px 0;
+}
+
+.share-html {
+  margin: 0 0 14px;
+}
+
+.share-html-code textarea {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 12px;
+}
+
+.share-html + [hidden],
+.share-text-field[hidden] {
+  display: none;
+}
+
+.share-actions-email {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.share-actions-email > .btn:first-child {
+  grid-column: 1 / -1;
+}
+
+/* --- Restoring a backup --------------------------------------------------- */
+
+.restore h3 {
+  margin: 16px 0 8px;
+  font-size: 15px;
+}
+
+.restore .stats {
+  margin-bottom: 8px;
+}
+
+.restore-file {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.restore-file strong {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.restore-yours {
+  margin: 0 0 12px;
+}
+
+.restore-also {
+  margin: 0;
+  font-size: 14px;
+}
+
+.restore b {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  font-size: 14px;
+}
+
+.restore-changes li > span,
+.restore-list li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.restore-changes small {
+  display: block;
+  font-size: 13px;
+}
+
+.restore-add b {
+  background: color-mix(in srgb, #3f8f35 22%, transparent);
+  color: #2f6b25;
+}
+
+.restore-change b {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.restore-remove b {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.restore-same b {
+  background: var(--line);
+  color: var(--muted);
+}
+
+:root[data-theme='dark'] .restore-add b {
+  color: #9fd896;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .restore-add b {
+    color: #9fd896;
+  }
+}
+
+.restore .restore-every {
+  color: var(--accent-ink);
+  margin: 8px 0 12px 34px;
+}
+
+.restore .switch-row {
+  margin-top: 14px;
+}
+
+.restore .warning {
+  margin: 14px 0;
+}
+
+.restore-list h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.restore-list ul {
+  margin: 0 0 14px;
+  padding: 0 0 12px 32px;
+  border-bottom: 1px solid var(--line);
+  list-style: none;
+}
+
+.restore-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+}
+
+.restore-list small {
+  flex: none;
+  font-size: 13px;
+  text-align: right;
+}

@@ -8,6 +8,7 @@ import { entryCategory } from '../screens/batch/entries.ts';
 import type { Batch, BatchEvent, Recipe, Settings } from '../db/types.ts';
 import { fmtVolume, plural } from '../lib/format.ts';
 import { applyRecipeChanges, otherBatchesFrom, recipeChanges, recipeFieldsFromBatch, suggestRecipeName, type RecipeChange } from '../lib/recipeFromBatch.ts';
+import { makeMine } from '../lib/recipeShare.ts';
 import { navigate } from '../lib/router.tsx';
 import { Field, Segmented, Sheet, toast } from './ui.tsx';
 
@@ -21,8 +22,10 @@ interface Props {
 }
 
 export function RecipeSheet({ batch, events, recipe, settings, onClose }: Props) {
-  // With a recipe the sheet starts as an update; "Save as a new recipe" switches it.
-  const [mode, setMode] = useState<'new' | 'update'>(recipe ? 'update' : 'new');
+  // With a recipe the sheet starts as an update; "Save as a new recipe" switches it. Someone else's
+  // recipe stays as they wrote it, so a batch of it always saves as a new one, based on theirs.
+  const theirs = recipe?.sharedFrom ? recipe : null;
+  const [mode, setMode] = useState<'new' | 'update'>(recipe && !theirs ? 'update' : 'new');
   const [name, setName] = useState(suggestRecipeName(batch.name));
   const [error, setError] = useState('');
   // Changes you unticked in Update recipe; everything else is applied.
@@ -84,7 +87,7 @@ export function RecipeSheet({ batch, events, recipe, settings, onClose }: Props)
   const saveNew = async () => {
     if (!name.trim()) return setError('Give the recipe a name.');
     // The recipe starts with the batch's rating (fields.rating).
-    const saved = await recipes.save({ ...fields, ...stamp, name: name.trim(), steps: stepsAfter([]), notes: batch.notes, isPublished: false, coverPhotoId: cover?.id ?? null });
+    const saved = await recipes.save({ ...fields, ...stamp, name: name.trim(), steps: stepsAfter([]), notes: batch.notes, isPublished: false, coverPhotoId: cover?.id ?? null, ...(theirs ? { basedOn: makeMine(theirs, batch.recipeVersion ?? undefined).basedOn } : {}) });
     await batches.save({ ...batch, recipeId: saved.id, recipeVersion: 1 });
     toast('Saved as a recipe');
     onClose();
@@ -190,7 +193,7 @@ export function RecipeSheet({ batch, events, recipe, settings, onClose }: Props)
         <Field label="Recipe name">
           <input type="text" value={name} autoFocus onChange={(e) => setName(e.target.value)} />
         </Field>
-        {recipe && <p className="field-hint">This batch will then belong to the new recipe. {recipe.name} stays as it is.</p>}
+        {recipe && <p className="field-hint">This batch will then belong to the new recipe. {recipe.name} stays as it is{theirs ? `, as ${theirs.sharedFrom?.by || 'its author'} wrote it, and yours says it’s based on it` : ''}.</p>}
         {stepsSection([])}
         {error && (
           <p className="form-error" role="alert">

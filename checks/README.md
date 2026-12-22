@@ -58,8 +58,11 @@ Most are named after the issue or release they were written for:
 | `importbatch` | Importing a batch from a MeadCorner CSV: preview, choosing entries and ingredients, Undo |
 | `targetdate` | The days to the target gravity in a batch's Details, with the date they land on, which stays put from day to day and shows plainly once passed |
 | `targetog` | A target ABV with no OG: the OG suggested in the batch and recipe forms, the ABV calculator's From a target mode and its honey link |
+| `restorepreview` | What's in a backup before it's restored: what's added, replaced, deleted or left, by name; the settings switch; saving a backup first; Cancel; a zip that unpacks to too much |
 | `roundtrip` | Back up, erase, restore: every record and setting comes back as it was |
 | `share` | Sharing a recipe or batch: card shapes and colors per place, the text formats, Save image and copying, a batch's results and photo, Age for |
+| `sharerecipe` | Recipes that travel: the link and the file in Share, opening one when new to BrewHive or not, Import and its messages, adding with new ingredients and Undo, updating to a newer version, Make it mine |
+| `htmlcard` | The share card as HTML for a website and an email, and the recipe inside the card image: saved, switched off, imported back |
 | `sharepolish` | The share sheet: a spinner while the card is drawn, the Steps switch, ingredients by stage, editable text with a count and Reset, and a long recipe's left-out steps in a short caption |
 | `preview` | The one-file preview (`npm run build:preview`): demo mode, no service worker, nothing loaded from elsewhere but fonts |
 

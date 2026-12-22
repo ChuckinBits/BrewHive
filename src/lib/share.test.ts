@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Batch, IngredientLine, Recipe } from '../db/types.ts';
-import { DESTINATIONS, batchFacts, captionText, cardFileName, destinationOf, discordText, bbcodeText, fmtAgeFor, hashtags, ingredientSections, ingredientText, recipeFacts, redditText, shareText, textFor } from './share.ts';
+import { DESTINATIONS, batchFacts, captionText, cardFileName, countedLength, destinationOf, discordText, bbcodeText, fmtAgeFor, hashtags, ingredientSections, ingredientText, recipeFacts, redditText, shareText, textFor } from './share.ts';
 
 const line = (name: string, quantity: string, unit: string, note = ''): IngredientLine => ({
   id: name,
@@ -216,4 +216,25 @@ test('a short caption carries the steps the card leaves out, or none when even t
   const none = captionText(facts, { notes: false, rating: false, stepsShown: 1 }, 120);
   assert.ok(!none.includes('Do part'));
   assert.ok(captionText(facts, { notes: false, rating: false }, 240).indexOf('Do part') === -1, 'without knowing what the card shows, no partial list');
+});
+
+test('the recipe link and name go before the last line, as each place writes links', () => {
+  const link = `https://brewhive.app/app/#/r/1${'x'.repeat(600)}`;
+  const facts = recipeFacts(bramble, '1 gal');
+  const options = { notes: false, rating: false, steps: true, link, by: 'Chuck' };
+  assert.ok(shareText(facts, options).endsWith(`Add this recipe to BrewHive: ${link}\n\nShared by Chuck\nMade with BrewHive · brewhive.app`));
+  assert.ok(redditText(facts, options).includes(`[Add this recipe to BrewHive](${link})`));
+  assert.ok(discordText(facts, options).includes(`(<${link}>)`));
+  assert.ok(bbcodeText(facts, options).includes(`[url=${link}]Add this recipe to BrewHive[/url]`));
+  for (const d of DESTINATIONS) {
+    const text = textFor(d, facts, options);
+    assert.equal(text.includes(link), !d.noLinks, d.id);
+    if (d.limit) assert.ok(countedLength(text, d.linkCounts) <= d.limit, d.id);
+    assert.ok(!textFor(d, facts, { ...options, link: undefined }).includes('#/r/'), d.id);
+  }
+});
+
+test('a link counts the same however long, where the place shortens links', () => {
+  assert.equal(countedLength('Hi https://a.b/cccccccccccccccccccccccccccccccc', 23), 26);
+  assert.equal(countedLength('Hi https://a.b/c'), 16);
 });

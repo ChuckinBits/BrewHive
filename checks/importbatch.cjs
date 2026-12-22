@@ -22,11 +22,17 @@ const FILE = path.join(__dirname, '..', 'src', 'lib', 'fixtures', 'meadcorner-jo
   const errors = []; p.on('pageerror', (e) => errors.push(e.message));
   const text = async (sel) => ((await p.locator(sel).first().textContent()) || '').replace(/\s+/g, ' ').trim();
 
-  // From More, and from a new batch.
+  // From a new batch; More doesn't have it.
   await p.goto(BASE + '/#/batches/new');
   ok(await until(async () => (await p.getByRole('link', { name: 'Import batch from CSV' }).count()) === 1), 'a new batch offers Import batch from CSV');
-  await p.goto(BASE + '/#/more');
-  await p.getByRole('link', { name: 'Import a batch' }).click();
+  await p.goto(BASE + '/#/more'); await p.getByRole('heading', { name: 'Backups' }).waitFor();
+  ok((await p.getByText(/Import/).count()) === 0, 'More has no import of its own');
+  await p.goto(BASE + '/#/batches/new');
+  await p.getByRole('link', { name: 'Import batch from CSV' }).click();
+  await p.waitForSelector('input[name=import-file]', { state: 'attached' });
+  await p.getByRole('link', { name: 'Back' }).or(p.getByRole('button', { name: 'Back' })).first().click();
+  ok(await until(async () => (await p.getByRole('link', { name: 'Import batch from CSV' }).count()) === 1), 'Back goes to the new batch');
+  await p.getByRole('link', { name: 'Import batch from CSV' }).click();
   await p.waitForSelector('input[name=import-file]', { state: 'attached' });
 
   // A file that isn't a journal.

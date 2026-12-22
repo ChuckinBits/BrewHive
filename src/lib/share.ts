@@ -43,6 +43,10 @@ export interface ShareOptions {
    * the picture leaves out.
    */
   stepsShown?: number;
+  /** The link that adds the recipe to someone's BrewHive, when it goes along. */
+  link?: string;
+  /** Who's sharing it, when they want to say. */
+  by?: string;
 }
 
 export interface IngredientSection {
@@ -52,6 +56,9 @@ export interface IngredientSection {
 }
 
 export const SITE_LINE = 'Made with BrewHive · brewhive.app';
+
+const LINK_TEXT = 'Add this recipe to BrewHive';
+const byLine = (options: ShareOptions) => (options.by ? `Shared by ${options.by}` : '');
 
 const BEVERAGE: Record<string, string> = { mead: 'Mead', cider: 'Cider', wine: 'Wine', other: '' };
 
@@ -199,7 +206,7 @@ function statsLine(stats: ShareStat[]): string {
   return parts.join(' · ');
 }
 
-const ratingText = (r: number) => `Rated ${String(Number(r.toFixed(1)))}/10`;
+export const ratingText = (r: number) => `Rated ${String(Number(r.toFixed(1)))}/10`;
 
 /** The recipe or batch as plain text, for a message, an email or anywhere else. */
 export function shareText(facts: ShareFacts, options: ShareOptions): string {
@@ -213,20 +220,30 @@ export function shareText(facts: ShareFacts, options: ShareOptions): string {
   const steps = stepsOf(facts, options);
   if (steps.length) out.push('', 'Steps', ...steps.map((s, i) => `${i + 1}. ${s}`));
   if (options.notes && facts.notes) out.push('', 'Notes', facts.notes);
-  out.push('', SITE_LINE);
+  if (options.link) out.push('', `${LINK_TEXT}: ${options.link}`);
+  if (options.by) out.push('', byLine(options));
+  out.push(...(options.by ? [] : ['']), SITE_LINE);
   return out.join('\n');
+}
+
+/** The name as a file name: "bramble-melomel". */
+export function fileSlug(name: string): string {
+  return slugOf(name) || 'recipe';
 }
 
 /** A file name for the card image: "bramble-melomel-brewhive.png". */
 export function cardFileName(name: string): string {
-  const slug = name
+  return `${fileSlug(name)}-brewhive.png`;
+}
+
+function slugOf(name: string): string {
+  return name
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 48);
-  return `${slug || 'recipe'}-brewhive.png`;
 }
 
 // --- Where it's going --------------------------------------------------------------------------
@@ -252,6 +269,7 @@ export type DestinationId =
   | 'signal'
   | 'telegram'
   | 'email'
+  | 'website'
   | 'custom';
 
 export interface Destination {
@@ -262,17 +280,22 @@ export interface Destination {
   text: TextFormat;
   /** The most characters a post there takes. */
   limit?: number;
+  /** Links can't be tapped there, so the recipe link stays out of its text. */
+  noLinks?: boolean;
+  /** How many characters any link counts as there, however long it is. Missing: as many as it has. */
+  linkCounts?: number;
   /**
    * What the main button does. image: shares the picture, with the text copied to paste beside it.
    * text: copies the text, with the picture to save as well. both: shares the picture with the text.
+   * html: copies the card as HTML, for a page. email: copies the card itself, to paste into an email.
    */
-  send: 'image' | 'text' | 'both';
+  send: 'image' | 'text' | 'both' | 'html' | 'email';
   /** One line on what it makes. */
   about: string;
 }
 
 export const DESTINATIONS: Destination[] = [
-  { id: 'instagram', label: 'Instagram', shape: 'tall', text: 'caption', limit: 2200, send: 'image', about: 'A tall 4:5 image with the steps, which Instagram shows whole. A caption with hashtags is copied to paste under it.' },
+  { id: 'instagram', label: 'Instagram', shape: 'tall', text: 'caption', limit: 2200, noLinks: true, send: 'image', about: 'A tall 4:5 image with the steps, which Instagram shows whole. A caption with hashtags is copied to paste under it.' },
   { id: 'facebook', label: 'Facebook', shape: 'tall', text: 'caption', limit: 5000, send: 'image', about: 'A tall 4:5 image with the steps, and a caption copied to paste with it.' },
   { id: 'reddit', label: 'Reddit', shape: 'square', text: 'reddit', limit: 40000, send: 'text', about: 'Text formatted for a Reddit post. Save the image too, to post it with the text.' },
   { id: 'messages', label: 'Messages', shape: 'square', text: 'plain', send: 'both', about: 'The image and the recipe as text, for a text message.' },
@@ -280,15 +303,16 @@ export const DESTINATIONS: Destination[] = [
   { id: 'signal', label: 'Signal', shape: 'square', text: 'plain', send: 'both', about: 'The image and the recipe as text.' },
   { id: 'telegram', label: 'Telegram', shape: 'square', text: 'plain', send: 'both', about: 'The image and the recipe as text.' },
   { id: 'discord', label: 'Discord', shape: 'square', text: 'discord', limit: 2000, send: 'both', about: 'The image, and text formatted for Discord.' },
-  { id: 'threads', label: 'Threads', shape: 'tall', text: 'caption', limit: 500, send: 'image', about: 'A tall 4:5 image with the steps, and a short caption copied to paste with it.' },
-  { id: 'x', label: 'X', shape: 'square', text: 'caption', limit: 280, send: 'image', about: 'A square image, and a short post copied to paste with it.' },
-  { id: 'bluesky', label: 'Bluesky', shape: 'square', text: 'caption', limit: 300, send: 'image', about: 'A square image, and a short post copied to paste with it.' },
-  { id: 'mastodon', label: 'Mastodon', shape: 'square', text: 'caption', limit: 500, send: 'image', about: 'A square image, and a post with hashtags copied to paste with it.' },
-  { id: 'pinterest', label: 'Pinterest', shape: 'pin', text: 'caption', limit: 500, send: 'image', about: 'A tall 2:3 pin with the steps, and a description copied to paste with it.' },
-  { id: 'story', label: 'Story · TikTok', shape: 'story', text: 'caption', limit: 150, send: 'image', about: 'Full screen, 9:16, for Instagram and Facebook stories, TikTok, Snapchat and WhatsApp status.' },
+  { id: 'threads', label: 'Threads', shape: 'tall', text: 'caption', limit: 500, noLinks: true, send: 'image', about: 'A tall 4:5 image with the steps, and a short caption copied to paste with it.' },
+  { id: 'x', label: 'X', shape: 'square', text: 'caption', limit: 280, linkCounts: 23, send: 'image', about: 'A square image, and a short post copied to paste with it.' },
+  { id: 'bluesky', label: 'Bluesky', shape: 'square', text: 'caption', limit: 300, linkCounts: 32, send: 'image', about: 'A square image, and a short post copied to paste with it.' },
+  { id: 'mastodon', label: 'Mastodon', shape: 'square', text: 'caption', limit: 500, linkCounts: 23, send: 'image', about: 'A square image, and a post with hashtags copied to paste with it.' },
+  { id: 'pinterest', label: 'Pinterest', shape: 'pin', text: 'caption', limit: 500, noLinks: true, send: 'image', about: 'A tall 2:3 pin with the steps, and a description copied to paste with it.' },
+  { id: 'story', label: 'Story · TikTok', shape: 'story', text: 'caption', limit: 150, noLinks: true, send: 'image', about: 'Full screen, 9:16, for Instagram and Facebook stories, TikTok, Snapchat and WhatsApp status.' },
   { id: 'nostr', label: 'Nostr', shape: 'square', text: 'nostr', send: 'text', about: 'A note with hashtags to paste into your Nostr app. Save the image too, if your app can attach one.' },
   { id: 'forum', label: 'Forum', shape: 'square', text: 'bbcode', send: 'text', about: 'Text in BBCode, for forums like Homebrew Talk. Save the image too, to attach it.' },
-  { id: 'email', label: 'Email', shape: 'square', text: 'plain', send: 'both', about: 'The image and the recipe as text, for an email.' },
+  { id: 'email', label: 'Email', shape: 'square', text: 'plain', send: 'email', about: 'A card to paste into your email. The people you send it to can add the recipe.' },
+  { id: 'website', label: 'Website', shape: 'square', text: 'plain', send: 'html', about: 'A card for your blog or site, as HTML. No scripts, and nothing loads from other sites.' },
   { id: 'custom', label: 'Custom', shape: null, text: 'plain', send: 'both', about: 'Pick the shape yourself.' },
 ];
 
@@ -311,23 +335,29 @@ export function hashtags(facts: ShareFacts): string[] {
   return tags;
 }
 
+/** How long a post is as the place counts it: some count every link the same, however long. */
+export function countedLength(text: string, linkCounts?: number): number {
+  return linkCounts == null ? text.length : text.replace(/https?:\/\/\S+/g, 'x'.repeat(linkCounts)).length;
+}
+
 /**
  * A caption to post with the image: the name, what it is and its numbers, the ingredients and steps
  * when there's room, and hashtags. Kept under `limit` characters by leaving things out, least needed first.
  */
-export function captionText(facts: ShareFacts, options: ShareOptions, limit = 2200): string {
+export function captionText(facts: ShareFacts, options: ShareOptions, limit = 2200, linkCounts?: number): string {
   const tags = hashtags(facts);
   const stats = statsLine(facts.stats);
   const steps = stepsOf(facts, options);
   const shown = Math.min(options.stepsShown ?? 0, steps.length);
-  const build = (parts: { subtitle: boolean; ingredients: boolean; steps?: 'all' | 'rest'; notes: boolean; rating: boolean; site: boolean; tags: number }) => {
+  const build = (parts: { subtitle: boolean; ingredients: boolean; steps?: 'all' | 'rest'; notes: boolean; rating: boolean; site: boolean; tags: number; link?: boolean }) => {
     const head = [facts.name, parts.subtitle ? facts.subtitle : '', stats, parts.rating && options.rating && facts.rating != null ? ratingText(facts.rating) : ''].filter(Boolean);
     const out = [head.join('\n')];
     if (parts.ingredients && facts.ingredients.length) out.push(['Ingredients:', ...ingredientList(facts, (i) => `• ${i}`, (l) => `${l}:`)].join('\n'));
     if (parts.steps === 'all' && steps.length) out.push(['Steps:', ...steps.map((st, i) => `${i + 1}. ${st}`)].join('\n'));
     if (parts.steps === 'rest') out.push(['More steps:', ...steps.slice(shown).map((st, i) => `${shown + i + 1}. ${st}`)].join('\n'));
     if (parts.notes && options.notes && facts.notes) out.push(facts.notes);
-    if (parts.site) out.push(SITE_LINE);
+    if (options.link && parts.link !== false) out.push(`${LINK_TEXT}: ${options.link}`);
+    if (parts.site) out.push([byLine(options), SITE_LINE].filter(Boolean).join('\n'));
     if (parts.tags) out.push(tags.slice(0, parts.tags).join(' '));
     return out.join('\n\n');
   };
@@ -347,10 +377,11 @@ export function captionText(facts: ShareFacts, options: ShareOptions, limit = 22
     { subtitle: true, ingredients: false, notes: false, rating: true, site: true, tags: 2 },
     { subtitle: false, ingredients: false, notes: false, rating: true, site: true, tags: 2 },
     { subtitle: false, ingredients: false, notes: false, rating: false, site: false, tags: 1 },
+    { subtitle: false, ingredients: false, notes: false, rating: false, site: false, tags: 1, link: false },
   ];
   for (const t of tries) {
     const text = build(t);
-    if (text.length <= limit) return text;
+    if (countedLength(text, linkCounts) <= limit) return text;
   }
   return build(tries[tries.length - 1]).slice(0, limit);
 }
@@ -371,6 +402,8 @@ export function redditText(facts: ShareFacts, options: ShareOptions): string {
   const steps = stepsOf(facts, options);
   if (steps.length) out.push('**Steps**', steps.map((st, i) => `${i + 1}. ${st}`).join('\n'));
   if (options.notes && facts.notes) out.push('**Notes**', facts.notes.split('\n').join('  \n'));
+  if (options.link) out.push(`**[${LINK_TEXT}](${options.link})**`);
+  if (options.by) out.push(byLine(options));
   out.push('^(Made with [BrewHive](https://brewhive.app))');
   return out.join('\n\n');
 }
@@ -385,6 +418,8 @@ export function discordText(facts: ShareFacts, options: ShareOptions): string {
   const steps = stepsOf(facts, options);
   if (steps.length) out.push('', '**Steps**', ...steps.map((st, i) => `${i + 1}. ${st}`));
   if (options.notes && facts.notes) out.push('', '**Notes**', facts.notes);
+  if (options.link) out.push('', `[${LINK_TEXT}](<${options.link}>)`);
+  if (options.by) out.push('', byLine(options));
   out.push('', '-# Made with BrewHive · <https://brewhive.app>');
   return out.join('\n');
 }
@@ -403,15 +438,18 @@ export function bbcodeText(facts: ShareFacts, options: ShareOptions): string {
   const steps = stepsOf(facts, options);
   if (steps.length) out.push('', '[b]Steps[/b]', '[list=1]', ...steps.map((st) => `[*]${st}`), '[/list]');
   if (options.notes && facts.notes) out.push('', '[b]Notes[/b]', facts.notes);
+  if (options.link) out.push('', `[url=${options.link}]${LINK_TEXT}[/url]`);
+  if (options.by) out.push('', byLine(options));
   out.push('', 'Made with [url=https://brewhive.app]BrewHive[/url]');
   return out.join('\n');
 }
 
 /** The text for a destination. */
-export function textFor(dest: Destination, facts: ShareFacts, options: ShareOptions): string {
+export function textFor(dest: Destination, facts: ShareFacts, given: ShareOptions): string {
+  const options = dest.noLinks ? { ...given, link: undefined } : given;
   switch (dest.text) {
     case 'caption':
-      return captionText(facts, options, dest.limit);
+      return captionText(facts, options, dest.limit, dest.linkCounts);
     case 'reddit':
       return redditText(facts, options);
     case 'discord': {

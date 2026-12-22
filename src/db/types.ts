@@ -581,8 +581,18 @@ export interface Recipe extends Base {
   versions?: RecipeVersion[];
   /** The number of the current version, always the highest. Missing means 1. */
   currentVersion?: number;
-  /** A copy made from a version of another recipe ("Make a copy"): which one. */
-  basedOn?: { recipeId: string; name: string; version: number; versionName: string } | null;
+  /**
+   * A copy made from a version of another recipe ("Make a copy", "Make it mine"): which one, and who
+   * shared it, if someone did. recipeId is '' when the original isn't on this device.
+   */
+  basedOn?: { recipeId: string; name: string; version: number; versionName: string; by?: string } | null;
+  /** Given the first time it's shared, and carried by every share of it (see src/lib/recipeShare.ts). */
+  shareId?: string;
+  /**
+   * Added from someone's share: who, if they said, and when, as an ISO moment. It's kept as they wrote
+   * it: only the rating, notes and cover photo change here. Missing or null on your own recipes.
+   */
+  sharedFrom?: { by: string; addedAt: string } | null;
 }
 
 /** What a recipe version keeps: the parts that change how it brews. */
@@ -868,6 +878,9 @@ export interface Settings {
   shoppingLinks?: boolean;
   /** Where Share last sent a recipe or batch, such as 'reddit' (see lib/share.ts), to start there next time. */
   shareTo?: string;
+  /** The name for "Shared by", and whether shares carry it. Off until turned on. */
+  shareName?: string;
+  shareBy?: boolean;
   /** Simple or Advanced (see lib/features.ts). Missing means Advanced, for people who used BrewHive before. */
   mode?: 'simple' | 'advanced';
   /** Set once the welcome has been seen, so it shows only on a first visit. */

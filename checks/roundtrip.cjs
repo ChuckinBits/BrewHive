@@ -52,6 +52,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.goto(BASE + '/#/more'); await p.getByRole('button', { name: 'Erase everything' }).click();
   await p.getByRole('dialog').getByRole('button', { name: 'Erase everything' }).click(); await p.waitForTimeout(800);
   await p.goto(BASE + '/#/more'); await p.locator('input[type=file]').setInputFiles(first.file);
+  await p.locator('.sheet').getByRole('button', { name: 'Restore', exact: true }).click();
   await p.locator('.toast').filter({ hasText: 'Backup restored' }).waitFor();
   await p.waitForTimeout(500);
   const second = await backup('roundtrip-2');

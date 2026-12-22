@@ -57,6 +57,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   app.volumeUnit = 'L'; delete app.units;
   fs.writeFileSync(out + '/units-old-backup.json', JSON.stringify(backup));
   await p.locator('input[type=file]').setInputFiles(out + '/units-old-backup.json');
+  await p.locator('.sheet').getByRole('button', { name: 'Restore', exact: true }).click();
   await p.getByText(/Backup restored/).waitFor({ timeout: 8000 });
   await p.waitForTimeout(300);
   s = await stored();
