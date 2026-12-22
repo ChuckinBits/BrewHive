@@ -2,12 +2,12 @@
 
 import type { Batch, BatchEvent, IngredientLine, Recipe } from '../db/types.ts';
 import { BEVERAGE_TYPES } from '../db/types.ts';
-import { finalGravity, finalReading, isFermentationComplete, originalGravity, targetFinalGravity } from './batch.ts';
-import { fmtRating, fmtSG, newId } from './format.ts';
+import { analyzeGravity, finalGravity, finalReading, isFermentationComplete, originalGravity, targetFinalGravity } from './batch.ts';
+import { fmtFed, fmtRating, fmtSG, newId } from './format.ts';
 import { ingredientStageLabel, stageOf } from './stages.ts';
 
 /** The recipe fields a batch provides. Name, notes and steps are handled separately. */
-export type RecipeFields = Pick<Recipe, 'beverageType' | 'style' | 'batchSizeL' | 'volumeUnit' | 'targetOG' | 'targetFG' | 'targetMode' | 'targetAbv' | 'ingredients' | 'icon' | 'extraIcons' | 'color' | 'rating'>;
+export type RecipeFields = Pick<Recipe, 'beverageType' | 'style' | 'batchSizeL' | 'volumeUnit' | 'targetOG' | 'fedPoints' | 'targetFG' | 'targetMode' | 'targetAbv' | 'ingredients' | 'icon' | 'extraIcons' | 'color' | 'rating'>;
 
 /**
  * What a batch puts into its recipe. The target FG is the batch's final
@@ -21,6 +21,8 @@ export function recipeFieldsFromBatch(batch: Batch, events: BatchEvent[]): Recip
     batchSizeL: batch.volumeL,
     volumeUnit: batch.volumeUnit,
     targetOG: originalGravity(batch, events),
+    // Sugar fed after the OG, so the recipe's finish and ABV count it too.
+    fedPoints: Math.round(analyzeGravity(batch, events).addedSugar * 1000) || null,
     // Once fermentation is done, where it actually finished; until then, the batch's target.
     targetFG: (isFermentationComplete(batch) ? (finalReading(events)?.value ?? finalGravity(events)) : null) ?? targetFinalGravity(batch),
     targetMode: batch.targetMode ?? 'fg',
@@ -81,6 +83,7 @@ export function recipeChanges(recipe: Recipe, next: RecipeFields, formatVolume: 
   if (recipe.style.trim() !== next.style.trim()) add('style', `Style ${recipe.style || 'none'} → ${next.style || 'none'}`);
   if (!sameNumber(recipe.batchSizeL, next.batchSizeL, 2)) add('size', `Batch size ${formatVolume(recipe.batchSizeL)} → ${formatVolume(next.batchSizeL)}`);
   if (!sameNumber(recipe.targetOG, next.targetOG, 3)) add('og', `Target OG ${fmtSG(recipe.targetOG)} → ${fmtSG(next.targetOG)}`);
+  if ((recipe.fedPoints ?? 0) !== (next.fedPoints ?? 0)) add('fed', `Step feeding ${fmtFed(recipe.fedPoints) || 'none'} → ${fmtFed(next.fedPoints) || 'none'}`);
   if (!sameNumber(recipe.targetFG, next.targetFG, 3)) add('fg', `Target FG ${fmtSG(recipe.targetFG)} → ${fmtSG(next.targetFG)}`);
   if (mode(recipe.targetMode) !== mode(next.targetMode)) add('mode', `Aims for ${mode(recipe.targetMode)} → ${mode(next.targetMode)}`);
   if (!sameNumber(recipe.targetAbv ?? null, next.targetAbv ?? null, 1)) add('abv', `Target ABV ${recipe.targetAbv != null ? `${recipe.targetAbv}%` : 'none'} → ${next.targetAbv != null ? `${next.targetAbv}%` : 'none'}`);
@@ -115,6 +118,7 @@ export function applyRecipeChanges(recipe: Recipe, next: RecipeFields, picked: R
   if (picked.has('style')) out.style = next.style;
   if (picked.has('size')) Object.assign(out, { batchSizeL: next.batchSizeL, volumeUnit: next.volumeUnit });
   if (picked.has('og')) out.targetOG = next.targetOG;
+  if (picked.has('fed')) out.fedPoints = next.fedPoints;
   if (picked.has('fg')) out.targetFG = next.targetFG;
   if (picked.has('mode')) out.targetMode = next.targetMode;
   if (picked.has('abv')) out.targetAbv = next.targetAbv;

@@ -4,8 +4,9 @@ import { useState } from 'react';
 import { type Batch, type BatchEvent, type IngredientLine } from '../../db/types.ts';
 import { Field, Sheet, toast } from '../../components/ui.tsx';
 import { entryFromLine, ingredientStageLabel, splitAmount } from '../../lib/stages.ts';
+import { parentOf, splitDateProblem } from '../../lib/split.ts';
 import { nowLocal, parseNum, today } from '../../lib/format.ts';
-import { currencyOf, events, useFeature, useSettings } from '../../db/store.ts';
+import { batches, currencyOf, events, useFeature, useQuery, useSettings } from '../../db/store.ts';
 import { costOf, fmtMoney } from '../../lib/cost.ts';
 import { fmtAmount, needFor } from '../../lib/stock.ts';
 import { useStock } from '../../lib/useStock.ts';
@@ -17,7 +18,8 @@ import { Icon } from '../../icons/Icon.tsx';
  */
 function logDateFor(line: IngredientLine, batch: Batch): string {
   const now = nowLocal();
-  if ((line.stage ?? 'primary') !== 'primary' || !batch.startDate || batch.startDate >= today()) return now;
+  // Before a split is the shared history, logged on the batch that was split.
+  if (batch.parentId || (line.stage ?? 'primary') !== 'primary' || !batch.startDate || batch.startDate >= today()) return now;
   return `${batch.startDate}T${now.slice(11, 16)}`;
 }
 
@@ -25,6 +27,7 @@ function logDateFor(line: IngredientLine, batch: Batch): string {
 export function LogIngredientSheet({ batch, line, when, onClose, onLogged }: { batch: Batch; line: IngredientLine; /** When to start at, such as now for a nutrient dose. */ when?: string; onClose: () => void; onLogged?: (saved: Partial<BatchEvent>, before: null) => void }) {
   const [date, setDate] = useState(() => when ?? logDateFor(line, batch));
   const [error, setError] = useState('');
+  const allBatches = useQuery(() => batches.list());
   const currency = currencyOf(useSettings());
   // What it costs, from stock or its own price, and whether there's enough on hand.
   const stockView = useStock();
@@ -37,6 +40,8 @@ export function LogIngredientSheet({ batch, line, when, onClose, onLogged }: { b
   const need = ledger && amount != null && amount > 0 ? needFor(ledger, amount, unit) : null;
   const save = async () => {
     if (!date) return setError('Enter when it went in.');
+    const misplaced = splitDateProblem(batch, allBatches ? parentOf(batch, allBatches) : undefined, date);
+    if (misplaced) return setError(misplaced);
     const entry = { batchId: batch.id, type: 'ingredient' as const, date, value: null, note: '', ...entryFromLine(line), ingredientLineId: line.id };
     await events.save(entry);
     toast(`${line.name} logged on the timeline`);
@@ -65,7 +70,7 @@ export function LogIngredientSheet({ batch, line, when, onClose, onLogged }: { b
             </span>
           </p>
         )}
-        <Field label="When" hint={!when && (line.stage ?? 'primary') === 'primary' ? 'Starts at the batch start date.' : undefined}>
+        <Field label="When" hint={!when && !batch.parentId && (line.stage ?? 'primary') === 'primary' ? 'Starts at the batch start date.' : undefined}>
           <input type="datetime-local" value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
         {error && (

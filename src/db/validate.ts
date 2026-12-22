@@ -90,7 +90,7 @@ function versions(r: Rec) {
       const snap = { ...(v.snapshot as Rec) };
       snap.ingredients = cleanLines(snap.ingredients);
       snap.steps = Array.isArray(snap.steps) ? snap.steps.filter(isText) : [];
-      for (const key of ['batchSizeL', 'targetOG', 'targetFG', 'targetAbv']) numberOrNull(snap, key);
+      for (const key of ['batchSizeL', 'targetOG', 'fedPoints', 'targetFG', 'targetAbv']) numberOrNull(snap, key);
       ageFor(snap);
       const version: Rec = { number: v.number, name: isText(v.name) ? v.name.slice(0, 30) : '', savedAt: isText(v.savedAt) ? v.savedAt : new Date(0).toISOString(), snapshot: snap };
       if (isText(v.note) && v.note) version.note = v.note;
@@ -116,7 +116,7 @@ const CHECKS: Record<string, (r: Rec) => boolean> = {
     text(r, 'style');
     r.ingredients = cleanLines(r.ingredients);
     r.steps = Array.isArray(r.steps) ? r.steps.filter(isText) : [];
-    for (const key of ['batchSizeL', 'targetOG', 'targetFG', 'targetAbv']) numberOrNull(r, key);
+    for (const key of ['batchSizeL', 'targetOG', 'fedPoints', 'targetFG', 'targetAbv']) numberOrNull(r, key);
     idOrNull(r, 'coverPhotoId');
     ageFor(r);
     versions(r);

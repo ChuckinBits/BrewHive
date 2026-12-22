@@ -13,6 +13,11 @@ export function ogForAbv(abvPercent: number, fg = 1): number {
   return fg + abvPercent / 131.25;
 }
 
+/** An OG with the points of sugar fed later added on: 1.052 and 25 points is 1.077. What the finish and ABV are worked out from. */
+export function withFed<T extends number | null | undefined>(og: T, points: number | null | undefined): T {
+  return (og == null ? og : og + (points ?? 0) / 1000) as T;
+}
+
 /** Share of the sugar the yeast has eaten so far, as a percentage. */
 export function attenuation(og: number, sg: number): number {
   if (og <= 1) return 0;

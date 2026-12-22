@@ -237,3 +237,13 @@ test('the batch a recipe was saved from does not lock version 1; a batch started
   assert.deepEqual(lockedBecause(r, [source, batch('new', 1, { createdAt: '2026-12-11T12:00:00.000Z' })])?.batches.map((b) => b.id), ['new']);
   assert.deepEqual(batchesOfVersion(r, 1, [source]).map((b) => b.id), ['src'], 'it is still listed under version 1');
 });
+
+test('step feeding counts as a change; recipes from before it do not show one', () => {
+  const r = withVersions(recipe());
+  delete r.versions![0].snapshot.fedPoints;
+  assert.equal(hasUnsavedChanges(r), false);
+  const fed = { ...r, fedPoints: 25 };
+  assert.equal(hasUnsavedChanges(fed), true);
+  assert.deepEqual(diffSnapshots(snapshotOf(r), snapshotOf(fed), String).map((c) => c.label), ['Step feeding none → +25 pts']);
+  assert.equal(compareRows(snapshotOf(r), snapshotOf(fed), String).find((x) => x.label === 'Step feeding')?.b, '+25 pts');
+});

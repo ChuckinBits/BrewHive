@@ -58,6 +58,7 @@ JSON (UTF-8) in base64url with no padding:
 | `type` | One of BrewHive's drink types, such as `mead`, `cider` or `wine` |
 | `batchSizeL` | Always liters; `volumeUnit` (`gal` or `L`) is how the author sees it |
 | `targetFG` or `targetAbv` | What it aims for: one or the other |
+| `fedPoints` | Points of gravity that step feeding adds after `targetOG`: `25` for 1.052 fed to 1.077 |
 | `ageFor` | `unit` is `weeks` or `months` |
 | `icon`, `extraIcons`, `color` | How BrewHive draws it. The color is `#rrggbb` |
 | `ingredients[].quantity`, `unit`, `note` | The amount, as text. `amount` is there instead when it was typed freely ("a handful") |

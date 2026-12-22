@@ -2,7 +2,7 @@
 // of it. Notes and the rating are only included when the person turns them on.
 
 import type { AgeFor, Batch, IngredientLine, Recipe } from '../db/types.ts';
-import { abv } from './calc.ts';
+import { abv, withFed } from './calc.ts';
 import { fmtDate, fmtPercent, fmtSG } from './format.ts';
 import { groupByStage, ingredientStageLabel, joinAmount, stageOf } from './stages.ts';
 
@@ -119,11 +119,11 @@ export function recipeFacts(recipe: Recipe, volume: string): ShareFacts {
   if (recipe.targetMode === 'abv' && recipe.targetAbv != null) {
     if (recipe.targetOG != null) stats.push({ label: 'OG', value: fmtSG(recipe.targetOG) });
     stats.push({ label: 'ABV', value: fmtPercent(recipe.targetAbv) });
-    if (recipe.targetOG != null) stats.push({ label: 'FG', value: `≈ ${fmtSG(recipe.targetOG - recipe.targetAbv / 131.25)}` });
+    if (recipe.targetOG != null) stats.push({ label: 'FG', value: `≈ ${fmtSG(withFed(recipe.targetOG, recipe.fedPoints) - recipe.targetAbv / 131.25)}` });
   } else {
     if (recipe.targetOG != null) stats.push({ label: 'OG', value: fmtSG(recipe.targetOG) });
     if (recipe.targetFG != null) stats.push({ label: 'FG', value: fmtSG(recipe.targetFG) });
-    if (recipe.targetOG != null && recipe.targetFG != null) stats.push({ label: 'ABV', value: fmtPercent(abv(recipe.targetOG, recipe.targetFG)) });
+    if (recipe.targetOG != null && recipe.targetFG != null) stats.push({ label: 'ABV', value: fmtPercent(abv(withFed(recipe.targetOG, recipe.fedPoints), recipe.targetFG)) });
   }
   const age = fmtAgeFor(recipe.ageFor, true);
   if (age) stats.push({ label: 'Age', value: age });

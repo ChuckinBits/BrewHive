@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { Batch, BatchEvent, Reminder } from '../db/types.ts';
 import { currentGravity } from './batch.ts';
 import { HONEY, gravityAfterAdding, poundsOf } from './sugar.ts';
-import { canUndoSplit, childVolume, planSplit, scaleLine, shares, splitNames, splitProblem, splitReminders, subBatchesOf, timelineOf, unsplitReminders } from './split.ts';
+import { canUndoSplit, childVolume, followParent, parentOf, planSplit, scaleLine, sharedOg, splitDateProblem, shares, splitNames, splitProblem, splitReminders, subBatchesOf, timelineOf, unsplitReminders } from './split.ts';
 
 const base = { createdAt: '2026-11-01T00:00:00Z', updatedAt: '2026-11-01T00:00:00Z', deletedAt: null };
 const GAL = 3.785411784;
@@ -158,4 +158,54 @@ test('a split after racking with some loss: each sub-batch gets the volume the b
   // Unknown amounts: an equal share; no batch volume: what went in.
   assert.equal(childVolume({ volumeL: 4 }, [{ volumeL: null }, { volumeL: null }], 0.5, null), 2);
   assert.equal(childVolume({ volumeL: null }, [{ volumeL: 1 }, { volumeL: 2 }], 1 / 3, 1), 1);
+});
+
+test("a sub-batch shares the OG of the batch it was split from, through splits of splits", () => {
+  const p = batch({ og: 1.077, status: 'split', splitAt: '2026-11-20T10:00' });
+  const c = batch({ id: 'c', og: 1.052, parentId: 'p', splitAt: '2026-11-20T10:00' });
+  const g = batch({ id: 'g', og: null, parentId: 'c', splitAt: '2026-11-22T10:00' });
+  assert.equal(sharedOg(c, [p, c, g]), 1.077);
+  assert.equal(sharedOg(g, [p, c, g]), 1.077);
+  assert.equal(sharedOg(p, [p, c, g]), null, 'a batch of its own shares nothing');
+  // The original deleted: the sub-batch is on its own.
+  const gone = { ...p, deletedAt: '2026-12-01T00:00:00Z' };
+  assert.equal(parentOf(c, [gone, c]), undefined);
+  assert.equal(sharedOg(c, [gone, c]), null);
+  // No OG on the original: a sub-batch can have its own.
+  assert.equal(sharedOg(c, [{ ...p, og: null }, c]), null);
+});
+
+test('changes to a split batch reach its sub-batches: OG, start date and their share of the ingredients', () => {
+  const parent = batch({ status: 'split', splitAt: '2026-11-20T10:00' });
+  const child = planSplit(batch(), [{ name: 'A', vesselId: 'j1', volumeL: GAL }, { name: 'B', vesselId: 'j2', volumeL: GAL }], '2026-11-20T10:00', () => 'c').children[0];
+  const none = new Set<string>();
+  assert.equal(followParent(parent, { ...parent, notes: 'x', rating: 5 }, child, none), child, 'nothing shared changed');
+  const after = {
+    ...parent,
+    og: 1.077,
+    startDate: '2026-10-30',
+    ingredients: [{ ...parent.ingredients[0], amount: '8 lb', quantity: '8' }, parent.ingredients[1], { id: 'l4', name: 'Tea', amount: '4 bags', quantity: '4', unit: 'bags' }],
+  };
+  const next = followParent(parent, after, child, none);
+  assert.equal(next.og, 1.077);
+  assert.equal(next.startDate, '2026-10-30');
+  assert.deepEqual(next.ingredients.map((l) => [l.name, l.amount]), [['Clover honey', '4 lb'], ['Yeast', '0.5 packet'], ['Tea', '2 bags']]);
+  // An ingredient it logged itself since the split is its own.
+  assert.deepEqual(followParent(parent, after, child, new Set(['l1', 'l3'])).ingredients.map((l) => l.amount), ['3 lb', '0.5 packet', 'a handful', '2 bags']);
+  // Its own start date (split while planned) stays; a removed OG goes only if it was the shared one.
+  assert.equal(followParent(parent, after, { ...child, startDate: '2026-11-25' }, none).startDate, '2026-11-25');
+  assert.equal(followParent(parent, { ...parent, og: null }, child, none).og, null);
+  assert.equal(followParent({ ...parent, og: null }, { ...parent, og: null }, { ...child, og: 1.05 }, none).og, 1.05);
+});
+
+test('entries go on the side of the split they belong to', () => {
+  const p = batch({ status: 'split', splitAt: '2026-11-20T10:00' });
+  const c = batch({ id: 'c', parentId: 'p', splitAt: '2026-11-20T10:00' });
+  assert.match(splitDateProblem(c, p, '2026-11-20T09:59')!, /before the split on Nov 20, 2026\. Log it on Bramble/);
+  assert.equal(splitDateProblem(c, p, '2026-11-20T10:00'), null);
+  assert.equal(splitDateProblem(c, p, '2026-11-18T09:00', '2026-11-19T09:00'), null, 'one that was there already can stay');
+  assert.equal(splitDateProblem(c, undefined, '2026-11-01T09:00'), null, 'no original to log it on');
+  assert.match(splitDateProblem(p, undefined, '2026-11-20T10:01')!, /after the split/);
+  assert.equal(splitDateProblem(p, undefined, '2026-11-20T10:00'), null);
+  assert.equal(splitDateProblem(batch(), undefined, '2020-01-01T00:00'), null);
 });

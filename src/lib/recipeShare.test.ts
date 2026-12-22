@@ -233,3 +233,11 @@ test('a batch shares as a recipe with what it really measured', () => {
   assert.equal(batchToShared(batch, facts, { og: 1.112, fg: null }, choices({ notes: true })).targetFG, 1);
   assert.match(batchToShared(batch, facts, { og: null, fg: null }, choices({ notes: true })).notes!, /\n\nPrivate thoughts\.$/);
 });
+
+test('points from step feeding go with a recipe, and a wrong value is left out', () => {
+  const shared = share(recipe({ fedPoints: 25 }));
+  assert.equal(shared.fedPoints, 25);
+  assert.equal(add(readShared(JSON.parse(JSON.stringify(shared)))).fedPoints, 25);
+  assert.equal(readShared({ ...shared, fedPoints: -4 }).fedPoints, undefined);
+  assert.equal('fedPoints' in share(), false, 'nothing said when there is none');
+});

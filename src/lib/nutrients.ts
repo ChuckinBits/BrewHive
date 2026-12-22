@@ -123,3 +123,10 @@ export function planTotal(batch: Batch): number {
   return plan.lineIds.reduce((sum, id) => sum + (Number(batch.ingredients.find((l) => l.id === id)?.quantity ?? 0) || 0), 0);
 }
 
+/** A batch on a new start date: a nutrient schedule's pitch time moves by as many days, keeping its time of day. */
+export function withStartDate(batch: Batch, startDate: string): Pick<Batch, 'startDate' | 'nutrientPlan'> {
+  const plan = batch.nutrientPlan;
+  if (!plan || !batch.startDate || startDate === batch.startDate) return { startDate, nutrientPlan: plan };
+  const days = Math.round((Date.parse(`${startDate}T00:00Z`) - Date.parse(`${batch.startDate}T00:00Z`)) / 86_400_000);
+  return { startDate, nutrientPlan: { ...plan, pitchedAt: addHours(plan.pitchedAt, days * 24) } };
+}

@@ -68,6 +68,8 @@ export interface SharedRecipe {
   batchSizeL?: number;
   volumeUnit?: VolumeUnit;
   targetOG?: number;
+  /** Points of gravity step feeding adds after the OG. */
+  fedPoints?: number;
   targetFG?: number;
   targetAbv?: number;
   ageFor?: AgeFor;
@@ -175,6 +177,7 @@ export function toShared(recipe: Recipe, version: { number: number; name: string
     ...(recipe.batchSizeL != null ? { batchSizeL: Number(recipe.batchSizeL.toFixed(4)) } : {}),
     ...(recipe.volumeUnit ? { volumeUnit: recipe.volumeUnit } : {}),
     ...(recipe.targetOG != null ? { targetOG: Number(recipe.targetOG.toFixed(4)) } : {}),
+    ...(recipe.fedPoints ? { fedPoints: recipe.fedPoints } : {}),
     ...(!abvMode && recipe.targetFG != null ? { targetFG: Number(recipe.targetFG.toFixed(4)) } : {}),
     ...(abvMode && recipe.targetAbv != null ? { targetAbv: Number(recipe.targetAbv.toFixed(2)) } : {}),
     ...(recipe.ageFor ? { ageFor: { amount: recipe.ageFor.amount, unit: recipe.ageFor.unit } } : {}),
@@ -194,7 +197,7 @@ export function toShared(recipe: Recipe, version: { number: number; name: string
  * really measured as the targets and in the notes. Each share stands on its own (choices.id is new each
  * time), as a batch goes on changing and has no versions.
  */
-export function batchToShared(batch: Batch, facts: ShareFacts, measured: { og: number | null; fg: number | null }, choices: ShareChoices): SharedRecipe {
+export function batchToShared(batch: Batch, facts: ShareFacts, measured: { og: number | null; fedPoints?: number | null; fg: number | null }, choices: ShareChoices): SharedRecipe {
   const results = [`From the batch ${facts.name}.`, facts.stats.map((s) => `${s.label} ${s.value}`).join(', ')].filter(Boolean).join(' ');
   const targets = measured.fg != null ? { targetFG: measured.fg, targetMode: 'fg' as const, targetAbv: null } : { targetFG: batch.targetFG ?? null, targetMode: batch.targetMode, targetAbv: batch.targetAbv ?? null };
   const recipe = {
@@ -204,6 +207,7 @@ export function batchToShared(batch: Batch, facts: ShareFacts, measured: { og: n
     batchSizeL: batch.volumeL,
     volumeUnit: batch.volumeUnit,
     targetOG: measured.og,
+    fedPoints: measured.fedPoints,
     ...targets,
     ingredients: batch.ingredients,
     steps: facts.steps,
@@ -254,6 +258,7 @@ export function readShared(value: unknown): SharedRecipe {
     batchSizeL: within(value.batchSizeL, 0.001, 1e6),
     volumeUnit: value.volumeUnit === 'gal' || value.volumeUnit === 'L' ? value.volumeUnit : undefined,
     targetOG: within(value.targetOG, 0.98, 1.2),
+    fedPoints: within(value.fedPoints, 1, 200),
     targetFG: within(value.targetFG, 0.9, 1.2),
     targetAbv: within(value.targetAbv, 0, 100),
     ageFor: ageAmount !== undefined && (age.unit === 'weeks' || age.unit === 'months') ? { amount: ageAmount, unit: age.unit } : undefined,
@@ -403,6 +408,7 @@ export function sharedSnapshot(shared: SharedRecipe, library: LibraryIngredient[
     batchSizeL: shared.batchSizeL ?? null,
     volumeUnit: shared.volumeUnit,
     targetOG: shared.targetOG ?? null,
+    fedPoints: shared.fedPoints ?? null,
     targetFG: shared.targetFG ?? null,
     targetMode: shared.targetAbv !== undefined ? 'abv' : 'fg',
     targetAbv: shared.targetAbv ?? null,

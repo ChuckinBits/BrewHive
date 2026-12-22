@@ -547,6 +547,8 @@ export interface Recipe extends Base {
   /** The unit the batch size was entered in. Missing means the default from settings. */
   volumeUnit?: VolumeUnit;
   targetOG: number | null;
+  /** Points of gravity (thousandths) added after the OG by step feeding: 25 for 1.052 fed to 1.077. Missing or null for none. */
+  fedPoints?: number | null;
   targetFG: number | null;
   /** Missing means 'fg', how recipes worked before. */
   targetMode?: TargetMode;
@@ -600,6 +602,7 @@ export interface RecipeSnapshot {
   batchSizeL: number | null;
   volumeUnit?: VolumeUnit;
   targetOG: number | null;
+  fedPoints?: number | null;
   targetFG: number | null;
   targetMode?: TargetMode;
   targetAbv?: number | null;
@@ -664,7 +667,8 @@ export interface Batch extends Base {
   /**
    * Splitting (v0.3): on a batch split into sub-batches, when it was split and the stage it was in.
    * On a sub-batch, the batch it came from and when: its timeline starts with that batch's history
-   * up to then.
+   * up to then. That history, the OG and the start date are changed on that batch, and followed here
+   * (see followParent in src/lib/split.ts).
    */
   splitAt?: string | null;
   statusBeforeSplit?: BatchStatus | null;

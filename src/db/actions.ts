@@ -5,7 +5,7 @@ import type { Batch, BatchStatus, VesselFill } from './types.ts';
 import { fillsOf, normalizeFills, volumeAfterRack } from '../lib/equipment.ts';
 import { planReviewEntry, planStatusEntry } from '../lib/batch.ts';
 import { newId, nowLocal } from '../lib/format.ts';
-import { addHours } from '../lib/nutrients.ts';
+import { withStartDate } from '../lib/nutrients.ts';
 import { planSplit, splitReminders, subBatchesOf, unsplitReminders, type SplitPart } from '../lib/split.ts';
 
 /**
@@ -50,14 +50,6 @@ export function backToPlannedPatch(batch: Batch, to: BatchStatus): Partial<Batch
     ...(plan ? { nutrientPlan: { ...plan, pitchedAt: planned.pitchedAt ?? withStartDate(batch, planned.startDate).nutrientPlan!.pitchedAt } } : {}),
     plannedStart: null,
   };
-}
-
-/** A batch on a new start date: a nutrient schedule's pitch time moves by as many days, keeping its time of day. */
-export function withStartDate(batch: Batch, startDate: string): Pick<Batch, 'startDate' | 'nutrientPlan'> {
-  const plan = batch.nutrientPlan;
-  if (!plan || !batch.startDate || startDate === batch.startDate) return { startDate, nutrientPlan: plan };
-  const days = Math.round((Date.parse(`${startDate}T00:00Z`) - Date.parse(`${batch.startDate}T00:00Z`)) / 86_400_000);
-  return { startDate, nutrientPlan: { ...plan, pitchedAt: addHours(plan.pitchedAt, days * 24) } };
 }
 
 /**
