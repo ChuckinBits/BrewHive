@@ -36,6 +36,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const errors = []; p.on('pageerror', (e) => errors.push(e.message));
   await p.goto(BASE + '/#/more'); await p.waitForSelector('input[type=file]', { state: 'attached' });
   await p.locator('input[type=file]').setInputFiles(file);
+  await p.locator('.sheet').getByRole('button', { name: 'Restore', exact: true }).click();
   const toast = p.locator('.toast').filter({ hasText: 'Backup restored' });
   await toast.waitFor();
   const msg = (await toast.textContent()).trim();

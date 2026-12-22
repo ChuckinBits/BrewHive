@@ -67,6 +67,7 @@ const assert = (cond, msg) => { if (!cond) throw new Error('ASSERT: ' + msg); co
   assert(true, 'erase leaves an empty app');
   await page.goto(base + '#/more');
   await page.locator('input[type=file]').setInputFiles(file);
+  await page.locator('.sheet').getByRole('button', { name: 'Restore', exact: true }).click();
   await page.getByText(/Backup restored/).waitFor();
   await page.goto(base + '#/');
   await page.waitForSelector('.shelf-item');

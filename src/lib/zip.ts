@@ -97,9 +97,9 @@ export async function makeZip(files: ZipInput[], when = new Date()): Promise<Blo
 
 export interface ZipEntry {
   name: string;
-  /** Size once read. */
+  /** Size once read, as the zip says. read() never gives more than this, whatever is packed inside. */
   size: number;
-  /** The file's contents. Checks the CRC, so a damaged file is refused rather than restored. */
+  /** The file's contents. Checks the size and CRC, so a damaged file is refused rather than restored. */
   read(): Promise<Blob>;
 }
 
@@ -107,6 +107,26 @@ export interface ZipEntry {
 export async function isZip(file: Blob): Promise<boolean> {
   const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
   return head[0] === 0x50 && head[1] === 0x4b && head[2] === 0x03 && head[3] === 0x04;
+}
+
+/**
+ * Unpacks a deflated file, stopping as soon as it passes the size the zip gave for it. A tiny file
+ * can be made to unpack to gigabytes, so it's counted as it comes, never read whole first.
+ */
+async function inflate(raw: Blob, size: number): Promise<Blob | null> {
+  const reader = raw.stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+  const parts: BlobPart[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return total === size ? new Blob(parts) : null;
+    total += value.length;
+    if (total > size) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    parts.push(value);
+  }
 }
 
 const decoder = new TextDecoder();
@@ -154,12 +174,12 @@ export async function readZip(file: Blob): Promise<ZipEntry[]> {
         if (head.getUint32(0, true) !== 0x04034b50) throw new Error(`${name} in the backup is damaged.`);
         const start = localOffset + 30 + head.getUint16(26, true) + head.getUint16(28, true);
         const raw = file.slice(start, start + packed);
-        let out: Blob;
-        if (method === 0) out = raw;
+        let out: Blob | null;
+        if (method === 0) out = packed === size ? raw : null;
         else if (method === 8 && typeof DecompressionStream !== 'undefined') {
-          out = await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+          out = await inflate(raw, size);
         } else throw new Error(`${name} in the backup is compressed in a way this browser can't read.`);
-        if (crc32(new Uint8Array(await out.arrayBuffer())) !== crc) throw new Error(`${name} in the backup is damaged.`);
+        if (!out || crc32(new Uint8Array(await out.arrayBuffer())) !== crc) throw new Error(`${name} in the backup is damaged.`);
         return out;
       },
     });

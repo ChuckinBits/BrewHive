@@ -86,6 +86,7 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 5000)) => {
   await p.getByRole('button', { name: 'Erase everything' }).click();
   await p.getByRole('dialog').getByRole('button', { name: 'Erase everything' }).click(); await p.waitForTimeout(800);
   await p.goto(BASE + '/#/more'); await p.locator('input[type=file]').setInputFiles(zipFile);
+  await p.locator('.sheet').getByRole('button', { name: 'Restore', exact: true }).click();
   await p.locator('.toast').filter({ hasText: 'Backup restored' }).waitFor();
   let after = [];
   ok(await until(async () => { after = await storedPhotos(); return after.filter((r) => !r.deleted).every((r) => r.thumb > 0) && after.length === 3; }, 10000), 'restored, each photo gets a thumbnail again');
@@ -121,6 +122,7 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 5000)) => {
   await p.getByRole('button', { name: 'Erase everything' }).click();
   await p.getByRole('dialog').getByRole('button', { name: 'Erase everything' }).click(); await p.waitForTimeout(800);
   await p.goto(BASE + '/#/more'); await p.locator('input[type=file]').setInputFiles(jsonFile);
+  await p.locator('.sheet').getByRole('button', { name: 'Restore', exact: true }).click();
   await p.locator('.toast').filter({ hasText: 'Backup restored' }).waitFor();
   ok((await storedPhotos()).length === 0, 'a JSON backup restores, with no photos');
   await p.goto(BASE + '/'); ok(await until(async () => (await p.locator('.shelf-item').count()) > 0), 'and the batches');

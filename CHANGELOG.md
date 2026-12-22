@@ -45,6 +45,22 @@ a milestone.
 - The format is written down in
   [docs/recipe-format.md](docs/recipe-format.md), for other apps to use.
 
+### Safer restoring
+
+- **See what's in a backup before restoring it.** Picking a file shows when it
+  was saved, what's in it, and what would be added, replaced or deleted on this
+  device. **See every change** lists them by name. Nothing is saved until you
+  tap Restore.
+- When something of yours would be replaced or deleted, BrewHive says so and
+  offers to save a backup of this device first.
+- **Use this backup's settings too** is a switch now. Restoring used to replace
+  your units, theme and mode without saying so.
+- A zip made to unpack to far more than a backup should is stopped before it
+  can freeze your device, and nothing is changed. Large backups with photos
+  still restore.
+- Everything but the photos is restored together or not at all, so running out
+  of space can't leave half of it.
+
 ## v0.3.20 – 2026-12-21
 
 ### Recipe versions

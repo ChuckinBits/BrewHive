@@ -5768,3 +5768,121 @@ body.coaching .app {
 .share-actions-email > .btn:first-child {
   grid-column: 1 / -1;
 }
+
+/* --- Restoring a backup --------------------------------------------------- */
+
+.restore h3 {
+  margin: 16px 0 8px;
+  font-size: 15px;
+}
+
+.restore .stats {
+  margin-bottom: 8px;
+}
+
+.restore-file {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.restore-file strong {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.restore-also {
+  margin: 0;
+  font-size: 14px;
+}
+
+.restore b {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  font-size: 14px;
+}
+
+.restore-changes li > span,
+.restore-list li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.restore-changes small {
+  display: block;
+  font-size: 13px;
+}
+
+.restore-add b {
+  background: color-mix(in srgb, #3f8f35 22%, transparent);
+  color: #2f6b25;
+}
+
+.restore-change b {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.restore-remove b {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.restore-same b {
+  background: var(--line);
+  color: var(--muted);
+}
+
+:root[data-theme='dark'] .restore-add b {
+  color: #9fd896;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .restore-add b {
+    color: #9fd896;
+  }
+}
+
+.restore-every {
+  margin: 8px 0 12px 34px;
+}
+
+.restore .switch-row {
+  margin-top: 14px;
+}
+
+.restore .warning {
+  margin: 14px 0;
+}
+
+.restore-list h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.restore-list ul {
+  margin: 0 0 14px;
+  padding: 0 0 12px 32px;
+  border-bottom: 1px solid var(--line);
+  list-style: none;
+}
+
+.restore-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+}
+
+.restore-list small {
+  flex: none;
+  font-size: 13px;
+  text-align: right;
+}

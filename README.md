@@ -40,7 +40,7 @@ The latest release is **v0.3.20**: a complete local brew log that installs as an
 - **Cellar.** Bottling a batch adds it to the cellar, in as many bottle sizes as you filled. Log each bottle you drink, gift or enter in a competition, and edit or remove pours.
 - **Shelf view.** Every collection can be shown as a list or as a shelf: carboys for batches, books for recipes and archived batches, and bottles for the cellar. Carboys bubble while a batch is in primary.
 - **Icons and ratings.** Give anything up to three of 30 flavor icons, any color, and a 0 to 10 rating. Picking an icon suggests a name and a style for the type of brew.
-- **Backup.** Save everything to one JSON file and restore it on any device. With photos, the backup is a zip of that file and the photos *(v0.3.13)*.
+- **Backup.** Save everything to one JSON file and restore it on any device. With photos, the backup is a zip of that file and the photos *(v0.3.13)*. Before anything is restored you see what's in the file and what it would add, replace or delete.
 - **Import from MeadCorner.** Bring in a batch from a MeadCorner journal's CSV export: its readings, additions, tastings, notes and bottles. A preview shows what comes in, to change or leave out, before anything is saved. The file is read on your device, and photo links in it aren't fetched or kept *(v0.3.18)*.
 - **Works offline.** After the first visit the app loads without a connection, and it can be installed to the home screen on iOS, Android and desktop.
 - **Light and dark themes**, gallons or liters and °F or °C (per batch too), and your currency.
