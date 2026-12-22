@@ -5857,7 +5857,8 @@ body.coaching .app {
   }
 }
 
-.restore-every {
+.restore .restore-every {
+  color: var(--accent-ink);
   margin: 8px 0 12px 34px;
 }
 
