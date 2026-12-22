@@ -51,7 +51,7 @@ function pickScreen(path: string, query: URLSearchParams, isNew: boolean): React
   if (path === '/' || path === '/batches') return <BatchesScreen />;
   if (path === '/batches/new') return <BatchFormScreen recipeId={query.get('recipe') ?? undefined} version={query.get('version') ? Number(query.get('version')) : undefined} />;
   if ((m = matchPath('/batches/:id/edit', path))) return <BatchFormScreen id={m.id} section={query.get('section') ?? undefined} />;
-  if ((m = matchPath('/batches/:id', path))) return <BatchDetailScreen id={m.id} />;
+  if ((m = matchPath('/batches/:id', path))) return <BatchDetailScreen key={m.id} id={m.id} openEntry={query.get('entry')} />;
   if (path === '/recipes') return <RecipesScreen />;
   if (isShared(path)) return <SharedRecipeScreen code={path.slice(3)} isNew={isNew} />;
   if (path === '/recipes/import') return <ImportRecipeScreen />;

@@ -87,6 +87,18 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.screenshot({ path: `${out}/splithistory-3-open.png`, fullPage: true });
   await p.reload(); await p.waitForSelector('.hero');
   ok(await until(async () => (await toggle().getAttribute('aria-expanded')) === 'true'), 'and it stays open next time');
+  // Tapped, a shared ingredient opens for editing on the original, scrolled to it
+  await p.locator('.before-split').getByRole('button', { name: /^Added Raw honey, .* from Cranberry Apple$/ }).click();
+  ok(await until(async () => (await p.locator('.topbar h1').textContent()) === 'Cranberry Apple' && (await sheet().getByLabel('Quantity').inputValue().catch(() => '')) === '4'), 'tapping the honey opens it for editing on the original');
+  const row = p.locator('#entry-hn');
+  const inView = () => row.evaluate((el) => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight; });
+  ok(await until(inView), 'scrolled to its place on the timeline');
+  await p.screenshot({ path: `${out}/splithistory-5-opened.png` });
+  await sheet().getByRole('button', { name: 'Close' }).click(); await sheet().waitFor({ state: 'detached' });
+  ok((await inView()) && (await row.locator('button').first().evaluate((el) => el === document.activeElement)) && p.url() === parentUrl, 'closed, it is still there, and a reload would not open it again');
+  await p.screenshot({ path: `${out}/splithistory-6-closed.png` });
+  await p.goBack();
+  ok(await until(async () => (await p.locator('.topbar h1').textContent()) === 'Cranberry Apple A' && (await p.getByRole('dialog').count()) === 0), 'and Back returns to the split');
 
   // 4. The split's form shows the shared parts read-only, and saving it adds no second OG
   await p.goto(aUrl + '/edit'); await p.waitForSelector('form');

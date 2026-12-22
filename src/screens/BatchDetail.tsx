@@ -84,7 +84,8 @@ function readBeforeOpen(): boolean {
   }
 }
 
-export function BatchDetailScreen({ id }: { id: string }) {
+/** `openEntry` is a timeline entry to go to and open, as when a split's shared history is tapped. */
+export function BatchDetailScreen({ id, openEntry }: { id: string; openEntry?: string | null }) {
   const settings = useSettings();
   const features = useFeatures();
   const versionsOn = features.versions;
@@ -185,6 +186,21 @@ export function BatchDetailScreen({ id }: { id: string }) {
   }, [pendingAct, !!data?.batch]);
   // Bottling: false when closed; otherwise the Bottled timeline entry it was opened from, if any.
   const [bottling, setBottling] = useState<{ entry: BatchEvent | null } | false>(false);
+  // The Bottled entry opens bottling, to add bottles; its own date and removal are a tap further.
+  const openForEditing = (event: BatchEvent) => (isBottledEntry(event) ? setBottling({ entry: event }) : setEntry(event));
+  useEffect(() => {
+    if (!openEntry || !data?.batch) return;
+    const event = data.events.find((e) => e.id === openEntry && e.batchId === id);
+    if (event) {
+      const row = document.getElementById(`entry-${event.id}`);
+      row?.scrollIntoView({ block: 'center' });
+      // Closing the entry comes back to its row.
+      row?.querySelector('button')?.focus({ preventScroll: true });
+      openForEditing(event);
+    }
+    // Opened once: Back, or a reload, doesn't open it again.
+    navigate(`/batches/${id}`, { replace: true });
+  }, [openEntry, !!data?.batch]);
   // Done on "Backsweeten or bottle": which of the two it was.
   const [choosingFinish, setChoosingFinish] = useState(false);
   const [planning, setPlanning] = useState(false);
@@ -368,13 +384,12 @@ export function BatchDetailScreen({ id }: { id: string }) {
     // Old stage entries keep their wording in the note, which is already the title.
     const showNote = event.note && !(event.type === 'status' && !event.toStatus);
     return (
-      <li key={event.id} className="timeline-row">
+      <li key={event.id} id={`entry-${event.id}`} className="timeline-row">
         <button
           type="button"
           className="timeline-entry"
-          // The Bottled entry opens bottling, to add bottles; its own date and removal are a tap further.
-          // An entry from before a split belongs to the batch it was split from: open that batch.
-          onClick={() => (data.inherited.has(event.id) ? navigate(`/batches/${event.batchId}`) : isBottledEntry(event) ? setBottling({ entry: event }) : setEntry(event))}
+          // An entry from before a split belongs to the batch it was split from: it opens there.
+          onClick={() => (data.inherited.has(event.id) ? navigate(`/batches/${event.batchId}?entry=${encodeURIComponent(event.id)}`) : openForEditing(event))}
           aria-label={data.inherited.has(event.id) ? `${titleOf(event)}, ${fmtDate(event.date)}, from ${data.allBatches.find((b) => b.id === event.batchId)?.name ?? 'the batch it was split from'}` : isBottledEntry(event) ? `Bottling, ${fmtDate(event.date)}` : `Edit ${titleOf(event)}, ${fmtDate(event.date)}`}
         >
           <span className="timeline-icon">
@@ -765,7 +780,7 @@ export function BatchDetailScreen({ id }: { id: string }) {
                 {beforeOpen && (
                   <>
                     <p className="field-hint">
-                      Shared by every split. To change something here, tap it or open {parentBatch ? <Link to={`/batches/${parentBatch.id}`}>{parentBatch.name}</Link> : 'the original batch'}.
+                      Shared by every split. Tap an entry to edit it on {parentBatch ? <Link to={`/batches/${parentBatch.id}`}>{parentBatch.name}</Link> : 'the original batch'}.
                     </p>
                     {before.map(sectionOf)}
                   </>

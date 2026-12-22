@@ -54,7 +54,7 @@ Most are named after the issue or release they were written for:
 | `badbackup` | A damaged backup restores its good records and skips the rest |
 | `huntfixes` | Removing the latest stage change, bottling more than the batch holds, long names |
 | `splitsugar` | Sugar added on a sub-batch: the gravity estimate starts from the reading before the split, not the OG |
-| `splithistory` | What came before a split: folded on the splits, read-only there, changed on the original and followed by each; splits from older versions put right; step feeding in a recipe saved from a batch |
+| `splithistory` | What came before a split: folded on the splits, read-only there, opened for editing on the original with a tap, changed on the original and followed by each; splits from older versions put right; step feeding in a recipe saved from a batch |
 | `rackstage` | Racking: moving on a stage from Primary or Secondary, and keeping the batch's volume (or using the amounts) when some is left behind |
 | `importbatch` | Importing a batch from a MeadCorner CSV: preview, choosing entries and ingredients, Undo |
 | `targetdate` | The days to the target gravity in a batch's Details, with the date they land on, which stays put from day to day and shows plainly once passed |

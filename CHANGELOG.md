@@ -15,7 +15,8 @@ a milestone.
   split follows, each with its share of the ingredients.
 - **A split's timeline starts at the split.** The shared history is folded
   under **Before the split**, below what was logged since. Tap it to open; it
-  stays the way you leave it.
+  stays the way you leave it. Tap an entry in it to go to that entry on the
+  original batch, open for editing.
 - **Add entry** is on a batch that was split, for something you forgot to log
   before the split. An entry dated on the wrong side of the split says where
   it belongs.
