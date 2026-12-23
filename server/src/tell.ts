@@ -1,10 +1,21 @@
-/** Posts to a Discord channel through its webhook. The link is all it says: what the reporter wrote stays in the database. */
-export const discord = (webhook: string) => async (message: string): Promise<void> => {
-  const answer = await fetch(webhook, {
+/**
+ * Tells whoever runs the server something, at the address they gave: a Discord webhook, or a Telegram
+ * bot's sendMessage with the chat to write to (https://api.telegram.org/bot<token>/sendMessage?chat_id=<id>).
+ * The address is read only when there's something to say, so a mistake in it can't stop the links working.
+ */
+export const teller = (address: string) => async (message: string): Promise<void> => {
+  const to = new URL(address);
+  let body: Record<string, unknown> = { content: message, allowed_mentions: { parse: [] } };
+  if (to.hostname === 'api.telegram.org') {
+    // What follows the ? goes in the message instead, where Telegram reads everything from one place.
+    body = { ...Object.fromEntries(to.searchParams), text: message, link_preview_options: { is_disabled: true } };
+    to.search = '';
+  }
+  const answer = await fetch(to, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ content: message, allowed_mentions: { parse: [] } }),
+    body: JSON.stringify(body),
     signal: AbortSignal.timeout(5000),
   });
-  if (!answer.ok) throw new Error(`The webhook answered ${answer.status}`);
+  if (!answer.ok) throw new Error(`Telling failed: ${answer.status}`);
 };

@@ -10,7 +10,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { handle } from './links.ts';
 import { sqlStore, type LinkStore } from './store.ts';
-import { discord } from './tell.ts';
+import { teller } from './tell.ts';
 
 export function sqliteStore(file = ':memory:'): LinkStore {
   const db = new DatabaseSync(file);
@@ -22,7 +22,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const host = process.env.HOST ?? '127.0.0.1';
   const store = sqliteStore(process.env.DB_FILE ?? 'brewhive-links.db');
   const address = process.env.ADDRESS ?? `http://${host}:${port}`;
-  const tell = process.env.REPORT_WEBHOOK ? discord(process.env.REPORT_WEBHOOK) : undefined;
+  const tell = process.env.REPORT_WEBHOOK ? teller(process.env.REPORT_WEBHOOK) : undefined;
   createServer((req, res) => {
     void (async () => {
       const body = req.method === 'POST' ? { body: req as unknown as BodyInit, duplex: 'half' } : {};

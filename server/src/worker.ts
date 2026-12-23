@@ -2,14 +2,14 @@
 
 import { handle } from './links.ts';
 import { sqlStore } from './store.ts';
-import { discord } from './tell.ts';
+import { teller } from './tell.ts';
 
 /** The parts of Cloudflare's own types used here. */
 interface Env {
   DB: { prepare(statement: string): { bind(...values: (string | number)[]): { all(): Promise<{ results: Record<string, unknown>[] }> } } };
   /** Cloudflare's rate limiter. It counts in memory near the visitor, so no address is ever stored. */
   NEW_LINKS?: { limit(of: { key: string }): Promise<{ success: boolean }> };
-  /** A Discord webhook that hears about reported links. Set as a secret, as anyone who has it can post there. */
+  /** Where to say a link was reported, on Discord or Telegram: see tell.ts. Set as a secret, as anyone who has it can post there. */
   REPORT_WEBHOOK?: string;
   /** See addStart in links.ts. */
   ADD_START?: string;
@@ -34,7 +34,7 @@ export default {
       {
         store,
         allow: limiter && (async (visitor) => (await limiter.limit({ key: visitor })).success),
-        tell: env.REPORT_WEBHOOK ? discord(env.REPORT_WEBHOOK) : undefined,
+        tell: env.REPORT_WEBHOOK ? teller(env.REPORT_WEBHOOK) : undefined,
         addStart: env.ADD_START,
       },
       visitorOf(request.headers.get('cf-connecting-ip') ?? ''),

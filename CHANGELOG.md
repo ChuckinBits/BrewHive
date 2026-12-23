@@ -32,6 +32,8 @@ a milestone.
   **Import a recipe**. It needs the internet the first time; once added, the
   recipe works offline.
 - Long links, pictures and recipe files work as before, with no server.
+- Whoever runs the server can hear about reported links on Discord or
+  Telegram.
 - The privacy page and terms say what BrewHive Cloud keeps, and how to report
   a link. Its server is in
   `server/`, to read or to run yourself.
