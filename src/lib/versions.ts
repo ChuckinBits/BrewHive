@@ -6,6 +6,7 @@
 import type { Batch, IngredientLine, Recipe, RecipeSnapshot, RecipeVersion } from '../db/types.ts';
 import { fmtFed, fmtSG } from './format.ts';
 import { fmtAgeFor } from './share.ts';
+import { describeLines, linesByName, sameLines } from './groupLines.ts';
 import { ingredientStageLabel, stageOf } from './stages.ts';
 
 /** Version names are labels, not notes. */
@@ -59,7 +60,9 @@ export function versionLabelLong(version: Pick<RecipeVersion, 'number' | 'name'>
 
 const round = (n: number | null | undefined, places: number) => (n == null ? null : Number(n.toFixed(places)));
 const lineKey = (line: IngredientLine) => line.name.trim().toLowerCase();
-const lineText = (line: IngredientLine) => [line.amount.trim(), stageOf(line) === 'primary' ? '' : `in ${ingredientStageLabel(stageOf(line)).toLowerCase()}`].filter(Boolean).join(', ');
+/** An ingredient's amount, or all of them when it's added more than once: "3.6 g, in 4 additions of 0.9 g". */
+const linesText = (lines: IngredientLine[]) =>
+  describeLines(lines, (amount, stage) => [amount, stage === 'primary' ? '' : `in ${ingredientStageLabel(stage).toLowerCase()}`].filter(Boolean).join(', '));
 
 /** The snapshot as plain values, for comparing: ids, prices and spacing don't count. */
 function normal(s: RecipeSnapshot) {
@@ -111,16 +114,15 @@ export function diffSnapshots(from: RecipeSnapshot, to: RecipeSnapshot, formatVo
     }
   }
 
-  const before = new Map(from.ingredients.map((l) => [lineKey(l), l]));
-  const after = new Map(to.ingredients.map((l) => [lineKey(l), l]));
-  for (const [k, line] of after) {
+  const before = linesByName(from.ingredients);
+  const after = linesByName(to.ingredients);
+  const named = (lines: IngredientLine[]) => [lines[0].name.trim(), linesText(lines)].filter(Boolean).join(', ');
+  for (const [k, lines] of after) {
     const old = before.get(k);
-    if (!old) out.push({ kind: 'add', label: [line.name.trim(), lineText(line)].filter(Boolean).join(', ') });
-    else if (old.amount.trim() !== line.amount.trim() || stageOf(old) !== stageOf(line)) {
-      change(`${line.name.trim()} ${lineText(old) || 'no amount'} → ${lineText(line) || 'no amount'}`);
-    }
+    if (!old) out.push({ kind: 'add', label: named(lines) });
+    else if (!sameLines(old, lines)) change(`${lines[0].name.trim()} ${linesText(old) || 'no amount'} → ${linesText(lines) || 'no amount'}`);
   }
-  for (const [k, line] of before) if (!after.has(k)) out.push({ kind: 'remove', label: [line.name.trim(), lineText(line)].filter(Boolean).join(', ') });
+  for (const [k, lines] of before) if (!after.has(k)) out.push({ kind: 'remove', label: named(lines) });
 
   const a = from.steps.map((s) => s.trim()).filter(Boolean);
   const b = to.steps.map((s) => s.trim()).filter(Boolean);
@@ -287,13 +289,12 @@ export function compareRows(a: RecipeSnapshot, b: RecipeSnapshot, formatVolume: 
   const finish = (s: RecipeSnapshot) => (s.targetMode === 'abv' ? (s.targetAbv != null ? `${s.targetAbv}% ABV` : '') : s.targetFG != null ? `FG ${fmtSG(s.targetFG)}` : '');
   row('Aims for', finish(a), finish(b));
   row('Age for', fmtAgeFor(a.ageFor), fmtAgeFor(b.ageFor));
-  const inA = new Map(a.ingredients.map((l) => [lineKey(l), l]));
-  const inB = new Map(b.ingredients.map((l) => [lineKey(l), l]));
-  const names = [...b.ingredients.map(lineKey), ...a.ingredients.map(lineKey).filter((k) => !inB.has(k))];
-  for (const k of names) {
+  const inA = linesByName(a.ingredients);
+  const inB = linesByName(b.ingredients);
+  for (const k of new Set([...inB.keys(), ...inA.keys()])) {
     const x = inA.get(k);
     const y = inB.get(k);
-    row((y ?? x)!.name.trim(), x ? lineText(x) || 'yes' : '', y ? lineText(y) || 'yes' : '');
+    row((y ?? x)![0].name.trim(), x ? linesText(x) || 'yes' : '', y ? linesText(y) || 'yes' : '');
   }
   const sa = a.steps.map((s) => s.trim()).filter(Boolean);
   const sb = b.steps.map((s) => s.trim()).filter(Boolean);

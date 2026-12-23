@@ -4,6 +4,7 @@ import type { Batch, BatchEvent, IngredientLine, Recipe } from '../db/types.ts';
 import { BEVERAGE_TYPES } from '../db/types.ts';
 import { analyzeGravity, finalGravity, finalReading, isFermentationComplete, originalGravity, targetFinalGravity } from './batch.ts';
 import { fmtFed, fmtRating, fmtSG, newId } from './format.ts';
+import { describeLines, linesByName, sameLines } from './groupLines.ts';
 import { ingredientStageLabel, stageOf } from './stages.ts';
 
 /** The recipe fields a batch provides. Name, notes and steps are handled separately. */
@@ -50,9 +51,8 @@ export function suggestRecipeName(batchName: string): string {
 
 const key = (line: IngredientLine) => line.name.trim().toLowerCase();
 
-function describeLine(line: IngredientLine): string {
-  return [line.amount, ingredientStageLabel(stageOf(line))].filter(Boolean).join(', ');
-}
+/** An ingredient's amount and stage, or all of them when it's added more than once. */
+const describe = (lines: IngredientLine[]) => describeLines(lines, (amount, stage) => [amount, ingredientStageLabel(stage)].filter(Boolean).join(', '));
 
 /** One change an update would make. `key` names it for picking: a field ("og"), or "ingredient:<name>". */
 export interface RecipeChange {
@@ -71,7 +71,6 @@ export interface RecipeChanges {
 const sameNumber = (a: number | null, b: number | null, places: number) => (a == null ? null : Number(a.toFixed(places))) === (b == null ? null : Number(b.toFixed(places)));
 const mode = (m: string | undefined) => (m === 'abv' ? 'ABV' : 'FG');
 const sameIcons = (recipe: Recipe, next: RecipeFields) => recipe.icon === next.icon && (recipe.extraIcons ?? []).join() === (next.extraIcons ?? []).join();
-const ingredientChanged = (old: IngredientLine, line: IngredientLine) => old.amount.trim() !== line.amount.trim() || stageOf(old) !== stageOf(line);
 
 /** What updating the recipe with these fields would change. Empty lists mean it is already up to date. */
 export function recipeChanges(recipe: Recipe, next: RecipeFields, formatVolume: (liters: number | null) => string): RecipeChanges {
@@ -94,16 +93,15 @@ export function recipeChanges(recipe: Recipe, next: RecipeFields, formatVolume: 
   if (recipe.color.toLowerCase() !== next.color.toLowerCase()) add('color', 'Color');
 
   const ingredients: RecipeChange[] = [];
-  const before = new Map(recipe.ingredients.map((l) => [key(l), l]));
-  const after = new Map(next.ingredients.map((l) => [key(l), l]));
-  for (const [k, line] of after) {
+  const before = linesByName(recipe.ingredients);
+  const after = linesByName(next.ingredients);
+  for (const [k, lines] of after) {
     const old = before.get(k);
-    if (!old) ingredients.push({ key: `ingredient:${k}`, label: `Added ${line.name} (${describeLine(line)})` });
-    else if (ingredientChanged(old, line)) {
-      ingredients.push({ key: `ingredient:${k}`, label: `Changed ${line.name}: ${describeLine(old) || 'no amount'} → ${describeLine(line) || 'no amount'}` });
-    }
+    const name = lines[0].name;
+    if (!old) ingredients.push({ key: `ingredient:${k}`, label: `Added ${name} (${describe(lines)})` });
+    else if (!sameLines(old, lines)) ingredients.push({ key: `ingredient:${k}`, label: `Changed ${name}: ${describe(old) || 'no amount'} → ${describe(lines) || 'no amount'}` });
   }
-  for (const [k, line] of before) if (!after.has(k)) ingredients.push({ key: `ingredient:${k}`, label: `Removed ${line.name}` });
+  for (const [k, lines] of before) if (!after.has(k)) ingredients.push({ key: `ingredient:${k}`, label: `Removed ${lines[0].name}` });
   return { fields, ingredients };
 }
 
@@ -126,20 +124,25 @@ export function applyRecipeChanges(recipe: Recipe, next: RecipeFields, picked: R
   if (picked.has('icon')) Object.assign(out, { icon: next.icon, extraIcons: next.extraIcons });
   if (picked.has('color')) out.color = next.color;
 
-  const before = new Map(recipe.ingredients.map((l) => [key(l), l]));
-  const after = new Set(next.ingredients.map(key));
+  // An ingredient added more than once is one change: all of the batch's additions, or all of the recipe's.
+  const before = linesByName(recipe.ingredients);
+  const after = linesByName(next.ingredients);
   const lines: IngredientLine[] = [];
+  const seen = new Map<string, number>();
   for (const line of next.ingredients) {
-    const old = before.get(key(line));
-    const take = picked.has(`ingredient:${key(line)}`);
-    if (old) lines.push(take ? { ...line, id: old.id } : old);
-    else if (take) lines.push(line);
+    const k = key(line);
+    const old = before.get(k);
+    const n = seen.get(k) ?? 0;
+    seen.set(k, n + 1);
+    if (picked.has(`ingredient:${k}`)) lines.push({ ...line, id: old?.[n]?.id ?? line.id });
+    // Kept: the recipe's own, one for each of the batch's, and any it has more of with the last.
+    else if (old) lines.push(...old.slice(n, n + 1 === after.get(k)!.length ? undefined : n + 1));
   }
   // Lines the batch no longer has, kept because their removal wasn't picked.
   recipe.ingredients.forEach((line, i) => {
     if (after.has(key(line)) || picked.has(`ingredient:${key(line)}`)) return;
     const prev = recipe.ingredients.slice(0, i).reverse().find((l) => lines.includes(l) || lines.some((x) => key(x) === key(l)));
-    const at = prev ? lines.findIndex((x) => key(x) === key(prev)) + 1 : 0;
+    const at = prev ? (lines.includes(prev) ? lines.indexOf(prev) : lines.map(key).lastIndexOf(key(prev))) + 1 : 0;
     lines.splice(at, 0, line);
   });
   out.ingredients = lines;

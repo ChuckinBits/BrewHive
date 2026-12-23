@@ -57,7 +57,7 @@ Most are named after the issue or release they were written for:
 | `splithistory` | What came before a split: folded on the splits, read-only there, opened for editing on the original with a tap, changed on the original and followed by each; splits from older versions put right; step feeding in a recipe saved from a batch |
 | `rackstage` | Racking: moving on a stage from Primary or Secondary, and keeping the batch's volume (or using the amounts) when some is left behind |
 | `importbatch` | Importing a batch from a MeadCorner CSV: preview, choosing entries and ingredients, Undo |
-| `groupadditions` | An ingredient added more than once: one row with its total on a batch, its form, a recipe and a shared recipe, opening to log or edit each addition, and one line when shared |
+| `groupadditions` | An ingredient added more than once: one row with its total on a batch, its form, a recipe and a shared recipe, opening to log or edit each addition, one line when shared, and one change in Update recipe and versions |
 | `targetdate` | The days to the target gravity in a batch's Details, with the date they land on, which stays put from day to day and shows plainly once passed |
 | `targetog` | A target ABV with no OG: the OG suggested in the batch and recipe forms, the ABV calculator's From a target mode and its honey link |
 | `restorepreview` | What's in a backup before it's restored: what's added, replaced, deleted or left, by name; the settings switch; saving a backup first; Cancel; a zip that unpacks to too much |

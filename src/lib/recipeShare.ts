@@ -21,7 +21,7 @@ import {
   type RecipeSnapshot,
   type VolumeUnit,
 } from '../db/types.ts';
-import { additionsText, commonNote, groupRepeats } from './groupLines.ts';
+import { groupAmount, groupRepeats } from './groupLines.ts';
 import { matchIngredient } from './importing.ts';
 import type { ShareFacts } from './share.ts';
 import { pngText, withPngText } from './pngText.ts';
@@ -395,10 +395,7 @@ export function sharedGroups(list: SharedIngredient[]): { lines: SharedIngredien
   return stages
     .flatMap((stage) => groupRepeats(lines.filter((l) => (l.from.stage ?? 'primary') === stage)))
     .sort((a, b) => lines.indexOf(a.lines[0]) - lines.indexOf(b.lines[0]))
-    .map((g) => ({
-      lines: g.lines.map((l) => l.from),
-      amount: g.lines.length === 1 ? g.lines[0].amount : [g.total, commonNote(g.lines), additionsText(g.lines)].filter(Boolean).join(', '),
-    }));
+    .map((g) => ({ lines: g.lines.map((l) => l.from), amount: groupAmount(g) }));
 }
 
 function linesOf(shared: SharedRecipe, library: LibraryIngredient[], newId: () => string): IngredientLine[] {

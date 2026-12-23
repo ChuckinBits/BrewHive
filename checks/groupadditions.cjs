@@ -75,6 +75,24 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const row = q.locator('.shared-lines li', { hasText: 'Fermaid O' });
   ok(await until(async () => (await row.count()) === 1 && (await flat(row)).includes('4.2 g, in 4 additions: 0.9 g, then 1.5 g')), 'someone opening it sees one row, with how it goes in');
   await q.screenshot({ path: out + '/groupadditions-shared.png', fullPage: true });
+
+  // Changing one addition on the batch, then bringing it to the recipe: listed, and only it changes
+  await p.goto(BASE + '/' + batchHash + '/edit'); await p.locator('form').first().waitFor();
+  await group.click();
+  await p.getByRole('button', { name: /^Fermaid O, addition 1 of 4/ }).click();
+  await p.getByRole('dialog').getByLabel('Quantity').fill('2');
+  await p.getByRole('dialog').getByRole('button', { name: /^(Save|Update|Done)/ }).first().click(); await p.getByRole('dialog').waitFor({ state: 'detached' });
+  await p.getByRole('button', { name: 'Save changes' }).click(); await p.locator('.hero').waitFor();
+  await p.getByRole('button', { name: 'Update recipe' }).first().click();
+  const update = p.getByRole('dialog', { name: 'Update recipe' });
+  ok(await until(async () => (await flat(update)).includes('Changed Fermaid O: 4.2 g, in 4 additions: 0.9 g, then 1.5 g, then 0.9 g, then 0.9 g, Primary → 5.3 g, in 4 additions: 2 g, then 1.5 g')), 'Update recipe lists a change to the first addition');
+  await update.getByRole('button', { name: /^Update recipe/ }).click();
+  await until(async () => (await p.getByRole('dialog').count()) === 0);
+  await p.goto(BASE + '/#/recipes'); await p.locator('.shelf-item', { hasText: 'Orange Blossom Traditional' }).first().click(); await p.locator('.hero-sub').waitFor();
+  await group.click();
+  ok(await until(async () => /5\.3 g/.test(await flat(group)) && (await parts.allTextContents()).join('|') === '12 g|21.5 g|30.9 g|40.9 g'), 'the recipe takes it, and keeps the other additions');
+  ok(await until(async () => (await flat(p.locator('.version-banner'))).includes('Fermaid O 4.2 g, in 4 additions')), 'its changes since version 1 list it too');
+  await p.screenshot({ path: out + '/groupadditions-changes.png', fullPage: true });
   ok(errors.length === 0, 'no errors: ' + errors.join(' | '));
   await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -17,6 +17,10 @@ a milestone.
 - **Shared cards and text say how it goes in**: "3.6 g Fermaid O, in 4
   additions of 0.9 g", or "3.5 lb Clover honey, in 2 additions: 3 lb, then
   8 oz". Recipe links and files still carry each addition.
+- Fixed: **Update recipe** and the changes between versions only looked at
+  the last addition of an ingredient added more than once. A change to an
+  earlier one wasn't listed, Compare repeated the row, and updating a recipe
+  from a batch could give every addition the last one's amount.
 
 ### Splits share one history
 

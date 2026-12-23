@@ -1,10 +1,10 @@
 // An ingredient added more than once in a stage, such as staggered nutrients: shown as one row with
 // the total, and said in one line when shared. Only how it reads: each addition stays a line of its own.
 
-import type { BatchEvent, IngredientLine } from '../db/types.ts';
+import type { BatchEvent, IngredientLine, IngredientStage } from '../db/types.ts';
 import { convert } from './cost.ts';
 import { parseNum } from './format.ts';
-import { joinAmount, splitAmount } from './stages.ts';
+import { groupByStage, joinAmount, splitAmount } from './stages.ts';
 
 /** What grouping reads of a line, so a shared recipe's ingredients group too. */
 export type Groupable = Pick<IngredientLine, 'name' | 'amount' | 'quantity' | 'unit'>;
@@ -99,4 +99,33 @@ export function additionsText(lines: Groupable[]): string {
 export function commonNote(lines: Groupable[]): string {
   const note = noteOf(lines[0]);
   return lines.every((l) => noteOf(l) === note) ? note : '';
+}
+
+/** A group's amount: "3 lb" for one line, or the total and how it goes in: "3.6 g, in 4 additions of 0.9 g". */
+export function groupAmount<T extends Groupable>(g: LineGroup<T>): string {
+  return g.lines.length === 1 ? g.lines[0].amount.trim() : [g.total, commonNote(g.lines), additionsText(g.lines)].filter(Boolean).join(', ');
+}
+
+/** Lines under their ingredient's name (any case), in order: every addition of it, whatever the stage. */
+export function linesByName(lines: IngredientLine[]): Map<string, IngredientLine[]> {
+  const out = new Map<string, IngredientLine[]>();
+  for (const line of lines) {
+    const name = line.name.trim().toLowerCase();
+    out.set(name, [...(out.get(name) ?? []), line]);
+  }
+  return out;
+}
+
+/** Whether an ingredient goes in the same way on both sides: the same amounts, in the same order and stages. */
+export function sameLines(a: IngredientLine[], b: IngredientLine[]): boolean {
+  const plain = (lines: IngredientLine[]) => JSON.stringify(groupByStage(lines).map((g) => [g.stage, g.lines.map((l) => l.amount.trim())]));
+  return plain(a) === plain(b);
+}
+
+/** One ingredient's amounts across the stages, each said by `text`: "3 lb; 6 oz, in secondary". */
+export function describeLines(lines: IngredientLine[], text: (amount: string, stage: IngredientStage) => string): string {
+  return groupByStage(lines)
+    .flatMap((g) => groupRepeats(g.lines).map((r) => text(groupAmount(r), g.stage)))
+    .filter(Boolean)
+    .join('; ');
 }
