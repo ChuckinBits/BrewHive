@@ -158,8 +158,17 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.getByRole('button', { name: 'Update recipe' }).click();
   await dialog().getByLabel('Draft steps from this batch’s timeline').check();
   const drafted = await dialog().locator('.drafted-steps li').allTextContents();
-  ok(drafted.some((s) => /^Day \d+: Pitch Lalvin EC-1118/.test(s)) && drafted.some((s) => /Add Fermaid O/.test(s)), 'drafted from the timeline: ' + drafted.join(' | '));
+  ok(drafted.some((s) => s === 'Pitch Lalvin EC-1118.') && drafted.includes('Add Fermaid O on days 2 and 4.'), 'drafted from the timeline, without amounts or days, except for the nutrients added twice: ' + drafted.join(' | '));
   ok(!drafted.some((s) => /Punched down/.test(s)), 'notes left out');
+  // Unticked, the recipe won't list the nutrients, so the steps say how much.
+  const fermaid = dialog().getByLabel(/^Added Fermaid O/);
+  await fermaid.uncheck();
+  ok(await until(async () => { const s = await dialog().locator('.drafted-steps li').allTextContents(); return s.includes('Add Fermaid O (3 g, split in 2) on day 2.') && s.includes('Add Fermaid O (1.5 g) on day 4.'); }), 'left off the recipe’s ingredients, Fermaid O keeps its amounts in the steps');
+  await fermaid.check();
+  await dialog().getByLabel('Include days').check();
+  ok(await until(async () => (await dialog().locator('.drafted-steps li').allTextContents()).includes('Days 2 and 4: Add Fermaid O.')), 'Include days starts the steps with their days');
+  ok(!(await dialog().locator('.drafted-steps li').allTextContents()).some((s) => /^Day 1:/.test(s)), 'but never “Day 1”');
+  await dialog().getByLabel('Include days').uncheck();
   await dialog().getByLabel('Include notes').check();
   ok(await until(async () => (await dialog().locator('.drafted-steps li').allTextContents()).some((s) => /Punched down the fruit cap/.test(s))), 'Include notes brings in the note');
   await p.waitForTimeout(350); await p.screenshot({ path: `${out}/versions-8-steps.png` });

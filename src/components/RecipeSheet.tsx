@@ -34,11 +34,16 @@ export function RecipeSheet({ batch, events, recipe, settings, onClose }: Props)
   const allPhotos = useQuery(() => photoStore.list()) ?? [];
   const library = useQuery(() => libraryStore.list()) ?? [];
   const versionsOn = useFeature('versions');
-  // Steps drafted from the batch's timeline, if asked for: added to the recipe's steps, or in their place.
+  // Steps drafted from the batch's timeline, if asked for, with days and notes or without: added to the recipe's steps, or in their place.
   const [drafting, setDrafting] = useState(false);
   const [withNotes, setWithNotes] = useState(false);
+  const [withDays, setWithDays] = useState(false);
   const [stepMode, setStepMode] = useState<'add' | 'replace'>('add');
-  const drafted = drafting ? draftSteps(batch, events, { notes: withNotes, categoryOf: (e) => entryCategory(e, library) }) : [];
+  const fields = recipeFieldsFromBatch(batch, events);
+  const changes = mode === 'update' && recipe ? recipeChanges(recipe, fields, (l) => fmtVolume(l, volumeUnitOf(settings))) : null;
+  // The ingredients the recipe will have, unticked changes left out: the drafted steps leave their amounts to them.
+  const listed = recipe && changes ? applyRecipeChanges(recipe, fields, new Set(changes.ingredients.map((c) => c.key).filter((k) => !skipped.has(k)))).ingredients : fields.ingredients;
+  const drafted = drafting ? draftSteps(batch, events, { notes: withNotes, days: withDays, listed, categoryOf: (e) => entryCategory(e, library) }) : [];
   const stepsSection = (existing: string[]) => (
     <div className="change-list">
       <h3 className="stage-divider">Steps</h3>
@@ -51,6 +56,10 @@ export function RecipeSheet({ batch, events, recipe, settings, onClose }: Props)
           <label className="check-field">
             <input name="draft-notes" type="checkbox" checked={withNotes} onChange={(e) => setWithNotes(e.target.checked)} />
             Include notes
+          </label>
+          <label className="check-field">
+            <input name="draft-days" type="checkbox" checked={withDays} onChange={(e) => setWithDays(e.target.checked)} />
+            Include days
           </label>
           {drafted.length > 0 ? (
             <ol className="drafted-steps">
@@ -81,7 +90,6 @@ export function RecipeSheet({ batch, events, recipe, settings, onClose }: Props)
   // The batch's cover goes with it: the same photo, so its position comes too.
   const cover = batch.coverPhotoId ? (allPhotos.find((p) => p.id === batch.coverPhotoId && !p.deletedAt && p.bytes > 0) ?? null) : null;
 
-  const fields = recipeFieldsFromBatch(batch, events);
   const stamp = { updatedFromBatchId: batch.id, updatedFromAt: new Date().toISOString() };
 
   const saveNew = async () => {
@@ -94,8 +102,7 @@ export function RecipeSheet({ batch, events, recipe, settings, onClose }: Props)
     navigate(`/recipes/${saved.id}`);
   };
 
-  if (mode === 'update' && recipe) {
-    const changes = recipeChanges(recipe, fields, (l) => fmtVolume(l, volumeUnitOf(settings)));
+  if (recipe && changes) {
     const recipeCover = recipe.coverPhotoId ? (allPhotos.find((p) => p.id === recipe.coverPhotoId && !p.deletedAt && p.bytes > 0) ?? null) : null;
     if (cover && recipe.coverPhotoId !== cover.id) changes.fields.push({ key: 'cover', label: recipeCover ? 'Cover photo → this batch’s cover' : 'Cover photo: this batch’s cover' });
     // No cover on the batch, but the recipe's is one of its photos (as when the batch's cover was
