@@ -35,7 +35,7 @@ const pngSize = (file) => { const b = fs.readFileSync(file); return [b.readUInt3
   const s = sharing(p);
   const caption = () => p.locator('#share-text').inputValue();
   ok((await s.tab('Link').getAttribute('aria-pressed')) === 'true' && (await p.getByRole('button', { name: 'Copy link' }).count()) === 1, 'Share starts on Link');
-  ok(/without notes or name\./.test(await s.row.textContent()), 'and says what goes along');
+  ok(/without notes or your name\./.test(await s.row.textContent()), 'and says what goes along');
   await p.screenshot({ path: `${out}/share-link.png` });
   await s.tab('Post').click();
   ok((await s.at()) === 'Instagram', 'Post starts on Instagram');
@@ -44,7 +44,7 @@ const pngSize = (file) => { const b = fs.readFileSync(file); return [b.readUInt3
   ok(await until(async () => (await size()) === '1080x1350'), 'with a tall 4:5 card, 1080 px wide');
   ok(!(await s.included((sheet) => sheet.getByRole('radiogroup', { name: 'Picture' }).count())), 'no Picture row for a recipe with no photos');
   for (const name of ['Notes', 'Your rating']) ok(!(await s.isOn(name)), `${name} is off until turned on`);
-  ok((await s.included((sheet) => sheet.getByRole('button', { name: 'Light' }).getAttribute('aria-pressed'))) === 'true', 'the card is light unless Dark is picked');
+  ok((await p.getByRole('button', { name: 'Light', exact: true }).getAttribute('aria-pressed')) === 'true', 'Light and Dark are under the picture, and it’s light unless Dark is picked');
   ok(!(await p.getByText('Add how long to age it').count()), 'no age link when the recipe has one');
 
   const save = async (file, name = 'Save image') => {
@@ -63,12 +63,12 @@ const pngSize = (file) => { const b = fs.readFileSync(file); return [b.readUInt3
   ok(!/\$|cost|price/i.test(text) && !text.includes('Rated') && !text.includes('Deep purple'), 'and no costs, rating or notes while they are off');
 
   const lightSrc = await preview.getAttribute('src');
-  await s.choose('Dark');
+  await p.getByRole('button', { name: 'Dark', exact: true }).click();
   ok(await until(async () => (await size()) === '1080x1350' && (await preview.getAttribute('src')) !== lightSrc), 'Dark draws it again');
   const dark = await preview.evaluate((img) => { const c = document.createElement('canvas'); c.width = 4; c.height = 4; const x = c.getContext('2d'); x.drawImage(img, 0, 0, 4, 4); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); });
   ok(dark.every((v) => v < 60), `in dark colors (${dark})`);
   await save('share-tall-dark.png');
-  await s.choose('Light');
+  await p.getByRole('button', { name: 'Light', exact: true }).click();
 
   // Each place gets its own shape
   for (const [name, want] of [['Pinterest', '1080x1620'], ['Story · TikTok', '1080x1920'], ['X', '1080x1080'], ['Threads', '1080x1350']]) {
@@ -166,7 +166,7 @@ const pngSize = (file) => { const b = fs.readFileSync(file); return [b.readUInt3
   ok(!(await s.offers('Steps')), 'the Steps switch goes, as the card has no steps');
   ok((await s.included((sheet) => sheet.getByText(/^The recipe goes in the (text|caption) below the photo\.$/).count())) === 1, 'it says where the recipe goes instead');
   await s.to('Instagram');
-  ok(/^What’s includedYour photo, light\. /.test(await s.row.textContent()), 'What’s included says it’s your photo');
+  ok(/^What’s includedYour photo\. /.test(await s.row.textContent()), 'What’s included says it’s your photo');
   ok(await until(async () => (await size()) === '1080x1350'), 'still 4:5 for Instagram');
   ok(await until(async () => (await caption()).includes('Steps:\n1.') && !(await caption()).includes('More steps')), 'and the caption carries every step');
   await s.to('Messages');

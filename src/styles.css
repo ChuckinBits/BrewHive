@@ -5428,7 +5428,7 @@ body.coaching .app {
 .share-never { margin: 8px 0 0; }
 .share-no-menu { margin: 10px 0 0; text-align: center; }
 .share-actions { margin-top: 12px; }
-.share-choices { display: grid; gap: 10px; margin-bottom: 6px; }
+.share-choices { display: grid; gap: 10px; margin-bottom: 14px; }
 .share-choices > * { width: 100%; }
 .share-choices .segmented { display: flex; }
 .share-choices .segmented > button { flex: 1 1 0; }

@@ -87,7 +87,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
 
   // Making one
   await openBramble(); await share();
-  ok(/Ingredients and steps, without (notes or )?name\./.test(await flat(s.row)), 'Share says what goes along');
+  ok(/Ingredients and steps, without (notes or )?your name\./.test(await flat(s.row)), 'Share says what goes along');
   ok(/Encrypted\. Only people with the link can read it/.test(await flat(sheet)) && (await sheet.getByRole('switch', { name: 'Make public' }).getAttribute('aria-checked')) === 'false', 'and that it’s encrypted, with Make public off');
   ok((await sheet.getByRole('button', { name: /long link/ }).count()) === 0, 'with no long link on offer');
   await p.waitForTimeout(300);

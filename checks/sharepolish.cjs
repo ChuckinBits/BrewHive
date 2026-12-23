@@ -35,7 +35,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
 
   // A spinner while it's drawn again, over the last card
   await p.evaluate(() => { const orig = HTMLCanvasElement.prototype.toBlob; HTMLCanvasElement.prototype.toBlob = function (cb, ...a) { setTimeout(() => orig.call(this, cb, ...a), 1500); }; });
-  await s.choose('Dark');
+  await p.getByRole('button', { name: 'Dark', exact: true }).click();
   ok(await until(async () => (await p.getByRole('status').filter({ hasText: 'Drawing the card…' }).count()) === 1), 'while it is drawn again, a spinner says "Drawing the card…"');
   ok((await preview.count()) === 1 && (await p.locator('.share-preview-drawing').count()) === 1, 'over the last card, dimmed');
   ok(await until(drawn, 8000), 'and it goes once the new card is ready');
