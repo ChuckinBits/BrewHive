@@ -13,14 +13,15 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 5000)) => {
 const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok  ' + m); };
 // BrewHive Cloud Sharing: off until switched on in More, then an encrypted short link and QR code from
 // Share, opening it as someone else, the list on the recipe, deleting it, and what's said when a link
-// is gone, there's no internet or the server says no. The server is the real one (server/src), answering
-// for its address here, with its database in memory.
+// is gone, there's no internet or the server says no. Then Make public: the shorter link, its page as
+// people and chats see it, reporting it, and deleting it. The server is the real one (server/src), answering
+// for its addresses here, with its database in memory.
 (async () => {
   const src = (f) => import(pathToFileURL(path.join(__dirname, '..', f)).href);
   const { handle } = await src('server/src/links.ts');
   const { sqliteStore } = await src('server/src/node.ts');
   const { cloudConfig } = await src('src/lib/cloudAddress.ts');
-  const cloud = cloudConfig(process.env).address;
+  const { address: cloud, publicAddress } = cloudConfig(process.env);
   const store = sqliteStore();
   const seen = [];
   let answer = null; // set to answer for the server
@@ -31,7 +32,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-US', acceptDownloads: true, serviceWorkers: 'block' });
     await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(BASE).origin });
     if (welcome) await ctx.addInitScript(() => { window.__brewhiveWelcome = true; });
-    await ctx.route(cloud + '/**', async (route) => {
+    for (const at of new Set([cloud, publicAddress])) await ctx.route(at + '/**', async (route) => {
       const r = route.request();
       seen.push({ method: r.method(), url: r.url(), body: r.postData() || '' });
       if (answer) return answer(route);
@@ -78,7 +79,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await cloudBtn.evaluate((el) => !!(el.compareDocumentPosition(document.querySelector('.share-actions')) & 4)), 'its button comes first in Share');
   await cloudBtn.click();
   ok(/For Bramble Melomel v\d+\. It has what you chose in Share: steps, but not (your notes or )?your name\./.test(await flat(sheet)), 'its sheet says what goes along');
-  ok(/Only people with the link can read the recipe/.test(await flat(sheet)) && !(await sheet.getByText('Make public').count()), 'and that it’s encrypted; public links aren’t offered yet');
+  ok(/Encrypted by default\. Only people with the link can read the recipe/.test(await flat(sheet)) && (await sheet.getByRole('switch', { name: 'Make public' }).getAttribute('aria-checked')) === 'false', 'and that it’s encrypted, with Make public off');
   await p.waitForTimeout(300);
   ok(seen.length === 0, 'nothing is sent until you make one');
   await p.screenshot({ path: `${out}/cloudlinks-before.png` });
@@ -192,6 +193,63 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => /1 short link$/.test(await flat(row))), 'a batch’s link is listed on the batch');
   await p.getByRole('button', { name: /^Share/ }).first().click(); await cloudBtn.click();
   ok(await until(async () => (await sheet.getByRole('button', { name: 'Copy link' }).count()) === 1), 'and shared again as it was, it’s the same link');
+  await sheet.getByRole('button', { name: 'Close' }).click(); await p.getByRole('button', { name: 'Close' }).click();
+
+  // Made public
+  await openBramble(); await p.getByRole('button', { name: 'Share recipe' }).click(); await p.getByRole('radio', { name: 'Discord', exact: true }).click();
+  ok(await until(async () => /\(<https:\/\/brewhive\.app\/[^>]+>\)/.test(await text())), 'Discord’s text has no preview for a link that has none to show');
+  await cloudBtn.click();
+  const pub = sheet.getByRole('switch', { name: 'Make public' });
+  await pub.click();
+  ok(/Not encrypted\. Chats show a preview with its name and ABV, AI assistants can open it, and the link is the shortest\./.test(await flat(sheet)), 'Make public says what changes');
+  const before = seen.length;
+  await p.screenshot({ path: `${out}/cloudlinks-public.png` });
+  ok(seen.length === before && (await sheet.getByRole('button', { name: 'Make short link' }).count()) === 1, 'and sends nothing by itself');
+  answer = (route) => route.abort(); await tryMaking(/can’t be reached/, 'if it can’t be made, it says so');
+  answer = null;
+  await sheet.getByRole('button', { name: 'Make short link' }).click(); await sheet.getByRole('button', { name: 'Copy link' }).click();
+  const open = await p.evaluate(() => navigator.clipboard.readText());
+  ok(open.startsWith(publicAddress + '/r/') && /\/r\/[A-Za-z2-9]{8}$/.test(open), `a public link, ${open.length} characters`);
+  await p.screenshot({ path: `${out}/cloudlinks-public-made.png` });
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  ok(await until(async () => (await text()).includes(`: ${open}\n`)), 'the text for Discord has it bare, so Discord shows its preview');
+  await cloudBtn.click();
+  ok((await pub.getAttribute('aria-checked')) === 'true' && (await sheet.getByRole('button', { name: 'Copy link' }).count()) === 1, 'opened again, the sheet shows the link Share is using');
+  await pub.click();
+  ok(await until(async () => (await sheet.getByRole('button', { name: 'Make short link' }).count()) + (await sheet.getByRole('button', { name: 'Copy link' }).count()) === 1) && !(await flat(sheet)).includes(open.slice(8)), 'and turned off, the public one isn’t shown');
+  await sheet.getByRole('button', { name: 'Close' }).click(); await p.getByRole('button', { name: 'Close' }).click();
+
+  // Its page, for someone without BrewHive
+  const w = await visitor();
+  await w.goto(open);
+  ok((await w.getByRole('heading', { name: 'Bramble Melomel' }).count()) === 1 && (await w.getByText('Clover honey').count()) > 0 && (await w.locator('ol li').count()) > 0, 'it opens as a page with the ingredients and steps');
+  const meta = (name) => w.locator(`meta[property="og:${name}"]`).getAttribute('content');
+  ok((await meta('title')) === 'Bramble Melomel' && /^\d+(\.\d)?% ABV · Mead · Melomel/.test(await meta('description')), 'and has the name and ABV for chat previews');
+  const wide = () => w.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  ok((await wide()) <= 0, 'nothing scrolls sideways on a phone');
+  await w.screenshot({ path: `${out}/cloudlinks-page.png`, fullPage: true });
+  await w.emulateMedia({ colorScheme: 'dark' }); await w.screenshot({ path: `${out}/cloudlinks-page-dark.png`, fullPage: true }); await w.emulateMedia({ colorScheme: 'light' });
+  const add = await w.getByRole('link', { name: 'Add to BrewHive' }).getAttribute('href');
+  await w.getByRole('link', { name: 'Report this recipe' }).click();
+  await w.screenshot({ path: `${out}/cloudlinks-report.png`, fullPage: true });
+  await w.getByLabel('It’s spam, or not a recipe').check(); await w.getByRole('button', { name: 'Send report' }).click();
+  ok(await until(async () => (await w.getByRole('heading', { name: 'Thanks for telling us' }).count()) === 1), 'it can be reported from there');
+  await w.goto(BASE + '/' + add.slice(add.indexOf('#')));
+  ok(await until(async () => (await w.getByRole('button', { name: 'Add to my recipes' }).count()) === 1), 'its button opens the recipe in BrewHive');
+  await w.goto(BASE + '/#/recipes/import'); await w.getByLabel('Or paste a link').fill(`Look: ${open}`); await w.getByRole('button', { name: 'Open the recipe' }).click();
+  ok(await until(async () => (await w.getByRole('button', { name: 'Add to my recipes' }).count()) === 1), 'and so does pasting it into Import');
+
+  // Deleting it
+  await row.click();
+  ok(/v\d+, public ?Made/.test(await flat(list.locator('li').first())), 'the list says it’s public');
+  await list.getByRole('button', { name: 'Delete' }).first().click();
+  ok(/Chats may keep showing a preview they already made/.test(await flat(ask)), 'deleting it says what chats may keep');
+  await ask.getByRole('button', { name: 'Delete link' }).click();
+  await until(async () => (await ask.count()) === 0);
+  const after = await w.goto(open);
+  ok(after.status() === 404 && (await w.getByText('This link doesn’t open a recipe').count()) === 1, 'and its page is gone');
+  await w.goto(BASE + '/#/recipes/import'); await w.getByLabel('Or paste a link').fill(open); await w.getByRole('button', { name: 'Open the recipe' }).click();
+  ok(await until(async () => /This link doesn’t open a recipe\. It may have been deleted/.test(await flat(w.getByRole('alert')))), 'Import says so too');
   ok(errors.length === 0, 'no errors: ' + errors.join(' | '));
   await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });

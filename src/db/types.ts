@@ -601,14 +601,16 @@ export interface Recipe extends Base {
 
 /**
  * A BrewHive Cloud short link, as the device that made it keeps it (and its backups): enough to show it
- * again and to delete it. The server has neither the secret nor the delete code.
+ * again and to delete it. The server never has the delete code, nor the secret unless the link is public.
  */
 export interface ShortLink {
-  /** What follows the # in the link. */
+  /** What the link ends with. On a public one that's just where it's kept. */
   secret: string;
   deleteCode: string;
   /** An ISO moment. */
   madeAt: string;
+  /** Not encrypted: anyone with the link sees the recipe on a page. */
+  public?: true;
   /** The recipe version it has. Missing on a batch's. */
   version?: number;
   /** Which recipe and choices it was made for (contentsOf in lib/shortLink.ts), so Share knows it again. */

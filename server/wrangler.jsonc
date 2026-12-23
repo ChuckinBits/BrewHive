@@ -6,6 +6,9 @@
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "preview_urls": false,
+  // The address public links have. Deploying adds it to the domain's DNS, which has to be on Cloudflare
+  // in the same account. Use your own, or take this line out for no public links.
+  "routes": [{ "pattern": "cloud.brewhive.app", "custom_domain": true }],
   // Requests aren't logged: a log would say which link was opened when.
   "observability": { "enabled": false },
   // The database. Its id is no secret; use your own, or leave it out and deploying makes one. Its
@@ -13,4 +16,7 @@
   "d1_databases": [{ "binding": "DB", "database_name": "brewhive-links", "database_id": "d975cea7-062f-49b3-aa89-f16f9bae466b" }],
   // New links from one visitor: 5 a minute, about.
   "ratelimits": [{ "name": "NEW_LINKS", "namespace_id": "1", "simple": { "limit": 5, "period": 60 } }],
+  // Cloudflare builds each pull request on its own as a check. Left empty on purpose: those copies have
+  // no database, so nothing that isn't merged can touch real links.
+  "previews": {},
 }

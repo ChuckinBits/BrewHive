@@ -4,6 +4,7 @@
 // letting one bad record break a page.
 
 import { FEATURES } from '../lib/features.ts';
+import { PUBLIC_ID } from '../lib/shortLink.ts';
 import { BATCH_STATUSES, BEVERAGE_TYPES, CARB_LEVELS, CLOSURE_KINDS, CARB_METHODS, EVENT_TYPES, INGREDIENT_STAGES, GEAR_ICONS, POUR_TYPES, VESSEL_TYPES, MAX_FRAME_ZOOM, type Settings } from './types.ts';
 import type { StoreName } from './idb.ts';
 const FEATURE_IDS: string[] = FEATURES.map((f) => f.id);
@@ -112,9 +113,9 @@ function versions(r: Rec) {
 function shortLinks(r: Rec): void {
   if (!('shortLinks' in r)) return;
   const list = (Array.isArray(r.shortLinks) ? r.shortLinks : []).flatMap((l): Rec[] => {
-    if (!isObject(l) || !isText(l.secret) || !/^[A-Za-z0-9_-]{22}$/.test(l.secret) || !isText(l.deleteCode) || !/^[A-Za-z0-9_-]{1,200}$/.test(l.deleteCode)) return [];
+    if (!isObject(l) || !isText(l.secret) || !(l.public === true ? PUBLIC_ID : /^[A-Za-z0-9_-]{22}$/).test(l.secret) || !isText(l.deleteCode) || !/^[A-Za-z0-9_-]{1,200}$/.test(l.deleteCode)) return [];
     const madeAt = isText(l.madeAt) && !Number.isNaN(Date.parse(l.madeAt)) ? l.madeAt : new Date(0).toISOString();
-    return [{ secret: l.secret, deleteCode: l.deleteCode, madeAt, contents: isText(l.contents) ? l.contents : '', ...(isNumber(l.version) ? { version: l.version } : {}) }];
+    return [{ secret: l.secret, deleteCode: l.deleteCode, madeAt, contents: isText(l.contents) ? l.contents : '', ...(l.public === true ? { public: true } : {}), ...(isNumber(l.version) ? { version: l.version } : {}) }];
   });
   if (list.length) r.shortLinks = list;
   else delete r.shortLinks;

@@ -29,7 +29,7 @@ import {
   updateFromShared,
   type SharedRecipe,
 } from '../lib/recipeShare.ts';
-import { CloudError, openShortLink, shortLinkFor } from '../lib/cloud.ts';
+import { CloudError, openPublicLink, openShortLink, publicLinkIn, shortLinkFor } from '../lib/cloud.ts';
 import { goBack, navigate, useFrom, withFrom } from '../lib/router.tsx';
 import { fmtAgeFor } from '../lib/share.ts';
 import { secretIn } from '../lib/shortLink.ts';
@@ -59,14 +59,16 @@ export function ImportRecipeScreen() {
   const readLink = async () => {
     const secret = secretIn(link);
     if (secret) return navigate(withFrom(`/s/${secret}`, '/recipes/import'));
-    const code = codeIn(link);
-    if (!code) return setError(link.trim() ? 'That isn’t a BrewHive recipe link. They start with brewhive.app/r/# or brewhive.app/app/#/r/, then a code.' : 'Paste a recipe link first.');
+    const publicId = publicLinkIn(link);
+    let code = codeIn(link);
+    if (!code && !publicId) return setError(link.trim() ? 'That isn’t a BrewHive recipe link. They start with brewhive.app or cloud.brewhive.app, then a code.' : 'Paste a recipe link first.');
     setError('');
     try {
+      code ??= await openPublicLink(publicId!);
       await decodeShared(code);
       open(code);
     } catch (e) {
-      setError(messageOf(e, 'The link could not be read.'));
+      setError(e instanceof CloudError && e.why === 'missing' ? `${e.message} It may have been deleted, or part of it is missing.` : messageOf(e, 'The link could not be read.'));
     }
   };
   const drag = (on: boolean) => (e: DragEvent) => {
@@ -116,7 +118,7 @@ export function ImportRecipeScreen() {
           </button>
         </form>
       </section>
-      <p className="field-hint recipe-import-note">Everything is read on this device. A long link has the recipe inside it. A short link fetches it, encrypted, from BrewHive Cloud, which can’t read it.</p>
+      <p className="field-hint recipe-import-note">Everything is read on this device. A long link has the recipe inside it. A short link fetches it from BrewHive Cloud, which can’t read it unless it was made public.</p>
     </>
   );
 }

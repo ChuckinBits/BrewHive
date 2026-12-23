@@ -13,7 +13,7 @@ a milestone.
   recipes and batches: 46 characters instead of several hundred, and a code
   small enough for a bottle label. Turn it on in **More**; it's off to start.
   Then **Share via BrewHive Cloud** is the first button in Share.
-- **They're encrypted.** The recipe is locked on your device before it's sent,
+- **They're encrypted** unless you say otherwise. The recipe is locked on your device before it's sent,
   and the key is in the part of the link browsers don't send, so BrewHive
   Cloud can't read it. Only a recipe you make a link for is sent, with what you
   chose in Share.
@@ -22,11 +22,18 @@ a milestone.
   show the QR code again or delete one. Deleting it stops it everywhere,
   printed QR codes included. What deletes a link is kept on your device and in
   your backups.
+- **Make public**, off to start, makes a link that isn't encrypted, for
+  posting where everyone can read it: `cloud.brewhive.app/r/` and 8
+  characters. It opens as a page with the whole recipe, so people without
+  BrewHive and AI assistants can read it, and chats show a preview with its
+  name and ABV. A button on the page adds it to BrewHive, and another reports
+  it. Search engines are asked to leave these pages out.
 - Anyone can open a short link, with the switch on or off, or paste one into
   **Import a recipe**. It needs the internet the first time; once added, the
   recipe works offline.
 - Long links, pictures and recipe files work as before, with no server.
-- The privacy page and terms say what BrewHive Cloud keeps. Its server is in
+- The privacy page and terms say what BrewHive Cloud keeps, and how to report
+  a link. Its server is in
   `server/`, to read or to run yourself.
 
 ## v0.3.21 – 2026-12-22

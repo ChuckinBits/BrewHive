@@ -308,6 +308,8 @@ test('cleanRecord keeps short links that can still be shown and deleted', () => 
   const link = { secret: 'k7Qm2xV9tRz4LwB8sNcE1g', deleteCode: 'abc-123', madeAt: '2026-12-22T10:00:00.000Z', contents: 'x', version: 2 };
   const recipe = cleanRecord('recipes', { id: 'r1', name: 'Plain', shortLinks: [link, { ...link, secret: 'short' }, { ...link, deleteCode: 7 }, null, { secret: link.secret, deleteCode: 'c', madeAt: 'someday' }], ...stamp });
   assert.deepEqual(recipe?.shortLinks, [link, { secret: link.secret, deleteCode: 'c', madeAt: '1970-01-01T00:00:00.000Z', contents: '' }]);
+  const open = { ...link, secret: 'k7Qm2xV9', public: true };
+  assert.deepEqual(cleanRecord('recipes', { id: 'r2', name: 'Plain', shortLinks: [open, { ...open, public: 'yes' }, { ...link, public: true }], ...stamp })?.shortLinks, [open]);
   const batch = cleanRecord('batches', { id: 'b1', name: 'Plain', status: 'primary', startDate: '2026-01-01', shortLinks: 'junk', ...stamp });
   assert.equal('shortLinks' in batch!, false);
 });

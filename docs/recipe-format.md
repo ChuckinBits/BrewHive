@@ -107,7 +107,16 @@ secret or the key. `GET https://links.brewhive.workers.dev/links/<id>` answers
 
 Unlocked, it's the code from a long link: its first character as one byte, then
 the packed JSON as bytes rather than base64url. A link that was deleted answers
-404. The server is in [server/](../server/README.md), and you can run your own.
+404.
+
+### Public links
+
+`https://cloud.brewhive.app/r/<id>` isn't encrypted. The id is 8 letters and
+digits, and the address is a web page with the recipe on it.
+`GET https://cloud.brewhive.app/links/<id>` answers `{ "data": "…" }` with the
+same code a long link has after `#/r/`. A deleted one answers 404.
+
+The server is in [server/](../server/README.md), and you can run your own.
 
 The code that reads and writes it is in
 [src/lib/recipeShare.ts](../src/lib/recipeShare.ts), and for short links

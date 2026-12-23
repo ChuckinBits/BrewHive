@@ -15,7 +15,7 @@ import { newId } from '../lib/format.ts';
 import { htmlCard, htmlPage } from '../lib/htmlCard.ts';
 import { LONG_LINK, NAME_MAX, encodeShared, leftOutWords, linkFor, recipeFileName, recipeFileText, withRecipeInside, type ShareChoices, type SharedRecipe } from '../lib/recipeShare.ts';
 import { DESTINATIONS, cardFileName, countedLength, destinationOf, fileSlug, stepsOf, textFor, type DestinationId, type ShareFacts } from '../lib/share.ts';
-import { shortLinkFor } from '../lib/cloud.ts';
+import { linkUrl } from '../lib/cloud.ts';
 import { contentsOf, contentsText } from '../lib/shortLink.ts';
 import { CloudSheet, type LinkOwner } from './CloudLinks.tsx';
 import { Making } from './PhotoSheet.tsx';
@@ -108,13 +108,13 @@ export function ShareSheet({ facts, art, photos, color, recipe, shareId, author,
   const sharedKey = shared ? JSON.stringify(shared) : '';
   const [linkMade, setLink] = useState({ key: '', code: '' });
   const code = linkMade.key === sharedKey ? linkMade.code : '';
-  // With Cloud on, a short link made for these very choices takes the long one's place.
+  // With Cloud on, a short link made for these very choices takes the long one's place: the newest, if there's an encrypted and a public one.
   const cloudOn = settings.cloudSharing === true;
   const [cloudOpen, setCloudOpen] = useState(false);
   const [contentsMade, setContents] = useState({ key: '', contents: '' });
   const contents = contentsMade.key === sharedKey ? contentsMade.contents : '';
   const short = cloudOn && contents ? owner.links.find((l) => l.contents === contents) : undefined;
-  const link = code && (short ? shortLinkFor(short.secret) : linkFor(code));
+  const link = code && (short ? linkUrl(short) : linkFor(code));
   useEffect(() => {
     if (!sharedKey || !cloudOn) return;
     let live = true;
@@ -138,7 +138,7 @@ export function ShareSheet({ facts, art, photos, color, recipe, shareId, author,
   // How many steps the card has room for: a short caption carries the rest.
   const [shown, setShown] = useState<number | undefined>(undefined);
   const linkNow = withLink ? link : '';
-  const made = textFor(dest, facts, { ...options, stepsShown: shown, by, link: linkNow || undefined });
+  const made = textFor(dest, facts, { ...options, stepsShown: shown, by, link: linkNow || undefined, previews: short?.public });
   const kept = edits[destId];
   // With the link switched off, the line it was on goes too.
   const edited = linkNow ? kept?.replaceAll(LINK_SLOT, linkNow) : kept?.replace(new RegExp(`^.*${LINK_SLOT}.*\n*`, 'gm'), '');

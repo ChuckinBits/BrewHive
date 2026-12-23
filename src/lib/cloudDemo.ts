@@ -24,8 +24,8 @@ function save(): void {
 
 export async function demoFetch(path: string, options: RequestInit): Promise<Response> {
   if (options.method === 'POST') {
-    const { id, data } = JSON.parse(String(options.body)) as { id: string; data: string };
-    links()[id] = data;
+    const { id, data, recipe } = JSON.parse(String(options.body)) as { id: string; data?: string; recipe?: string };
+    links()[id] = data ?? recipe ?? '';
     save();
     return Response.json({ id }, { status: 201 });
   }

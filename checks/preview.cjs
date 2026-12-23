@@ -48,6 +48,14 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.getByLabel('Or paste a link').fill(`https://${link}`); await p.getByRole('button', { name: 'Open the recipe' }).click();
   await p.getByText('This is your own recipe').waitFor();
   ok(true, 'and pasted into Import, it opens');
+  await p.goto(url + '#/recipes'); await p.locator('.shelf-item').first().click();
+  await p.getByRole('button', { name: 'Share recipe' }).click(); await p.getByRole('button', { name: 'Share via BrewHive Cloud' }).click();
+  await p.getByRole('switch', { name: 'Make public' }).click(); await p.getByRole('button', { name: 'Make short link' }).click();
+  const open = await p.locator('.cloud-link').textContent();
+  await p.goto(url + '#/recipes/import');
+  await p.getByLabel('Or paste a link').fill(`https://${open}`); await p.getByRole('button', { name: 'Open the recipe' }).click();
+  await p.getByText('This is your own recipe').waitFor();
+  ok(/^cloud\.brewhive\.app\/r\/\w{8}$/.test(open), 'and so does a public one');
   ok(elsewhere.every((u) => u.startsWith('https://fonts.googleapis.com/') || u.startsWith('https://fonts.gstatic.com/')), `it loads nothing from elsewhere but Google Fonts (${elsewhere.length} requests)`);
   await p.screenshot({ path: `${out}/preview.png` });
   ok(errors.length === 0, 'no page errors: ' + errors.join(' | '));

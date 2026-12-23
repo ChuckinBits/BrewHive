@@ -46,6 +46,8 @@ export interface ShareOptions {
   stepsShown?: number;
   /** The link that adds the recipe to someone's BrewHive, when it goes along. */
   link?: string;
+  /** Whether chats can show a preview of the link: only a public one has something to show. */
+  previews?: boolean;
   /** Who's sharing it, when they want to say. */
   by?: string;
 }
@@ -201,7 +203,7 @@ export function batchFacts(input: BatchShareInput): ShareFacts {
 }
 
 /** The stats on one line, as in "OG 1.115 → FG 1.010 · 13.8% ABV · Age 6 mo". */
-function statsLine(stats: ShareStat[]): string {
+export function statsLine(stats: ShareStat[]): string {
   const get = (label: string) => stats.find((s) => s.label === label);
   const parts: string[] = [];
   const og = get('OG');
@@ -419,7 +421,7 @@ export function redditText(facts: ShareFacts, options: ShareOptions): string {
   return out.join('\n\n');
 }
 
-/** For Discord: bold headings, and the link small at the end. */
+/** For Discord: bold headings, and the link small at the end. Angle brackets keep Discord from adding a preview, so a public link goes in without. */
 export function discordText(facts: ShareFacts, options: ShareOptions): string {
   const out: string[] = [`**${facts.name}**`, ...[facts.subtitle, ...facts.details].filter(Boolean)];
   const stats = statsLine(facts.stats);
@@ -429,7 +431,7 @@ export function discordText(facts: ShareFacts, options: ShareOptions): string {
   const steps = stepsOf(facts, options);
   if (steps.length) out.push('', '**Steps**', ...steps.map((st, i) => `${i + 1}. ${st}`));
   if (options.notes && facts.notes) out.push('', '**Notes**', facts.notes);
-  if (options.link) out.push('', `[${LINK_TEXT}](<${options.link}>)`);
+  if (options.link) out.push('', options.previews ? `${LINK_TEXT}: ${options.link}` : `[${LINK_TEXT}](<${options.link}>)`);
   if (options.by) out.push('', byLine(options));
   out.push('', '-# Made with BrewHive · <https://brewhive.app>');
   return out.join('\n');
