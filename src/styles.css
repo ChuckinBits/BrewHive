@@ -1579,6 +1579,33 @@ input::placeholder {
   accent-color: var(--accent);
 }
 
+/* Logging an ingredient that may already be on the timeline: the entries it could be. */
+.already-logged {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--accent);
+  border-radius: 14px;
+}
+
+.already-logged-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.already-logged-row > span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.already-logged p {
+  margin: 0;
+}
+
 .gravity-group {
   display: flex;
   flex-direction: column;

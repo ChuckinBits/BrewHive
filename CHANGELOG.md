@@ -23,6 +23,22 @@ versions are releases within a milestone.
   or share. A long link is only offered when a short one can't be made. With it
   off, Share copies the long link, as before.
 
+### Additions matched to your ingredient list
+
+- **Add asks if it's already on the timeline.** When the same ingredient was
+  logged without being ticked off, **Use this one** ticks it off with that
+  entry instead of logging it again. If it was listed twice, the extra line
+  comes off.
+- **An ingredient entry can tick off one that's waiting.** Logging 8 oz of
+  honey with 8 oz still on the list picks that one, instead of listing it
+  again. You can pick another, add it as new, or leave it off the list.
+- Fixed: changing an ingredient entry to **Sugar added** cleared the
+  ingredient, and saving listed it a second time. It now brings the
+  ingredient, quantity and unit along, and keeps its one line on the list.
+- Fixed: an imported batch lists repeat additions as one total. Editing one
+  of them replaced the total with its amount; now the total changes by the
+  difference.
+
 ### Short links and QR codes
 
 - **BrewHive Cloud Sharing (free) makes short links and QR codes** for your
