@@ -28,7 +28,7 @@ is logged, and no IP address is stored.
 | `src/links.ts` | The requests, with the web's own `Request` and `Response` |
 | `src/page.ts` | The pages: a public recipe, and reporting it |
 | `src/store.ts` | The three SQLite tables |
-| `src/tell.ts` | Telling a Discord channel about a report |
+| `src/tell.ts` | Telling a Discord channel or Telegram chat about a report |
 | `src/worker.ts`, `wrangler.jsonc` | Running it on Cloudflare Workers, with D1 |
 | `src/node.ts` | Running it on Node, with a SQLite file |
 
@@ -79,10 +79,17 @@ Every public recipe's page has a **Report this recipe** link. Reports wait in th
 SELECT * FROM reports ORDER BY rowid DESC LIMIT 50;
 ```
 
-To hear about each one, make a webhook for a private Discord channel (its settings, **Integrations**,
-**Webhooks**) and give it to the server as `REPORT_WEBHOOK`. On Cloudflare that's a secret, under the
-Worker's **Settings**, **Variables and Secrets**. The message has the link and the reason. What the
-person wrote stays in the database.
+To hear about each one, give the server an address to tell as `REPORT_WEBHOOK`. On Cloudflare that's a
+secret, under the Worker's **Settings**, **Variables and Secrets**. Keep it private, since anyone who has
+it can post there. It can be one of these:
+
+- **Discord:** a webhook for a private channel (its settings, **Integrations**, **Webhooks**).
+- **Telegram:** `https://api.telegram.org/bot<token>/sendMessage?chat_id=<chat id>`. Message **@BotFather**
+  and send `/newbot` for the token, then say something to your new bot. The chat id is the number after
+  `"chat":{"id":` at `https://api.telegram.org/bot<token>/getUpdates`. To try it, open the first address
+  in a browser with `&text=hello` at its end.
+
+The message has the link and the reason. What the person wrote stays in the database.
 
 To take a public link down, blank it by the 8 characters it ends with, as deleting it would. On
 Cloudflare, use the database's **Console**:
