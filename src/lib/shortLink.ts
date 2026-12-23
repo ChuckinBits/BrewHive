@@ -1,6 +1,7 @@
-// Encrypted short links (docs/recipe-format.md). A link carries 16 random bytes after the #, and both
+// Short links (docs/recipe-format.md). A link carries 16 random bytes after the #, and both
 // the address its recipe is kept at and the key that opens it are worked out from them. The server is
-// given the address, and can't work back from it to the key.
+// given the address, and can't work back from it to the key. A public link isn't encrypted: it ends with
+// the address itself.
 
 import type { ShortLink } from '../db/types.ts';
 
@@ -14,6 +15,21 @@ export const toBase64Url = (bytes: Uint8Array): string => {
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 };
 export const fromBase64Url = (code: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(code.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+
+/** What a public link ends with: 8 letters and digits, without the ones that look alike in print (0 O o, 1 I l). */
+const PUBLIC_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+export const PUBLIC_ID = new RegExp(`^[${PUBLIC_CHARS}]{8}$`);
+
+/** Too many to guess your way to one (about 10^14), so a public link still only reaches people it's given to. */
+export function newPublicId(): string {
+  let id = '';
+  while (id.length < 8) {
+    const [byte] = crypto.getRandomValues(new Uint8Array(1));
+    // The last few values would make some characters likelier than others.
+    if (byte < 256 - (256 % PUBLIC_CHARS.length)) id += PUBLIC_CHARS[byte % PUBLIC_CHARS.length];
+  }
+  return id;
+}
 
 const random = (bytes: number) => toBase64Url(crypto.getRandomValues(new Uint8Array(bytes)));
 export const newSecret = (): string => random(16);
@@ -63,6 +79,13 @@ export async function unlock(data: string, secret: string): Promise<string> {
 /** The short link in some pasted text, by its secret: brewhive.app/r/#…, one from a copy hosted elsewhere, or as the app's own address has it. */
 export function secretIn(pasted: string): string | null {
   return new RegExp(`(?:/#|#/s/)(${SECRET})(?![A-Za-z0-9_-])`).exec(pasted)?.[1] ?? null;
+}
+
+/** The public link in some pasted text, by its id, when it starts where this BrewHive's do. */
+export function publicIdIn(pasted: string, start: string): string | null {
+  const at = pasted.indexOf(start);
+  const id = at < 0 ? '' : (/^[A-Za-z0-9]*/.exec(pasted.slice(at + start.length))?.[0] ?? '');
+  return PUBLIC_ID.test(id) ? id : null;
 }
 
 /** What a link was made for: the same recipe and choices give the same one. A batch's share id changes each time, so it's left out. */

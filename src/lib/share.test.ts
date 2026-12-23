@@ -225,6 +225,8 @@ test('the recipe link and name go before the last line, as each place writes lin
   assert.ok(shareText(facts, options).endsWith(`Add this recipe to BrewHive: ${link}\n\nShared by Chuck\nMade with BrewHive · brewhive.app`));
   assert.ok(redditText(facts, options).includes(`[Add this recipe to BrewHive](${link})`));
   assert.ok(discordText(facts, options).includes(`(<${link}>)`));
+  // A public link goes in bare, as Discord shows no preview for one in angle brackets.
+  assert.ok(discordText(facts, { ...options, previews: true }).includes(`: ${link}\n`));
   assert.ok(bbcodeText(facts, options).includes(`[url=${link}]Add this recipe to BrewHive[/url]`));
   for (const d of DESTINATIONS) {
     const text = textFor(d, facts, options);

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { cloudConfig } from './cloudAddress.ts';
 import { decodeShared, encodeShared, type SharedRecipe } from './recipeShare.ts';
-import { contentsOf, contentsText, countLinks, idOf, lock, newDeleteCode, newSecret, secretIn, unlock } from './shortLink.ts';
+import { contentsOf, contentsText, countLinks, idOf, lock, newDeleteCode, newPublicId, newSecret, PUBLIC_ID, publicIdIn, secretIn, unlock } from './shortLink.ts';
 
 const recipe: SharedRecipe = { brewhive: 'recipe', format: 1, id: 'abc', version: 2, name: 'Bramble Melomel', type: 'mead', ingredients: [{ name: 'Clover honey', quantity: '3', unit: 'lb' }], steps: ['Mix.'] };
 
@@ -76,6 +76,23 @@ test('says what goes along', () => {
 test('counts links, and takes another server’s address', () => {
   const link = { secret: '', deleteCode: '', madeAt: '', contents: '' };
   assert.equal(countLinks([{}, { shortLinks: [link] }, { shortLinks: [link, link] }]), 3);
-  assert.deepEqual(cloudConfig({ VITE_CLOUD_URL: 'https://links.example.com/', VITE_SHORT_LINK_START: 'https://brew.example.com/#' }), { address: 'https://links.example.com', linkStart: 'https://brew.example.com/#' });
+  assert.deepEqual(cloudConfig({ VITE_CLOUD_URL: 'https://links.example.com/', VITE_SHORT_LINK_START: 'https://brew.example.com/#' }), { address: 'https://links.example.com', publicAddress: 'https://links.example.com', linkStart: 'https://brew.example.com/#' });
   assert.equal(cloudConfig().linkStart, 'https://brewhive.app/r/#');
+});
+
+test('public ids are new each time and have nothing that’s hard to read in print', () => {
+  const ids = new Set(Array.from({ length: 500 }, newPublicId));
+  assert.equal(ids.size, 500);
+  assert.ok([...ids].every((id) => PUBLIC_ID.test(id) && !/[0OoIl1]/.test(id)));
+});
+
+test('finds a public link in pasted text, from its own server only', () => {
+  const start = 'cloud.brewhive.app/r/';
+  assert.equal(publicIdIn('Try this: https://cloud.brewhive.app/r/k7Qm2xV9. So good!', start), 'k7Qm2xV9');
+  assert.equal(publicIdIn('cloud.brewhive.app/r/k7Qm2xV9/report', start), 'k7Qm2xV9');
+  for (const other of ['https://example.com/r/k7Qm2xV9', 'https://cloud.brewhive.app/r/k7Qm2x', 'https://cloud.brewhive.app/r/k7Qm2xV9ab', 'https://brewhive.app/r/#k7Qm2xV9tRz4LwB8sNcE1g', '']) {
+    assert.equal(publicIdIn(other, start), null, other);
+  }
+  // And neither kind of short link is mistaken for the other.
+  assert.equal(secretIn('https://cloud.brewhive.app/r/k7Qm2xV9'), null);
 });

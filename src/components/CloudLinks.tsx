@@ -7,12 +7,12 @@ import { changeShortLinks } from '../db/store.ts';
 import type { ShortLink } from '../db/types.ts';
 import { Icon } from '../icons/Icon.tsx';
 import { canvasBlob } from '../lib/card.ts';
-import { CloudError, deleteShortLink, makeShortLink, shortLinkFor } from '../lib/cloud.ts';
+import { CloudError, deleteShortLink, linkUrl, makePublicLink, makeShortLink } from '../lib/cloud.ts';
 import { isDemo } from '../lib/demo.ts';
 import { fmtDateShort, plural, toLocalMinute } from '../lib/format.ts';
 import { QR_QUIET, qrCode, qrPath } from '../lib/qr.ts';
 import { fileSlug } from '../lib/share.ts';
-import { Sheet, toast } from './ui.tsx';
+import { Sheet, Switch, toast } from './ui.tsx';
 
 /** The recipe or batch the links are kept with. */
 export interface LinkOwner {
@@ -28,7 +28,7 @@ const problemOf = (e: unknown): string => {
 
 /** A link, its QR code and what to do with them. */
 function LinkView({ link, name, children }: { link: ShortLink; name: string; children?: ReactNode }) {
-  const url = shortLinkFor(link.secret);
+  const url = linkUrl(link);
   const code = useMemo(() => qrCode(url), [url]);
   const size = code.length + QR_QUIET * 2;
   const copy = async () => {
@@ -71,7 +71,7 @@ function LinkView({ link, name, children }: { link: ShortLink; name: string; chi
         </button>
       </div>
       {children}
-      {isDemo() && <p className="field-hint">This preview keeps its links in this browser, so they don’t open on brewhive.app. To try one, copy it, then paste it under Recipes, Import a recipe.</p>}
+      {isDemo() && <p className="field-hint">This preview keeps its links in this browser, so they don’t open anywhere else. To try one, copy it, then paste it under Recipes, Import a recipe.</p>}
     </>
   );
 }
@@ -96,12 +96,16 @@ interface CloudSheetProps {
 export function CloudSheet({ owner, name, versionLabel, about, code, contents, version, onShared, onClose }: CloudSheetProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const link = owner.links.find((l) => l.contents === contents);
+  // Encrypted to start, unless the link Share uses for these choices is a public one.
+  const inUse = owner.links.find((l) => l.contents === contents);
+  const [picked, setPicked] = useState<boolean | null>(null);
+  const isPublic = picked ?? !!inUse?.public;
+  const link = owner.links.find((l) => l.contents === contents && !!l.public === isPublic);
   const make = async () => {
     setBusy(true);
     setError('');
     try {
-      const made = await makeShortLink(code, { contents, ...(version !== undefined ? { version } : {}) });
+      const made = await (isPublic ? makePublicLink : makeShortLink)(code, { contents, ...(version !== undefined ? { version } : {}) });
       try {
         await onShared();
         if (!(await changeShortLinks(owner.kind, owner.id, (links) => [made, ...links]))) throw new Error('The recipe is gone');
@@ -123,13 +127,22 @@ export function CloudSheet({ owner, name, versionLabel, about, code, contents, v
           For <strong>{name}</strong>
           {versionLabel && ` ${versionLabel}`}. {about}
         </p>
+        <Switch
+          label="Make public"
+          hint={isPublic ? 'Not encrypted. Chats show a preview with its name and ABV, AI assistants can open it, and the link is the shortest.' : 'Encrypted by default. Only people with the link can read the recipe.'}
+          on={isPublic}
+          onChange={(on) => {
+            if (busy) return;
+            setPicked(on);
+            setError('');
+          }}
+        />
         {link ? (
           <LinkView link={link} name={name}>
-            <p className="field-hint">Encrypted: only people with the link can read the recipe. It works until you delete it. The text in Share uses it now too.</p>
+            <p className="field-hint">Works until you delete it.{link === inUse && ' The text in Share uses it now too.'}</p>
           </LinkView>
         ) : (
           <>
-            <p className="field-hint">It’s encrypted on this device first. Only people with the link can read the recipe.</p>
             {error && (
               <p className="form-error" role="alert">
                 {error}
@@ -146,6 +159,7 @@ export function CloudSheet({ owner, name, versionLabel, about, code, contents, v
   );
 }
 
+const kindOf = (link: ShortLink) => (link.public ? 'public' : 'encrypted');
 const madeOn = (link: ShortLink) => fmtDateShort(toLocalMinute(link.madeAt));
 
 /** On a recipe or batch with short links, one row that opens the list of them. */
@@ -171,11 +185,11 @@ export function CloudLinksRow({ owner, name }: { owner: LinkOwner; name: string 
             {links.map((l) => (
               <li key={l.secret}>
                 <span>
-                  {l.version !== undefined ? `v${l.version}, encrypted` : 'Encrypted'}
+                  {l.version !== undefined ? `v${l.version}, ${kindOf(l)}` : l.public ? 'Public' : 'Encrypted'}
                   <small>
                     Made {madeOn(l)}
                     {/* Two of a version from one day look the same: the end of the link tells them apart. */}
-                    {links.some((o) => o !== l && o.version === l.version && madeOn(o) === madeOn(l)) && `, ends in ${l.secret.slice(-4)}`}
+                    {links.some((o) => o !== l && o.version === l.version && !o.public === !l.public && madeOn(o) === madeOn(l)) && `, ends in ${l.secret.slice(-4)}`}
                   </small>
                 </span>
                 <button type="button" className="btn btn-small" onClick={() => setShowing(l)}>
@@ -227,6 +241,7 @@ function DeleteLinkSheet({ owner, link, onClose }: { owner: LinkOwner; link: Sho
       <p>
         People who already added the recipe keep it, and your own {owner.kind} stays. This can’t be undone.
       </p>
+      {link.public && <p>Chats may keep showing a preview they already made.</p>}
       {error && (
         <p className="form-error" role="alert">
           {error}

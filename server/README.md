@@ -2,27 +2,33 @@
 
 The small server behind BrewHive's short links and QR codes. It keeps recipes that were encrypted on
 someone's device, and gives one back to whoever asks for its id. It never gets the key, so whoever
-runs it can't read what it keeps.
+runs it can't read them. Links made with **Make public** on are the exception: their recipes aren't
+encrypted, and the server shows each one as a web page.
 
-A link looks like `https://brewhive.app/r/#k7Qm2xV9tRz4LwB8sNcE1g`. What follows the `#` is a secret
+An encrypted link looks like `https://brewhive.app/r/#k7Qm2xV9tRz4LwB8sNcE1g`. What follows the `#` is a secret
 the browser keeps to itself. The app works out two things from it: the id it asks this server for, and
 the key that unlocks what comes back. [docs/recipe-format.md](../docs/recipe-format.md#short-links)
-has the details.
+has the details. A public one looks like `https://cloud.brewhive.app/r/k7Qm2xV9`.
 
 | Request | What it does |
 | --- | --- |
 | `POST /links` with `{ id, data, deleteHash }` | Keeps an encrypted recipe |
-| `GET /links/:id` | Gives it back: `{ data }` |
+| `POST /public` with `{ id, recipe, deleteHash }` | Keeps a public one, if it really is a recipe |
+| `GET /links/:id` | Gives either back: `{ data }` |
 | `DELETE /links/:id` with `Authorization: Bearer <delete code>` | Erases it. Its id can't be used again |
+| `GET /r/:id` | A public recipe as a page, with what chats need for a preview |
+| `GET` and `POST /r/:id/report` | A form to report it, and sending that form |
 
-A recipe can be up to 32 KB encrypted. One visitor can make about 5 links a minute, and everyone
+A recipe can be up to 32 KB as it's kept. One visitor can make about 5 links a minute, and everyone
 together 2,000 a day (`LINKS_A_DAY` in `src/links.ts`). Opening links has no limit of its own. Nothing
 is logged, and no IP address is stored.
 
 | File | What's in it |
 | --- | --- |
 | `src/links.ts` | The requests, with the web's own `Request` and `Response` |
-| `src/store.ts` | The two SQLite tables |
+| `src/page.ts` | The pages: a public recipe, and reporting it |
+| `src/store.ts` | The three SQLite tables |
+| `src/tell.ts` | Telling a Discord channel about a report |
 | `src/worker.ts`, `wrangler.jsonc` | Running it on Cloudflare Workers, with D1 |
 | `src/node.ts` | Running it on Node, with a SQLite file |
 
@@ -34,8 +40,12 @@ The free plan is enough to start with.
    server makes its tables.
 2. Put its Database ID in `wrangler.jsonc` in place of BrewHive's. It isn't a secret.
 3. Under **Workers & Pages**, create an application from this repository on GitHub, with `server` as
-   the root directory. Each merge to `main` then deploys it. Under the Worker's build settings, watch
-   only `server/*` so other changes don't.
+   the root directory. Each merge to `main` then deploys it. Leave its build
+   watch paths as they are, or watch `server/*` and `src/*`: the server reads recipes with the app's
+   own code.
+4. For public links, give the Worker a name of your own: **Settings**, **Domains & Routes**, **Add**,
+   **Custom Domain**, such as `cloud.brewhive.app`. The domain has to be on Cloudflare's DNS in the
+   same account. BrewHive's own is in `src/lib/cloudAddress.ts`.
 
 From your own computer instead: `npm ci`, `npx wrangler login`, then `npm run deploy` in this folder.
 With `database_id` taken out, that makes the database too.
@@ -49,17 +59,39 @@ PORT=8787 DB_FILE=/var/lib/brewhive-links.db node server/src/node.ts
 ```
 
 Put it behind a web server that does HTTPS and limits how fast one visitor can send requests, since
-this way of running it has no limit for each visitor. Then build your copy of the app to use it:
+this way of running it has no limit for each visitor. Set
+`ADDRESS` to the address people see, such as `https://links.example.com`, for chat previews. Then build
+your copy of the app to use it, which puts public links at that address too:
 
 ```sh
 VITE_CLOUD_URL=https://links.example.com VITE_SHORT_LINK_START=https://brew.example.com/# npm run build
 ```
 
-`VITE_SHORT_LINK_START` is where your links open: your copy of the app, then `#`.
+`VITE_SHORT_LINK_START` is where your encrypted links open: your copy of the app, then `#`. For the
+**Add to BrewHive** button on public pages to open your copy as well, give the server
+`ADD_START=https://brew.example.com/#/r/` (on Cloudflare, a variable of that name).
 
-## Taking a link down
+## Reports, and taking a link down
 
-Someone who reports a link has to give it to you, since nothing here says what's in one. Work out its
+Every public recipe's page has a **Report this recipe** link. Reports wait in the database:
+
+```sql
+SELECT * FROM reports ORDER BY rowid DESC LIMIT 50;
+```
+
+To hear about each one, make a webhook for a private Discord channel (its settings, **Integrations**,
+**Webhooks**) and give it to the server as `REPORT_WEBHOOK`. On Cloudflare that's a secret, under the
+Worker's **Settings**, **Variables and Secrets**. The message has the link and the reason. What the
+person wrote stays in the database.
+
+To take a public link down, blank it by the 8 characters it ends with, as deleting it would. On
+Cloudflare, use the database's **Console**:
+
+```sql
+UPDATE links SET data = '', delete_hash = '' WHERE id = '<the 8 characters>';
+```
+
+Someone who reports an encrypted link has to give it to you, since nothing here says what's in one. Work out its
 id, then blank it in the database, as deleting it would:
 
 ```sh
