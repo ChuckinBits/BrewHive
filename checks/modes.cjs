@@ -52,7 +52,8 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 5000)) => {
 
   // Simple: all of that goes
   await setMode('Simple');
-  ok((await p.getByRole('switch').count()) === 0, 'Simple has no Customize');
+  // The one switch left is BrewHive Cloud Sharing's, which both modes have.
+  ok((await p.getByRole('switch').count()) === 1 && (await p.getByRole('switch', { name: /BrewHive Cloud Sharing/ }).count()) === 1, 'Simple has no Customize');
   ok(/Batches, recipes, the cellar, photos and reminders/.test(await text(p.locator('.mode-card'))), 'and says what it has');
   ok((await p.getByRole('link', { name: /Shopping list/ }).count()) === 0 && (await p.getByRole('link', { name: /Equipment/ }).count()) === 0, 'More has no Shopping list or Equipment');
   await p.screenshot({ path: out + '/modes-simple.png', fullPage: true });

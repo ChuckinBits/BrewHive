@@ -30,6 +30,8 @@ import { fmtAmount, needFor } from '../lib/stock.ts';
 import { CostFacts } from '../components/CostCard.tsx';
 import { RecipeSheet } from '../components/RecipeSheet.tsx';
 import { ConfirmSheet, RatingBadge, RatingCard, Sheet, Stat, TopBar, toast } from '../components/ui.tsx';
+import { CloudLinksRow, linksStayText } from '../components/CloudLinks.tsx';
+import { countLinks } from '../lib/shortLink.ts';
 import { ShareSheet } from '../components/ShareSheet.tsx';
 import { BatchCoverSheet } from '../components/BatchCoverSheet.tsx';
 import { batchToShared } from '../lib/recipeShare.ts';
@@ -478,6 +480,8 @@ export function BatchDetailScreen({ id, openEntry }: { id: string; openEntry?: s
           {batch.style || 'Mead'} · {batchSubtitle(batch)}
         </p>
       </section>
+
+      {settings.cloudSharing && <CloudLinksRow owner={{ kind: 'batch', id: batch.id, links: batch.shortLinks ?? [] }} name={batch.name} />}
 
       {batchPhotos.length > 0 && (
         <PhotoStrip
@@ -992,13 +996,14 @@ export function BatchDetailScreen({ id, openEntry }: { id: string; openEntry?: s
           photos={cover ? [cover, ...batchPhotos.filter((p) => p !== cover)] : batchPhotos}
           color={batch.color}
           recipe={(choices) => batchToShared(batch, shareFacts, { og, fedPoints: Math.round(addedSugar * 1000) || null, fg: complete || finalReading(data.events) != null ? sg : null }, choices)}
+          owner={{ kind: 'batch', id: batch.id, links: batch.shortLinks ?? [] }}
           onClose={() => setSharing(false)}
         />
       )}
       {deleting && (
         <ConfirmSheet
           title="Delete this batch?"
-          message={`"${batch.name}" and its timeline${batchPhotos.length ? ' and photos' : ''} will be deleted. Bottles already in the cellar stay.`}
+          message={`"${batch.name}" and its timeline${batchPhotos.length ? ' and photos' : ''} will be deleted. Bottles already in the cellar stay.${linksStayText(countLinks([batch]), 'Its')}`}
           confirmLabel="Delete batch"
           onClose={() => setDeleting(false)}
           onConfirm={async () => {

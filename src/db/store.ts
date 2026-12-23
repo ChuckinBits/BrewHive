@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from 'react';
 import { getAll, getOne, putMany, subscribe, writeTogether, type StoreName } from './idb.ts';
-import { DEFAULT_CATEGORIES, type Base, type Batch, type BatchEvent, type CellarEntry, type Equipment, type IngredientCategory, type LibraryIngredient, type Pour, type Recipe, type Settings, type PackagingEntry, type Photo, type PhotoFile, type Reminder, type ShoppingItem, type StockEntry, type ViewMode } from './types.ts';
+import { DEFAULT_CATEGORIES, type Base, type Batch, type BatchEvent, type CellarEntry, type Equipment, type IngredientCategory, type LibraryIngredient, type Pour, type Recipe, type Settings, type PackagingEntry, type Photo, type PhotoFile, type Reminder, type ShoppingItem, type ShortLink, type StockEntry, type ViewMode } from './types.ts';
 import { starterIngredients } from './starterIngredients.ts';
 import { upgradeSettings } from '../lib/units.ts';
 import { localeCurrency } from '../lib/cost.ts';
@@ -65,6 +65,17 @@ export const recipes = {
     return recipeStore.save({ ...data, versions: v.versions, currentVersion: v.currentVersion });
   },
 };
+/**
+ * Changes the short links kept with a recipe or a batch, on the record as it is now, so nothing else
+ * changed meanwhile is lost. False when it's gone.
+ */
+export async function changeShortLinks(kind: 'recipe' | 'batch', id: string, change: (links: ShortLink[]) => ShortLink[]): Promise<boolean> {
+  const store = kind === 'recipe' ? 'recipes' : 'batches';
+  const record = await getOne<Recipe | Batch>(store, id);
+  if (!record || record.deletedAt) return false;
+  await putMany(store, [{ ...record, shortLinks: change(record.shortLinks ?? []), updatedAt: new Date().toISOString() }]);
+  return true;
+}
 const batchStore = collection<Batch>('batches');
 const eventStore = collection<BatchEvent>('events');
 /**

@@ -22,13 +22,21 @@
     </header>
     <main class="doc">
       <h1>Privacy</h1>
-      <p class="updated">Last updated December 10, 2026</p>
+      <p class="updated">Last updated December 23, 2026</p>
 
-      <p>BrewHive is built so that your brew log is yours. In short: the app collects nothing, and the only thing we ever hold is an email address you choose to give us.</p>
+      <p>BrewHive is built so that your brew log is yours. In short: the app keeps everything on your device. The only things we ever hold are encrypted recipes you choose to make a short link for, which we can't read, and an email address if you choose to give us one.</p>
 
       <h2>The app</h2>
-      <p>Everything you enter in BrewHive (batches, recipes, readings, photos, your cellar and your settings) is stored only on your device, in your browser's storage. It is never sent to us or anyone else. There is no account, no analytics, no advertising and no cookies.</p>
+      <p>Everything you enter in BrewHive (batches, recipes, readings, photos, your cellar and your settings) is stored only on your device, in your browser's storage. It is never sent to us or anyone else, unless you choose to share something (see Short links below). There is no account, no analytics, no advertising and no cookies.</p>
       <p>Backups are files you save and keep yourself. If you clear your browser's data or lose your device without a backup, we can't recover your brew log, because we never had it.</p>
+
+      <h2>Short links (BrewHive Cloud Sharing)</h2>
+      <p>This is off until you turn it on in More. Then you can make a short link and QR code for a recipe. Only a recipe you make a link for is sent, with what you chose in Share. Nothing else in BrewHive goes with it.</p>
+      <p><strong>We can't read it.</strong> The recipe is encrypted on your device before it's sent. The key is in the part of the link after the #, which browsers don't send to servers, so it never reaches us. Anyone you give the link to can open the recipe, so share it only with people you want to have it.</p>
+      <p><strong>What we store:</strong> the encrypted recipe, a random-looking address for it, a scrambled form of the code that lets your device delete it, and the day it was made. We also count how many links are made each day. We don't store your name, IP address or anything else about who made or opened a link, and we don't keep a log of requests.</p>
+      <p><strong>Where:</strong> on Cloudflare, which runs the server for us. Like any host, Cloudflare sees the IP address of whoever connects, and uses it for a moment to limit how fast links can be made; see Cloudflare's privacy policy.</p>
+      <p><strong>How long:</strong> until you delete the link, in the app on the device that made it. The encrypted recipe is then erased and the link stops working. A blank record of its address stays, so nobody can put something else there. Cloudflare's own recovery copies of the database last up to 30 days. People who already added the recipe keep their copy. The code to delete a link is only on your device and in your backups, so if you lose both, we can't tell which links were yours.</p>
+      <p>Opening someone else's short link asks our server for that one encrypted recipe, and your device unlocks it.</p>
 
       <h2>Shopping links</h2>
       <p>On brewhive.app, the shopping list and low ingredients have links that search Amazon. A link carries only the search and BrewHive's Associates tag. BrewHive doesn't record what you tap. Once you're on Amazon, Amazon's privacy notice applies. You can turn these links off in More &gt; Customize. As an Amazon Associate I earn from qualifying purchases.</p>
@@ -40,7 +48,7 @@
       <p>brewhive.app is hosted by GitHub Pages. Like any web host, GitHub may log basic request details, such as IP addresses, for security; see GitHub's privacy statement. We don't add any tracking of our own.</p>
 
       <h2>BrewHive Cloud</h2>
-      <p>BrewHive Cloud isn't available yet. When it is, this page will explain exactly what it stores and how, before anyone can sign up.</p>
+      <p>Short links are the first part of BrewHive Cloud. Sync and backups aren't available yet. When they are, this page will explain exactly what they store and how, before anyone can sign up.</p>
 
       <h2>Changes and questions</h2>
       <p>If this policy changes, we'll update this page and its date. Questions? Open an issue on <a href="https://github.com/ChuckinBits/BrewHive/issues">GitHub</a>, or reply to any email we send you.</p>

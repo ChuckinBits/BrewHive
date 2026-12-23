@@ -36,8 +36,8 @@ const TABS: { to: string; label: string; icon: IconName }[] = [
   { to: '/more', label: 'More', icon: 'more' },
 ];
 
-/** A recipe opened from someone's link. */
-const isShared = (path: string) => path === '/r' || path.startsWith('/r/');
+/** A recipe opened from someone's link: the recipe itself in the address (/r/), or a short link's secret (/s/). */
+const isShared = (path: string) => /^\/[rs](\/|$)/.test(path);
 
 function activeTab(path: string): string {
   if (path.startsWith('/recipes') || isShared(path)) return '/recipes';
@@ -53,7 +53,7 @@ function pickScreen(path: string, query: URLSearchParams, isNew: boolean): React
   if ((m = matchPath('/batches/:id/edit', path))) return <BatchFormScreen id={m.id} section={query.get('section') ?? undefined} />;
   if ((m = matchPath('/batches/:id', path))) return <BatchDetailScreen key={m.id} id={m.id} openEntry={query.get('entry')} />;
   if (path === '/recipes') return <RecipesScreen />;
-  if (isShared(path)) return <SharedRecipeScreen code={path.slice(3)} isNew={isNew} />;
+  if (isShared(path)) return <SharedRecipeScreen {...(path.startsWith('/s') ? { short: path.slice(3) } : { code: path.slice(3) })} isNew={isNew} />;
   if (path === '/recipes/import') return <ImportRecipeScreen />;
   if (path === '/recipes/new') return <RecipeFormScreen />;
   if ((m = matchPath('/recipes/:id/edit', path))) return <RecipeFormScreen id={m.id} focus={query.get('focus')} />;

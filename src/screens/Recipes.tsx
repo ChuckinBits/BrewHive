@@ -13,6 +13,8 @@ import { TargetField, ogSuggestion, suggestedOg, targetError, targetValues } fro
 import { StyleField, useNameAndStyle } from '../components/StyleField.tsx';
 import { EditableIngredients, IngredientSheet, IngredientsByStage } from '../components/StagedIngredients.tsx';
 import { CostCard } from '../components/CostCard.tsx';
+import { CloudLinksRow, linksStayText } from '../components/CloudLinks.tsx';
+import { countLinks } from '../lib/shortLink.ts';
 import { ShareSheet } from '../components/ShareSheet.tsx';
 import { MakeMineSheet, RecipeNotesSheet } from '../components/MineSheet.tsx';
 import { toShared } from '../lib/recipeShare.ts';
@@ -224,6 +226,8 @@ export function RecipeDetailScreen({ id }: { id: string }) {
         )}
       </section>
 
+      {settings.cloudSharing && <CloudLinksRow owner={{ kind: 'recipe', id: recipe.id, links: recipe.shortLinks ?? [] }} name={recipe.name} />}
+
       {unsaved && <ChangesBanner recipe={recipe} made={data.made} formatVolume={formatVolume} />}
 
       {recipe.targetMode === 'abv' && recipe.targetAbv != null ? (
@@ -316,7 +320,8 @@ export function RecipeDetailScreen({ id }: { id: string }) {
           }}
           shareId={recipe.shareId}
           author={recipe.sharedFrom?.by}
-          onShared={(shareId) => void onShared(shareId)}
+          owner={{ kind: 'recipe', id: recipe.id, links: recipe.shortLinks ?? [] }}
+          onShared={onShared}
           onClose={() => setSharing(false)}
         />
       )}
@@ -347,7 +352,7 @@ export function RecipeDetailScreen({ id }: { id: string }) {
       {deleting && (
         <ConfirmSheet
           title="Delete this recipe?"
-          message={`"${recipe.name}" will be deleted. Batches made from it stay.`}
+          message={`"${recipe.name}" will be deleted. Batches made from it stay.${linksStayText(countLinks([recipe]), 'Its')}`}
           confirmLabel="Delete recipe"
           onClose={() => setDeleting(false)}
           onConfirm={async () => {

@@ -13,6 +13,11 @@ updates:
         patterns: ['vite', '@vitejs/*']
       npm-minor-and-patch:
         update-types: [minor, patch]
+  # The short link server's tool for running and deploying it on Cloudflare.
+  - package-ecosystem: npm
+    directory: /server
+    schedule:
+      interval: weekly
   - package-ecosystem: github-actions
     directory: /
     schedule:

@@ -36,6 +36,18 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await p.locator('.demo-note').evaluateAll((ns) => ns.every((n) => getComputedStyle(n).display === 'none')), 'with no demo note showing');
   await p.goto(url + '#/more'); await p.waitForSelector('footer.about');
   ok(await p.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length === 0), 'it registers no service worker');
+  // Short links have a stand-in here, as the preview can't reach BrewHive Cloud
+  await p.getByRole('switch', { name: /BrewHive Cloud Sharing/ }).click();
+  await p.goto(url + '#/recipes'); await p.locator('.shelf-item').first().click();
+  await p.getByRole('button', { name: 'Share recipe' }).click();
+  await p.getByRole('button', { name: 'Share via BrewHive Cloud' }).click();
+  await p.getByRole('button', { name: 'Make short link' }).click();
+  const link = await p.locator('.cloud-link').textContent();
+  ok((await p.getByText('This preview keeps its links in this browser').count()) === 1, 'a short link can be made in the preview, which says it stays there');
+  await p.goto(url + '#/recipes/import');
+  await p.getByLabel('Or paste a link').fill(`https://${link}`); await p.getByRole('button', { name: 'Open the recipe' }).click();
+  await p.getByText('This is your own recipe').waitFor();
+  ok(true, 'and pasted into Import, it opens');
   ok(elsewhere.every((u) => u.startsWith('https://fonts.googleapis.com/') || u.startsWith('https://fonts.gstatic.com/')), `it loads nothing from elsewhere but Google Fonts (${elsewhere.length} requests)`);
   await p.screenshot({ path: `${out}/preview.png` });
   ok(errors.length === 0, 'no page errors: ' + errors.join(' | '));

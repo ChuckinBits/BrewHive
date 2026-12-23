@@ -1,0 +1,16 @@
+// BrewHive Cloud short links on Cloudflare Workers. README.md says how to set it up.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "links",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Requests aren't logged: a log would say which link was opened when.
+  "observability": { "enabled": false },
+  // The database. Its id is no secret; use your own, or leave it out and deploying makes one. Its
+  // tables are made the first time they're needed.
+  "d1_databases": [{ "binding": "DB", "database_name": "brewhive-links", "database_id": "d975cea7-062f-49b3-aa89-f16f9bae466b" }],
+  // New links from one visitor: 5 a minute, about.
+  "ratelimits": [{ "name": "NEW_LINKS", "namespace_id": "1", "simple": { "limit": 5, "period": 60 } }],
+}

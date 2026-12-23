@@ -2,11 +2,12 @@
 // with hashtags, Reddit text it formats properly, a chat the picture and the recipe. Where links can be
 // tapped, one comes along that adds the recipe to someone's own BrewHive; a recipe file does the same, and
 // so does the picture itself. A website or an email gets the card as HTML.
+// With BrewHive Cloud Sharing on, a button opens the short link and QR code (CloudLinks.tsx).
 // Costs are never shared; notes, a photo, the rating and your name only when turned on.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { downloadFile } from '../db/backup.ts';
-import { ingredients, photos as photoStore, saveSettings, useQuery, useSettings } from '../db/store.ts';
+import { ingredients, photos as photoStore, saveSettings, useFeature, useQuery, useSettings } from '../db/store.ts';
 import type { Photo, PhotoFrame } from '../db/types.ts';
 import { Icon } from '../icons/Icon.tsx';
 import { PHOTO_BAND, artSvg, canvasBlob, cardHeight, drawCard, drawPhotoCard, type CardShape, type CardTheme } from '../lib/card.ts';
@@ -14,6 +15,9 @@ import { newId } from '../lib/format.ts';
 import { htmlCard, htmlPage } from '../lib/htmlCard.ts';
 import { LONG_LINK, NAME_MAX, encodeShared, leftOutWords, linkFor, recipeFileName, recipeFileText, withRecipeInside, type ShareChoices, type SharedRecipe } from '../lib/recipeShare.ts';
 import { DESTINATIONS, cardFileName, countedLength, destinationOf, fileSlug, stepsOf, textFor, type DestinationId, type ShareFacts } from '../lib/share.ts';
+import { shortLinkFor } from '../lib/cloud.ts';
+import { contentsOf, contentsText } from '../lib/shortLink.ts';
+import { CloudSheet, type LinkOwner } from './CloudLinks.tsx';
 import { Making } from './PhotoSheet.tsx';
 import { PhotoImg } from './PhotoImg.tsx';
 import { PositionSheet } from './PositionSheet.tsx';
@@ -33,10 +37,12 @@ interface Props {
   shareId?: string;
   /** Someone else's recipe, shared on: its author's name ('' if they gave none) goes with it, not yours. */
   author?: string;
+  /** What short links are kept with. */
+  owner: LinkOwner;
   /** Offered when a recipe doesn't say how long to age it: opens its form there. */
   onAddAge?: () => void;
   /** Called when something was copied, saved or shared: a recipe marks the version it shared. */
-  onShared?: (shareId: string) => void;
+  onShared?: (shareId: string) => void | Promise<void>;
   onClose: () => void;
 }
 
@@ -57,8 +63,9 @@ const THEMES = [
   { id: 'dark' as const, label: 'Dark' },
 ];
 
-export function ShareSheet({ facts, art, photos, color, recipe, shareId, author, onAddAge, onShared: onSharedAs, onClose }: Props) {
+export function ShareSheet({ facts, art, photos, color, recipe, shareId, author, owner, onAddAge, onShared: onSharedAs, onClose }: Props) {
   const settings = useSettings();
+  const versionsOn = useFeature('versions');
   const [id] = useState(() => shareId ?? newId());
   const onShared = () => onSharedAs?.(id);
   const library = useQuery(() => ingredients.list());
@@ -101,7 +108,25 @@ export function ShareSheet({ facts, art, photos, color, recipe, shareId, author,
   const sharedKey = shared ? JSON.stringify(shared) : '';
   const [linkMade, setLink] = useState({ key: '', code: '' });
   const code = linkMade.key === sharedKey ? linkMade.code : '';
-  const link = code && linkFor(code);
+  // With Cloud on, a short link made for these very choices takes the long one's place.
+  const cloudOn = settings.cloudSharing === true;
+  const [cloudOpen, setCloudOpen] = useState(false);
+  const [contentsMade, setContents] = useState({ key: '', contents: '' });
+  const contents = contentsMade.key === sharedKey ? contentsMade.contents : '';
+  const short = cloudOn && contents ? owner.links.find((l) => l.contents === contents) : undefined;
+  const link = code && (short ? shortLinkFor(short.secret) : linkFor(code));
+  useEffect(() => {
+    if (!sharedKey || !cloudOn) return;
+    let live = true;
+    void contentsOf(JSON.parse(sharedKey) as SharedRecipe).then(
+      (contents) => live && setContents({ key: sharedKey, contents }),
+      // No encryption without https: making a link says so.
+      () => live && setContents({ key: sharedKey, contents: 'none' }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [sharedKey, cloudOn]);
   useEffect(() => {
     if (!sharedKey) return;
     let live = true;
@@ -436,12 +461,31 @@ export function ShareSheet({ facts, art, photos, color, recipe, shareId, author,
         <p className="field-hint share-author">{author ? `This recipe is ${author}’s, so it’s shared under that name.` : 'This recipe was shared with you, and is shared on just as it is.'}</p>
       )}
       <p className="field-hint share-never">Costs are never shared, not in the link or the file either.</p>
+      {cloudOn && (
+        <button type="button" className="btn btn-block share-cloud" disabled={!shared} onClick={() => setCloudOpen(true)}>
+          <Icon name="share" size={20} />
+          Share via BrewHive Cloud
+        </button>
+      )}
       <div className={dest.send === 'email' ? 'button-row share-actions share-actions-email' : 'button-row share-actions'}>{buttons}</div>
       <button type="button" className="btn btn-block share-file" disabled={!shared} onClick={saveFile}>
         <Icon name="download" size={20} />
         Save recipe file
       </button>
       {dest.send !== 'text' && !asHtml && !canShareFile && picture && <p className="field-hint share-no-menu">This browser can’t share pictures to other apps, so save the image and post it from there.</p>}
+      {cloudOpen && shared && (
+        <CloudSheet
+          owner={owner}
+          name={facts.name}
+          versionLabel={owner.kind === 'recipe' && versionsOn ? `v${shared.version}` : ''}
+          about={contentsText({ steps: facts.steps.length ? steps : undefined, notes: facts.notes ? notes : undefined, name: author === undefined ? !!by : undefined })}
+          code={code}
+          contents={contents}
+          version={owner.kind === 'recipe' ? shared.version : undefined}
+          onShared={() => onSharedAs?.(id)}
+          onClose={() => setCloudOpen(false)}
+        />
+      )}
       {moving && photo && (
         <PositionSheet photo={photo} shape={moveBox} initial={frame} covered={only ? PHOTO_BAND / cardHeight(shape) : 0} onDone={(f) => setFrames((all) => ({ ...all, [frameKey]: f }))} onClose={() => setMoving(false)} />
       )}

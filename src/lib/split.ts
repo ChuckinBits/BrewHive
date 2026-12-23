@@ -68,7 +68,7 @@ export function splitProblem(parts: SplitPart[]): string | null {
 export function planSplit(parent: Batch, parts: SplitPart[], date: string, newId: () => string): { parent: Batch; children: Batch[] } {
   const share = shares(parts);
   const children = parts.map((part, i): Batch => {
-    const { vesselId: _older, statusBeforeArchive: _a, splitAt: _s, statusBeforeSplit: _b, ...rest } = parent;
+    const { vesselId: _older, statusBeforeArchive: _a, splitAt: _s, statusBeforeSplit: _b, shortLinks: _l, ...rest } = parent;
     return {
       ...rest,
       id: newId(),

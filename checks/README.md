@@ -58,6 +58,7 @@ Most are named after the issue or release they were written for:
 | `rackstage` | Racking: moving on a stage from Primary or Secondary, and keeping the batch's volume (or using the amounts) when some is left behind |
 | `importbatch` | Importing a batch from a MeadCorner CSV: preview, choosing entries and ingredients, Undo |
 | `groupadditions` | An ingredient added more than once: one row with its total on a batch, its form, a recipe and a shared recipe, opening to log or edit each addition, one line when shared, and one change in Update recipe and versions |
+| `cloudlinks` | BrewHive Cloud Sharing: off until switched on, making an encrypted short link and QR code from Share, what's sent, opening it as someone else or from Import, the list on a recipe or batch, deleting one, and what's said when a link is gone, the server says no or there's no internet. Uses the real server (`server/src`) with its database in memory |
 | `targetdate` | The days to the target gravity in a batch's Details, with the date they land on, which stays put from day to day and shows plainly once passed |
 | `targetog` | A target ABV with no OG: the OG suggested in the batch and recipe forms, the ABV calculator's From a target mode and its honey link |
 | `restorepreview` | What's in a backup before it's restored: what's added, replaced, deleted or left, by name; the settings switch; saving a backup first; Cancel; a zip that unpacks to too much |

@@ -9,10 +9,12 @@ import { clearAll } from '../db/idb.ts';
 import { hasSampleData, loadSampleData } from '../db/sample.ts';
 import { BackupRefusedSheet, RestoreSheet, type PickedBackup } from '../components/RestoreSheet.tsx';
 import { ClearSampleSheet, LessonList } from '../components/Lessons.tsx';
-import { currencyOf, ensureStarterIngredients, rememberTheme, saveSettings, useQuery, useSettings } from '../db/store.ts';
+import { batches, currencyOf, ensureStarterIngredients, recipes, rememberTheme, saveSettings, useQuery, useSettings } from '../db/store.ts';
 import { formatBytes } from '../lib/photos.ts';
 import { PHOTO_QUALITIES } from '../db/types.ts';
 import { CURRENCIES } from '../lib/cost.ts';
+import { linksStayText } from '../components/CloudLinks.tsx';
+import { countLinks } from '../lib/shortLink.ts';
 import { ConfirmSheet, Segmented, Switch, TopBar, toast } from '../components/ui.tsx';
 import { FEATURES, hasFeature, modeOf, switchFeature, type FeatureId } from '../lib/features.ts';
 import { lessonsFor } from '../lib/lessons.ts';
@@ -39,6 +41,7 @@ export function MoreScreen() {
   const [erasing, setErasing] = useState(false);
 
   const size = useQuery(backupSize);
+  const links = useQuery(async () => countLinks([...(await recipes.list()), ...(await batches.list())])) ?? 0;
   const withPhotos = (size?.photos ?? 0) > 0;
   const fullSize = size ? size.photoBytes + size.dataBytes : 0;
 
@@ -187,9 +190,28 @@ export function MoreScreen() {
       </Link>
 
 
+      <section className="card cloud-card" aria-label="BrewHive Cloud Sharing">
+        <Switch
+          label="BrewHive Cloud Sharing (Free)"
+          hint={
+            settings.cloudSharing
+              ? 'On. You can make encrypted short links and QR codes in Share. Only a recipe you make a link for is sent. Everything else stays on this device.'
+              : links
+                ? `Off. Your ${plural(links, 'short link')} ${links === 1 ? 'keeps' : 'keep'} working. Turn this on to see or delete ${links === 1 ? 'it' : 'them'}.`.replace('Your 1 short', 'Your short')
+                : 'Off. Turn on to make free, encrypted short links and QR codes for your recipes. You can still share with long links, pictures, captions and files.'
+          }
+          on={settings.cloudSharing === true}
+          onChange={(on) => void saveSettings({ cloudSharing: on })}
+        />
+      </section>
+
       <section className="card">
         <h2>Backups</h2>
-        <p className="muted">Everything is stored on this device only. Nothing is sent anywhere. Save a backup now and then, especially before clearing your browser data.</p>
+        <p className="muted">
+          {settings.cloudSharing || links
+            ? 'Your brew log is stored on this device only, and short links don’t back it up. Save a backup now and then, especially before clearing your browser data.'
+            : 'Everything is stored on this device only. Nothing is sent anywhere. Save a backup now and then, especially before clearing your browser data.'}
+        </p>
         <button type="button" className="btn backup-btn" data-tour="backup" onClick={() => exportBackup(true)}>
           <Icon name="download" size={20} />
           Save a backup file
@@ -397,7 +419,7 @@ export function MoreScreen() {
       {erasing && (
         <ConfirmSheet
           title="Erase everything?"
-          message="Every recipe, batch, bottle, ingredient, piece of equipment and setting on this device will be deleted, and the starter ingredients put back. This cannot be undone, so save a backup first if you might want it back."
+          message={`Every recipe, batch, bottle, ingredient, piece of equipment and setting on this device will be deleted, and the starter ingredients put back. This cannot be undone, so save a backup first if you might want it back.${linksStayText(links, 'Your')}`}
           confirmLabel="Erase everything"
           onClose={() => setErasing(false)}
           onConfirm={async () => {

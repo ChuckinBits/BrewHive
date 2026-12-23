@@ -83,6 +83,15 @@ const server = http.createServer((req, res) => {
   ok(await until(async () => p.url() === BASE + '/app/#/cellar'), 'an old link (/#/cellar) opens the same screen under /app/');
   ok(await until(async () => (await p.locator('h1', { hasText: 'Cellar' }).count()) === 1), 'which is the Cellar');
 
+  // A short link goes to the app with its key, which never reaches a server
+  const asked = [];
+  p.on('request', (r) => asked.push(r));
+  await p.route('https://links.brewhive.workers.dev/**', (route) => route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: '{"error":"missing"}' }));
+  await p.goto(BASE + '/r/#k7Qm2xV9tRz4LwB8sNcE1g');
+  ok(await until(async () => p.url() === BASE + '/app/#/s/k7Qm2xV9tRz4LwB8sNcE1g'), 'a short link (/r/#…) opens in the app');
+  ok(await until(async () => (await p.getByRole('heading', { name: 'This link doesn’t open a recipe' }).count()) === 1), 'which looks for its recipe');
+  ok(asked.some((r) => r.url().startsWith('https://links.brewhive.workers.dev/links/')) && asked.every((r) => !r.url().split('#')[0].includes('k7Qm2xV9') && !(r.headers().referer || '').includes('k7Qm2xV9')), 'without sending what follows the # anywhere');
+
   // The app's manifest keeps the identity the app had at the root
   const manifest = await (await p.request.get(BASE + '/app/manifest.webmanifest')).json();
   ok(manifest.id === '../' && manifest.scope === '../' && manifest.start_url === './', 'the app keeps the identity it had at the root (id and scope ../)');
@@ -105,6 +114,9 @@ const server = http.createServer((req, res) => {
   await ctx.setOffline(true);
   await p.goto(BASE + '/').catch(() => {});
   ok(await until(async () => /\/app\/$/.test(p.url()) && (await p.locator('.tabbar').count()) === 1), 'offline, the root opens the app at /app/');
+  await p.goto('about:blank');
+  await p.goto(BASE + '/r/#k7Qm2xV9tRz4LwB8sNcE1g').catch(() => {});
+  ok(await until(async () => (await p.getByRole('heading', { name: 'You’re offline' }).count()) === 1), 'and a short link opens it too, to say it needs the internet');
   await ctx.setOffline(false);
   await ctx.close();
 

@@ -5,3 +5,5 @@ dist-site
 .DS_Store
 checks/.shots/
 dist-preview
+.wrangler
+*.db

@@ -5,6 +5,30 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 phone apps, 0.5 sync, 0.6 community) and patch versions are releases within
 a milestone.
 
+## Unreleased
+
+### Short links and QR codes
+
+- **BrewHive Cloud Sharing (free) makes short links and QR codes** for your
+  recipes and batches: 46 characters instead of several hundred, and a code
+  small enough for a bottle label. Turn it on in **More**; it's off to start.
+  Then **Share via BrewHive Cloud** is the first button in Share.
+- **They're encrypted.** The recipe is locked on your device before it's sent,
+  and the key is in the part of the link browsers don't send, so BrewHive
+  Cloud can't read it. Only a recipe you make a link for is sent, with what you
+  chose in Share.
+- **A link is a snapshot**, of that version and those choices, and works until
+  you delete it. A recipe or batch with links has a row that lists them, to
+  show the QR code again or delete one. Deleting it stops it everywhere,
+  printed QR codes included. What deletes a link is kept on your device and in
+  your backups.
+- Anyone can open a short link, with the switch on or off, or paste one into
+  **Import a recipe**. It needs the internet the first time; once added, the
+  recipe works offline.
+- Long links, pictures and recipe files work as before, with no server.
+- The privacy page and terms say what BrewHive Cloud keeps. Its server is in
+  `server/`, to read or to run yourself.
+
 ## v0.3.21 – 2026-12-22
 
 ### One row for repeated additions

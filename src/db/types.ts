@@ -595,6 +595,24 @@ export interface Recipe extends Base {
    * it: only the rating, notes and cover photo change here. Missing or null on your own recipes.
    */
   sharedFrom?: { by: string; addedAt: string } | null;
+  /** The short links made for it with BrewHive Cloud, newest first. Never copied to another recipe. */
+  shortLinks?: ShortLink[];
+}
+
+/**
+ * A BrewHive Cloud short link, as the device that made it keeps it (and its backups): enough to show it
+ * again and to delete it. The server has neither the secret nor the delete code.
+ */
+export interface ShortLink {
+  /** What follows the # in the link. */
+  secret: string;
+  deleteCode: string;
+  /** An ISO moment. */
+  madeAt: string;
+  /** The recipe version it has. Missing on a batch's. */
+  version?: number;
+  /** Which recipe and choices it was made for (contentsOf in lib/shortLink.ts), so Share knows it again. */
+  contents: string;
 }
 
 /** What a recipe version keeps: the parts that change how it brews. */
@@ -627,6 +645,8 @@ export interface RecipeVersion {
 
 export interface Batch extends Base {
   name: string;
+  /** The short links made for it with BrewHive Cloud, newest first. Never copied to a sub-batch. */
+  shortLinks?: ShortLink[];
   /** The photo on its vessel's label, one of its own photos. */
   coverPhotoId?: string | null;
   recipeId: string | null;
@@ -885,6 +905,8 @@ export interface Settings {
   /** The name for "Shared by", and whether shares carry it. Off until turned on. */
   shareName?: string;
   shareBy?: boolean;
+  /** BrewHive Cloud Sharing: short links and QR codes in Share. Off until turned on. */
+  cloudSharing?: boolean;
   /** Simple or Advanced (see lib/features.ts). Missing means Advanced, for people who used BrewHive before. */
   mode?: 'simple' | 'advanced';
   /** Set once the welcome has been seen, so it shows only on a first visit. */

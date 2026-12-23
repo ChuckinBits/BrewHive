@@ -9,6 +9,9 @@ import { useSyncExternalStore, type AnchorHTMLAttributes, type MouseEvent, type 
 
 function readHash(): string {
   const hash = window.location.hash.replace(/^#/, '');
+  // A short link's secret on its own: brewhive.app/r/#… opened offline, sent on here by the site's
+  // service worker, which can't change what follows the #.
+  if (/^[A-Za-z0-9_-]{22}$/.test(hash)) return `/s/${hash}`;
   return hash.startsWith('/') ? hash : '/';
 }
 
