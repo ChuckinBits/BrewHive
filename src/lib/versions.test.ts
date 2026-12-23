@@ -199,7 +199,9 @@ test('a version as a recipe: for brewing, sharing or copying it', () => {
   const one = recipeAt(two, 1);
   assert.equal(one.ingredients[0].amount, '3 lb');
   assert.equal(one.name, 'Bramble Melomel');
+  two.shortLinks = [{ secret: 's', deleteCode: 'd', madeAt: '', contents: '' }];
   const copy = copyOfVersion(two, 2);
+  assert.equal('shortLinks' in copy, false);
   assert.equal(copy.name, 'Bramble Melomel (Sweeter)');
   assert.deepEqual(copy.basedOn, { recipeId: 'r1', name: 'Bramble Melomel', version: 2, versionName: 'Sweeter' });
   assert.equal(copy.versions, undefined, 'the copy starts its own versions');

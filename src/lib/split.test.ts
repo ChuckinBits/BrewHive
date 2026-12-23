@@ -177,7 +177,8 @@ test("a sub-batch shares the OG of the batch it was split from, through splits o
 
 test('changes to a split batch reach its sub-batches: OG, start date and their share of the ingredients', () => {
   const parent = batch({ status: 'split', splitAt: '2026-11-20T10:00' });
-  const child = planSplit(batch(), [{ name: 'A', vesselId: 'j1', volumeL: GAL }, { name: 'B', vesselId: 'j2', volumeL: GAL }], '2026-11-20T10:00', () => 'c').children[0];
+  const child = planSplit(batch({ shortLinks: [{ secret: 's', deleteCode: 'd', madeAt: '', contents: '' }] }), [{ name: 'A', vesselId: 'j1', volumeL: GAL }, { name: 'B', vesselId: 'j2', volumeL: GAL }], '2026-11-20T10:00', () => 'c').children[0];
+  assert.equal('shortLinks' in child, false);
   const none = new Set<string>();
   assert.equal(followParent(parent, { ...parent, notes: 'x', rating: 5 }, child, none), child, 'nothing shared changed');
   const after = {

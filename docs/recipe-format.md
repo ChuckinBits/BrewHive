@@ -1,7 +1,7 @@
 # The BrewHive recipe format
 
 A shared recipe is a small piece of JSON. It travels three ways, and any app is
-welcome to read or write it:
+welcome to read or write it (a fourth, a short link, is [below](#short-links)):
 
 - **A link:** `https://brewhive.app/app/#/r/<code>`. The recipe is in the part
   after the `#`, which browsers never send to a server.
@@ -83,5 +83,32 @@ stranger. BrewHive drops fields it doesn't know or that make no sense, refuses
 a `format` higher than it knows, and stops unpacking anything that grows beyond
 1 MB. New optional fields may appear without the format number changing.
 
+## Short links
+
+`https://brewhive.app/r/#<secret>` has no recipe in it. The recipe is kept,
+encrypted, by BrewHive Cloud, and the link has what's needed to find and unlock
+it. The secret is 16 random bytes in base64url (22 characters), and two things
+are worked out from it with HKDF (SHA-256, no salt):
+
+| `info` | Size | What it is |
+| --- | --- | --- |
+| `brewhive link id 1` | 16 bytes | The id to ask the server for, in base64url |
+| `brewhive link key 1` | 32 bytes | The AES-GCM key |
+
+The server is only ever given the id, which can't be turned back into the
+secret or the key. `GET https://links.brewhive.workers.dev/links/<id>` answers
+`{ "data": "…" }`, in base64url:
+
+| Bytes | What they are |
+| --- | --- |
+| 1 | `1`, the version of this layout |
+| 12 | The AES-GCM IV |
+| The rest | The locked recipe, with its 16-byte tag |
+
+Unlocked, it's the code from a long link: its first character as one byte, then
+the packed JSON as bytes rather than base64url. A link that was deleted answers
+404. The server is in [server/](../server/README.md), and you can run your own.
+
 The code that reads and writes it is in
-[src/lib/recipeShare.ts](../src/lib/recipeShare.ts).
+[src/lib/recipeShare.ts](../src/lib/recipeShare.ts), and for short links
+[src/lib/shortLink.ts](../src/lib/shortLink.ts).

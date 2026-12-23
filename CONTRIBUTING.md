@@ -19,7 +19,7 @@ Every pull request runs these in CI (`.github/workflows/ci.yml`). Run them first
 
 ```sh
 npm run typecheck        # TypeScript, with React's real types
-npm test                 # unit tests (src/**/*.test.ts)
+npm test                 # unit tests (src and server/src)
 npm run build:checks     # the app, built the way the checks expect
 npm run checks           # browser checks against it (see checks/README.md)
 ```
@@ -38,6 +38,10 @@ OLD_SW_FILE=scripts/fixtures/old-root-sw.js node scripts/check-site.cjs checks/.
 
 New features get a browser check in `checks/`, in the same style as the others, and a line in the
 **Unreleased** section of `CHANGELOG.md`.
+
+The short link server is in `server/`. It has its own `package.json`, needed only to run it as
+Cloudflare would; its types, unit tests and browser check run with the app's. See
+[server/README.md](server/README.md).
 
 ## Tools in scripts/
 

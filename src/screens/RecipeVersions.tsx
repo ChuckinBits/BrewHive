@@ -155,6 +155,7 @@ function VersionSheet({ recipe, number, made, photos, onClose }: { recipe: Recip
         recipe={(choices) => toShared(at, version, choices)}
         shareId={recipe.shareId}
         author={recipe.sharedFrom?.by}
+        owner={{ kind: 'recipe', id: recipe.id, links: recipe.shortLinks ?? [] }}
         onShared={async (shareId) => {
           const fresh = await recipes.get(recipe.id);
           if (fresh) await recipes.save({ ...markShared(fresh, number), shareId: fresh.shareId ?? shareId });

@@ -120,7 +120,7 @@ export const LESSONS: Lesson[] = [
         at: '/more',
         target: 'backup',
         title: 'Your brew log is yours',
-        text: "Everything you log stays on this device: there's no account and no copy anywhere else.",
+        text: "Everything you log stays on this device: there's no account, and no copy of your brew log anywhere else.",
       },
       {
         at: '/more',

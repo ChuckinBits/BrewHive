@@ -1,5 +1,5 @@
 // A recipe someone shared: Import (a recipe file, a card image, or a link pasted in), and the preview that a link
-// opens. Nothing is saved until you add it.
+// or a short link opens. Nothing is saved until you add it.
 
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { batches, categoriesOf, ingredients, recipes, useFeature, useQuery, useSettings } from '../db/store.ts';
@@ -29,8 +29,10 @@ import {
   updateFromShared,
   type SharedRecipe,
 } from '../lib/recipeShare.ts';
+import { CloudError, openShortLink, shortLinkFor } from '../lib/cloud.ts';
 import { goBack, navigate, useFrom, withFrom } from '../lib/router.tsx';
 import { fmtAgeFor } from '../lib/share.ts';
+import { secretIn } from '../lib/shortLink.ts';
 import { ingredientStageLabel } from '../lib/stages.ts';
 import { volumeUnitOf } from '../lib/units.ts';
 import { currentNumber, currentOf, diffSnapshots, versionLabel, versionOf } from '../lib/versions.ts';
@@ -55,8 +57,10 @@ export function ImportRecipeScreen() {
     }
   };
   const readLink = async () => {
+    const secret = secretIn(link);
+    if (secret) return navigate(withFrom(`/s/${secret}`, '/recipes/import'));
     const code = codeIn(link);
-    if (!code) return setError(link.trim() ? 'That isn’t a BrewHive recipe link. They look like brewhive.app/app/#/r/ and a long code.' : 'Paste a recipe link first.');
+    if (!code) return setError(link.trim() ? 'That isn’t a BrewHive recipe link. They start with brewhive.app/r/# or brewhive.app/app/#/r/, then a code.' : 'Paste a recipe link first.');
     setError('');
     try {
       await decodeShared(code);
@@ -105,14 +109,14 @@ export function ImportRecipeScreen() {
           }}
         >
           <Field label="Or paste a link">
-            <input type="text" name="recipe-link" value={link} placeholder="https://brewhive.app/app/#/r/…" autoComplete="off" autoCapitalize="off" spellCheck={false} onChange={(e) => setLink(e.target.value)} />
+            <input type="text" name="recipe-link" value={link} placeholder="https://brewhive.app/…" autoComplete="off" autoCapitalize="off" spellCheck={false} onChange={(e) => setLink(e.target.value)} />
           </Field>
           <button type="submit" className="btn btn-block">
             Open the recipe
           </button>
         </form>
       </section>
-      <p className="field-hint recipe-import-note">Everything is read on this device. The recipe is inside the link itself, so no server sees it.</p>
+      <p className="field-hint recipe-import-note">Everything is read on this device. A long link has the recipe inside it. A short link fetches it, encrypted, from BrewHive Cloud, which can’t read it.</p>
     </>
   );
 }
@@ -123,23 +127,59 @@ function inIosBrowser(): boolean {
   return ios && !(navigator as { standalone?: boolean }).standalone && !window.matchMedia('(display-mode: standalone)').matches;
 }
 
-export function SharedRecipeScreen({ code, isNew }: { code: string; isNew: boolean }) {
+/** The recipe from a short link. Every way of there being none says the same: nothing tells them apart from here. */
+async function fromShortLink(short: string): Promise<SharedRecipe> {
+  const secret = secretIn(`#/s/${short}`);
+  if (!secret) throw new CloudError('missing');
+  return decodeShared(await openShortLink(secret));
+}
+
+/** Why a short link didn't open, and whether trying again could help. */
+function shortProblem(e: unknown): { title: string; text: string; again: boolean } {
+  const why = e instanceof CloudError ? e.why : '';
+  if (why === 'offline') return { title: 'You’re offline', text: 'A short link needs the internet to fetch its recipe. Once you add the recipe, it works offline.', again: true };
+  if (why === 'missing') return { title: 'This link doesn’t open a recipe', text: 'It may have been deleted, or part of it is missing. Ask whoever sent it for a new one.', again: false };
+  if (e instanceof CloudError) return { title: 'The recipe couldn’t be fetched', text: e.message, again: why !== 'insecure' };
+  // It came, but couldn't be unlocked or read. Only a message of BrewHive's own says more.
+  return { title: 'This recipe can’t be opened', text: e instanceof Error && /BrewHive/.test(e.message) ? e.message : 'It’s damaged. Ask whoever sent it for a new link.', again: false };
+}
+
+export function SharedRecipeScreen({ code = '', short, isNew }: { code?: string; short?: string; isNew: boolean }) {
   const [shared, setShared] = useState<SharedRecipe | null>(null);
   const [error, setError] = useState('');
+  const [problem, setProblem] = useState<ReturnType<typeof shortProblem> | null>(null);
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     let live = true;
     setShared(null);
     setError('');
+    setProblem(null);
     // Only the code itself: a chat may have taken a full stop or a bracket into the link with it.
-    decodeShared(codeIn(`#/r/${code}`) ?? code).then(
+    (short !== undefined ? fromShortLink(short) : decodeShared(codeIn(`#/r/${code}`) ?? code)).then(
       (r) => live && setShared(r),
-      (e) => live && setError(messageOf(e, 'This link could not be read.')),
+      (e) => live && (short !== undefined ? setProblem(shortProblem(e)) : setError(messageOf(e, 'This link could not be read.'))),
     );
     return () => {
       live = false;
     };
-  }, [code]);
+  }, [code, short, tries]);
 
+  if (problem) {
+    return (
+      <>
+        <TopBar title="Shared recipe" back="/recipes" />
+        <section className="card short-problem" role="alert">
+          <h2>{problem.title}</h2>
+          <p>{problem.text}</p>
+          {problem.again && (
+            <button type="button" className="btn btn-primary" onClick={() => setTries(tries + 1)}>
+              Try again
+            </button>
+          )}
+        </section>
+      </>
+    );
+  }
   if (error) {
     return (
       <>
@@ -150,11 +190,23 @@ export function SharedRecipeScreen({ code, isNew }: { code: string; isNew: boole
       </>
     );
   }
-  if (!shared) return <TopBar title="Shared recipe" back="/recipes" />;
-  return <Preview key={code} shared={shared} isNew={isNew} />;
+  if (!shared) {
+    return (
+      <>
+        <TopBar title="Shared recipe" back="/recipes" />
+        {short !== undefined && (
+          <p className="muted short-fetching" role="status">
+            Fetching the recipe…
+          </p>
+        )}
+      </>
+    );
+  }
+  const secret = short === undefined ? null : secretIn(`#/s/${short}`);
+  return <Preview key={short ?? code} shared={shared} shortLink={secret ? shortLinkFor(secret) : undefined} isNew={isNew} />;
 }
 
-function Preview({ shared, isNew }: { shared: SharedRecipe; isNew: boolean }) {
+function Preview({ shared, shortLink, isNew }: { shared: SharedRecipe; shortLink?: string; isNew: boolean }) {
   const settings = useSettings();
   const versionsOn = useFeature('versions');
   const pasted = useFrom() != null;
@@ -198,7 +250,7 @@ function Preview({ shared, isNew }: { shared: SharedRecipe; isNew: boolean }) {
           void batches.list().then(async (all) => {
             if (!update && all.some((b) => b.recipeId === recipe.id)) return toast('A batch uses this recipe now, so it stays');
             await undoSharedRecipe(records);
-            navigate(update ? `/recipes/${recipe.id}` : here.startsWith('/r/') ? here : '/recipes', { replace: true });
+            navigate(update ? `/recipes/${recipe.id}` : /^\/[rs]\//.test(here) ? here : '/recipes', { replace: true });
             toast(update ? `Back to v${currentNumber(update)}` : 'Recipe taken back out');
           });
         },
@@ -211,7 +263,7 @@ function Preview({ shared, isNew }: { shared: SharedRecipe; isNew: boolean }) {
   };
   const copyLink = async () => {
     try {
-      await navigator.clipboard.writeText(linkFor(await encodeShared(shared)));
+      await navigator.clipboard.writeText(shortLink ?? linkFor(await encodeShared(shared)));
       toast('Link copied');
     } catch {
       toast('Copying isn’t allowed here.');

@@ -253,7 +253,7 @@ export function pinVersion(recipe: Recipe, batches: Batch[], note?: string): { r
 export function copyOfVersion(recipe: Recipe, number: number): Omit<Recipe, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'> {
   const version = versionOf(recipe, number) ?? currentOf(recipe);
   const at = applySnapshot(recipe, version.snapshot);
-  const { id: _id, createdAt: _c, updatedAt: _u, deletedAt: _d, versions: _v, currentVersion: _cv, updatedFromBatchId: _b, updatedFromAt: _a, shareId: _s, sharedFrom, ...rest } = at;
+  const { id: _id, createdAt: _c, updatedAt: _u, deletedAt: _d, versions: _v, currentVersion: _cv, updatedFromBatchId: _b, updatedFromAt: _a, shareId: _s, shortLinks: _l, sharedFrom, ...rest } = at;
   return {
     ...rest,
     ingredients: at.ingredients.map((l) => ({ ...l })),

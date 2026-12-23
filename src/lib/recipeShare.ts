@@ -24,6 +24,7 @@ import {
 import { groupAmount, groupRepeats } from './groupLines.ts';
 import { matchIngredient } from './importing.ts';
 import type { ShareFacts } from './share.ts';
+import { fromBase64Url, toBase64Url } from './shortLink.ts';
 import { pngText, withPngText } from './pngText.ts';
 import { joinAmount } from './stages.ts';
 import { VERSION_NAME_MAX, copyOfVersion, currentNumber, currentOf, sameSnapshot, snapshotOf, versionOf } from './versions.ts';
@@ -296,13 +297,6 @@ export function readShared(value: unknown): SharedRecipe {
 /** Far beyond any recipe: a link or file this size is something else. */
 const MAX_CODE = 200_000;
 const MAX_TEXT = 1_000_000;
-
-const toBase64Url = (bytes: Uint8Array): string => {
-  let s = '';
-  for (const b of bytes) s += String.fromCharCode(b);
-  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-};
-const fromBase64Url = (code: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(code.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 
 /** The recipe as the end of a link: "1" and the squeezed JSON, or "0" and plain JSON where the browser can't squeeze. */
 export async function encodeShared(shared: SharedRecipe): Promise<string> {

@@ -1,0 +1,15 @@
+{
+  "name": "brewhive-links",
+  "description": "BrewHive Cloud short links: keeps recipes that were encrypted on someone's device.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "start": "node src/node.ts"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}

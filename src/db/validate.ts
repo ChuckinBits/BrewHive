@@ -108,6 +108,18 @@ function versions(r: Rec) {
   r.currentVersion = out.at(-1)!.number;
 }
 
+/** Short links that can still be shown and deleted: the rest are no use. */
+function shortLinks(r: Rec): void {
+  if (!('shortLinks' in r)) return;
+  const list = (Array.isArray(r.shortLinks) ? r.shortLinks : []).flatMap((l): Rec[] => {
+    if (!isObject(l) || !isText(l.secret) || !/^[A-Za-z0-9_-]{22}$/.test(l.secret) || !isText(l.deleteCode) || !/^[A-Za-z0-9_-]{1,200}$/.test(l.deleteCode)) return [];
+    const madeAt = isText(l.madeAt) && !Number.isNaN(Date.parse(l.madeAt)) ? l.madeAt : new Date(0).toISOString();
+    return [{ secret: l.secret, deleteCode: l.deleteCode, madeAt, contents: isText(l.contents) ? l.contents : '', ...(isNumber(l.version) ? { version: l.version } : {}) }];
+  });
+  if (list.length) r.shortLinks = list;
+  else delete r.shortLinks;
+}
+
 /** What each store's records need, after the id and timestamps. False skips the record. */
 const CHECKS: Record<string, (r: Rec) => boolean> = {
   recipes: (r) => {
@@ -125,6 +137,7 @@ const CHECKS: Record<string, (r: Rec) => boolean> = {
       r.basedOn = isObject(b) && isText(b.recipeId) && isText(b.name) && isNumber(b.version) ? { recipeId: b.recipeId, name: b.name, version: b.version, versionName: isText(b.versionName) ? b.versionName : '', ...(isText(b.by) && b.by ? { by: b.by } : {}) } : null;
     }
     if ('shareId' in r && !(isText(r.shareId) && r.shareId)) delete r.shareId;
+    shortLinks(r);
     if ('sharedFrom' in r) {
       const s = r.sharedFrom;
       r.sharedFrom = isObject(s) && isText(s.addedAt) ? { by: isText(s.by) ? s.by : '', addedAt: s.addedAt } : null;
@@ -138,6 +151,7 @@ const CHECKS: Record<string, (r: Rec) => boolean> = {
     text(r, 'notes');
     r.ingredients = cleanLines(r.ingredients);
     if (!isText(r.recipeId)) r.recipeId = null;
+    shortLinks(r);
     if ('recipeVersion' in r) numberOrNull(r, 'recipeVersion');
     idOrNull(r, 'coverPhotoId');
     for (const key of ['volumeL', 'og', 'targetFG', 'targetAbv', 'rating']) numberOrNull(r, key);

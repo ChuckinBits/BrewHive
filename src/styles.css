@@ -6003,3 +6003,101 @@ body.coaching .app {
   font-size: 13px;
   text-align: right;
 }
+
+/* --- BrewHive Cloud Sharing ----------------------------------------------- */
+
+.cloud-card .switch-row {
+  padding: 0;
+  border-top: 0;
+}
+
+.cloud-card .switch-text > span:first-child {
+  font-weight: 700;
+}
+
+.share-cloud {
+  margin: 18px 0 2px;
+}
+
+.cloud-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cloud-sheet p {
+  margin: 0;
+}
+
+.cloud-sheet > p:not([class]) {
+  color: var(--muted);
+}
+
+.cloud-head {
+  margin: 0;
+  font-size: 16px;
+}
+
+.cloud-qr {
+  display: block;
+  width: 184px;
+  margin: 4px auto 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.cloud-link {
+  text-align: center;
+  font: 600 13px ui-monospace, Menlo, monospace;
+  overflow-wrap: anywhere;
+}
+
+.cloud-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.cloud-two .btn {
+  padding-inline: 8px;
+}
+
+button.cloud-row {
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cloud-list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cloud-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 0;
+  border-top: 1px solid var(--line);
+}
+
+.cloud-list li > span {
+  flex: 1;
+}
+
+.cloud-list small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.short-problem .btn {
+  align-self: flex-start;
+}
+
+.short-fetching {
+  padding: 24px 0;
+  text-align: center;
+}
