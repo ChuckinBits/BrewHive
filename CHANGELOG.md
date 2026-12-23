@@ -69,6 +69,17 @@ a milestone.
   a link. Its server is in
   `server/`, to read or to run yourself.
 
+### Simpler drafted steps
+
+- **Steps drafted from a batch's timeline leave amounts to the ingredient
+  list.** Only an addition that isn't on the recipe's list keeps its amount in
+  the step.
+- **Days are a choice now**: tick **Include days** in Save as recipe or Update
+  recipe to start each step with its day. It's off to start, since later days
+  vary from brew to brew, and "Day 1" is never written. An addition made on
+  several days always says which, like "Add Fermaid O on days 2, 3, 4 and 7",
+  so a nutrient schedule isn't lost.
+
 ## v0.3.21 – 2026-12-22
 
 ### One row for repeated additions
