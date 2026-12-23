@@ -14,7 +14,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
 // BrewHive Cloud Sharing: off until switched on in More, then an encrypted short link and QR code from
 // Share, opening it as someone else, the list on the recipe, deleting it, and what's said when a link
 // is gone, there's no internet or the server says no. Then Make public: the shorter link, its page as
-// people and chats see it, reporting it, and deleting it. The server is the real one (server/src), answering
+// people and chats see it, reporting it, and deleting it. Then Public Recipes: listing, the filter,
+// finding a recipe on the web and in the app, and what reports do. The server is the real one (server/src), answering
 // for its addresses here, with its database in memory.
 (async () => {
   const src = (f) => import(pathToFileURL(path.join(__dirname, '..', f)).href);
@@ -25,6 +26,9 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const store = sqliteStore();
   const seen = [];
   let answer = null; // set to answer for the server
+  const told = []; // what whoever runs the server hears
+  let from = '203.0.113.1'; // the visitor's address
+  const server = { store, secret: 'for the check', tell: async (message, look) => { told.push({ message, look }); } };
   const b = await chromium.launch();
   const out = process.argv[2] || '/tmp';
   const errors = [];
@@ -36,7 +40,9 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
       const r = route.request();
       seen.push({ method: r.method(), url: r.url(), body: r.postData() || '' });
       if (answer) return answer(route);
-      const response = await handle(new Request(r.url(), { method: r.method(), headers: r.headers(), body: r.postData() || undefined }), { store });
+      let response = await handle(new Request(r.url(), { method: r.method(), headers: r.headers(), body: r.postData() || undefined }), server, from);
+      // A redirect wouldn't come back through here, so it's followed for the page.
+      if (response.status === 303) response = await handle(new Request(new URL(response.headers.get('location'), r.url())), server, from);
       return route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: Buffer.from(await response.arrayBuffer()) });
     });
     const p = await ctx.newPage(); p.setDefaultTimeout(10000);
@@ -259,6 +265,101 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(after.status() === 404 && (await w.getByText('This link doesn’t open a recipe').count()) === 1, 'and its page is gone');
   await w.goto(BASE + '/#/recipes/import'); await w.getByLabel('Or paste a link').fill(open); await w.getByRole('button', { name: 'Open the recipe' }).click();
   ok(await until(async () => /This link doesn’t open a recipe\. It may have been deleted/.test(await flat(w.getByRole('alert')))), 'Import says so too');
+
+  // Public Recipes: listed only when its switch is on
+  await openBramble(); await p.getByRole('button', { name: 'Share recipe' }).click(); await p.getByRole('radio', { name: 'Discord', exact: true }).click();
+  await cloudBtn.click();
+  const listIt = sheet.getByRole('switch', { name: 'List in Public Recipes' });
+  if ((await pub.getAttribute('aria-checked')) === 'true') await pub.click();
+  ok((await listIt.count()) === 0, 'an encrypted link has no List in Public Recipes');
+  await pub.click();
+  ok((await listIt.getAttribute('aria-checked')) === 'false' && /Anyone can find it, on brewhive\.app and in the app\. Off, only people with the link can\./.test(await flat(sheet)), 'a public one does, off to start');
+  await listIt.click();
+  await p.screenshot({ path: `${out}/cloudlinks-listing.png` });
+  await sheet.getByRole('button', { name: 'Make short link' }).click();
+  ok(await until(async () => (await store.search({ words: [], sort: 'newest', page: 0 })).recipes.length === 1) && (await until(async () => (await listIt.getAttribute('aria-checked')) === 'true')), 'made with it on, the recipe is listed');
+  const listedId = (await flat(p.locator('.cloud-link'))).slice(-8);
+  await listIt.click();
+  ok(await until(async () => (await store.search({ words: [], sort: 'newest', page: 0 })).recipes.length === 0), 'turned off again, it isn’t');
+  answer = says(422, 'thin'); await listIt.click();
+  ok(await until(async () => /It needs a little more to be listed ?Add at least two ingredients with amounts, and a step/.test(await flat(sheet.getByRole('alert')))) && (await listIt.getAttribute('aria-checked')) === 'false' && /Your public link still works/.test(await flat(sheet)), 'one that can’t be listed says what to change, and that its link still works');
+  await sheet.getByRole('alert').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${out}/cloudlinks-refused.png` });
+  answer = null;
+  await sheet.getByRole('button', { name: 'Close' }).click(); await p.getByRole('button', { name: 'Close' }).click();
+  await row.click();
+  const line = list.locator('.cloud-listing').first();
+  ok(await until(async () => /Not in Public Recipes ?List it/.test(await flat(line))), 'the list of links says it isn’t listed');
+  await line.getByRole('button', { name: 'List it' }).click();
+  ok(await until(async () => /In Public Recipes ?Take off the list/.test(await flat(line))), 'and can list it');
+  await p.screenshot({ path: `${out}/cloudlinks-listed.png` });
+  await list.getByRole('button', { name: 'Close' }).click();
+
+  // The page, with a few more on it
+  const { encodeShared, decodeShared } = await src('src/lib/recipeShare.ts');
+  const { sha256 } = await src('src/lib/shortLink.ts');
+  const theirs = await decodeShared((await store.get(listedId)).data);
+  const others = [['Orchard Cyser', 'apple', '#d9a441', 'mead', 'Sam'], ['Strawberry Session', 'strawberry', '#e2606a', 'mead'], ['Lemon Pyment', 'lemon', '#ecd35a', 'mead', 'Ash'], ['Backyard Cider', 'apple', '#7fa650', 'cider', 'A Brewer With A Rather Long Name']];
+  for (const [i, [name, icon, color, type, by]] of others.entries()) {
+    const id = 'abcdefg' + 'ABCD'[i];
+    const auth = { Authorization: 'Bearer their-code' };
+    await handle(new Request(publicAddress + '/public', { method: 'POST', body: JSON.stringify({ id, recipe: await encodeShared({ ...theirs, id: name, name, icon, extraIcons: [], color, type, by }), deleteHash: await sha256('their-code') }) }), server);
+    const done = await handle(new Request(`${publicAddress}/list/${id}`, { method: 'POST', headers: auth }), server);
+    if (done.status !== 200) throw new Error(`${name}: ${await done.text()}`);
+  }
+  await w.goto(publicAddress + '/recipes');
+  ok((await w.locator('.books.grid li').count()) === 5 && /^Backyard Cider/.test(await flat(w.locator('.books li').first())), 'the page shows them as books, newest first');
+  ok((await wide()) <= 0, 'and fits a phone');
+  await w.screenshot({ path: `${out}/cloudlinks-public-recipes.png`, fullPage: true });
+  await w.getByRole('link', { name: 'List', exact: true }).click();
+  ok((await w.locator('.books.list li').count()) === 5 && (await wide()) <= 0, 'or as a list');
+  await w.screenshot({ path: `${out}/cloudlinks-public-recipes-list.png`, fullPage: true });
+  await w.getByRole('searchbox').fill('lemon'); await w.getByRole('searchbox').press('Enter');
+  ok(await until(async () => (await w.locator('.books.list li').count()) === 1), 'searching keeps the view');
+  await w.goto(publicAddress + '/recipes'); await w.getByRole('link', { name: 'Cider', exact: true }).click();
+  ok(await until(async () => (await w.locator('.books li').count()) === 1), 'a kind shows only those');
+  await w.setViewportSize({ width: 1100, height: 800 }); await w.goto(publicAddress + '/recipes'); await w.screenshot({ path: `${out}/cloudlinks-public-recipes-wide.png` }); await w.setViewportSize({ width: 390, height: 844 });
+
+  // In the app
+  await p.goto(BASE + '/#/recipes'); await p.getByRole('link', { name: 'Public recipes' }).click();
+  ok(await until(async () => (await p.locator('.shelf a.shelf-item').count()) === 5), 'the app shows them on a shelf');
+  await p.screenshot({ path: `${out}/cloudlinks-app-public.png` });
+  await p.getByRole('button', { name: 'List view' }).click();
+  ok(await until(async () => (await p.locator('.item-list li').count()) === 5 && /Lemon Pyment ?[^·]+ · by Ash ?13/.test(await flat(p.locator('.item-list li', { hasText: 'Lemon' })))), 'or as a list, with who shared it and the ABV');
+  await p.screenshot({ path: `${out}/cloudlinks-app-public-list.png` });
+  await p.getByRole('searchbox').fill('blackberr cyser');
+  ok(await until(async () => (await p.locator('.item-list li').count()) === 1), 'searching looks at names and ingredients');
+  await p.locator('.item-list a').click();
+  await p.getByRole('button', { name: 'Add to my recipes' }).waitFor();
+  ok((await p.getByRole('link', { name: 'Report this recipe' }).getAttribute('href')) === `${publicAddress}/r/abcdefgA/report`, 'opening one shows the recipe before it’s added, with a way to report it');
+  await p.getByRole('link', { name: 'Back' }).click();
+  ok(await until(async () => (await p.getByRole('searchbox').inputValue().catch(() => '')) === 'blackberr cyser' && (await p.locator('.item-list li').count()) === 1), 'Back returns to the search');
+  await p.getByRole('searchbox').fill('nothing like it');
+  ok(await has(p, 'No recipes match'), 'and one that finds nothing says so');
+  answer = (route) => route.abort(); await p.getByRole('searchbox').fill('');
+  ok(await until(async () => /can’t be reached/.test(await flat(p.getByRole('alert')))), 'with no server, it says that');
+  answer = null; await p.getByRole('button', { name: 'Try again' }).click();
+  ok(await until(async () => (await p.locator('.item-list li').count()) === 5), 'and tries again');
+
+  // Three reports, each from its own connection
+  const say = async (address) => { from = address; await w.goto(`${publicAddress}/r/${listedId}/report`); await w.getByLabel('It’s spam, or not a recipe').check(); await w.getByLabel(/Anything that helps/).fill('An ad'); await w.getByRole('button', { name: 'Send report' }).click(); return flat(w.locator('h1')); };
+  await say('203.0.113.1');
+  ok((await say('203.0.113.1')) === 'We already have a report from here', 'the same connection reports a recipe once');
+  await say('203.0.113.2');
+  ok((await store.search({ words: [], sort: 'newest', page: 0 })).recipes.length === 5, 'two reports change nothing');
+  await say('203.0.113.3');
+  ok((await store.search({ words: [], sort: 'newest', page: 0 })).recipes.length === 4 && /^Hidden from Public Recipes after 3 reports\nBramble Melomel\nspam 3/.test(told.at(-1).message), 'a third hides it, and says so to whoever runs the server');
+  await openBramble(); await row.click();
+  ok(await until(async () => /Hidden from Public Recipes after reports, until we’ve looked/.test(await flat(line))), 'its owner sees that');
+  await p.screenshot({ path: `${out}/cloudlinks-hidden.png` });
+  await w.goto(told.at(-1).look);
+  ok(/Spam: “An ad”/.test(await flat(w.locator('main'))), 'the private page shows what people wrote');
+  await w.screenshot({ path: `${out}/cloudlinks-look.png`, fullPage: true });
+  await w.getByRole('button', { name: 'Put it back' }).click();
+  ok(await until(async () => /You put it back/.test(await flat(w.locator('main')))) && (await store.search({ words: [], sort: 'newest', page: 0 })).recipes.length === 5, 'and puts it back');
+  await w.getByRole('button', { name: 'Delete the link' }).click();
+  ok(await until(async () => (await w.getByRole('heading', { name: 'Delete this link?' }).count()) === 1), 'or deletes it, after asking');
+  await w.getByRole('button', { name: 'Delete the link' }).click();
+  ok(await until(async () => (await w.getByRole('heading', { name: 'The link is deleted' }).count()) === 1) && (await w.goto(`${publicAddress}/r/${listedId}`)).status() === 404, 'then its page is gone');
   ok(errors.length === 0, 'no errors: ' + errors.join(' | '));
   await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });

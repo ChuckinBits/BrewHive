@@ -4,7 +4,6 @@
 
 import type { ShortLink } from '../db/types.ts';
 import { cloudConfig } from './cloudAddress.ts';
-import { demoFetch } from './cloudDemo.ts';
 import { isDemo } from './demo.ts';
 import { idOf, lock, newDeleteCode, newPublicId, newSecret, publicIdIn, sha256, unlock } from './shortLink.ts';
 
@@ -21,10 +20,29 @@ export const publicLinkIn = (pasted: string): string | null => publicIdIn(pasted
 /** `why` is the server's word for it, or 'offline' or 'unreachable' when there was no answer. */
 export class CloudError extends Error {
   readonly why: string;
-  constructor(why: string) {
-    super(MESSAGES[why] ?? MESSAGES.busy);
+  /** Why a recipe can't be listed, in a few words. Only on those. */
+  readonly title?: string;
+  constructor(why: string, about: { what?: string; where?: string } = {}) {
+    const refusal = refusalText(why, about);
+    super(refusal?.text ?? MESSAGES[why] ?? MESSAGES.busy);
     this.why = why;
+    this.title = refusal?.title;
   }
+}
+
+const PLACES: Record<string, string> = { name: 'the name', style: 'the style', by: 'your name', ingredients: 'the ingredients', steps: 'the steps', notes: 'the notes', based: 'the recipe it’s based on' };
+const CONTACTS: Record<string, string> = { web: 'a web address', email: 'an email address', phone: 'a phone number' };
+
+/** What the server's filter (server/src/filter.ts) says, and what to do about it. A link keeps the recipe as it was, so a changed one needs a new link. */
+function refusalText(why: string, { what = '', where = '' }: { what?: string; where?: string }): { title: string; text: string } | null {
+  const place = PLACES[where] ?? 'the recipe';
+  if (why === 'contact') return { title: `There’s ${CONTACTS[what] ?? 'a web address'} in ${place}`, text: 'Public Recipes can’t have web addresses, emails or phone numbers. Take it out, then make a new link.' };
+  if (why === 'word') return { title: `A word in ${place} can’t be listed`, text: 'Change it, then make a new link.' };
+  if (why === 'thin') return { title: 'It needs a little more to be listed', text: 'Add at least two ingredients with amounts, and a step. Steps has to be on in Share too. Then make a new link.' };
+  if (why === 'abv') return { title: 'Its ABV doesn’t look right', text: 'Check the target gravities or ABV, then make a new link.' };
+  if (why === 'copy') return { title: 'This recipe is already listed', text: 'The same one was listed before.' };
+  if (why === 'off') return { title: 'This recipe can’t be listed', text: 'It was taken off Public Recipes after a report.' };
+  return null;
 }
 
 const MESSAGES: Record<string, string> = {
@@ -36,6 +54,7 @@ const MESSAGES: Record<string, string> = {
   big: 'This recipe is too big for a short link. Send the recipe file instead.',
   missing: 'This link doesn’t open a recipe.',
   code: 'This device can’t delete that link: its delete code doesn’t match.',
+  listfull: 'Public Recipes has taken all the new recipes it can today. Try again tomorrow.',
   busy: 'BrewHive Cloud is having trouble right now. Try again in a little while.',
 };
 
@@ -43,14 +62,14 @@ async function ask(path: string, options: RequestInit = {}, at = address): Promi
   if (!globalThis.crypto?.subtle) throw new CloudError('insecure');
   let response: Response;
   try {
-    // The preview can't reach the internet, so it has a stand-in on the device.
-    response = isDemo() ? await demoFetch(path, options) : await fetch(at + path, { ...options, credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(WAIT_MS) });
+    // The preview can't reach the internet, so it has a stand-in on the device. The app is built without it.
+    response = !import.meta.env.PROD && isDemo() ? await (await import('./cloudDemo.ts')).demoFetch(path, options) : await fetch(at + path, { ...options, credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(WAIT_MS) });
   } catch {
     throw new CloudError(navigator.onLine === false ? 'offline' : 'unreachable');
   }
   if (response.ok) return response;
-  const body = (await response.json().catch(() => null)) as { error?: string } | null;
-  throw new CloudError(body?.error ?? 'busy');
+  const body = (await response.json().catch(() => null)) as { error?: string; what?: string; where?: string } | null;
+  throw new CloudError(body?.error ?? 'busy', body ?? {});
 }
 
 /** Encrypts a recipe's code here, sends it, and gives back what the device keeps to use and delete the link. */
@@ -104,3 +123,40 @@ export async function deleteShortLink(link: ShortLink): Promise<void> {
     if (!(e instanceof CloudError && e.why === 'missing')) throw e;
   }
 }
+
+/** Whether a public link is in Public Recipes, or was hidden by reports or kept off by whoever runs the server. */
+export interface ListingStatus {
+  listed: boolean;
+  state: 'ok' | 'hidden' | 'cleared' | 'off';
+}
+
+async function askListing(link: ShortLink, method: string): Promise<ListingStatus> {
+  const response = await ask(`/list/${link.secret}`, { method, headers: { Authorization: `Bearer ${link.deleteCode}` } }, publicAddress);
+  const { listed, state } = (await response.json().catch(() => ({}))) as Partial<ListingStatus>;
+  return { listed: listed === true, state: state ?? 'ok' };
+}
+export const listingOf = (link: ShortLink): Promise<ListingStatus> => askListing(link, 'GET');
+export const setListed = (link: ShortLink, on: boolean): Promise<ListingStatus> => askListing(link, on ? 'POST' : 'DELETE');
+
+/** A recipe as Public Recipes shows it before it's opened. */
+export interface PublicRecipe {
+  id: string;
+  name: string;
+  by: string;
+  type: string;
+  style: string;
+  abv: number | null;
+  icons: string[];
+  color: string;
+}
+
+export async function searchPublic(search: { q: string; type: string; sort: string; page: number }): Promise<{ recipes: PublicRecipe[]; more: boolean }> {
+  const query = new URLSearchParams({ q: search.q, type: search.type, sort: search.sort, page: String(search.page) });
+  const response = await ask(`/recipes.json?${query}`, {}, publicAddress);
+  const found = (await response.json().catch(() => null)) as { recipes?: PublicRecipe[]; more?: boolean } | null;
+  if (!Array.isArray(found?.recipes)) throw new CloudError('busy');
+  return { recipes: found.recipes, more: found.more === true };
+}
+
+/** Where a public recipe can be reported, on its page. */
+export const reportUrl = (id: string): string => `${PUBLIC_START}${id}/report`;

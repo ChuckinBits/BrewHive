@@ -5727,6 +5727,9 @@ body.coaching .app {
 /* --- Recipes that travel: importing and previewing one --------------------- */
 
 .recipe-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin: 0 0 12px;
 }
 
@@ -6077,6 +6080,7 @@ button.cloud-row {
 
 .cloud-list li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 11px 0;
@@ -6091,6 +6095,48 @@ button.cloud-row {
   display: block;
   color: var(--muted);
   font-size: 13px;
+}
+
+.cloud-listing {
+  flex: 1 0 100%;
+  font-size: 14px;
+}
+
+.cloud-listing > span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 32px;
+  color: var(--muted);
+}
+
+.text-button {
+  flex: none;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: var(--accent-ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.form-error > p {
+  margin: 0;
+}
+
+.form-error > .btn {
+  margin-top: 10px;
+}
+
+.public-about {
+  margin: 0 0 12px;
+}
+
+.shared-report {
+  margin-top: 14px;
+  text-align: center;
 }
 
 .short-problem .btn {

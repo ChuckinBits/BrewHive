@@ -1,13 +1,13 @@
 // BrewHive Cloud Sharing: the sheet that makes a recipe's short link and QR code, and the row on a
 // recipe or batch that lists the ones it has.
 
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { downloadFile } from '../db/backup.ts';
 import { changeShortLinks } from '../db/store.ts';
 import type { ShortLink } from '../db/types.ts';
 import { Icon } from '../icons/Icon.tsx';
 import { canvasBlob } from '../lib/card.ts';
-import { CloudError, deleteShortLink, linkUrl, makePublicLink, makeShortLink } from '../lib/cloud.ts';
+import { CloudError, deleteShortLink, linkUrl, listingOf, makePublicLink, makeShortLink, setListed, type ListingStatus } from '../lib/cloud.ts';
 import { isDemo } from '../lib/demo.ts';
 import { fmtDateShort, plural, toLocalMinute } from '../lib/format.ts';
 import { QR_QUIET, qrCode, qrPath } from '../lib/qr.ts';
@@ -25,6 +25,67 @@ const problemOf = (e: unknown): string => {
   if (!(e instanceof CloudError)) console.error(e);
   return e instanceof CloudError ? e.message : 'Something went wrong. Try again.';
 };
+
+/**
+ * Whether a public link is in Public Recipes, as the server says, and changing it. `start` lists it
+ * right away. `status` is null until the server has answered, or when it couldn't be asked.
+ */
+function useListing(link: ShortLink, start = false) {
+  const [status, setStatus] = useState<ListingStatus | null>(null);
+  const [busy, setBusy] = useState(true);
+  const [problem, setProblem] = useState<{ title?: string; text: string } | null>(null);
+  const run = async (ask: Promise<ListingStatus>) => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      setStatus(await ask);
+    } catch (e) {
+      setProblem({ title: e instanceof CloudError ? e.title : undefined, text: problemOf(e) });
+    }
+    setBusy(false);
+  };
+  useEffect(() => {
+    void run(start ? setListed(link, true) : listingOf(link));
+    // Once for each link: what happens later is up to whoever taps.
+  }, [link.secret]);
+  return { status, busy, problem, set: (on: boolean) => void run(setListed(link, on)) };
+}
+
+const HIDDEN = 'Hidden from Public Recipes after reports, until we’ve looked';
+const LIST_HINT = 'Anyone can find it, on brewhive.app and in the app. Off, only people with the link can.';
+
+function ListingProblem({ problem }: { problem: { title?: string; text: string } }) {
+  return (
+    <div className="form-error" role="alert">
+      {problem.title && <strong>{problem.title}</strong>}
+      <p>{problem.text}</p>
+    </div>
+  );
+}
+
+/**
+ * "List in Public Recipes", under Make public, with what the server says when a recipe can't be listed.
+ * Until there's a link, it only keeps the choice (`wanted`), and the link is listed once it's made.
+ */
+export function PublicRecipesSwitch({ link, wanted, onWanted }: { link?: ShortLink; wanted: boolean; onWanted: (on: boolean) => void }) {
+  return link ? <ListSwitch key={link.secret} link={link} start={wanted} /> : <Switch label="List in Public Recipes" hint={LIST_HINT} on={wanted} onChange={onWanted} />;
+}
+
+function ListSwitch({ link, start }: { link: ShortLink; start: boolean }) {
+  const { status, busy, problem, set } = useListing(link, start);
+  const on = busy && !status ? start : !!status?.listed;
+  return (
+    <>
+      <Switch label="List in Public Recipes" hint={status?.listed && status.state === 'hidden' ? `${HIDDEN}.` : LIST_HINT} on={on} onChange={(want) => !busy && set(want)} />
+      {problem && (
+        <>
+          <ListingProblem problem={problem} />
+          <p className="field-hint">Your public link still works.</p>
+        </>
+      )}
+    </>
+  );
+}
 
 /** A link, its QR code and what to do with them. */
 function LinkView({ link, name, children }: { link: ShortLink; name: string; children?: ReactNode }) {
@@ -100,6 +161,8 @@ export function CloudSheet({ owner, name, versionLabel, about, code, contents, v
   const inUse = owner.links.find((l) => l.contents === contents);
   const [picked, setPicked] = useState<boolean | null>(null);
   const isPublic = picked ?? !!inUse?.public;
+  // For a public link that isn't made yet.
+  const [listIt, setListIt] = useState(false);
   const link = owner.links.find((l) => l.contents === contents && !!l.public === isPublic);
   const make = async () => {
     setBusy(true);
@@ -134,9 +197,11 @@ export function CloudSheet({ owner, name, versionLabel, about, code, contents, v
           onChange={(on) => {
             if (busy) return;
             setPicked(on);
+            setListIt(false);
             setError('');
           }}
         />
+        {isPublic && <PublicRecipesSwitch link={link} wanted={listIt} onWanted={(on) => !busy && setListIt(on)} />}
         {link ? (
           <LinkView link={link} name={name}>
             <p className="field-hint">Works until you delete it.{link === inUse && ' The text in Share uses it now too.'}</p>
@@ -161,6 +226,27 @@ export function CloudSheet({ owner, name, versionLabel, about, code, contents, v
 
 const kindOf = (link: ShortLink) => (link.public ? 'public' : 'encrypted');
 const madeOn = (link: ShortLink) => fmtDateShort(toLocalMinute(link.madeAt));
+
+/** Under a public link in the list. */
+function ListingLine({ link }: { link: ShortLink }) {
+  const { status, busy, problem, set } = useListing(link);
+  const off = status?.state === 'off';
+  return (
+    <div className="cloud-listing">
+      {status && (
+        <span>
+          {off ? 'Kept off Public Recipes after a report' : !status.listed ? 'Not in Public Recipes' : status.state === 'hidden' ? HIDDEN : 'In Public Recipes'}
+          {!off && (
+            <button type="button" className="text-button" disabled={busy} onClick={() => set(!status.listed)}>
+              {status.listed ? 'Take off the list' : 'List it'}
+            </button>
+          )}
+        </span>
+      )}
+      {problem && <ListingProblem problem={problem} />}
+    </div>
+  );
+}
 
 /** On a recipe or batch with short links, one row that opens the list of them. */
 export function CloudLinksRow({ owner, name }: { owner: LinkOwner; name: string }) {
@@ -198,6 +284,7 @@ export function CloudLinksRow({ owner, name }: { owner: LinkOwner; name: string 
                 <button type="button" className="btn btn-small" onClick={() => setDeleting(l)}>
                   Delete
                 </button>
+                {l.public && <ListingLine link={l} />}
               </li>
             ))}
           </ul>
@@ -241,7 +328,7 @@ function DeleteLinkSheet({ owner, link, onClose }: { owner: LinkOwner; link: Sho
       <p>
         People who already added the recipe keep it, and your own {owner.kind} stays. This can’t be undone.
       </p>
-      {link.public && <p>Chats may keep showing a preview they already made.</p>}
+      {link.public && <p>If it’s in Public Recipes, it goes from there too. Chats may keep showing a preview they already made.</p>}
       {error && (
         <p className="form-error" role="alert">
           {error}

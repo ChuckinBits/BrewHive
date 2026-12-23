@@ -29,6 +29,17 @@ a milestone.
   name and ABV. Both show its icon and color, on the book BrewHive draws for
   it. A button on the page adds it to BrewHive, and another reports
   it. Search engines are asked to leave these pages out.
+- **Public Recipes** is a place to find recipes other people chose to share, at
+  `cloud.brewhive.app/recipes` and under **Recipes** in the app. Search by name
+  or ingredient, pick a kind, and see them as books or as a list. Opening one
+  shows the whole recipe, and you choose whether to add it.
+- **List in Public Recipes** puts a public link there. It's off to start, and
+  each link in a recipe's list can be added or taken off later. A filter turns away
+  web addresses, contact details, slurs, copies and recipes that are missing
+  their ingredients or steps, and says what to change.
+- **Reports count once per connection for each recipe.** Three take a recipe off the
+  list until someone has looked. To tell connections apart the server keeps a
+  scrambled code for up to 30 days, never the IP address.
 - A shared recipe with four or five icons keeps them all. It used to arrive with
   three.
 - Anyone can open a short link, with the switch on or off, or paste one into
@@ -36,7 +47,8 @@ a milestone.
   recipe works offline.
 - Long links, pictures and recipe files work as before, with no server.
 - Whoever runs the server can hear about reported links on Discord or
-  Telegram.
+  Telegram, and open a private page from there to read the reports, put the
+  recipe back, keep it off the list or delete the link.
 - The privacy page and terms say what BrewHive Cloud keeps, and how to report
   a link. Its server is in
   `server/`, to read or to run yourself.

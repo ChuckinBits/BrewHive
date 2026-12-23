@@ -1,0 +1,195 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { encodeShared, type SharedRecipe } from '../../src/lib/recipeShare.ts';
+import { forget, handle, sha256, type LinkServer } from './links.ts';
+import { sqliteStore } from './node.ts';
+import type { LinkStore } from './store.ts';
+
+const BASE = 'https://links.example.com';
+const A = 'k7Qm2xV9';
+const B = 'p4Hn8sWt';
+const setUp = (more: Partial<LinkServer> = {}) => {
+  const told: { message: string; look?: string }[] = [];
+  const server: LinkServer = { store: sqliteStore(), secret: 'only-the-server-knows', tell: async (message, look) => void told.push({ message, look }), ...more };
+  return { server, told };
+};
+const recipe = (more: Partial<SharedRecipe> = {}): SharedRecipe => ({
+  ...{ brewhive: 'recipe', format: 1, id: 'share-1', version: 1, name: 'Lemon Pyment', type: 'mead', style: 'Pyment', by: 'Ash', targetOG: 1.092, targetFG: 1.001, icon: 'lemon', color: '#ecd35a' },
+  ingredients: [{ name: 'Clover honey', quantity: '3', unit: 'lb' }, { name: 'White grapes', quantity: '4', unit: 'lb' }],
+  steps: ['Mix the must.'],
+  ...more,
+});
+const ask = (server: LinkServer, path: string, init: RequestInit = {}, visitor = '') => handle(new Request(BASE + path, init), server, visitor);
+const publish = async (server: LinkServer, id = A, more: Partial<SharedRecipe> = {}) =>
+  assert.equal((await ask(server, '/public', { method: 'POST', body: JSON.stringify({ id, recipe: await encodeShared(recipe(more)), deleteHash: await sha256('my-code') }) })).status, 201);
+const listing = async (server: LinkServer, method: string, id = A, code = 'my-code') => {
+  const got = await ask(server, `/list/${id}`, { method, headers: { Authorization: `Bearer ${code}` } });
+  return [got.status, await got.json()];
+};
+const names = async (server: LinkServer, query = '') => ((await (await ask(server, `/recipes.json${query}`)).json()) as { recipes: { name: string }[] }).recipes.map((r) => r.name);
+const report = async (server: LinkServer, visitor: string, body: Record<string, string> = { reason: 'spam' }, id = A) => (await ask(server, `/r/${id}/report`, { method: 'POST', body: new URLSearchParams(body) }, visitor)).text();
+const post = (server: LinkServer, address: string, body: Record<string, string>) => handle(new Request(address, { method: 'POST', body: new URLSearchParams(body) }), server);
+
+test('a public link is listed only when its owner asks, and comes off again', async () => {
+  const { server } = setUp();
+  await publish(server);
+  assert.deepEqual(await names(server), []);
+  assert.deepEqual(await listing(server, 'GET'), [200, { listed: false, state: 'ok' }]);
+  assert.deepEqual(await listing(server, 'POST', A, 'a-guess'), [403, { error: 'code' }]);
+  assert.deepEqual(await listing(server, 'POST'), [200, { listed: true, state: 'ok' }]);
+  const got = await ask(server, '/recipes.json');
+  assert.equal(got.headers.get('access-control-allow-origin'), '*');
+  const { recipes, more } = (await got.json()) as { recipes: { abv: number }[]; more: boolean };
+  assert.equal(recipes[0].abv.toFixed(1), '11.9');
+  assert.deepEqual([{ ...recipes[0], abv: 0 }, more], [{ id: A, name: 'Lemon Pyment', by: 'Ash', type: 'mead', style: 'Pyment', abv: 0, icons: ['lemon'], color: '#ecd35a' }, false]);
+  assert.deepEqual(await listing(server, 'DELETE'), [200, { listed: false, state: 'ok' }]);
+  assert.deepEqual(await names(server), []);
+  assert.equal((await ask(server, `/r/${A}`)).status, 200);
+  await listing(server, 'POST');
+  await ask(server, `/links/${A}`, { method: 'DELETE', headers: { Authorization: 'Bearer my-code' } });
+  assert.deepEqual(await names(server), []);
+  assert.deepEqual(await listing(server, 'POST'), [404, { error: 'missing' }]);
+});
+
+test('says why a recipe can’t be listed, and its link still works', async () => {
+  const { server } = setUp({ listingsADay: 1 });
+  await publish(server, A, { notes: 'Buy at example.com' });
+  assert.deepEqual(await listing(server, 'POST'), [422, { error: 'contact', what: 'web', where: 'notes' }]);
+  assert.equal((await ask(server, `/r/${A}`)).status, 200);
+  await publish(server, B);
+  await publish(server, 'abcdefgh', { by: 'Someone else' });
+  await publish(server, 'hgfedcba', { name: 'Another' });
+  assert.equal((await listing(server, 'POST', B))[0], 200);
+  assert.deepEqual(await listing(server, 'POST', 'abcdefgh'), [409, { error: 'copy' }]);
+  assert.deepEqual(await listing(server, 'POST', 'hgfedcba'), [503, { error: 'listfull' }]);
+  // Off the list, it's no longer in the way; and one that was listed goes back without using up the day.
+  await listing(server, 'DELETE', B);
+  assert.equal((await listing(server, 'POST', B))[0], 200);
+  server.allow = async (key) => key !== 'list ';
+  assert.deepEqual(await listing(server, 'POST', B), [429, { error: 'fast' }]);
+});
+
+test('searches names and ingredients, by kind, in order, a page at a time', async () => {
+  const { server } = setUp();
+  const add = async (n: number, more: Partial<SharedRecipe>) => {
+    const id = `abcdefg${'ABCDEFGHJKLMNPQRSTUVWXYZabcdefgh'[n]}`;
+    await publish(server, id, more);
+    assert.equal((await listing(server, 'POST', id))[0], 200);
+  };
+  await add(0, { name: 'Zesty Cider', type: 'cider' });
+  await add(1, { name: 'Açaí Mead', ingredients: [{ name: 'Honey', quantity: '3', unit: 'lb' }, { name: '100% Açaí', quantity: '1', unit: 'lb' }] });
+  assert.deepEqual(await names(server), ['Açaí Mead', 'Zesty Cider']);
+  assert.deepEqual(await names(server, '?sort=name'), ['Açaí Mead', 'Zesty Cider']);
+  assert.deepEqual(await names(server, '?q=ACAI'), ['Açaí Mead']);
+  assert.deepEqual(await names(server, '?q=grapes+zesty'), ['Zesty Cider']);
+  assert.deepEqual(await names(server, '?q=%25'), ['Açaí Mead']);
+  assert.deepEqual(await names(server, '?type=cider'), ['Zesty Cider']);
+  assert.deepEqual(await names(server, "?q='--"), []);
+  for (let n = 2; n < 26; n++) await add(n, { name: `Batch ${n}` });
+  assert.equal((await names(server)).length, 24);
+  assert.deepEqual(await names(server, '?page=2'), ['Açaí Mead', 'Zesty Cider']);
+  const html = async (query = '') => (await ask(server, `/recipes${query}`)).text();
+  assert.match(await html('?type=mead'), /href="\/recipes\?type=mead&amp;page=2">Next/);
+  assert.match(await html('?page=2&view=list'), /class="books list"[^]*href="\/recipes\?view=list">Previous/);
+  assert.match(await html('?q=nothing'), /No recipes match/);
+});
+
+test('the page has no scripts, whatever people search for or list', async () => {
+  const { server } = setUp();
+  const bad = '"><script>alert(1)</script>';
+  await publish(server, A, { name: `N${bad}`, by: bad, style: bad, color: bad, icon: bad });
+  assert.equal((await listing(server, 'POST'))[0], 200);
+  const got = await ask(server, `/recipes?view=list&q=${encodeURIComponent('n">')}`);
+  const html = await got.text();
+  assert.match(html, /N&quot;&gt;&lt;script/);
+  assert.ok(!/<script/i.test(html));
+  assert.match(html, /value="n&quot;&gt;"/);
+  assert.match(got.headers.get('content-security-policy')!, /default-src 'none'/);
+});
+
+test('one connection counts once for each recipe, and three hide it until someone has looked', async () => {
+  const codes: string[] = [];
+  const store = sqliteStore();
+  const { server, told } = setUp({ store: { ...store, countReport: (link, code, ...rest) => (codes.push(code), store.countReport(link, code, ...rest)) } as LinkStore });
+  await publish(server);
+  await publish(server, B, { name: 'Other' });
+  await listing(server, 'POST');
+  assert.match(await report(server, '203.0.113.7', { reason: 'spam', note: 'It’s an ad.' }), /Thanks for telling us/);
+  for (let i = 0; i < 3; i++) assert.match(await report(server, '203.0.113.7'), /already have a report/);
+  assert.equal(told.length, 1);
+  await report(server, '203.0.113.7', { reason: 'spam' }, B);
+  await report(server, '203.0.113.8');
+  // With no way to tell who it's from, it's passed on but doesn't count.
+  await report(server, '');
+  assert.deepEqual(await names(server), ['Lemon Pyment']);
+  await report(server, '203.0.113.9', { reason: 'harmful' });
+  assert.deepEqual(await names(server), []);
+  assert.equal(told.at(-1)!.message, `Hidden from Public Recipes after 3 reports\nLemon Pyment\nspam 3, harmful 1\n${BASE}/r/${A}`);
+  assert.ok(!JSON.stringify(told).includes('ad.'), 'what people wrote isn’t in a message');
+  // The codes say nothing about the address, and differ between recipes.
+  assert.equal(new Set(codes).size, 4);
+  assert.ok(codes.every((c) => /^[\w-]{43}$/.test(c)));
+  // Taking it off and listing it again, or as another link, doesn't get around it.
+  assert.deepEqual(await listing(server, 'DELETE'), [200, { listed: false, state: 'hidden' }]);
+  assert.deepEqual(await listing(server, 'POST'), [200, { listed: true, state: 'hidden' }]);
+  await publish(server, 'abcdefgh');
+  assert.deepEqual(await listing(server, 'POST', 'abcdefgh'), [409, { error: 'copy' }]);
+  assert.deepEqual(await names(server), []);
+});
+
+test('the private page shows what people said, and puts it back, keeps it off or deletes it', async () => {
+  const { server, told } = setUp();
+  await publish(server);
+  await listing(server, 'POST');
+  for (const n of [1, 2, 3]) await report(server, `203.0.113.${n}`, { reason: 'spam', note: n === 1 ? '<b>An ad</b>' : '' });
+  const look = told.at(-1)!.look!;
+  assert.ok(look.startsWith(`${BASE}/look/${A}/`));
+  const open = async (address = look) => {
+    const got = await handle(new Request(address), server);
+    return [got.status, await got.text()] as const;
+  };
+  assert.match((await open())[1], /Hidden from Public Recipes by reports[^]*no comment[^]*“&lt;b&gt;An ad&lt;\/b&gt;”[^]*Put it back[^]*Keep it off the list[^]*Delete the link/);
+  for (const wrong of [look.slice(0, -1), look.replace(A, B), `${BASE}/look/${A}/`, `${BASE}/look/${A}/x`]) assert.equal((await open(wrong))[0], 404, wrong);
+  assert.equal((await post(server, look.slice(0, -2) + 'zz', { do: 'delete', sure: '1' })).status, 404);
+
+  assert.equal((await post(server, look, { do: 'back' })).status, 303);
+  assert.deepEqual(await names(server), ['Lemon Pyment']);
+  for (const n of [4, 5, 6, 7]) await report(server, `203.0.113.${n}`);
+  assert.deepEqual(await names(server), ['Lemon Pyment'], 'reports can’t hide it again');
+
+  await post(server, look, { do: 'off' });
+  assert.deepEqual(await names(server), []);
+  assert.deepEqual(await listing(server, 'POST'), [403, { error: 'off' }]);
+
+  assert.match(await (await post(server, look, { do: 'delete' })).text(), /Delete this link\?/);
+  assert.equal((await ask(server, `/r/${A}`)).status, 200, 'not before it’s confirmed');
+  await post(server, look, { do: 'delete', sure: '1' });
+  assert.equal((await ask(server, `/r/${A}`)).status, 404);
+  assert.equal((await open())[0], 404);
+  await publish(server, B);
+  assert.deepEqual(await listing(server, 'POST', B), [409, { error: 'copy' }], 'nor can it come back under another link');
+});
+
+test('without a secret there are no private pages, and reports hide nothing', async () => {
+  const { server, told } = setUp({ secret: undefined });
+  await publish(server);
+  await listing(server, 'POST');
+  for (const n of [1, 2, 3, 4]) await report(server, `203.0.113.${n}`);
+  assert.deepEqual(await names(server), ['Lemon Pyment']);
+  assert.equal(told[0].look, undefined);
+  assert.equal((await ask(server, `/look/${A}/undefined`)).status, 404);
+  assert.ok(!/IP address/.test(await (await ask(server, `/r/${A}/report`)).text()));
+});
+
+test('the codes are deleted after 30 days', async () => {
+  let day = '2026-12-01T10:00:00Z';
+  const { server } = setUp({ now: () => new Date(day) });
+  await publish(server);
+  await report(server, '203.0.113.7');
+  day = '2026-12-30T10:00:00Z';
+  await forget(server);
+  assert.match(await report(server, '203.0.113.7'), /already have a report/);
+  day = '2026-12-31T04:17:00Z';
+  await forget(server);
+  assert.match(await report(server, '203.0.113.7'), /Thanks for telling us/);
+});
