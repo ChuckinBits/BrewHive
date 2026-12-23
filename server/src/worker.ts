@@ -1,6 +1,6 @@
 // The server on Cloudflare Workers, with its database on D1. See wrangler.jsonc.
 
-import { handle } from './links.ts';
+import { forget, handle } from './links.ts';
 import { sqlStore } from './store.ts';
 import { teller } from './tell.ts';
 
@@ -25,9 +25,15 @@ export function visitorOf(address: string): string {
   return all.slice(0, 4).join(':');
 }
 
+const storeOf = (env: Env) => sqlStore(async (statement, ...values) => (await env.DB.prepare(statement).bind(...values).all()).results);
+
 export default {
+  /** Once a day (triggers in wrangler.jsonc). */
+  scheduled(_event: unknown, env: Env): Promise<void> {
+    return forget({ store: storeOf(env) });
+  },
   fetch(request: Request, env: Env): Promise<Response> {
-    const store = sqlStore(async (statement, ...values) => (await env.DB.prepare(statement).bind(...values).all()).results);
+    const store = storeOf(env);
     const limiter = env.NEW_LINKS;
     return handle(
       request,
@@ -35,6 +41,7 @@ export default {
         store,
         allow: limiter && (async (visitor) => (await limiter.limit({ key: visitor })).success),
         tell: env.REPORT_WEBHOOK ? teller(env.REPORT_WEBHOOK) : undefined,
+        secret: env.REPORT_WEBHOOK,
         addStart: env.ADD_START,
       },
       visitorOf(request.headers.get('cf-connecting-ip') ?? ''),

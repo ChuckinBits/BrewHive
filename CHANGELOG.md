@@ -2,21 +2,55 @@
 
 All notable changes to BrewHive are listed here. Versions follow the roadmap:
 minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
-phone apps, 0.5 sync, 0.6 community) and patch versions are releases within
-a milestone.
+BrewHive Cloud and self-hosting, 0.5 phone apps, 0.6 community) and patch
+versions are releases within a milestone.
 
-## Unreleased
+## v0.4.0 – 2026-12-23
+
+### A simpler Share
+
+- **Share has two tabs.** **Link** copies a link that adds the recipe to
+  someone's BrewHive, with the recipe file beside it. **Post** makes the
+  picture and text for wherever it's going. Share opens on the tab you used
+  last.
+- **One list of places** instead of a row of chips, with the ones you used
+  lately on top. Messages, WhatsApp, Signal and Telegram made the same thing,
+  so they're one place now.
+- **What's included** has every choice behind one row that says what goes
+  along: steps, notes, your rating and your name (it was **Shared by**), and in
+  Post the picture and the recipe link.
+- **Light or Dark** is under the picture in Post. It starts light whatever theme
+  the app is in, so shared recipes look alike.
+- **With BrewHive Cloud Sharing on, links are short ones**, made as you copy
+  or share. A long link is only offered when a short one can't be made. With it
+  off, Share copies the long link, as before.
+
+### Additions matched to your ingredient list
+
+- **Add asks if it's already on the timeline.** When the same ingredient was
+  logged without being ticked off, **Use this one** ticks it off with that
+  entry instead of logging it again. If it was listed twice, the extra line
+  comes off.
+- **Ingredient and Sugar added entries can tick off one that's waiting.**
+  Logging 8 oz of honey with 8 oz still on the list picks that one, instead
+  of listing it again. You can pick another, or add it as new.
+- Fixed: changing an ingredient entry to **Sugar added** cleared the
+  ingredient, and saving listed it a second time. It now brings the
+  ingredient, quantity and unit along, and keeps its one line on the list.
+- Fixed: an imported batch lists repeat additions as one total. Editing one
+  of them replaced the total with its amount; now the total changes by the
+  difference.
 
 ### Short links and QR codes
 
 - **BrewHive Cloud Sharing (free) makes short links and QR codes** for your
   recipes and batches: 46 characters instead of several hundred, and a code
   small enough for a bottle label. Turn it on in **More**; it's off to start.
-  Then **Share via BrewHive Cloud** is the first button in Share.
-- **They're encrypted** unless you say otherwise. The recipe is locked on your device before it's sent,
-  and the key is in the part of the link browsers don't send, so BrewHive
-  Cloud can't read it. Only a recipe you make a link for is sent, with what you
-  chose in Share.
+  Then **Copy short link** in Share makes one and copies it.
+- **They're encrypted** unless you say otherwise. The recipe is locked on your
+  device before it's sent, and the key is in the part of the link browsers
+  don't send, so BrewHive Cloud can't read it. Only a recipe you copy or share
+  a link for is sent, with what you chose in Share.
 - **A link is a snapshot**, of that version and those choices, and works until
   you delete it. A recipe or batch with links has a row that lists them, to
   show the QR code again or delete one. Deleting it stops it everywhere,
@@ -29,6 +63,17 @@ a milestone.
   name and ABV. Both show its icon and color, on the book BrewHive draws for
   it. A button on the page adds it to BrewHive, and another reports
   it. Search engines are asked to leave these pages out.
+- **Public Recipes** is a place to find recipes other people chose to share, at
+  `cloud.brewhive.app/recipes` and under **Recipes** in the app. Search by name
+  or ingredient, pick a kind, and see them as books or as a list. Opening one
+  shows the whole recipe, and you choose whether to add it.
+- **List in Public Recipes** puts a public link there. It's off to start, and
+  each link in a recipe's list can be added or taken off later. A filter turns away
+  web addresses, contact details, slurs, copies and recipes that are missing
+  their ingredients or steps, and says what to change.
+- **Reports count once per connection for each recipe.** Three take a recipe off the
+  list until someone has looked. To tell connections apart the server keeps a
+  scrambled code for up to 30 days, never the IP address.
 - A shared recipe with four or five icons keeps them all. It used to arrive with
   three.
 - Anyone can open a short link, with the switch on or off, or paste one into
@@ -36,10 +81,37 @@ a milestone.
   recipe works offline.
 - Long links, pictures and recipe files work as before, with no server.
 - Whoever runs the server can hear about reported links on Discord or
-  Telegram.
+  Telegram, and open a private page from there to read the reports, put the
+  recipe back, keep it off the list or delete the link.
 - The privacy page and terms say what BrewHive Cloud keeps, and how to report
   a link. Its server is in
   `server/`, to read or to run yourself.
+
+### Simpler drafted steps
+
+- **Steps drafted from a batch's timeline leave amounts to the ingredient
+  list.** Only an addition that isn't on the recipe's list keeps its amount in
+  the step.
+- **Days are a choice now**: tick **Include days** in Save as recipe or Update
+  recipe to start each step with its day. It's off to start, since later days
+  vary from brew to brew, and "Day 1" is never written. An addition made on
+  several days always says which, like "Add Fermaid O on days 2, 3, 4 and 7",
+  so a nutrient schedule isn't lost.
+
+### Roadmap
+
+- **v0.4 is BrewHive Cloud, or your own server.** Short links, QR codes and
+  public recipes are in this release; sync and encrypted backups follow in
+  later v0.4 releases. The phone apps move to v0.5, community recipes stay in
+  v0.6, and AI assistants through MCP are planned for later. **Coming next**
+  in **More** lists them, with smart hydrometers, more import formats and
+  printable labels.
+
+**Updating from v0.3.21:** nothing to do. Your brew log, recipes and
+photos carry over as they are, and BrewHive Cloud Sharing is off unless you
+turn it on in **More**. Links and recipe files you've already shared keep
+working, and public links you've already made aren't in Public Recipes unless
+you list them. Steps already saved on your recipes don't change.
 
 ## v0.3.21 – 2026-12-22
 

@@ -29,10 +29,10 @@ import {
   updateFromShared,
   type SharedRecipe,
 } from '../lib/recipeShare.ts';
-import { CloudError, openPublicLink, openShortLink, publicLinkIn, shortLinkFor } from '../lib/cloud.ts';
+import { CloudError, linkUrl, openPublicLink, openShortLink, publicLinkIn, reportUrl, shortLinkFor } from '../lib/cloud.ts';
 import { goBack, navigate, useFrom, withFrom } from '../lib/router.tsx';
 import { fmtAgeFor } from '../lib/share.ts';
-import { secretIn } from '../lib/shortLink.ts';
+import { PUBLIC_ID, secretIn } from '../lib/shortLink.ts';
 import { ingredientStageLabel } from '../lib/stages.ts';
 import { volumeUnitOf } from '../lib/units.ts';
 import { currentNumber, currentOf, diffSnapshots, versionLabel, versionOf } from '../lib/versions.ts';
@@ -131,6 +131,7 @@ function inIosBrowser(): boolean {
 
 /** The recipe from a short link. Every way of there being none says the same: nothing tells them apart from here. */
 async function fromShortLink(short: string): Promise<SharedRecipe> {
+  if (PUBLIC_ID.test(short)) return decodeShared(await openPublicLink(short));
   const secret = secretIn(`#/s/${short}`);
   if (!secret) throw new CloudError('missing');
   return decodeShared(await openShortLink(secret));
@@ -205,10 +206,11 @@ export function SharedRecipeScreen({ code = '', short, isNew }: { code?: string;
     );
   }
   const secret = short === undefined ? null : secretIn(`#/s/${short}`);
-  return <Preview key={short ?? code} shared={shared} shortLink={secret ? shortLinkFor(secret) : undefined} isNew={isNew} />;
+  const publicId = short !== undefined && PUBLIC_ID.test(short) ? short : undefined;
+  return <Preview key={short ?? code} shared={shared} shortLink={publicId ? linkUrl({ secret: publicId, public: true }) : secret ? shortLinkFor(secret) : undefined} publicId={publicId} isNew={isNew} />;
 }
 
-function Preview({ shared, shortLink, isNew }: { shared: SharedRecipe; shortLink?: string; isNew: boolean }) {
+function Preview({ shared, shortLink, publicId, isNew }: { shared: SharedRecipe; shortLink?: string; publicId?: string; isNew: boolean }) {
   const settings = useSettings();
   const versionsOn = useFeature('versions');
   const pasted = useFrom() != null;
@@ -445,6 +447,13 @@ function Preview({ shared, shortLink, isNew }: { shared: SharedRecipe; shortLink
         {adding && standing.is !== 'new' && button('Keep both', false, () => void save(null))}
         {!isNew && leave(standing.is === 'new' ? 'Not now' : 'Cancel')}
       </div>
+      {publicId && (
+        <p className="field-hint shared-report">
+          <a href={reportUrl(publicId)} target="_blank" rel="noreferrer">
+            Report this recipe
+          </a>
+        </p>
+      )}
       {isNew && <p className="field-hint shared-new-here">New here? BrewHive is a free, private brew log for mead, cider and wine. No account needed.</p>}
     </>
   );

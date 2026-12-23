@@ -3,11 +3,13 @@
 // whoever shared it, so all of it is escaped, and none of it becomes a link.
 
 import { escapeHtml as e } from '../../src/lib/htmlCard.ts';
-import { fmtVolume } from '../../src/lib/format.ts';
+import { BEVERAGE_TYPES } from '../../src/db/types.ts';
+import { fmtPercent, fmtVolume } from '../../src/lib/format.ts';
 import { linkFor, recipeFromShared, type SharedRecipe } from '../../src/lib/recipeShare.ts';
 import { recipeFacts, statsLine, type ShareFacts } from '../../src/lib/share.ts';
 import { COVER_SIZE } from './covers.ts';
 import { bookBody, picturePath } from './book.ts';
+import type { Listed, Listing, Search } from './store.ts';
 
 export const REASONS = [
   { id: 'spam', label: 'It’s spam, or not a recipe' },
@@ -30,11 +32,21 @@ ul,ol{margin:0;padding-left:24px}li{margin:4px 0}.muted,footer{color:var(--muted
 .btn{display:block;width:100%;margin:20px 0 6px;padding:14px;border:0;border-radius:14px;background:#f0a83a;color:#2a1f14;font:inherit;font-weight:700;text-align:center;text-decoration:none;cursor:pointer}
 a{color:var(--head)}:focus-visible{outline:3px solid var(--head);outline-offset:2px}footer{max-width:560px;margin:16px auto;font-size:.9rem;text-align:center}
 form label{display:flex;gap:10px;align-items:flex-start;padding:8px 0}input[type=radio]{width:20px;height:20px;margin:3px 0;flex:none;accent-color:#c47f17}fieldset{margin:12px 0;padding:0;border:0}legend{padding:0;font-weight:700}
-.note{display:block}textarea{display:block;width:100%;margin-top:6px;padding:10px;border:1px solid var(--muted);border-radius:12px;background:var(--card);color:inherit;font:inherit}.error{font-weight:700;color:var(--head)}`;
+.note{display:block}textarea{display:block;width:100%;margin-top:6px;padding:10px;border:1px solid var(--muted);border-radius:12px;background:var(--card);color:inherit;font:inherit}.error{font-weight:700;color:var(--head)}
+.plain{background:none;border:2px solid var(--line);color:inherit}.danger{background:#a13a1c;color:#fff}`;
+
+/** Public Recipes is wider than a recipe, and has no card around it. */
+const LIST_STYLE = `main{max-width:920px;padding:4px 0;background:none;border:0;border-radius:0}h1{font-size:2rem}
+form{margin:14px 0}input[type=search]{width:100%;padding:13px 16px;border:1px solid var(--muted);border-radius:14px;background:var(--card);color:inherit;font:inherit}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.push{margin-left:auto}nav a{padding:7px 14px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:inherit;font-size:.95rem;text-decoration:none}nav a[aria-current]{background:var(--ink);border-color:var(--ink);color:var(--card)}
+.books{display:grid;gap:12px;margin:16px 0;padding:0;list-style:none}.books li{margin:0}.books a{display:flex;height:100%;padding:16px 12px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:inherit;text-decoration:none}
+.books strong,.books span span{display:block}.books span span{font-size:.92rem}.books svg{flex:none}
+.grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.grid a{flex-direction:column;align-items:center;gap:10px;text-align:center}.grid svg{width:78px;height:122px}
+.list{gap:8px}.list a{align-items:center;gap:14px;padding:10px 14px}.list svg{width:34px;height:53px}.pages{justify-content:center}`;
 
 const SITE = '<a href="https://brewhive.app">BrewHive</a>';
 
-function html({ title, head = '', color = '', main, foot }: { title: string; head?: string; color?: string; main: string; foot: string }): string {
+function html({ title, head = '', style = '', color = '', main, foot }: { title: string; head?: string; style?: string; color?: string; main: string; foot: string }): string {
   return `<!doctype html>
 <html lang="en"${color ? ` style="--band:${color}"` : ''}>
 <head>
@@ -43,7 +55,7 @@ function html({ title, head = '', color = '', main, foot }: { title: string; hea
 <meta name="robots" content="noindex">
 <title>${e(title)}</title>
 ${head}<link rel="icon" href="${ICON}">
-<style>${STYLE}</style>
+<style>${STYLE}${style}</style>
 </head>
 <body>
 <main>
@@ -54,6 +66,9 @@ ${main}
 </html>
 `;
 }
+
+/** The book, cropped: the app's canvas leaves room around it for a shelf. */
+const book = (icons: string[], color: string) => `<svg viewBox="13 17 70 108" aria-hidden="true">${bookBody(icons, color)}</svg>`;
 
 /** The recipe worded as Share words it. */
 function factsOf(shared: SharedRecipe): ShareFacts {
@@ -87,8 +102,7 @@ export function recipePage(shared: SharedRecipe, { address, code, addStart }: { 
   ].join('');
   const list = (tag: 'ul' | 'ol', items: string[]) => `<${tag}>${items.map((i) => `<li>${e(i)}</li>`).join('')}</${tag}>`;
   const main = [
-    // Cropped to the book: the app's canvas leaves room around it for a shelf.
-    `<div class="top"><svg viewBox="13 17 70 108" aria-hidden="true">${bookBody([shared.icon ?? '', ...(shared.extraIcons ?? [])], color)}</svg><div><h1>${e(facts.name)}</h1>${facts.subtitle ? `<p class="muted">${e(facts.subtitle)}</p>` : ''}${abv ? `<p class="stats">${e(abv)} ABV</p>` : ''}</div></div>`,
+    `<div class="top">${book([shared.icon ?? '', ...(shared.extraIcons ?? [])], color)}<div><h1>${e(facts.name)}</h1>${facts.subtitle ? `<p class="muted">${e(facts.subtitle)}</p>` : ''}${abv ? `<p class="stats">${e(abv)} ABV</p>` : ''}</div></div>`,
     stats && `<p class="stats">${e(stats)}</p>`,
     shared.by && `<p class="muted">Shared by ${e(shared.by)}</p>`,
     shared.basedOn && `<p class="muted">Based on ${e(shared.basedOn.name)}${shared.basedOn.by ? ` by ${e(shared.basedOn.by)}` : ''}</p>`,
@@ -101,10 +115,10 @@ export function recipePage(shared: SharedRecipe, { address, code, addStart }: { 
   ]
     .filter(Boolean)
     .join('\n');
-  return html({ title: `${facts.name} · BrewHive`, head, color, main, foot: `Made with ${SITE} · <a href="${e(new URL(address).pathname)}/report" rel="nofollow">Report this recipe</a>` });
+  return html({ title: `${facts.name} · BrewHive`, head, color, main, foot: `Made with ${SITE} · <a href="/recipes">Public recipes</a> · <a href="${e(new URL(address).pathname)}/report" rel="nofollow">Report this recipe</a>` });
 }
 
-export function reportPage(name: string, id: string, missed = false): string {
+export function reportPage(name: string, id: string, { counted, missed = false }: { counted: boolean; missed?: boolean }): string {
   const main = `<h1>Report this recipe</h1>
 <p class="muted">${e(name)}</p>
 <form method="post" action="/r/${id}/report">
@@ -112,7 +126,7 @@ export function reportPage(name: string, id: string, missed = false): string {
 ${missed ? '<p class="error" role="alert">Pick one of these first.</p>\n' : ''}${REASONS.map((r) => `<label><input type="radio" name="reason" value="${r.id}" required><span>${r.label}</span></label>`).join('\n')}
 </fieldset>
 <label class="note">Anything that helps (optional)<textarea name="note" rows="4" maxlength="1000"></textarea></label>
-<p class="muted">We don’t store who you are. If you’d like an answer, leave a way to reach you.</p>
+<p class="muted">We don’t store who you are.${counted ? ' So that one connection counts once, we keep a scrambled code made from your IP address for up to 30 days, never the address itself.' : ''} If you’d like an answer, leave a way to reach you.</p>
 <button class="btn">Send report</button>
 </form>
 <p><a href="/r/${id}">Back to the recipe</a></p>`;
@@ -121,4 +135,69 @@ ${missed ? '<p class="error" role="alert">Pick one of these first.</p>\n' : ''}$
 
 export function messagePage(title: string, text: string): string {
   return html({ title: `${title} · BrewHive`, main: `<h1>${e(title)}</h1>\n<p>${e(text)}</p>`, foot: SITE });
+}
+
+export type ListView = 'grid' | 'list';
+
+/** Public Recipes. Its choices are all in the address, so it needs no scripts and remembers nothing. */
+export function listPage({ recipes, more }: { recipes: Listed[]; more: boolean }, now: Search & { q: string; view: ListView }): string {
+  const link = (change: Partial<{ type: string; sort: string; view: string; page: number }>, label: string, current?: boolean, cls = '') => {
+    const all = { q: now.q, type: now.type ?? '', sort: now.sort, view: now.view, ...change };
+    const query = new URLSearchParams();
+    if (all.q) query.set('q', all.q);
+    if (all.type) query.set('type', all.type);
+    if (all.sort !== 'newest') query.set('sort', all.sort);
+    if (all.view !== 'grid') query.set('view', all.view);
+    if (all.page && all.page > 1) query.set('page', String(all.page));
+    const text = query.toString();
+    return `<a href="/recipes${text && `?${e(text)}`}"${current ? ' aria-current="true"' : ''}${cls && ` class="${cls}"`}>${label}</a>`;
+  };
+  const hidden = (name: string, value: string, usual = '') => (value && value !== usual ? `<input type="hidden" name="${name}" value="${e(value)}">` : '');
+  const items = recipes.map((r) => {
+    const kind = BEVERAGE_TYPES.find((t) => t.id === r.type)?.label;
+    const about = [r.abv !== null && `${fmtPercent(r.abv)} ABV`, kind, now.view === 'list' && r.style !== kind && r.style].filter(Boolean).join(' · ');
+    return `<li><a href="/r/${r.id}">${book(r.icons, r.color)}<span><strong>${e(r.name)}</strong><span>${e(about)}</span>${r.by && `<span class="muted">by ${e(r.by)}</span>`}</span></a></li>`;
+  });
+  const none = now.q || now.type || now.page ? '<p>No recipes match. Try fewer words, or another kind.</p>' : '<p>Nothing is listed yet. In BrewHive, make a public link for a recipe and turn on <strong>List in Public Recipes</strong>.</p>';
+  const main = [
+    '<h1>Public recipes</h1>\n<p class="muted">Shared by people who use BrewHive</p>',
+    `<form action="/recipes" role="search"><input type="search" name="q" value="${e(now.q)}" maxlength="60" placeholder="Search a name or ingredient" aria-label="Search a name or ingredient">${hidden('type', now.type ?? '')}${hidden('sort', now.sort, 'newest')}${hidden('view', now.view, 'grid')}</form>`,
+    `<nav aria-label="Kind">${link({ type: '' }, 'All', !now.type)}${BEVERAGE_TYPES.map((t) => link({ type: t.id }, t.label, now.type === t.id)).join('')}</nav>`,
+    `<nav aria-label="Order and view">${link({ sort: 'newest' }, 'Newest', now.sort === 'newest')}${link({ sort: 'name' }, 'Name', now.sort === 'name')}${link({ view: 'grid', page: now.page + 1 }, 'Grid', now.view === 'grid', 'push')}${link({ view: 'list', page: now.page + 1 }, 'List', now.view === 'list')}</nav>`,
+    items.length ? `<ul class="books ${now.view}">${items.join('\n')}</ul>` : none,
+    (now.page > 0 || more) && `<nav class="pages" aria-label="Pages">${now.page > 0 ? link({ page: now.page }, 'Previous') : ''}${more ? link({ page: now.page + 2 }, 'Next') : ''}</nav>`,
+  ];
+  return html({ title: 'Public recipes · BrewHive', style: LIST_STYLE, main: main.filter(Boolean).join('\n'), foot: `Made with ${SITE}. To take one down, open it and choose Report this recipe.` });
+}
+
+const REASON_WORDS: Record<string, string> = { spam: 'Spam', harmful: 'Harmful', private: 'Personal information', rights: 'Shared without permission', other: 'Something else' };
+
+/** Only for whoever runs the server: it's the one place that shows what people wrote in their reports. */
+export function lookPage({ id, name, icons, color, listing, reports }: { id: string; name: string; icons: string[]; color: string; listing: Listing | null; reports: { reason: string; note: string; day: string }[] }): string {
+  const state = listing?.state ?? 'ok';
+  const status = {
+    hidden: 'Hidden from Public Recipes by reports',
+    off: 'Kept off Public Recipes',
+    cleared: `${listing?.wanted ? 'In Public Recipes' : 'Its owner took it off Public Recipes'}. You put it back, so reports can’t hide it again`,
+    ok: listing?.wanted ? 'In Public Recipes' : 'Not in Public Recipes. Only people with the link find it',
+  }[state];
+  const button = (act: string, label: string, cls = '') => `<form method="post"><input type="hidden" name="do" value="${act}"><button class="btn ${cls}">${label}</button></form>`;
+  const main = [
+    `<div class="top">${book(icons, color)}<div><h1>${e(name)}</h1><p class="muted">${status}</p></div></div>`,
+    `<p><a href="/r/${id}">See the recipe</a></p>`,
+    `<h2>What people said</h2>${reports.map((r) => `<p class="notes"><strong>${REASON_WORDS[r.reason] ?? 'Something else'}:</strong> ${r.note ? `“${e(r.note)}”` : 'no comment'} <span class="muted">${e(r.day)}</span></p>`).join('') || '<p>No reports.</p>'}`,
+    (state === 'hidden' || state === 'off') && button('back', 'Put it back'),
+    listing && state !== 'off' && button('off', 'Keep it off the list', 'plain'),
+    button('delete', 'Delete the link', 'danger'),
+    '<p class="muted">Keep this page’s address to yourself: anyone who has it can use these buttons.</p>',
+  ];
+  return html({ title: `Reports: ${name}`, main: main.filter(Boolean).join('\n'), foot: SITE });
+}
+
+export function deletePage(name: string, back: string): string {
+  const main = `<h1>Delete this link?</h1>
+<p><strong>${e(name)}</strong> stops working for everyone, printed QR codes included. This can’t be undone.</p>
+<form method="post"><input type="hidden" name="do" value="delete"><input type="hidden" name="sure" value="1"><button class="btn danger">Delete the link</button></form>
+<p><a href="${e(back)}">Go back</a></p>`;
+  return html({ title: 'Delete this link? · BrewHive', main, foot: SITE });
 }

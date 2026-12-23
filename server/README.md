@@ -18,18 +18,23 @@ has the details. A public one looks like `https://cloud.brewhive.app/r/k7Qm2xV9`
 | `DELETE /links/:id` with `Authorization: Bearer <delete code>` | Erases it. Its id can't be used again |
 | `GET /r/:id` | A public recipe as a page, with what chats need for a preview |
 | `GET` and `POST /r/:id/report` | A form to report it, and sending that form |
+| `GET /recipes` | Public Recipes, as a page: `q`, `type`, `sort=name`, `view=list` and `page` |
+| `GET /recipes.json` | The same for the app: `{ recipes, more }` |
+| `GET`, `POST` and `DELETE /list/:id` with `Authorization: Bearer <delete code>` | Whether a public recipe is in Public Recipes, listing it, and taking it off |
+| `GET` and `POST /look/:id/:code` | The private page for its reports. Only the server can make its address |
 | `GET /book/:icon/:color.png` | The picture chats show for a recipe with that icon and color |
 
 A recipe can be up to 32 KB as it's kept. One visitor can make about 5 links a minute, and everyone
 together 2,000 a day (`LINKS_A_DAY` in `src/links.ts`). Opening links has no limit of its own. Nothing
-is logged, and no IP address is stored.
+is logged, and no IP address is stored. Public Recipes takes 200 new recipes a day.
 
 | File | What's in it |
 | --- | --- |
 | `src/links.ts` | The requests, with the web's own `Request` and `Response` |
-| `src/page.ts` | The pages: a public recipe, and reporting it |
+| `src/page.ts` | The pages: a public recipe, reporting it, Public Recipes, and the private page for reports |
+| `src/filter.ts` | What a recipe needs to be in Public Recipes |
 | `src/book.ts`, `src/covers.ts` | A recipe's book, with its icon and color, on its page and as a picture for chats |
-| `src/store.ts` | The three SQLite tables |
+| `src/store.ts` | The SQLite tables |
 | `src/tell.ts` | Telling a Discord channel or Telegram chat about a report |
 | `src/worker.ts`, `wrangler.jsonc` | Running it on Cloudflare Workers, with D1 |
 | `src/node.ts` | Running it on Node, with a SQLite file |
@@ -78,13 +83,7 @@ VITE_CLOUD_URL=https://links.example.com VITE_SHORT_LINK_START=https://brew.exam
 
 ## Reports, and taking a link down
 
-Every public recipe's page has a **Report this recipe** link. Reports wait in the database:
-
-```sql
-SELECT * FROM reports ORDER BY rowid DESC LIMIT 50;
-```
-
-To hear about each one, give the server an address to tell as `REPORT_WEBHOOK`. On Cloudflare that's a
+Every public recipe's page has a **Report this recipe** link. To hear about each report, give the server an address to tell as `REPORT_WEBHOOK`. On Cloudflare that's a
 secret, under the Worker's **Settings**, **Variables and Secrets**. Keep it private, since anyone who has
 it can post there. It can be one of these:
 
@@ -94,10 +93,24 @@ it can post there. It can be one of these:
   `"chat":{"id":` at `https://api.telegram.org/bot<token>/getUpdates`. To try it, open the first address
   in a browser with `&text=hello` at its end.
 
-The message has the link and the reason. What the person wrote stays in the database.
+The message has the link, the reason, and **Look at the reports**. That opens a private page with what
+people wrote, which is never in the message, and three buttons: **Put it back**, **Keep it off the list** and
+**Delete the link**. Anyone with that page's address can use them, so keep the channel or chat private.
 
-To take a public link down, blank it by the 8 characters it ends with, as deleting it would. On
-Cloudflare, use the database's **Console**:
+Three reports hide a recipe from Public Recipes until you've looked. Once you put it back, reports can't
+hide it again. Each connection counts once for each recipe: the server keeps a code made from its IP
+address and a secret, for 30 days, and never the address. The secret for those codes and for the private pages
+is `REPORT_WEBHOOK` itself, so there's nothing more to set up, and changing it stops the old pages' addresses
+working. Without it there are no private pages and reports don't hide anything. On your own
+machine the server can't tell visitors apart, so there reports only reach you.
+
+Reports are also in the database. On Cloudflare, use its **Console**:
+
+```sql
+SELECT * FROM reports ORDER BY rowid DESC LIMIT 50;
+```
+
+A public link can be taken down there too, by the 8 characters it ends with:
 
 ```sql
 UPDATE links SET data = '', delete_hash = '' WHERE id = '<the 8 characters>';

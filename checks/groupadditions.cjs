@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const sharing = require('./lib/share.cjs');
 const zlib = require('zlib');
 const BASE = process.env.BREWHIVE_URL || 'http://localhost:4173';
 const until = async (read, ms = Number(process.env.CHECK_WAIT || 5000)) => {
@@ -62,7 +63,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await group.click();
   ok(await until(async () => (await parts.count()) === 4) && (await parts.getByRole('button').count()) === 0, 'and opens the same way');
   await p.getByRole('button', { name: 'Share recipe' }).click();
-  await p.getByRole('radiogroup', { name: 'Share to' }).getByRole('radio', { name: 'Messages', exact: true }).click();
+  await sharing(p).to('Messages');
   const box = p.locator('#share-text');
   const code = async () => (/#\/r\/([\w-]+)/.exec(await box.inputValue()) || [])[1];
   ok(await until(async () => (await box.inputValue()).includes('- 4.2 g Fermaid O, in 4 additions: 0.9 g, then 1.5 g, then 0.9 g, then 0.9 g')), 'shared, it is one line with each amount in turn');

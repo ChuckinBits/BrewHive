@@ -46,6 +46,7 @@ const estimatedAbv = (recipe: Recipe) =>
   recipe.targetMode === 'abv' && recipe.targetAbv != null ? recipe.targetAbv : recipe.targetOG != null && recipe.targetFG != null ? abv(withFed(recipe.targetOG, recipe.fedPoints), recipe.targetFG) : null;
 
 export function RecipesScreen() {
+  const { cloudSharing } = useSettings();
   const { view, sort, setView, setSort } = usePrefs('recipes', 'name');
   const list = useQuery(() => recipes.list());
   const allPhotos = useQuery(() => photos.list()) ?? [];
@@ -86,6 +87,11 @@ export function RecipesScreen() {
             <Link to="/recipes/import" className="btn">
               Import a recipe
             </Link>
+            {cloudSharing && (
+              <Link to="/recipes/public" className="btn">
+                Public recipes
+              </Link>
+            )}
           </div>
         </EmptyState>
       ) : (
@@ -98,6 +104,11 @@ export function RecipesScreen() {
             <Link to="/recipes/import" className="btn btn-small">
               Import a recipe
             </Link>
+            {cloudSharing && (
+              <Link to="/recipes/public" className="btn btn-small">
+                Public recipes
+              </Link>
+            )}
           </div>
           <Collection view={view} items={items} />
           <Fab to="/recipes/new" label="New recipe" />

@@ -1,11 +1,11 @@
-// Share a recipe or batch, set up for where it's going: Instagram gets a tall picture and a caption
-// with hashtags, Reddit text it formats properly, a chat the picture and the recipe. Where links can be
-// tapped, one comes along that adds the recipe to someone's own BrewHive; a recipe file does the same, and
-// so does the picture itself. A website or an email gets the card as HTML.
-// With BrewHive Cloud Sharing on, a button opens the short link and QR code (CloudLinks.tsx).
+// Share a recipe or batch, in two tabs. Link copies a link that adds it to someone's own BrewHive
+// (ShareLink.tsx). Post sets it up for where it's going: Instagram gets a tall picture and a caption with
+// hashtags, Reddit text it formats properly, a chat the picture and the recipe, a website or an email the
+// card as HTML. What goes along is chosen in one place, What's included.
+// With BrewHive Cloud Sharing on, every link is a short one, made as it's copied or shared.
 // Costs are never shared; notes, a photo, the rating and your name only when turned on.
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type ReactNode } from 'react';
 import { downloadFile } from '../db/backup.ts';
 import { ingredients, photos as photoStore, saveSettings, useFeature, useQuery, useSettings } from '../db/store.ts';
 import type { Photo, PhotoFrame } from '../db/types.ts';
@@ -14,13 +14,14 @@ import { PHOTO_BAND, artSvg, canvasBlob, cardHeight, drawCard, drawPhotoCard, ty
 import { newId } from '../lib/format.ts';
 import { htmlCard, htmlPage } from '../lib/htmlCard.ts';
 import { LONG_LINK, NAME_MAX, encodeShared, leftOutWords, linkFor, recipeFileName, recipeFileText, withRecipeInside, type ShareChoices, type SharedRecipe } from '../lib/recipeShare.ts';
-import { DESTINATIONS, cardFileName, countedLength, destinationOf, fileSlug, stepsOf, textFor, type DestinationId, type ShareFacts } from '../lib/share.ts';
+import { DESTINATIONS, DESTINATION_GROUPS, cardFileName, countedLength, destinationOf, fileSlug, includedText, latelyWith, placeName, stepsOf, textFor, type DestinationId, type ShareFacts } from '../lib/share.ts';
 import { linkUrl } from '../lib/cloud.ts';
-import { contentsOf, contentsText } from '../lib/shortLink.ts';
-import { CloudSheet, type LinkOwner } from './CloudLinks.tsx';
+import { contentsOf } from '../lib/shortLink.ts';
+import { makeAndKeep, problemOf, type LinkOwner } from './CloudLinks.tsx';
 import { Making } from './PhotoSheet.tsx';
 import { PhotoImg } from './PhotoImg.tsx';
 import { PositionSheet } from './PositionSheet.tsx';
+import { ShareLink } from './ShareLink.tsx';
 import { Field, Segmented, Sheet, Switch, toast } from './ui.tsx';
 
 interface Props {
@@ -49,6 +50,14 @@ interface Props {
 /** Stands for the link in text changed by hand, so it's always the link for the choices as they are now. */
 const LINK_SLOT = '\uE000';
 
+/** Shown in the text where a short link goes, as long as the one that's made when it's copied or shared. */
+const PENDING = { encrypted: linkUrl({ secret: '•'.repeat(22) }), public: linkUrl({ secret: '•'.repeat(8), public: true }) };
+
+const canCopyLater = () => typeof ClipboardItem === 'function' && !!navigator.clipboard?.write;
+/** Copies text that's still being made. Started in the tap itself, as browsers may refuse to copy later on. */
+const copyLater = (parts: Record<string, Promise<string>>) =>
+  navigator.clipboard.write([new ClipboardItem(Object.fromEntries(Object.entries(parts).map(([type, value]) => [type, value.then((t) => new Blob([t], { type }))])))]);
+
 /** A picture just replaced may still be on its way to Downloads, so its URL goes a little later. */
 const letGo = (url: string | undefined) => void (url && setTimeout(() => URL.revokeObjectURL(url), 30_000));
 
@@ -67,7 +76,11 @@ export function ShareSheet({ facts, art, photos, color, recipe, shareId, author,
   const settings = useSettings();
   const versionsOn = useFeature('versions');
   const [id] = useState(() => shareId ?? newId());
-  const onShared = () => onSharedAs?.(id);
+  const [tab, setTab] = useState<'link' | 'post'>(settings.shareTab ?? 'link');
+  const onShared = () => {
+    if (tab === 'post') void saveSettings({ shareLately: latelyWith(settings.shareLately, destId) });
+    return onSharedAs?.(id);
+  };
   const library = useQuery(() => ingredients.list());
   const [destId, setDestId] = useState<DestinationId>(() => destinationOf(settings.shareTo).id);
   const dest = destinationOf(destId);
@@ -98,7 +111,6 @@ export function ShareSheet({ facts, art, photos, color, recipe, shareId, author,
   // The text as changed by hand, for each place it goes. Kept while the sheet is open.
   const [edits, setEdits] = useState<Partial<Record<DestinationId, string>>>({});
   const artRef = useRef<HTMLDivElement>(null);
-  const chipsRef = useRef<HTMLDivElement>(null);
   const options = useMemo(() => ({ notes, rating, steps }), [notes, rating, steps]);
   const by = author ?? (settings.shareBy ? (settings.shareName ?? '').trim() : '');
   // The recipe that goes along, and its link. The link is only used while it's for these very choices,
@@ -108,13 +120,41 @@ export function ShareSheet({ facts, art, photos, color, recipe, shareId, author,
   const sharedKey = shared ? JSON.stringify(shared) : '';
   const [linkMade, setLink] = useState({ key: '', code: '' });
   const code = linkMade.key === sharedKey ? linkMade.code : '';
-  // With Cloud on, a short link made for these very choices takes the long one's place: the newest, if there's an encrypted and a public one.
+  // The text shows a few lines until it's tapped, then stays open: closing it again would move the buttons
+  // out from under the next tap.
+  const [textOpen, setTextOpen] = useState(false);
+  const [including, setIncluding] = useState(false);
+  // With Cloud on, links are short ones, made when they're first copied or shared for these very choices.
   const cloudOn = settings.cloudSharing === true;
-  const [cloudOpen, setCloudOpen] = useState(false);
   const [contentsMade, setContents] = useState({ key: '', contents: '' });
   const contents = contentsMade.key === sharedKey ? contentsMade.contents : '';
-  const short = cloudOn && contents ? owner.links.find((l) => l.contents === contents) : undefined;
-  const link = code && (short ? linkUrl(short) : linkFor(code));
+  // Encrypted to start, unless the newest link for these choices is a public one.
+  const [pickedPublic, setPickedPublic] = useState<boolean | null>(null);
+  const isPublic = pickedPublic ?? !!owner.links.find((l) => l.contents === contents)?.public;
+  const short = cloudOn && contents ? owner.links.find((l) => l.contents === contents && !!l.public === isPublic) : undefined;
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  // The long link in Post, once a short one couldn't be made and it was asked for.
+  const [useLong, setUseLong] = useState(false);
+  const longLink = code && linkFor(code);
+  const blank = PENDING[isPublic ? 'public' : 'encrypted'];
+  const pending = cloudOn && !short && !useLong ? blank : '';
+  const link = code && (short ? linkUrl(short) : pending || longLink);
+  useEffect(() => setProblem(''), [sharedKey, isPublic, tab]);
+  /** The short link, made now if there's none yet. Says what went wrong, and throws, if it can't be. */
+  const shortLink = async (): Promise<string> => {
+    if (short) return linkUrl(short);
+    setBusy(true);
+    setProblem('');
+    try {
+      return linkUrl(await makeAndKeep(owner, { code, contents, version: owner.kind === 'recipe' ? shared?.version : undefined }, isPublic, () => onSharedAs?.(id)));
+    } catch (e) {
+      setProblem(problemOf(e));
+      throw e;
+    } finally {
+      setBusy(false);
+    }
+  };
   useEffect(() => {
     if (!sharedKey || !cloudOn) return;
     let live = true;
@@ -138,7 +178,7 @@ export function ShareSheet({ facts, art, photos, color, recipe, shareId, author,
   // How many steps the card has room for: a short caption carries the rest.
   const [shown, setShown] = useState<number | undefined>(undefined);
   const linkNow = withLink ? link : '';
-  const made = textFor(dest, facts, { ...options, stepsShown: shown, by, link: linkNow || undefined, previews: short?.public });
+  const made = textFor(dest, facts, { ...options, stepsShown: shown, by, link: linkNow || undefined, previews: cloudOn && !useLong && isPublic });
   const kept = edits[destId];
   // With the link switched off, the line it was on goes too.
   const edited = linkNow ? kept?.replaceAll(LINK_SLOT, linkNow) : kept?.replace(new RegExp(`^.*${LINK_SLOT}.*\n*`, 'gm'), '');
@@ -150,10 +190,10 @@ export function ShareSheet({ facts, art, photos, color, recipe, shareId, author,
     setDestId(id);
     void saveSettings({ shareTo: id });
   };
-  // The chosen one in view, as it may be far along the row.
-  useEffect(() => {
-    chipsRef.current?.querySelector('[aria-checked="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [destId]);
+  const pickTab = (to: 'link' | 'post') => {
+    setTab(to);
+    void saveSettings({ shareTab: to });
+  };
 
   // Where the rest is, when it doesn't all fit on the card: in the caption or text, if it carries it.
   const carried = text.includes(facts.ingredients.at(-1) ?? '') && stepsOf(facts, options).slice(shown ?? 0).every((st) => text.includes(st));
@@ -213,30 +253,64 @@ export function ShareSheet({ facts, art, photos, color, recipe, shareId, author,
     setArtText(svg && dest.send === 'html' ? artSvg(svg, theme, 62) : '');
   }, [dest.send, theme]);
   const html = asHtml ? htmlCard({ facts, options: { ...options, by, link: linkNow || undefined }, theme, color, art: artText }) : '';
-  const copyCard = async () => {
-    try {
-      // Both ways: the card where it's pasted as one, and the text where only text goes.
-      await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([made], { type: 'text/plain' }) })]);
-      onShared();
-      toast('Copied: paste it into your email');
-    } catch {
-      toast('Copying the card isn’t allowed here. Try Copy as text.');
+  // The place's text goes without a link where links can't be tapped, so nothing needs making there.
+  const toMake = !!pending && !!linkNow && !dest.noLinks;
+  /** Copies what `parts` gives for the link, once there's one to copy. Whether it was. */
+  const copy = async (parts: (withLink: (t: string) => string) => Record<string, string>, make: boolean, done: string, refused = 'Copying isn’t allowed here.') => {
+    if (!make) {
+      const now = parts((t) => t);
+      try {
+        const types = Object.keys(now);
+        if (types.length === 1) await navigator.clipboard.writeText(now[types[0]]);
+        else await copyLater(Object.fromEntries(types.map((t) => [t, Promise.resolve(now[t])])));
+      } catch {
+        toast(refused);
+        return false;
+      }
+    } else {
+      const making = shortLink().then((url) => parts((t) => t.replaceAll(blank, url)));
+      making.catch(() => {});
+      let copied = false;
+      if (canCopyLater()) {
+        copied = await copyLater(Object.fromEntries(Object.keys(parts((t) => t)).map((type) => [type, making.then((m) => m[type])]))).then(
+          () => true,
+          () => false,
+        );
+      }
+      try {
+        const made = await making;
+        if (!copied) await navigator.clipboard.writeText(made['text/plain']);
+      } catch (e) {
+        // A link that couldn't be made has said so already. One that was is there for the next tap.
+        if ((e as Error)?.name === 'NotAllowedError') toast('The short link is ready. Tap again to copy it.');
+        return false;
+      }
     }
+    onShared();
+    toast(done);
+    return true;
   };
-  const saveHtml = () => {
-    downloadFile({ blob: new Blob([htmlPage(facts.name, html)], { type: 'text/html' }), name: `${fileSlug(facts.name)}.html` });
+  // Both ways: the card where it's pasted as one, and the text where only text goes.
+  const copyCard = () => copy((put) => ({ 'text/html': put(html), 'text/plain': put(made) }), toMake, 'Copied: paste it into your email', 'Copying the card isn’t allowed here. Try Copy as text.');
+  // Text picked out by hand can't wait for a short link, so it takes the long one.
+  const onCopyPicked = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+    const box = e.currentTarget;
+    const picked = box.value.slice(box.selectionStart, box.selectionEnd);
+    if (toMake && picked.includes(pending)) {
+      e.preventDefault();
+      e.clipboardData.setData('text/plain', picked.replaceAll(pending, longLink));
+    }
+    onShared();
+  };
+  const saveHtml = async () => {
+    const url = toMake ? await shortLink().catch(() => '') : linkNow;
+    if (toMake && !url) return;
+    const page = toMake ? html.replaceAll(pending, url) : html;
+    downloadFile({ blob: new Blob([htmlPage(facts.name, page)], { type: 'text/html' }), name: `${fileSlug(facts.name)}.html` });
     onShared();
   };
 
-  const copyText = async (done: string, value = text) => {
-    try {
-      await navigator.clipboard.writeText(value);
-      onShared();
-      toast(done);
-    } catch {
-      toast('Copying isn’t allowed here.');
-    }
-  };
+  const copyText = (done: string, value = text) => copy((put) => ({ 'text/plain': put(value) }), toMake, done);
   const save = () => {
     if (!picture) return;
     const a = document.createElement('a');
@@ -249,15 +323,28 @@ export function ShareSheet({ facts, art, photos, color, recipe, shareId, author,
   };
   const share = async (withText: boolean) => {
     if (!file) return;
+    const image = dest.send === 'image';
+    const making = toMake ? shortLink().then((url) => text.replaceAll(pending, url)) : null;
+    making?.catch(() => {});
     // Both start in the same tap: the caption is copied while the share menu opens.
-    const copying = dest.send === 'image' ? navigator.clipboard?.writeText(text) : null;
+    const copying = !image ? null : !making ? navigator.clipboard?.writeText(text) : canCopyLater() ? copyLater({ 'text/plain': making }) : making.then((t) => navigator.clipboard.writeText(t));
+    copying?.catch(() => {});
+    let words = text;
     try {
-      await navigator.share(withText ? { files: [file], text, title: facts.name } : { files: [file], title: facts.name });
+      if (making) words = await making;
+    } catch {
+      return; // It has said so already.
+    }
+    try {
+      await navigator.share(withText ? { files: [file], text: words, title: facts.name } : { files: [file], title: facts.name });
       onShared();
       if (copying) await copying.then(() => toast('Caption copied: paste it with the image'), () => {});
     } catch (e) {
+      const why = (e as Error)?.name;
+      // Making the link can take longer than a browser lets a tap count for. It's there for the next one.
+      if (making && why === 'NotAllowedError') toast('The short link is ready. Tap Share again.');
       // Closing the share menu isn't a failure.
-      if ((e as Error)?.name !== 'AbortError') toast('It couldn’t be shared. Try Save image.');
+      else if (why !== 'AbortError') toast('It couldn’t be shared. Try Save image.');
     }
   };
 
@@ -268,8 +355,10 @@ export function ShareSheet({ facts, art, photos, color, recipe, shareId, author,
   };
 
   const captionLabel = dest.text === 'caption' ? 'Copy caption' : 'Copy as text';
-  const textLabel = dest.text === 'caption' ? 'Caption' : `Text for ${dest.label.split(' · ')[0]}`;
-  const to = dest.id === 'custom' ? '' : ` to ${dest.label.split(' · ')[0]}`;
+  const textLabel = dest.text === 'caption' ? 'Caption' : `Text for ${placeName(dest)}`;
+  const to = dest.id === 'custom' ? '' : ` to ${placeName(dest)}`;
+  // With the link on, wait for it rather than copy without it.
+  const waiting = busy || (withLink && (!link || (cloudOn && !contents)));
   const saveBtn = (label = 'Save image', main = false) => (
     <button key="save" type="button" className={main ? 'btn btn-primary' : 'btn'} disabled={!picture} onClick={save}>
       <Icon name="download" size={20} />
@@ -277,21 +366,19 @@ export function ShareSheet({ facts, art, photos, color, recipe, shareId, author,
     </button>
   );
   const copyBtn = (label: string, main = false) => (
-    <button key="copy" type="button" className={main ? 'btn btn-primary' : 'btn'} onClick={() => void copyText(main ? 'Copied: paste it in' : 'Copied')}>
+    <button key="copy" type="button" className={main ? 'btn btn-primary' : 'btn'} disabled={waiting} onClick={() => void copyText(main ? 'Copied: paste it in' : 'Copied')}>
       <Icon name="copy" size={20} />
       {label}
     </button>
   );
   let buttons: ReactNode[];
-  // With the link on, wait for it rather than copy a card without it.
-  const waiting = withLink && !link;
   if (dest.send === 'html') {
     buttons = [
       <button key="copy" type="button" className="btn btn-primary" disabled={waiting} onClick={() => void copyText('Copied: paste it into your page', html)}>
         <Icon name="copy" size={20} />
         Copy HTML
       </button>,
-      <button key="save" type="button" className="btn" disabled={waiting} onClick={saveHtml}>
+      <button key="save" type="button" className="btn" disabled={waiting} onClick={() => void saveHtml()}>
         <Icon name="download" size={20} />
         Save as .html
       </button>,
@@ -309,11 +396,10 @@ export function ShareSheet({ facts, art, photos, color, recipe, shareId, author,
     buttons = [copyBtn(`Copy for ${dest.label}`, true), saveBtn('Save the image too')];
   } else if (canShareFile) {
     buttons = [
-      <button key="share" type="button" className="btn btn-primary" onClick={() => void share(dest.send === 'both')}>
+      <button key="share" type="button" className="btn btn-primary" disabled={waiting} onClick={() => void share(dest.send === 'both')}>
         <Icon name="share" size={20} />
         {dest.send === 'image' ? `Share image${to}` : `Share${to}`}
       </button>,
-      saveBtn(),
       copyBtn(captionLabel),
     ];
   } else {
@@ -321,128 +407,157 @@ export function ShareSheet({ facts, art, photos, color, recipe, shareId, author,
     buttons = [saveBtn('Save image', true), copyBtn(captionLabel)];
   }
 
+  const inPost = tab === 'post';
+  const nameOn = author === undefined ? !!by : undefined;
+  const goesAlong = { steps: facts.steps.length ? steps : undefined, notes: facts.notes ? notes : undefined };
+  const picked = asHtml ? '' : photo ? (only ? 'Your photo. ' : 'Your photo on the card. ') : 'Drawing. ';
+  const summary = inPost
+    ? `${picked}${includedText({ ...goesAlong, 'recipe link': withLink, rating: facts.rating != null ? rating : undefined, 'your name': nameOn })}`
+    : includedText({ ...goesAlong, 'your name': nameOn });
+  const includedRow = (
+    <button type="button" className="share-included" disabled={busy} onClick={() => setIncluding(true)}>
+      <span>
+        What’s included
+        <span className="field-hint">{summary}</span>
+      </span>
+      <strong>Change</strong>
+    </button>
+  );
+  const lately = (settings.shareLately ?? []).map((l) => DESTINATIONS.find((d) => d.id === l)).filter((d) => !!d);
+  const optionsFor = (list: typeof DESTINATIONS) =>
+    list.map((d) => (
+      <option key={d.id} value={d.id}>
+        {d.label}
+      </option>
+    ));
+
   return (
     <Sheet title={`Share ${facts.name}`} onClose={onClose}>
       <div className="share-art-source" ref={artRef} aria-hidden="true">
         {art}
       </div>
-      <div className="share-to" role="radiogroup" aria-label="Share to" ref={chipsRef}>
-        {DESTINATIONS.map((d) => (
-          <button key={d.id} type="button" role="radio" aria-checked={d.id === destId} className={d.id === destId ? 'share-chip share-chip-on' : 'share-chip'} onClick={() => pick(d.id)}>
-            {d.label}
-          </button>
-        ))}
-      </div>
-      <p className="field-hint share-about">{only ? dest.about.replace(' with the steps', ' of your photo') : dest.about}</p>
-      {asHtml && (
-        // A picture of what goes out: its links don't open from here.
-        <div className="share-html" role="img" aria-label={`The card for ${facts.name}`} onClickCapture={(e) => e.preventDefault()} dangerouslySetInnerHTML={{ __html: html }} />
-      )}
-      <div hidden={asHtml} className={`share-preview share-preview-${shape}${drawing && card ? ' share-preview-drawing' : ''}`} aria-busy={drawing}>
-        {card && !failed && <img src={(packed?.card === card && packed?.url) || card.url} alt={`The card image for ${facts.name}`} />}
-        {failed ? (
-          <span className="muted">The card couldn’t be drawn here.</span>
-        ) : (
-          drawing && <Making label="Drawing the card…" ms={withPhoto ? 2500 : 1200} className="share-making" />
-        )}
-      </div>
-      {onAddAge && (
-        <button type="button" className="link-btn share-add-age" onClick={onAddAge}>
-          <Icon name="plus" size={16} />
-          Add how long to age it
-        </button>
-      )}
-      {photos.length > 0 && !asHtml && (
-        <div className="share-picture">
-          <div className="share-picture-head">Picture</div>
-          <div className="share-picture-row" role="radiogroup" aria-label="Picture">
-            <button type="button" role="radio" aria-checked={!photo} className={!photo ? 'share-pic share-pic-on' : 'share-pic'} onClick={() => setPhotoId(null)}>
-              <span className="share-pic-drawing">{art}</span>
-              <span className="share-pic-label">Drawing</span>
-            </button>
-            {photos.map((p) => (
-              <button key={p.id} type="button" role="radio" aria-checked={p.id === photoId} className={p.id === photoId ? 'share-pic share-pic-on' : 'share-pic'} onClick={() => setPhotoId(p.id)}>
-                <PhotoImg photo={p} alt={p.caption || 'Photo'} />
-              </button>
-            ))}
-          </div>
-          {photo && (
-            <Segmented
-              label="Photo"
-              value={photoUse}
-              options={[
-                { id: 'only' as const, label: 'Just the photo' },
-                { id: 'card' as const, label: 'On the card' },
-              ]}
-              onChange={setPhotoUse}
-            />
-          )}
-          {photo && (
-            <button type="button" className="btn btn-small share-move" onClick={() => setMoving(true)}>
-              Position
-            </button>
-          )}
-          {only && <p className="field-hint share-photo-hint">The recipe goes in the {dest.text === 'caption' ? 'caption' : 'text'} below the photo.</p>}
-        </div>
-      )}
-      {dest.send === 'html' && (
-        <label className="field share-html-code">
-          <span className="field-label">HTML</span>
-          <textarea name="share-html" value={html} readOnly rows={4} spellCheck={false} onCopy={onShared} onFocus={(e) => e.target.select()} />
-        </label>
-      )}
-      <div className="share-text-field" hidden={asHtml}>
-        <div className="share-text-head">
-          <label htmlFor="share-text">{textLabel}</label>
-          {edited != null && (
-            <button type="button" className="link-button share-reset" onClick={() => setEdits(({ [destId]: _, ...rest }) => rest)}>
-              Reset
-            </button>
-          )}
-          {dest.limit != null && dest.limit <= 5000 && (
-            <span className={countedLength(text, dest.linkCounts) > dest.limit ? 'share-count share-count-over' : 'share-count'}>
-              {countedLength(text, dest.linkCounts).toLocaleString()} / {dest.limit.toLocaleString()}
-            </span>
-          )}
-        </div>
-        <textarea
-          id="share-text"
-          className="share-text"
-          value={text}
-          spellCheck
-          onCopy={onShared}
-          onChange={(e) => {
-            const value = linkNow ? e.target.value.replaceAll(linkNow, LINK_SLOT) : e.target.value;
-            setEdits((all) => ({ ...all, [destId]: value }));
-          }}
+      <div className="share-tabs">
+        <Segmented
+          label="Share as"
+          value={tab}
+          options={[
+            { id: 'link' as const, label: 'Link' },
+            { id: 'post' as const, label: 'Post' },
+          ]}
+          onChange={(to) => !busy && pickTab(to)}
         />
-        {edited != null && edited !== made && <p className="field-hint share-edited">Your edits are kept. Reset to pick up changes from the switches.</p>}
       </div>
-      <div className="share-choices">
-        {dest.id === 'custom' && <Segmented label="Shape" value={customShape} options={SHAPES} onChange={setCustomShape} />}
-        <Segmented label="Colors" value={theme} options={THEMES} onChange={setTheme} />
-      </div>
-      {facts.steps.length > 0 && !only && <Switch label="Steps" on={steps} onChange={setSteps} />}
-      {facts.notes && <Switch label="Notes" on={notes} onChange={setNotes} />}
-      {facts.rating != null && <Switch label="Your rating" on={rating} onChange={setRating} />}
-      {dest.noLinks ? (
-        <Switch label="Recipe link" hint={`Links can’t be tapped in ${dest.id === 'story' ? 'stories' : `${dest.label} posts`}, so here it only goes inside the image file.`} on={withLink} onChange={setWithLink} />
-      ) : (
-        <Switch label="Recipe link" hint={`Lets people add this recipe to their own BrewHive.${dest.send === 'html' ? '' : ' The image file has it inside too.'}`} on={withLink} onChange={setWithLink} />
+      {!inPost && (
+        <ShareLink
+          name={facts.name}
+          about={[facts.subtitle, owner.kind === 'recipe' && versionsOn && shared ? `v${shared.version}` : ''].filter(Boolean).join(' · ')}
+          art={art}
+          cloudOn={cloudOn}
+          link={short}
+          longLink={longLink}
+          isPublic={isPublic}
+          onPublic={setPickedPublic}
+          busy={busy}
+          ready={!!code && (!cloudOn || !!contents)}
+          problem={problem}
+          included={includedRow}
+          onCopy={() => void copy((put) => ({ 'text/plain': short ? linkUrl(short) : put(blank) }), !short, 'Link copied')}
+          onCopyLong={() => void copy(() => ({ 'text/plain': longLink }), false, 'Link copied')}
+          onMake={() => void shortLink().catch(() => {})}
+          onSaveFile={saveFile}
+        />
       )}
-      {tooLong ? (
-        <p className="share-warning" role="note">
-          <strong>Too long for a Discord message.</strong> {text.length - linkNow.length <= dest.limit! ? 'Turn the link off' : 'Shorten the text'}, and send the recipe file with it instead.
-        </p>
-      ) : (
-        !dest.noLinks &&
-        // In the HTML card the link is behind a button, where nothing cuts it.
-        !asHtml &&
-        linkNow.length > LONG_LINK && (
-          <p className="share-warning" role="note">
-            <strong>This is a long link</strong> ({linkNow.length.toLocaleString()} characters). Some apps cut long links short, so sending the recipe file is safer. Save it below.
-          </p>
-        )
+      {inPost && (
+        <>
+          <label className="field share-place">
+            <span className="field-label">Format for</span>
+            <select name="share-place" value={destId} onChange={(e) => pick(e.target.value as DestinationId)}>
+              {lately.length > 0 && <optgroup label="Used lately">{optionsFor(lately)}</optgroup>}
+              {DESTINATION_GROUPS.map((group) => (
+                <optgroup key={group} label={group}>
+                  {optionsFor(DESTINATIONS.filter((d) => d.group === group && !lately.includes(d)))}
+                </optgroup>
+              ))}
+            </select>
+            {dest.about && <span className="field-hint">{dest.about}</span>}
+          </label>
+          {dest.id === 'custom' && (
+            <div className="share-choices">
+              <Segmented label="Shape" value={customShape} options={SHAPES} onChange={setCustomShape} />
+            </div>
+          )}
+          {asHtml && (
+            // A picture of what goes out: its links don't open from here.
+            <div className="share-html" role="img" aria-label={`The card for ${facts.name}`} onClickCapture={(e) => e.preventDefault()} dangerouslySetInnerHTML={{ __html: html }} />
+          )}
+          <div hidden={asHtml} className={`share-preview share-preview-${shape}${drawing && card ? ' share-preview-drawing' : ''}`} aria-busy={drawing}>
+            {card && !failed && <img src={(packed?.card === card && packed?.url) || card.url} alt={`The card image for ${facts.name}`} />}
+            {failed ? (
+              <span className="muted">The card couldn’t be drawn here.</span>
+            ) : (
+              drawing && <Making label="Drawing the card…" ms={withPhoto ? 2500 : 1200} className="share-making" />
+            )}
+          </div>
+          {/* Light unless picked, whatever theme the app is in, so shared cards look alike. */}
+          <div className="share-choices">
+            <Segmented label="Colors" value={theme} options={THEMES} onChange={setTheme} />
+          </div>
+          {onAddAge && (
+            <button type="button" className="link-btn share-add-age" onClick={onAddAge}>
+              <Icon name="plus" size={16} />
+              Add how long to age it
+            </button>
+          )}
+          {dest.send === 'html' && (
+            <label className="field share-html-code">
+              <span className="field-label">HTML</span>
+              <textarea name="share-html" value={html} readOnly rows={3} spellCheck={false} onCopy={onCopyPicked} onFocus={(e) => e.target.select()} />
+            </label>
+          )}
+          <div className="share-text-field" hidden={asHtml}>
+            <div className="share-text-head">
+              <label htmlFor="share-text">{textLabel}</label>
+              {edited != null && (
+                <button type="button" className="link-button share-reset" onClick={() => setEdits(({ [destId]: _, ...rest }) => rest)}>
+                  Reset
+                </button>
+              )}
+              {dest.limit != null && dest.limit <= 5000 && (
+                <span className={countedLength(text, dest.linkCounts) > dest.limit ? 'share-count share-count-over' : 'share-count'}>
+                  {countedLength(text, dest.linkCounts).toLocaleString()} / {dest.limit.toLocaleString()}
+                </span>
+              )}
+            </div>
+            <textarea
+              id="share-text"
+              className={textOpen ? 'share-text share-text-open' : 'share-text'}
+              onFocus={() => setTextOpen(true)}
+              value={text}
+              spellCheck
+              onCopy={onCopyPicked}
+              onChange={(e) => {
+                const value = linkNow ? e.target.value.replaceAll(linkNow, LINK_SLOT) : e.target.value;
+                setEdits((all) => ({ ...all, [destId]: value }));
+              }}
+            />
+            {edited != null && edited !== made && <p className="field-hint share-edited">Your edits are kept. Reset to pick up changes from What’s included.</p>}
+          </div>
+          {includedRow}
+          {tooLong ? (
+            <p className="share-warning" role="note">
+              <strong>Too long for a Discord message.</strong> {text.length - linkNow.length <= dest.limit! ? 'Turn the recipe link off in What’s included' : 'Shorten the text'}, and send the recipe file with it instead. It’s under Link.
+            </p>
+          ) : (
+            !dest.noLinks &&
+            // In the HTML card the link is behind a button, where nothing cuts it.
+            !asHtml &&
+            linkNow.length > LONG_LINK && (
+              <p className="share-warning" role="note">
+                <strong>This is a long link</strong> ({linkNow.length.toLocaleString()} characters). Some apps cut long links short, so sending the recipe file is safer. It’s under Link.
+              </p>
+            )
+          )}
+        </>
       )}
       {(left || shared?.leftOut) && (
         <p className="share-warning" role="note">
@@ -452,39 +567,91 @@ export function ShareSheet({ facts, art, photos, color, recipe, shareId, author,
             : 'Its very long steps or notes are cut short for the people you send it to, by link, file or image.'}
         </p>
       )}
-      {author === undefined ? (
+      {inPost && (
         <>
-          <Switch label="Shared by" hint="Your name, with the recipe. Off until you turn it on." on={!!settings.shareBy} onChange={(on) => void saveSettings({ shareBy: on })} />
-          {settings.shareBy && <NameInput saved={settings.shareName ?? ''} />}
+          {problem && toMake && (
+            <div className="share-problem">
+              <p className="form-error" role="alert">
+                {problem}
+              </p>
+              <button type="button" className="btn btn-block" onClick={() => (setUseLong(true), setProblem(''))}>
+                Use the long link instead
+              </button>
+            </div>
+          )}
+          <div className={dest.send === 'email' ? 'button-row share-actions share-actions-email' : 'button-row share-actions'}>{buttons}</div>
+          {dest.send !== 'text' && !asHtml && canShareFile && (
+            <button type="button" className="link-btn share-save" disabled={!picture} onClick={save}>
+              Save image
+            </button>
+          )}
+          {toMake && <p className="field-hint share-pending">{busy ? 'Making the short link…' : `Its ${isPublic ? 'public' : 'encrypted'} short link is made when you copy or share. ${isPublic ? '' : 'To make it public, use Link.'}`}</p>}
+          {dest.send !== 'text' && !asHtml && !canShareFile && picture && <p className="field-hint share-no-menu">This browser can’t share pictures to other apps, so save the image and post it from there.</p>}
         </>
-      ) : (
-        <p className="field-hint share-author">{author ? `This recipe is ${author}’s, so it’s shared under that name.` : 'This recipe was shared with you, and is shared on just as it is.'}</p>
       )}
-      <p className="field-hint share-never">Costs are never shared, not in the link or the file either.</p>
-      {cloudOn && (
-        <button type="button" className="btn btn-block share-cloud" disabled={!shared} onClick={() => setCloudOpen(true)}>
-          <Icon name="share" size={20} />
-          Share via BrewHive Cloud
-        </button>
-      )}
-      <div className={dest.send === 'email' ? 'button-row share-actions share-actions-email' : 'button-row share-actions'}>{buttons}</div>
-      <button type="button" className="btn btn-block share-file" disabled={!shared} onClick={saveFile}>
-        <Icon name="download" size={20} />
-        Save recipe file
-      </button>
-      {dest.send !== 'text' && !asHtml && !canShareFile && picture && <p className="field-hint share-no-menu">This browser can’t share pictures to other apps, so save the image and post it from there.</p>}
-      {cloudOpen && shared && (
-        <CloudSheet
-          owner={owner}
-          name={facts.name}
-          versionLabel={owner.kind === 'recipe' && versionsOn ? `v${shared.version}` : ''}
-          about={contentsText({ steps: facts.steps.length ? steps : undefined, notes: facts.notes ? notes : undefined, name: author === undefined ? !!by : undefined })}
-          code={code}
-          contents={contents}
-          version={owner.kind === 'recipe' ? shared.version : undefined}
-          onShared={() => onSharedAs?.(id)}
-          onClose={() => setCloudOpen(false)}
-        />
+      {including && (
+        <Sheet title="What’s included" onClose={() => setIncluding(false)}>
+          {inPost && photos.length > 0 && !asHtml && (
+            <div className="share-picture">
+              <div className="share-picture-head">Picture</div>
+              <div className="share-picture-row" role="radiogroup" aria-label="Picture">
+                <button type="button" role="radio" aria-checked={!photo} className={!photo ? 'share-pic share-pic-on' : 'share-pic'} onClick={() => setPhotoId(null)}>
+                  <span className="share-pic-drawing">{art}</span>
+                  <span className="share-pic-label">Drawing</span>
+                </button>
+                {photos.map((p) => (
+                  <button key={p.id} type="button" role="radio" aria-checked={p.id === photoId} className={p.id === photoId ? 'share-pic share-pic-on' : 'share-pic'} onClick={() => setPhotoId(p.id)}>
+                    <PhotoImg photo={p} alt={p.caption || 'Photo'} />
+                  </button>
+                ))}
+              </div>
+              {photo && (
+                <Segmented
+                  label="Photo"
+                  value={photoUse}
+                  options={[
+                    { id: 'only' as const, label: 'Just the photo' },
+                    { id: 'card' as const, label: 'On the card' },
+                  ]}
+                  onChange={setPhotoUse}
+                />
+              )}
+              {photo && (
+                <button type="button" className="btn btn-small share-move" onClick={() => setMoving(true)}>
+                  Position
+                </button>
+              )}
+              {only && <p className="field-hint share-photo-hint">The recipe goes in the {dest.text === 'caption' ? 'caption' : 'text'} below the photo.</p>}
+            </div>
+          )}
+          {facts.steps.length > 0 && !(inPost && only) && <Switch label="Steps" on={steps} onChange={setSteps} />}
+          {facts.notes && <Switch label="Notes" on={notes} onChange={setNotes} />}
+          {inPost && facts.rating != null && <Switch label="Your rating" on={rating} onChange={setRating} />}
+          {inPost && (
+            <Switch
+              label="Recipe link"
+              hint={
+                dest.noLinks
+                  ? `Links can’t be tapped in ${dest.id === 'story' ? 'stories' : `${dest.label} posts`}, so here it only goes inside the image file.`
+                  : `Lets people add this recipe to their own BrewHive.${dest.send === 'html' ? '' : ' The image file has it inside too.'}`
+              }
+              on={withLink}
+              onChange={setWithLink}
+            />
+          )}
+          {author === undefined ? (
+            <>
+              <Switch label="Your name" hint="Says who shared it. Off until you turn it on." on={!!settings.shareBy} onChange={(on) => void saveSettings({ shareBy: on })} />
+              {settings.shareBy && <NameInput saved={settings.shareName ?? ''} />}
+            </>
+          ) : (
+            <p className="field-hint share-author">{author ? `This recipe is ${author}’s, so it’s shared under that name.` : 'This recipe was shared with you, and is shared on just as it is.'}</p>
+          )}
+          <p className="field-hint share-never">Costs are never shared.</p>
+          <button type="button" className="btn btn-primary btn-block share-done" onClick={() => setIncluding(false)}>
+            Done
+          </button>
+        </Sheet>
       )}
       {moving && photo && (
         <PositionSheet photo={photo} shape={moveBox} initial={frame} covered={only ? PHOTO_BAND / cardHeight(shape) : 0} onDone={(f) => setFrames((all) => ({ ...all, [frameKey]: f }))} onClose={() => setMoving(false)} />
@@ -497,7 +664,7 @@ export function ShareSheet({ facts, art, photos, color, recipe, shareId, author,
 function NameInput({ saved }: { saved: string }) {
   const [name, setName] = useState(saved);
   return (
-    <Field label="Your name">
+    <Field label="Name to show">
       <input
         type="text"
         name="share-name"

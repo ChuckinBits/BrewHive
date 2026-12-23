@@ -1,6 +1,6 @@
 // Adding or editing a timeline entry: the Add entry grid and every kind of entry's fields.
 
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { batches, cellar, events, ingredients, photos as photoStore, reminders, syncOgEntry, useFeature, useQuery } from '../../db/store.ts';
 import { AddPhotoButton, savePhotos, type ReadyPhoto } from '../../components/PhotoSheet.tsx';
 import { PhotoImg, useBlobUrl } from '../../components/PhotoImg.tsx';
@@ -19,8 +19,8 @@ import { unitsCompatible } from '../../lib/cost.ts';
 import { addHours } from '../../lib/nutrients.ts';
 import { useStock } from '../../lib/useStock.ts';
 import { fmtAmount } from '../../lib/stock.ts';
-import { ingredientStageAt, lineFromEntry, stageAfterRemoving } from '../../lib/stages.ts';
-import { editParts, partsOf, type AdditionLine } from '../../lib/additions.ts';
+import { ingredientStageAt, ingredientStageLabel, joinAmount, stageAfterRemoving } from '../../lib/stages.ts';
+import { editLine, editParts, isSharedLine, lineTickedBy, partsOf, removePart, waitingLines, type AdditionLine } from '../../lib/additions.ts';
 import { fmtDateShort, fmtRating, fmtSG, fmtTemp, fmtVolume, newId, nowLocal, parseNum, plural, tempFromInput, tempToInput, today } from '../../lib/format.ts';
 import { FinalReadingFields, NO_FINAL_READING, finalReadingError, saveFinalReading, type FinalReading } from '../../components/FinalReading.tsx';
 import { EVENT_ICONS, isBottledEntry } from './entries.ts';
@@ -212,6 +212,25 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
   // unless one is picked.
   const [pickedLineStage, setLineStage] = useState<IngredientStage | null>(null);
   const lineStage = pickedLineStage ?? ingredientStageAt(date || nowLocal(), batch.status, batchEntries, today());
+  // Ingredients on the list that aren't on the timeline yet: this addition may be one of them. A new entry
+  // offers the same ingredient's; one that isn't on the list, any (an import may call it something else).
+  const waiting =
+    type === 'ingredient' && ingredient.name.trim() && allEntries && (!batch.parentId || allBatches)
+      ? waitingLines(batch.ingredients, timeline, { ingredient: ingredient.name, amount: joinAmount(ingredient.quantity, ingredient.unit), quantity: ingredient.quantity, unit: ingredient.unit, ingredientId: ingredient.match?.id }, lineStage).filter((w) => w.same || !!existing)
+      : [];
+  // The list choice: a waiting line's id, or 'new' or 'off'. The same ingredient and amount is picked to start.
+  const [pickedListing, setListing] = useState<string | null>(null);
+  const asksListing = !linkedLine && waiting.length > 0;
+  const listing =
+    pickedListing && (pickedListing === 'new' || pickedListing === 'off' || waiting.some((w) => w.line.id === pickedListing))
+      ? pickedListing
+      : waiting[0]?.exact
+        ? waiting[0].line.id
+        : addToList
+          ? 'new'
+          : 'off';
+  const tickedLine = asksListing ? waiting.find((w) => w.line.id === listing)?.line : undefined;
+  const addsLine = asksListing ? listing === 'new' : addToList;
   const [final, setFinal] = useState<FinalReading>(NO_FINAL_READING);
   // Moving from fermenting to Aging or Bottled this way asks for the final reading, as the stage buttons do.
   const stageAsksFinal = newStage && stageMovesBatch && (stage === 'aging' || stage === 'bottled') && !isFermentationComplete(batch) && !finalReading(timeline);
@@ -370,17 +389,41 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
   const firstNames = pendingFirst ? batchEntries.filter((e) => e.partOf === pendingFirst.id && e.type === 'ingredient').map((e) => e.ingredient ?? '').filter(Boolean) : [];
   // Sugar added: the honey or sugars, optional, and the gravity they should come to. Editing one,
   // the ones logged with it, to change, add to or clear.
-  const sugarParts = existing ? partsOf(existing, allEntries ?? []) : [];
+  // An Ingredient entry changed to Sugar added: the ingredient it logged becomes this entry's first
+  // sweetener, still ticking off the same line on the list, so nothing is listed twice.
+  const converting = existing?.type === 'ingredient';
+  const [convertedId] = useState(() => newId());
+  const [convertedAt] = useState(() => new Date().toISOString());
+  const convertedPart: BatchEvent[] = converting ? [{ ...existing, id: convertedId, createdAt: convertedAt, partOf: existing.id }] : [];
+  const sugarParts = existing ? [...convertedPart, ...partsOf(existing, allEntries ?? [])] : [];
   const partStart = (e: BatchEvent): AdditionStart => ({ name: e.ingredient ?? '', quantity: e.quantity ?? '', unit: e.unit ?? '', ingredientId: e.ingredientId, ...(e.dose ? { dose: e.dose } : {}) });
   const [sugarLines, setSugarLines] = useState<{ key: string; start: AdditionStart | null; partId?: string }[] | null>(existing ? null : [{ key: newId(), start: null }]);
   // Editing: the lines start once the entries have loaded, one for each logged, or one empty.
   useEffect(() => {
-    if (sugarLines || !allEntries) return;
+    // One changed from an ingredient starts when Sugar added is picked.
+    if (sugarLines || !allEntries || converting) return;
     setSugarLines(sugarParts.length ? sugarParts.map((e) => ({ key: newId(), start: partStart(e), partId: e.id })) : [{ key: newId(), start: null }]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allEntries]);
   const [sugarTyped, setSugarTyped] = useState<Record<string, { name: string; quantity: string; unit: string }>>({});
   const sugarsTyped = (sugarLines ?? []).map((l) => sugarTyped[l.key]).filter((t) => t && t.name.trim() !== '');
+  // A sweetener that's on the batch's list and not on the timeline yet: it can be the one going in. As
+  // with an ingredient entry, the same amount is picked to start; each waiting one is taken once.
+  const [sugarListing, setSugarListing] = useState<Record<string, string>>({});
+  const sugarWaiting = new Map<string, { choices: IngredientLine[]; pick: string }>();
+  if (type === 'feeding' || type === 'backsweeten') {
+    const taken = new Set<string>();
+    for (const l of sugarLines ?? []) {
+      const t = sugarTyped[l.key];
+      if (l.partId || !t?.name.trim() || !allEntries || (batch.parentId && !allBatches)) continue;
+      const found = waitingLines(batch.ingredients, timeline, { ingredient: t.name, amount: joinAmount(t.quantity, t.unit), quantity: t.quantity, unit: t.unit }, lineStage).filter((w) => w.same && !taken.has(w.line.id));
+      if (!found.length) continue;
+      const picked = sugarListing[l.key];
+      const pick = picked === 'new' || found.some((w) => w.line.id === picked) ? picked : found[0].exact ? found[0].line.id : 'new';
+      if (pick !== 'new') taken.add(pick);
+      sugarWaiting.set(l.key, { choices: found.map((w) => w.line), pick });
+    }
+  }
   const sugarAdds = sugarsTyped.map((t) => {
     const item = (library ?? []).find((i) => i.name.trim().toLowerCase() === t.name.trim().toLowerCase());
     const sugar = item ? fermentableOf(item) : fermentableOf({ name: t.name, category: '' });
@@ -463,7 +506,11 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
       if (problem) return setError(problem);
     }
     const sugarValues: AdditionLine[] = [];
-    for (const { line, handle } of sugarHandles) sugarValues.push({ partId: line.partId, value: handle && handle.name.trim() ? await handle.commit() : null });
+    for (const { line, handle } of sugarHandles) {
+      const value = handle && handle.name.trim() ? await handle.commit() : null;
+      const pick = sugarWaiting.get(line.key)?.pick;
+      sugarValues.push({ partId: line.partId, value: value && pick && pick !== 'new' ? { ...value, ticks: pick } : value });
+    }
     const entryDate = date || nowLocal();
     // Two steps: the reminder for the second, set now so the first step's entry can point to it.
     const followUp =
@@ -555,12 +602,29 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
       if (drivesBatchRating && rating !== batch.rating) await batches.save({ ...batch, rating });
     } else if (existing && kind === 'ingredient' && linkedLine) {
       await events.save({ ...existing, ...fields, type });
-      if (updateList) await batches.save({ ...batch, ingredients: batch.ingredients.map((l) => (l.id === linkedLine.id ? lineFromEntry(l, fields) : l)) });
-    } else if (kind === 'ingredient' && addToList) {
+      if (updateList) {
+        // An import's line can hold several additions: only what this one changed changes there.
+        const edited = editLine(linkedLine, existing, fields, isSharedLine(linkedLine.id, existing.id, batchEntries));
+        if (edited.own) {
+          edited.own.cost ??= currentCost(edited.own, await ingredients.list());
+          await events.save({ ...existing, ...fields, type, ingredientLineId: edited.own.id });
+        }
+        await batches.save({ ...batch, ingredients: batch.ingredients.flatMap((l) => (l.id === linkedLine.id ? [edited.line, ...(edited.own ? [edited.own] : [])] : [l])) });
+      }
+    } else if (kind === 'ingredient' && tickedLine) {
+      // It was on the list, waiting: ticked off, with what went in.
+      const line = lineTickedBy(tickedLine, fields);
+      const cost = line.cost ?? currentCost(line, await ingredients.list());
+      await batches.save({ ...batch, ingredients: batch.ingredients.map((l) => (l.id === line.id ? { ...line, cost } : l)) });
+      await events.save({ ...(existing ?? {}), ...fields, type, ingredientLineId: line.id });
+    } else if (kind === 'ingredient' && addsLine) {
       const line: IngredientLine = { id: newId(), name: picked?.name ?? '', amount: picked?.amount ?? '', quantity: picked?.quantity, unit: picked?.unit, ingredientId: picked?.ingredientId, stage: lineStage, ...(picked?.dose ? { dose: picked.dose } : {}) };
       line.cost = currentCost(line, await ingredients.list());
       await batches.save({ ...batch, ingredients: [...batch.ingredients, line] });
       await events.save({ ...(existing ?? {}), ...fields, type, ingredientLineId: line.id });
+    } else if (converting && kind === 'sg-after') {
+      // The ingredient moves to an entry of its own, part of this one (saved below), with its line and stock setting.
+      await events.save({ ...existing, ...fields, type, ingredientLineId: undefined, notFromStock: undefined });
     } else if (existing) {
       await events.save({ ...existing, ...fields, type });
     } else {
@@ -572,16 +636,18 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
     }
     if (kind === 'sg-after' && sugarLines) {
       const sugarNote = type === 'feeding' ? 'Step feeding' : 'Backsweetening';
-      const change = editParts(sugarParts, sugarValues, batch.ingredients, { date: fields.date, note: sugarNote });
+      const change = editParts(sugarParts, sugarValues, batch.ingredients, { date: fields.date, note: sugarNote }, batchEntries);
       let saved = batch;
       if (change.update.length || change.remove.length) {
         const lib = await ingredients.list();
         for (const u of change.update) await events.save(u.entry);
         // Off the timeline and the batch's ingredients, so they're back in stock.
         for (const r of change.remove) await events.remove(r.entry.id);
-        const updated = new Map(change.update.flatMap((u) => (u.line ? [[u.line.id, { ...u.line, cost: u.line.cost ?? currentCost(u.line, lib) }] as const] : [])));
+        const lines = [...change.update.flatMap((u) => (u.line ? [u.line] : [])), ...change.remove.flatMap((r) => (r.line ? [r.line] : []))];
+        const updated = new Map(lines.map((l) => [l.id, { ...l, cost: l.cost ?? currentCost(l, lib) }] as const));
+        const own = change.update.flatMap((u) => (u.own ? [{ ...u.own, cost: u.own.cost ?? currentCost(u.own, lib) }] : []));
         const removed = new Set(change.remove.map((r) => r.lineId).filter(Boolean));
-        saved = await batches.save({ ...batch, ingredients: batch.ingredients.filter((l) => !removed.has(l.id)).map((l) => updated.get(l.id) ?? l) });
+        saved = await batches.save({ ...batch, ingredients: batch.ingredients.filter((l) => !removed.has(l.id)).map((l) => updated.get(l.id) ?? l).concat(own) });
       }
       if (change.add.length) await logAdditions(saved, change.add, { date: fields.date, stage: lineStage, partOf: fields.id, note: sugarNote });
     }
@@ -670,6 +736,13 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
                   className="entry-choice"
                   onClick={() => {
                     if (gridChoice(type) === t.id) return;
+                    // An ingredient already picked comes along to Sugar added, with its amount.
+                    if (t.id === 'feeding' && type === 'ingredient' && (converting || ingredient.name.trim())) {
+                      const { name, quantity, unit, dose, match } = ingredient;
+                      handles.current.clear();
+                      setSugarTyped({});
+                      setSugarLines([{ key: newId(), start: name.trim() ? { name, quantity, unit, ingredientId: match?.id, ...(dose ? { dose } : {}) } : null, ...(converting ? { partId: convertedId } : {}) }]);
+                    }
                     // Sugar added while fermenting is a step feed; later, it's backsweetening.
                     setType(t.id === 'feeding' && !['planned', 'primary', 'secondary'].includes(batch.status) ? 'backsweeten' : t.id);
                     setValue('');
@@ -771,8 +844,8 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
         {kind === 'sg-after' && (
           <>
             {(sugarLines ?? []).map((l, i) => (
+              <Fragment key={l.key}>
               <AdditionField
-                key={l.key}
                 start={l.start}
                 defaultUnit={settings.units === 'us' ? 'lb' : 'g'}
                 label={i === 0 ? 'What you added (optional)' : 'And'}
@@ -794,6 +867,22 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
                     : undefined
                 }
               />
+              {sugarWaiting.has(l.key) && (
+                <Field
+                  label="On the batch ingredients"
+                  hint={sugarWaiting.get(l.key)!.pick === 'new' ? 'Lists it as another addition. If it was one of the waiting ones, pick that instead.' : 'Ticks it off, instead of listing it twice.'}
+                >
+                  <select name="sugar-listing" value={sugarWaiting.get(l.key)!.pick} onChange={(e) => setSugarListing((all) => ({ ...all, [l.key]: e.target.value }))}>
+                    {sugarWaiting.get(l.key)!.choices.map((line) => (
+                      <option key={line.id} value={line.id}>
+                        {[line.name, line.amount].filter(Boolean).join(', ')} ({ingredientStageLabel(line.stage ?? 'primary')})
+                      </option>
+                    ))}
+                    <option value="new">Add as a new ingredient</option>
+                  </select>
+                </Field>
+              )}
+              </Fragment>
             ))}
             {sugarLines && (
               <div className="button-row additions-add">
@@ -846,13 +935,35 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
             Also update batch ingredients
           </label>
         )}
-        {kind === 'ingredient' && !linkedLine && (
+        {kind === 'ingredient' && asksListing && (
+          <Field
+            label="On the batch ingredients"
+            hint={
+              tickedLine
+                ? `Ticks off ${tickedLine.name}, instead of listing it twice.`
+                : listing === 'new'
+                  ? 'Lists it as another addition. If it was one of the waiting ones, pick that instead.'
+                  : 'Only on the timeline.'
+            }
+          >
+            <select name="listing" value={listing} onChange={(e) => setListing(e.target.value)}>
+              {waiting.map(({ line }) => (
+                <option key={line.id} value={line.id}>
+                  {[line.name, line.amount].filter(Boolean).join(', ')} ({ingredientStageLabel(line.stage ?? 'primary')})
+                </option>
+              ))}
+              <option value="new">Add as a new ingredient</option>
+              <option value="off">Leave it off the list</option>
+            </select>
+          </Field>
+        )}
+        {kind === 'ingredient' && !linkedLine && !asksListing && (
           <label className="check-field">
             <input name="add-to-list" type="checkbox" checked={addToList} onChange={(e) => setAddToList(e.target.checked)} />
             Add to batch ingredients
           </label>
         )}
-        {kind === 'ingredient' && !linkedLine && addToList && (
+        {kind === 'ingredient' && !linkedLine && addsLine && (
           <Field label="Stage" hint={pickedLineStage ? undefined : 'The stage the batch was in on this date.'}>
             <select value={lineStage} onChange={(e) => setLineStage(e.target.value as IngredientStage)}>
               {INGREDIENT_STAGES.map((st) => (
@@ -1209,8 +1320,13 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
                     // Its ingredients, if asked, and a first step's reminder for the second.
                     if (removeParts && parts.length) {
                       for (const part of parts) await events.remove(part.id);
-                      const lineIds = new Set(parts.map((e) => e.ingredientLineId).filter(Boolean));
-                      await batches.save({ ...batch, ingredients: batch.ingredients.filter((l) => !lineIds.has(l.id)) });
+                      // A line other additions share stays, less this one.
+                      let left = batch.ingredients;
+                      for (const part of parts) {
+                        const { lineId, line } = removePart(part, left.find((l) => l.id === part.ingredientLineId) ?? null, batchEntries);
+                        left = left.filter((l) => l.id !== lineId).map((l) => (l.id === line?.id ? line : l));
+                      }
+                      await batches.save({ ...batch, ingredients: left });
                     }
                     if (existing.followUpId) {
                       const r = (await reminders.list()).find((x) => x.id === existing.followUpId);

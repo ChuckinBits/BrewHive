@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const sharing = require('./lib/share.cjs');
 const BASE = process.env.BREWHIVE_URL || 'http://localhost:4173';
 const until = async (read, ms = Number(process.env.CHECK_WAIT || 5000)) => {
   const end = Date.now() + ms;
@@ -82,8 +83,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
 
   // Share puts the cover first
   await p.getByRole('button', { name: 'Share batch' }).click();
-  const picture = p.getByRole('radiogroup', { name: 'Picture' });
-  await picture.getByRole('radio').nth(1).click();
+  await sharing(p).tab('Post').click();
+  await sharing(p).included((sheet) => sheet.getByRole('radiogroup', { name: 'Picture' }).getByRole('radio').nth(1).click());
   const preview = p.locator('.share-preview img');
   const pixel = () => preview.evaluate((img) => { const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; const g = c.getContext('2d'); g.drawImage(img, 0, 0); return [...g.getImageData(40, 40, 1, 1).data].slice(0, 3); });
   ok(await until(async () => !(await p.locator('.share-preview[aria-busy="true"]').count()) && ((c) => c[1] > c[0] + 40)(await pixel())), 'Share offers the cover first, before newer photos');

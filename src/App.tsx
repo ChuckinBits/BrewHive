@@ -26,6 +26,7 @@ import { MoreScreen } from './screens/More.tsx';
 import { ImportScreen } from './screens/Import.tsx';
 import { EquipmentScreen } from './screens/Equipment.tsx';
 import { ImportRecipeScreen, SharedRecipeScreen } from './screens/SharedRecipe.tsx';
+import { PublicRecipesScreen } from './screens/PublicRecipes.tsx';
 import { RecipeDetailScreen, RecipeFormScreen, RecipesScreen } from './screens/Recipes.tsx';
 import { RecipeCompareScreen, RecipeVersionsScreen } from './screens/RecipeVersions.tsx';
 
@@ -55,6 +56,7 @@ function pickScreen(path: string, query: URLSearchParams, isNew: boolean): React
   if (path === '/recipes') return <RecipesScreen />;
   if (isShared(path)) return <SharedRecipeScreen {...(path.startsWith('/s') ? { short: path.slice(3) } : { code: path.slice(3) })} isNew={isNew} />;
   if (path === '/recipes/import') return <ImportRecipeScreen />;
+  if (path === '/recipes/public') return <PublicRecipesScreen q={query.get('q') ?? ''} type={query.get('type') ?? ''} />;
   if (path === '/recipes/new') return <RecipeFormScreen />;
   if ((m = matchPath('/recipes/:id/edit', path))) return <RecipeFormScreen id={m.id} focus={query.get('focus')} />;
   if ((m = matchPath('/recipes/:id/versions', path))) return <RecipeVersionsScreen id={m.id} />;

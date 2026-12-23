@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const sharing = require('./lib/share.cjs');
 const fs = require('fs');
 const BASE = process.env.BREWHIVE_URL || 'http://localhost:4173';
 const until = async (read, ms = Number(process.env.CHECK_WAIT || 5000)) => {
@@ -31,13 +32,19 @@ const pngSize = (file) => { const b = fs.readFileSync(file); return [b.readUInt3
   await p.getByRole('button', { name: 'Share recipe' }).click();
   const preview = p.locator('.share-preview img');
   const size = async () => preview.evaluate((img) => img.complete && img.naturalWidth ? `${img.naturalWidth}x${img.naturalHeight}` : '');
-  const chip = (name) => p.getByRole('radiogroup', { name: 'Share to' }).getByRole('radio', { name, exact: true });
+  const s = sharing(p);
   const caption = () => p.locator('#share-text').inputValue();
-  ok((await chip('Instagram').getAttribute('aria-checked')) === 'true', 'Share starts on Instagram');
+  ok((await s.tab('Link').getAttribute('aria-pressed')) === 'true' && (await p.getByRole('button', { name: 'Copy link' }).count()) === 1, 'Share starts on Link');
+  ok(/without notes or your name\./.test(await s.row.textContent()), 'and says what goes along');
+  await p.screenshot({ path: `${out}/share-link.png` });
+  await s.tab('Post').click();
+  ok((await s.at()) === 'Instagram', 'Post starts on Instagram');
+  ok((await s.place.locator('option').count()) === 16 && (await s.place.locator('optgroup').evaluateAll((gs) => gs.map((g) => g.label).join())) === 'Social,Chats,Elsewhere', 'with every place in one list, in groups');
+  await p.screenshot({ path: `${out}/share-post.png` });
   ok(await until(async () => (await size()) === '1080x1350'), 'with a tall 4:5 card, 1080 px wide');
-  ok(!(await p.getByRole('radiogroup', { name: 'Picture' }).count()), 'no Picture row for a recipe with no photos');
-  for (const name of ['Notes', 'Your rating']) ok((await p.getByRole('switch', { name }).getAttribute('aria-checked')) === 'false', `${name} is off until turned on`);
-  ok((await p.getByRole('button', { name: 'Light' }).getAttribute('aria-pressed')) === 'true', 'the card is light unless Dark is picked');
+  ok(!(await s.included((sheet) => sheet.getByRole('radiogroup', { name: 'Picture' }).count())), 'no Picture row for a recipe with no photos');
+  for (const name of ['Notes', 'Your rating']) ok(!(await s.isOn(name)), `${name} is off until turned on`);
+  ok((await p.getByRole('button', { name: 'Light', exact: true }).getAttribute('aria-pressed')) === 'true', 'Light and Dark are under the picture, and it’s light unless Dark is picked');
   ok(!(await p.getByText('Add how long to age it').count()), 'no age link when the recipe has one');
 
   const save = async (file, name = 'Save image') => {
@@ -56,55 +63,56 @@ const pngSize = (file) => { const b = fs.readFileSync(file); return [b.readUInt3
   ok(!/\$|cost|price/i.test(text) && !text.includes('Rated') && !text.includes('Deep purple'), 'and no costs, rating or notes while they are off');
 
   const lightSrc = await preview.getAttribute('src');
-  await p.getByRole('button', { name: 'Dark' }).click();
+  await p.getByRole('button', { name: 'Dark', exact: true }).click();
   ok(await until(async () => (await size()) === '1080x1350' && (await preview.getAttribute('src')) !== lightSrc), 'Dark draws it again');
   const dark = await preview.evaluate((img) => { const c = document.createElement('canvas'); c.width = 4; c.height = 4; const x = c.getContext('2d'); x.drawImage(img, 0, 0, 4, 4); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); });
   ok(dark.every((v) => v < 60), `in dark colors (${dark})`);
   await save('share-tall-dark.png');
-  await p.getByRole('button', { name: 'Light' }).click();
+  await p.getByRole('button', { name: 'Light', exact: true }).click();
 
   // Each place gets its own shape
   for (const [name, want] of [['Pinterest', '1080x1620'], ['Story · TikTok', '1080x1920'], ['X', '1080x1080'], ['Threads', '1080x1350']]) {
-    await chip(name).click();
+    await s.to(name);
     ok(await until(async () => (await size()) === want), `${name}: ${want}`);
   }
   text = await copy('Copy caption');
   ok(text.length <= 500 && text.includes('#mead'), `Threads' caption fits its 500 characters (${text.length})`);
-  await chip('X').click();
+  await s.to('X');
   text = await copy('Copy caption');
   // X counts any link as 23 characters
   const counted = text.replace(/https:\/\/\S+/g, 'x'.repeat(23)).length;
   ok(text.includes('#/r/') && counted <= 280, `X's fits 280, with the recipe link counted as X does (${counted})`);
 
   // Custom: any shape
-  await chip('Custom').click();
+  await s.to('Custom');
   const shapes = p.getByRole('group', { name: 'Shape' });
   ok((await shapes.getByRole('button').count()) === 4, 'Custom offers four shapes');
   await shapes.getByRole('button', { name: '2:3' }).click();
   ok(await until(async () => (await size()) === '1080x1620'), 'and draws the one picked');
 
   // Text for Reddit, shown before it's copied
-  await chip('Messages').click();
-  await p.getByRole('switch', { name: 'Notes' }).click();
-  await p.getByRole('switch', { name: 'Your rating' }).click();
+  await s.to('Messages');
+  await s.flip('Notes');
+  await s.flip('Your rating');
   text = await copy('Copy as text');
   ok(text.startsWith('Bramble Melomel\nMead · Melomel · 1 gal\nOG 1.115 → FG 1.010 · 13.8% ABV · Age 6 mo\nRated 9/10\n') && text.includes('\nNotes\nDeep purple and jammy.') && text.trim().endsWith('Made with BrewHive · brewhive.app'), 'Messages: plain text, with the rating and notes once turned on');
-  await chip('Reddit').click();
+  await s.to('Reddit');
   const shown = await p.getByLabel('Text for Reddit').inputValue();
   ok(shown.startsWith('**Bramble Melomel**\n\nMead · Melomel · 1 gal'), 'Reddit shows its text, formatted for a post');
   text = await copy('Copy for Reddit');
   ok(text === shown && text.includes('**Ingredients**\n\n- 3 lb Clover honey') && text.endsWith('^(Made with [BrewHive](https://brewhive.app))'), 'and Copy for Reddit copies just that');
   await save('share-reddit.png', 'Save the image too');
   ok(pngSize(`${out}/share-reddit.png`).join('x') === '1080x1080', 'Save the image too: a square one');
-  await chip('Forum').click();
+  await s.to('Forum');
   ok((await p.getByLabel('Text for Forum').inputValue()).includes('[list]\n[*]3 lb Clover honey'), 'Forum: BBCode');
-  await chip('Nostr').click();
+  await s.to('Nostr');
   ok((await p.getByLabel('Text for Nostr').inputValue()).endsWith('#brewhive'), 'Nostr: a note with hashtags');
-  await chip('Reddit').click();
+  await s.to('Reddit');
   await p.screenshot({ path: `${out}/share-sheet.png` });
   await p.getByRole('button', { name: 'Close' }).click();
   await p.getByRole('button', { name: 'Share recipe' }).click();
-  ok(await until(async () => (await chip('Reddit').getAttribute('aria-checked')) === 'true'), 'Share remembers where it went last');
+  ok(await until(async () => (await s.at()) === 'Reddit'), 'Share remembers the tab, and where it went last');
+  ok((await s.place.locator('optgroup').first().getAttribute('label')) === 'Used lately' && (await s.place.locator('optgroup').first().locator('option').allTextContents())[0] === 'Reddit' && (await s.place.locator('option').count()) === 16, 'and lists the places used lately first, each place once');
   await p.getByRole('button', { name: 'Close' }).click();
 
   // A recipe with no aging time offers to add one
@@ -123,7 +131,7 @@ const pngSize = (file) => { const b = fs.readFileSync(file); return [b.readUInt3
   // A batch shares its real results
   await p.goto(BASE + '/#/'); await p.locator('.shelf-item', { hasText: 'Bramble Melomel #2' }).first().click();
   await p.getByRole('button', { name: 'Share batch' }).click();
-  await chip('Messages').click();
+  await s.to('Messages');
   ok(await until(async () => (await size()) === '1080x1080'), 'a batch has a card too');
   text = await copy('Copy as text');
   ok(/OG 1\.114 → Gravity 1\.0\d\d · ≈? ?[\d.]+% ABV so far/.test(text), 'with what it measured, so far while fermenting');
@@ -145,49 +153,49 @@ const pngSize = (file) => { const b = fs.readFileSync(file); return [b.readUInt3
   await p.getByRole('button', { name: 'Share batch' }).click();
   ok(await until(async () => (await size()) === '1080x1080'), 'the card is drawn');
   const picture = p.getByRole('radiogroup', { name: 'Picture' });
-  ok((await picture.getByRole('radio').count()) === 2, 'a batch with a photo offers it in a Picture row, after the drawing');
-  ok((await picture.getByRole('radio', { name: 'Drawing' }).getAttribute('aria-checked')) === 'true', 'the drawing is picked at first');
+  ok((await s.included(() => picture.getByRole('radio').count())) === 2, 'a batch with a photo offers it in a Picture row, after the drawing');
+  ok((await s.included(() => picture.getByRole('radio', { name: 'Drawing' }).getAttribute('aria-checked'))) === 'true', 'the drawing is picked at first');
   const pixel = (x, y) => preview.evaluate((img, [x, y]) => { const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; const g = c.getContext('2d'); g.drawImage(img, 0, 0); return [...g.getImageData(x, y, 1, 1).data].slice(0, 3); }, [x, y]);
   const isGreen = (c) => c[1] > c[0] + 40 && c[1] > c[2] + 20;
   let before = await preview.getAttribute('src');
-  await picture.getByRole('radio').nth(1).click();
+  await s.included(() => picture.getByRole('radio').nth(1).click());
   ok(await until(async () => (await preview.getAttribute('src')) !== before && !(await p.locator('.share-preview[aria-busy="true"]').count())), 'picking the photo draws the card again');
-  ok((await p.getByRole('button', { name: 'Just the photo' }).getAttribute('aria-pressed')) === 'true', 'as just the photo, at first');
+  ok((await s.included((sheet) => sheet.getByRole('button', { name: 'Just the photo' }).getAttribute('aria-pressed'))) === 'true', 'as just the photo, at first');
   ok(isGreen(await pixel(40, 40)) && isGreen(await pixel(1040, 40)), 'the photo fills the picture, edge to edge');
   ok(!isGreen(await pixel(540, 1040)), 'with a band at the bottom for the name');
-  ok(!(await p.getByRole('switch', { name: 'Steps' }).count()), 'the Steps switch goes, as the card has no steps');
-  ok((await p.getByText(/^The recipe goes in the (text|caption) below the photo\.$/).count()) === 1, 'it says where the recipe goes instead');
-  await chip('Instagram').click();
-  ok(await until(async () => ((await p.locator('.share-about').textContent()) || '').startsWith('A tall 4:5 image of your photo,')), 'Instagram says the image is your photo, not "with the steps"');
+  ok(!(await s.offers('Steps')), 'the Steps switch goes, as the card has no steps');
+  ok((await s.included((sheet) => sheet.getByText(/^The recipe goes in the (text|caption) below the photo\.$/).count())) === 1, 'it says where the recipe goes instead');
+  await s.to('Instagram');
+  ok(/^What’s includedYour photo\. /.test(await s.row.textContent()), 'What’s included says it’s your photo');
   ok(await until(async () => (await size()) === '1080x1350'), 'still 4:5 for Instagram');
   ok(await until(async () => (await caption()).includes('Steps:\n1.') && !(await caption()).includes('More steps')), 'and the caption carries every step');
-  await chip('Messages').click();
+  await s.to('Messages');
   before = await preview.getAttribute('src');
-  await p.getByRole('button', { name: 'On the card' }).click();
+  await s.choose('On the card');
   ok(await until(async () => (await preview.getAttribute('src')) !== before && !(await p.locator('.share-preview[aria-busy="true"]').count())), 'On the card draws the card again');
   ok(isGreen(await pixel(90, 90)) && !isGreen(await pixel(1040, 40)), 'with the photo small, where the drawing was');
-  ok((await p.getByRole('switch', { name: 'Steps' }).count()) === 1, 'and the Steps switch is back');
+  ok(await s.offers('Steps'), 'and the Steps switch is back');
   // Position: move the photo in the card's square, for this share only
   const positioning = p.getByRole('dialog', { name: 'Position' });
   before = await preview.getAttribute('src');
-  await p.getByRole('button', { name: 'Position', exact: true }).click();
+  await s.row.click(); await s.sheet.getByRole('button', { name: 'Position', exact: true }).click();
   ok((await positioning.count()) === 1 && (await positioning.locator('.position-shape').evaluate((el) => el.offsetWidth === el.offsetHeight)), 'Position opens, square like the photo on the card');
   ok(!(await positioning.locator('.position-covered').count()), 'with nothing shaded, as nothing covers it');
   await positioning.locator('input[name=zoom]').fill('2');
   await positioning.getByRole('group').press('ArrowLeft');
-  await positioning.getByRole('button', { name: 'Done' }).click();
+  await positioning.getByRole('button', { name: 'Done' }).click(); await s.sheet.getByRole('button', { name: 'Done' }).click();
   ok(await until(async () => !(await positioning.count()) && (await preview.getAttribute('src')) !== before && !(await p.locator('.share-preview[aria-busy="true"]').count())), 'Done draws the card again');
   ok(!isGreen(await pixel(90, 90)), 'with the photo zoomed in, its middle in view');
   ok(!(await p.getByText('Position saved').count()), 'and nothing saved to the photo');
   const frameOf = () => p.evaluate(async () => { const db = await new Promise((r) => { const q = indexedDB.open('brewhive'); q.onsuccess = () => r(q.result); }); const all = await new Promise((r) => { const q = db.transaction('photos').objectStore('photos').getAll(); q.onsuccess = () => r(q.result); }); db.close(); return all.map((x) => x.frame ?? null); });
   ok((await frameOf()).every((f) => f === null), 'the photo keeps its own position');
-  await p.getByRole('button', { name: 'Just the photo' }).click();
+  await s.choose('Just the photo');
   ok(await until(async () => isGreen(await pixel(40, 40))), 'just the photo starts at its own position again');
-  await p.getByRole('button', { name: 'Position', exact: true }).click();
+  await s.row.click(); await s.sheet.getByRole('button', { name: 'Position', exact: true }).click();
   ok((await positioning.locator('.position-covered').count()) === 1, 'there, Position shades where the name band goes');
-  await positioning.getByRole('button', { name: 'Close' }).click();
-  await picture.getByRole('radio', { name: 'Drawing' }).click();
-  ok(!(await p.getByRole('button', { name: 'Just the photo' }).count()), 'back on the drawing, the photo choices go');
+  await positioning.getByRole('button', { name: 'Close' }).click(); await s.sheet.getByRole('button', { name: 'Done' }).click();
+  await s.included(() => picture.getByRole('radio', { name: 'Drawing' }).click());
+  ok(!(await s.included((sheet) => sheet.getByRole('button', { name: 'Just the photo' }).count())), 'back on the drawing, the photo choices go');
   await p.getByRole('button', { name: 'Close' }).click();
 
   // Age for, in the recipe form
@@ -210,7 +218,7 @@ const pngSize = (file) => { const b = fs.readFileSync(file); return [b.readUInt3
   await sp.getByRole('button', { name: 'Share recipe' }).click();
   // The age was changed above, an unsaved change: sharing saves a version first.
   await sp.getByRole('dialog').getByRole('button', { name: /^Save (to|as) version \d+ and share$/ }).first().click();
-  await sp.getByRole('radiogroup', { name: 'Share to' }).getByRole('radio', { name: 'Instagram', exact: true }).click();
+  await sharing(sp).to('Instagram');
   ok(await until(async () => (await sp.getByRole('button', { name: 'Share image to Instagram' }).count()) === 1), 'with a share menu, the main button is Share image to Instagram');
   ok((await sp.locator('.share-no-menu').count()) === 0, 'and there is no line about saving');
   await sp.close();

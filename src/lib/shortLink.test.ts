@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { cloudConfig } from './cloudAddress.ts';
 import { decodeShared, encodeShared, type SharedRecipe } from './recipeShare.ts';
-import { contentsOf, contentsText, countLinks, idOf, lock, newDeleteCode, newPublicId, newSecret, PUBLIC_ID, publicIdIn, secretIn, unlock } from './shortLink.ts';
+import { contentsOf, countLinks, idOf, lock, newDeleteCode, newPublicId, newSecret, PUBLIC_ID, publicIdIn, secretIn, unlock } from './shortLink.ts';
 
 const recipe: SharedRecipe = { brewhive: 'recipe', format: 1, id: 'abc', version: 2, name: 'Bramble Melomel', type: 'mead', ingredients: [{ name: 'Clover honey', quantity: '3', unit: 'lb' }], steps: ['Mix.'] };
 
@@ -64,13 +64,6 @@ test('finds a short link in pasted text, and doesn’t mistake a long one for it
 test('knows a link was made for the same recipe and choices', async () => {
   assert.equal(await contentsOf(recipe), await contentsOf({ ...recipe, id: 'another' }));
   assert.notEqual(await contentsOf(recipe), await contentsOf({ ...recipe, notes: 'Better after a year.' }));
-});
-
-test('says what goes along', () => {
-  assert.equal(contentsText({ steps: true, notes: false, name: false }), 'It has what you chose in Share: steps, but not your notes or your name.');
-  assert.equal(contentsText({ steps: true, notes: true, name: true }), 'It has what you chose in Share: steps, your notes and your name.');
-  assert.equal(contentsText({ steps: false, name: false }), 'It has the recipe, but not steps or your name, as you chose in Share.');
-  assert.equal(contentsText({}), 'It has the recipe as you see it in Share.');
 });
 
 test('counts links, and takes another server’s address', () => {
