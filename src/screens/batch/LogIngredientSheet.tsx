@@ -5,7 +5,8 @@ import { type Batch, type BatchEvent, type IngredientLine } from '../../db/types
 import { Field, Sheet, toast } from '../../components/ui.tsx';
 import { entryFromLine, ingredientStageLabel, splitAmount } from '../../lib/stages.ts';
 import { parentOf, splitDateProblem } from '../../lib/split.ts';
-import { nowLocal, parseNum, today } from '../../lib/format.ts';
+import { loggedMatches, matchEntry, type LoggedMatch } from '../../lib/additions.ts';
+import { fmtDateShort, nowLocal, parseNum, today } from '../../lib/format.ts';
 import { batches, currencyOf, events, useFeature, useQuery, useSettings } from '../../db/store.ts';
 import { costOf, fmtMoney } from '../../lib/cost.ts';
 import { fmtAmount, needFor } from '../../lib/stock.ts';
@@ -38,6 +39,16 @@ export function LogIngredientSheet({ batch, line, when, onClose, onLogged }: { b
   const price = stockView?.stockCost(line) ?? line.cost ?? null;
   const cost = price && amount != null ? costOf(amount, unit, price) : null;
   const need = ledger && amount != null && amount > 0 ? needFor(ledger, amount, unit) : null;
+  // Already on the timeline, perhaps, and not matched to this line: it can be ticked off with that entry.
+  const entries = useQuery(() => events.list());
+  const matches = loggedMatches(line, batch.ingredients, (entries ?? []).filter((e) => e.batchId === batch.id)).slice(0, 3);
+  const matchTo = async (m: LoggedMatch) => {
+    const change = matchEntry(line, m, batch.ingredients);
+    for (const e of change.events) await events.save(e);
+    await batches.save({ ...batch, ingredients: change.lines });
+    toast(`${line.name} ticked off`);
+    onClose();
+  };
   const save = async () => {
     if (!date) return setError('Enter when it went in.');
     const misplaced = splitDateProblem(batch, allBatches ? parentOf(batch, allBatches) : undefined, date);
@@ -69,6 +80,30 @@ export function LogIngredientSheet({ batch, line, when, onClose, onLogged }: { b
               until you add a purchase.
             </span>
           </p>
+        )}
+        {matches.length > 0 && (
+          <section className="already-logged" aria-label="Already on the timeline?">
+            <strong>Already on the timeline?</strong>
+            {matches.map((m) => (
+              <div key={m.entry.id}>
+                <div className="already-logged-row">
+                  <span>
+                    {[m.entry.amount, fmtDateShort(m.entry.date)].filter(Boolean).join(', ')}
+                    {m.entry.note && <span className="field-hint">{m.entry.note}</span>}
+                  </span>
+                  <button type="button" className="btn btn-small" onClick={() => void matchTo(m)}>
+                    Use this one
+                  </button>
+                </div>
+                {m.extra && (
+                  <p className="field-hint">
+                    The extra {m.extra.amount} line in {ingredientStageLabel(m.extra.stage ?? 'primary')} comes off the list.
+                  </p>
+                )}
+              </div>
+            ))}
+            <p className="field-hint">Ticks this ingredient off with that entry, instead of adding another.</p>
+          </section>
         )}
         <Field label="When" hint={!when && !batch.parentId && (line.stage ?? 'primary') === 'primary' ? 'Starts at the batch start date.' : undefined}>
           <input type="datetime-local" value={date} onChange={(e) => setDate(e.target.value)} />
