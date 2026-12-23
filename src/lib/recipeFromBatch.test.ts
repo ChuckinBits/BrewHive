@@ -197,3 +197,33 @@ test('sugar fed after the OG goes into the recipe as points, and an update bring
   const card = recipeFacts({ ...old, ...next }, '').stats;
   assert.equal(card.find((s) => s.label === 'FG')?.value, '≈ 1.001');
 });
+
+const doses = (ids: string, amounts: string[]) => amounts.map((amount, i) => ({ id: `${ids}${i}`, name: 'Fermaid O', amount: `${amount} g`, quantity: amount, unit: 'g', stage: 'primary' as const }));
+const honey = { id: 'h', name: 'Clover honey', amount: '3 lb', stage: 'primary' as const };
+const amountsOf = (r: Recipe) => r.ingredients.map((l) => l.amount);
+
+test('an ingredient added more than once is one change, whichever addition it was', () => {
+  const r = recipe({ ingredients: [honey, ...doses('x', ['0.9', '0.9', '0.9'])] });
+  const next = recipeFieldsFromBatch(batch({ ingredients: [honey, ...doses('l', ['0.9', '1.5', '0.9'])] }), []);
+  const c = recipeChanges(r, next, vol).ingredients;
+  assert.deepEqual(c, [{ key: 'ingredient:fermaid o', label: 'Changed Fermaid O: 2.7 g, in 3 additions of 0.9 g, Primary → 3.3 g, in 3 additions: 0.9 g, then 1.5 g, then 0.9 g, Primary' }]);
+  const updated = applyRecipeChanges(r, next, new Set(['ingredient:fermaid o']));
+  assert.deepEqual(amountsOf(updated), ['3 lb', '0.9 g', '1.5 g', '0.9 g']);
+  assert.deepEqual(updated.ingredients.map((l) => l.id), ['h', 'x0', 'x1', 'x2']);
+});
+
+test('updating something else keeps each addition as it is', () => {
+  const r = recipe({ ingredients: [honey, ...doses('x', ['0.9', '1.5', '0.8'])] });
+  const same = recipeFieldsFromBatch(batch({ og: 1.12, ingredients: [honey, ...doses('l', ['0.9', '1.5', '0.8'])] }), []);
+  assert.deepEqual(recipeChanges(r, same, vol).ingredients, []);
+  assert.deepEqual(applyRecipeChanges(r, same, new Set(['og'])).ingredients, r.ingredients);
+  // The batch has fewer or more, and that change isn't picked.
+  for (const amounts of [['0.9'], ['0.9', '1.5', '0.8', '2']]) {
+    const next = recipeFieldsFromBatch(batch({ ingredients: [honey, ...doses('l', amounts)] }), []);
+    assert.deepEqual(applyRecipeChanges(r, next, new Set()).ingredients, r.ingredients);
+    assert.deepEqual(amountsOf(applyRecipeChanges(r, next, new Set(['ingredient:fermaid o']))), ['3 lb', ...amounts.map((a) => `${a} g`)]);
+  }
+  // The batch has none, and dropping it isn't picked.
+  const none = recipeFieldsFromBatch(batch({ ingredients: [honey] }), []);
+  assert.deepEqual(applyRecipeChanges(r, none, new Set()).ingredients, r.ingredients);
+});

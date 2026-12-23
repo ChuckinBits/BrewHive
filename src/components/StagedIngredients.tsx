@@ -4,13 +4,14 @@
 // - On the batch page, ingredients for the current stage can be tapped to log
 //   them on the timeline; ones already logged show when they went in.
 
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { categoriesOf, currencyOf, ingredients, useFeature, useQuery, useSettings } from '../db/store.ts';
 import { costOf, fmtMoney } from '../lib/cost.ts';
 import { INGREDIENT_STAGES, INGREDIENT_UNITS, unitLabel, type BatchEvent, type Dose, type IngredientCost, type IngredientLine, type IngredientStage, type LibraryIngredient } from '../db/types.ts';
 import { Icon } from '../icons/Icon.tsx';
 import { fmtDateShort, fmtDateTime, newId, parseNum } from '../lib/format.ts';
 import { categoryOf, filterIngredients } from '../lib/library.ts';
+import { groupRepeats, type LineGroup } from '../lib/groupLines.ts';
 import { groupByStage, ingredientStageLabel, joinAmount, splitAmount } from '../lib/stages.ts';
 import { CategoryChips, IngredientForm } from '../screens/Ingredients.tsx';
 import { averageCost, fmtAmount, needFor, type Ledger } from '../lib/stock.ts';
@@ -26,6 +27,79 @@ interface EditableProps {
   onEdit: (line: IngredientLine) => void;
 }
 
+/**
+ * A stage's rows. An ingredient added more than once is one row with its total, folded until tapped;
+ * open, it lists each addition. `row` draws a line, and `part` says which addition it is in a group.
+ */
+function StageRows({ lines, added, row, status, note }: {
+  lines: IngredientLine[];
+  added?: Map<string, BatchEvent>;
+  row: (line: IngredientLine, part?: { n: number; of: number }) => ReactNode;
+  /** On the right of a grouped row, such as "1 of 4 added". */
+  status?: (group: LineGroup<IngredientLine>) => ReactNode;
+  /** Beside its number of additions, such as Short. */
+  note?: (group: LineGroup<IngredientLine>) => ReactNode;
+}) {
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const id = useId();
+  const toggle = (key: string) => {
+    const next = new Set(open);
+    if (!next.delete(key)) next.add(key);
+    setOpen(next);
+  };
+  return (
+    <ul className="staged-list">
+      {groupRepeats(lines, added).map((g, i) => {
+        if (g.lines.length === 1) return <li key={g.lines[0].id}>{row(g.lines[0])}</li>;
+        const isOpen = open.has(g.key);
+        const done = added != null && g.lines.every((l) => added.has(l.id));
+        return (
+          <li key={g.key}>
+            <button type="button" className={`staged-row staged-group${done ? ' staged-row-done' : ''}`} aria-expanded={isOpen} aria-controls={isOpen ? `${id}-${i}` : undefined} onClick={() => toggle(g.key)}>
+              <span className={`fold-chevron${isOpen ? ' open' : ''}`} aria-hidden="true">
+                <Icon name="chevron" size={16} />
+              </span>
+              <span className="staged-group-name">
+                <span className="staged-name">{g.name}</span>
+                <span className="staged-group-count">
+                  {g.lines.length} additions
+                  {note?.(g)}
+                </span>
+              </span>
+              <span className="muted">{g.total}</span>
+              {status?.(g)}
+            </button>
+            {isOpen && (
+              <ul className="staged-list staged-parts" id={`${id}-${i}`} aria-label={`${g.name} additions`}>
+                {g.lines.map((line, n) => (
+                  <li key={line.id}>{row(line, { n: n + 1, of: g.lines.length })}</li>
+                ))}
+              </ul>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** A row's name and amount. In a group the name is on the row above, so it's the addition's number instead. */
+function RowText({ line, part }: { line: IngredientLine; part?: { n: number } }) {
+  if (!part)
+    return (
+      <>
+        <span className="staged-name">{line.name}</span>
+        <span className="muted">{line.amount}</span>
+      </>
+    );
+  return (
+    <>
+      <span className="staged-part">{part.n}</span>
+      <span className="staged-part-amount">{line.amount}</span>
+    </>
+  );
+}
+
 /** In the batch form: every ingredient opens for editing. */
 export function EditableIngredients({ lines, onEdit, shared }: EditableProps) {
   return (
@@ -33,27 +107,24 @@ export function EditableIngredients({ lines, onEdit, shared }: EditableProps) {
       {groupByStage(lines).map((group) => (
         <section key={group.stage} aria-label={`${ingredientStageLabel(group.stage)} ingredients`}>
           <h3 className="stage-divider">{ingredientStageLabel(group.stage)} ingredients</h3>
-          <ul className="staged-list">
-            {group.lines.map((line) => (
-              <li key={line.id}>
-                {shared?.has(line.id) ? (
-                  <div className="staged-row">
-                    <span className="staged-name">{line.name}</span>
-                    <span className="muted">{line.amount}</span>
-                    <span className="staged-shared">Shared</span>
-                  </div>
-                ) : (
-                  <button type="button" className="staged-row" onClick={() => onEdit(line)}>
-                    <span className="staged-name">{line.name}</span>
-                    <span className="muted">{line.amount}</span>
-                    <span className="staged-action staged-action-quiet">
-                      <Icon name="edit" size={18} />
-                    </span>
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
+          <StageRows
+            lines={group.lines}
+            row={(line, part) =>
+              shared?.has(line.id) ? (
+                <div className="staged-row">
+                  <RowText line={line} part={part} />
+                  <span className="staged-shared">Shared</span>
+                </div>
+              ) : (
+                <button type="button" className="staged-row" onClick={() => onEdit(line)} aria-label={part ? `${line.name}, addition ${part.n} of ${part.of}, ${line.amount}` : undefined}>
+                  <RowText line={line} part={part} />
+                  <span className="staged-action staged-action-quiet">
+                    <Icon name="edit" size={18} />
+                  </span>
+                </button>
+              )
+            }
+          />
         </section>
       ))}
     </div>
@@ -88,6 +159,16 @@ export interface StockNote {
 function StockTag({ note }: { note: StockNote | null | undefined }) {
   if (!note) return null;
   return <span className={`stock-tag stock-tag-${note.kind}`}>{note.text}</span>;
+}
+
+/** ✓ and the date it went in. */
+function AddedOn({ date }: { date: string }) {
+  return (
+    <span className="staged-action staged-action-done" aria-label={`Added ${fmtDateShort(date)}`}>
+      <Icon name="check" size={16} />
+      {fmtDateShort(date)}
+    </span>
+  );
 }
 
 /** Read-only, as on a recipe: grouped by stage, nothing to tap. */
@@ -132,49 +213,50 @@ export function LoggableIngredients({ lines, current, logUpTo = current, added, 
                 </button>
               )}
             </h3>
-            <ul className="staged-list">
-              {group.lines.map((line) => {
+            <StageRows
+              lines={group.lines}
+              added={added}
+              status={(g) => {
+                const dates = g.lines.flatMap((l) => added.get(l.id)?.date ?? []).sort();
+                if (dates.length === g.lines.length) return <AddedOn date={dates[dates.length - 1]} />;
+                return canLog || dates.length > 0 ? (
+                  <span className="staged-group-progress">
+                    {dates.length} of {g.lines.length} added
+                  </span>
+                ) : null;
+              }}
+              note={(g) => {
+                const notes = g.lines.flatMap((l) => (added.has(l.id) ? [] : (stockFor?.(l) ?? [])));
+                return <StockTag note={notes.find((n) => n.kind === 'out') ?? notes.find((n) => n.kind === 'short')} />;
+              }}
+              row={(line, part) => {
                 const entry = added.get(line.id);
-                if (entry) {
+                if (entry)
                   return (
-                    <li key={line.id}>
-                      <div className="staged-row staged-row-done">
-                        <span className="staged-name">{line.name}</span>
-                        <span className="muted">{line.amount}</span>
-                        <span className="staged-action staged-action-done" aria-label={`Added ${fmtDateShort(entry.date)}`}>
-                          <Icon name="check" size={16} />
-                          {fmtDateShort(entry.date)}
-                        </span>
-                      </div>
-                    </li>
-                  );
-                }
-                if (canLog) {
-                  return (
-                    <li key={line.id}>
-                      <button type="button" className="staged-row staged-row-open" onClick={() => onLog(line)} aria-label={`Log ${line.name} as added`}>
-                        <span className="staged-name">{line.name}</span>
-                        <span className="muted">{line.amount}</span>
-                        <StockTag note={stockFor?.(line)} />
-                        <span className="staged-action staged-action-add">
-                          <Icon name="plus" size={16} />
-                          Add
-                        </span>
-                      </button>
-                    </li>
-                  );
-                }
-                return (
-                  <li key={line.id}>
-                    <div className="staged-row">
-                      <span className="staged-name">{line.name}</span>
-                      <span className="muted">{line.amount}</span>
-                      <StockTag note={stockFor?.(line)} />
+                    <div className="staged-row staged-row-done">
+                      <RowText line={line} part={part} />
+                      <AddedOn date={entry.date} />
                     </div>
-                  </li>
+                  );
+                if (canLog)
+                  return (
+                    <button type="button" className="staged-row staged-row-open" onClick={() => onLog(line)} aria-label={`Log ${line.name} as added${part ? `, addition ${part.n} of ${part.of}` : ''}`}>
+                      <RowText line={line} part={part} />
+                      <StockTag note={stockFor?.(line)} />
+                      <span className="staged-action staged-action-add">
+                        <Icon name="plus" size={16} />
+                        Add
+                      </span>
+                    </button>
+                  );
+                return (
+                  <div className="staged-row">
+                    <RowText line={line} part={part} />
+                    <StockTag note={stockFor?.(line)} />
+                  </div>
                 );
-              })}
-            </ul>
+              }}
+            />
           </section>
         );
       })}

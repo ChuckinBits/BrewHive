@@ -247,3 +247,18 @@ test('step feeding counts as a change; recipes from before it do not show one', 
   assert.deepEqual(diffSnapshots(snapshotOf(r), snapshotOf(fed), String).map((c) => c.label), ['Step feeding none → +25 pts']);
   assert.equal(compareRows(snapshotOf(r), snapshotOf(fed), String).find((x) => x.label === 'Step feeding')?.b, '+25 pts');
 });
+
+test('an ingredient added more than once is compared whole', () => {
+  const dose = (id: string, amount: string, stage?: 'secondary') => ({ id, name: 'Fermaid O', amount: `${amount} g`, quantity: amount, unit: 'g', ...(stage ? { stage } : {}) });
+  const of = (...lines: ReturnType<typeof dose>[]) => snapshotOf(recipe({ ingredients: lines }));
+  const a = of(dose('1', '0.9'), dose('2', '0.9'), dose('3', '0.9'));
+  const b = of(dose('1', '0.9'), dose('2', '1.5'), dose('3', '0.9'));
+  const changes = (x: typeof a, y: typeof a) => diffSnapshots(x, y, gal).map((c) => `${c.kind}: ${c.label}`);
+  assert.deepEqual(changes(a, b), ['change: Fermaid O 2.7 g, in 3 additions of 0.9 g → 3.3 g, in 3 additions: 0.9 g, then 1.5 g, then 0.9 g']);
+  assert.deepEqual(changes(a, of(dose('1', '0.9'))), ['change: Fermaid O 2.7 g, in 3 additions of 0.9 g → 0.9 g']);
+  assert.deepEqual(changes(of(dose('1', '0.9')), of(dose('1', '0.9'), dose('2', '2', 'secondary'))), ['change: Fermaid O 0.9 g → 0.9 g; 2 g, in secondary']);
+  assert.deepEqual(changes(of(), a), ['add: Fermaid O, 2.7 g, in 3 additions of 0.9 g']);
+  assert.deepEqual(changes(a, a), []);
+  const rows = compareRows(a, b, gal).filter((r) => r.label === 'Fermaid O');
+  assert.deepEqual(rows, [{ label: 'Fermaid O', a: '2.7 g, in 3 additions of 0.9 g', b: '3.3 g, in 3 additions: 0.9 g, then 1.5 g, then 0.9 g', same: false }]);
+});

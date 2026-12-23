@@ -21,6 +21,7 @@ import {
   type RecipeSnapshot,
   type VolumeUnit,
 } from '../db/types.ts';
+import { groupAmount, groupRepeats } from './groupLines.ts';
 import { matchIngredient } from './importing.ts';
 import type { ShareFacts } from './share.ts';
 import { pngText, withPngText } from './pngText.ts';
@@ -386,6 +387,16 @@ export async function readRecipeFile(file: Blob): Promise<SharedRecipe> {
 
 /** The amount as it's shown on a line: "2 lb, frozen". */
 export const sharedAmount = (l: SharedIngredient): string => l.amount ?? [joinAmount(l.quantity ?? '', l.unit ?? ''), l.note ?? ''].filter(Boolean).join(', ');
+
+/** Its ingredients as the preview lists them: one added more than once in a stage is one row, with the total and how it goes in. */
+export function sharedGroups(list: SharedIngredient[]): { lines: SharedIngredient[]; amount: string }[] {
+  const lines = list.map((from) => ({ name: from.name, quantity: from.quantity, unit: from.unit, amount: sharedAmount(from), from }));
+  const stages = [...new Set(list.map((l) => l.stage ?? 'primary'))];
+  return stages
+    .flatMap((stage) => groupRepeats(lines.filter((l) => (l.from.stage ?? 'primary') === stage)))
+    .sort((a, b) => lines.indexOf(a.lines[0]) - lines.indexOf(b.lines[0]))
+    .map((g) => ({ lines: g.lines.map((l) => l.from), amount: groupAmount(g) }));
+}
 
 function linesOf(shared: SharedRecipe, library: LibraryIngredient[], newId: () => string): IngredientLine[] {
   return shared.ingredients.map((l) => {
