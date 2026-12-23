@@ -5,7 +5,7 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 BrewHive Cloud and self-hosting, 0.5 phone apps, 0.6 community) and patch
 versions are releases within a milestone.
 
-## Unreleased
+## v0.4.0 – 2026-12-23
 
 ### A simpler Share
 
@@ -47,10 +47,10 @@ versions are releases within a milestone.
   recipes and batches: 46 characters instead of several hundred, and a code
   small enough for a bottle label. Turn it on in **More**; it's off to start.
   Then **Copy short link** in Share makes one and copies it.
-- **They're encrypted** unless you say otherwise. The recipe is locked on your device before it's sent,
-  and the key is in the part of the link browsers don't send, so BrewHive
-  Cloud can't read it. Only a recipe you copy or share a link for is sent, with
-  what you chose in Share.
+- **They're encrypted** unless you say otherwise. The recipe is locked on your
+  device before it's sent, and the key is in the part of the link browsers
+  don't send, so BrewHive Cloud can't read it. Only a recipe you copy or share
+  a link for is sent, with what you chose in Share.
 - **A link is a snapshot**, of that version and those choices, and works until
   you delete it. A recipe or batch with links has a row that lists them, to
   show the QR code again or delete one. Deleting it stops it everywhere,
@@ -101,10 +101,17 @@ versions are releases within a milestone.
 ### Roadmap
 
 - **v0.4 is BrewHive Cloud, or your own server.** Short links, QR codes and
-  public recipes come first, then sync and encrypted backups. The phone apps
-  move to v0.5, community recipes stay in v0.6, and AI assistants through MCP
-  are planned for later. **Coming next** in **More** lists them, with smart
-  hydrometers, more import formats and printable labels.
+  public recipes are in this release; sync and encrypted backups follow in
+  later v0.4 releases. The phone apps move to v0.5, community recipes stay in
+  v0.6, and AI assistants through MCP are planned for later. **Coming next**
+  in **More** lists them, with smart hydrometers, more import formats and
+  printable labels.
+
+**Updating from v0.3.21:** nothing to do. Your brew log, recipes and
+photos carry over as they are, and BrewHive Cloud Sharing is off unless you
+turn it on in **More**. Links and recipe files you've already shared keep
+working, and public links you've already made aren't in Public Recipes unless
+you list them. Steps already saved on your recipes don't change.
 
 ## v0.3.21 – 2026-12-22
 
