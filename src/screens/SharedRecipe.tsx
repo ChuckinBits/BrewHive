@@ -23,7 +23,7 @@ import {
   newIngredients,
   readRecipeFile,
   recipeFromShared,
-  sharedAmount,
+  sharedGroups,
   sharedSnapshot,
   standingOf,
   updateFromShared,
@@ -318,8 +318,10 @@ function Preview({ shared, isNew }: { shared: SharedRecipe; isNew: boolean }) {
         <section className="card">
           <h2>Ingredients</h2>
           <ul className="shared-lines">
-            {shared.ingredients.map((l, i) => {
-              const about = [sharedAmount(l), l.stage && l.stage !== 'primary' ? ingredientStageLabel(l.stage) : ''].filter(Boolean).join(' · ');
+            {sharedGroups(shared.ingredients).map((g, i) => {
+              // One added more than once shows once, with the total and how it goes in.
+              const l = g.lines.find((x) => missing.includes(x)) ?? g.lines[0];
+              const about = [g.amount, l.stage && l.stage !== 'primary' ? ingredientStageLabel(l.stage) : ''].filter(Boolean).join(' · ');
               return (
                 <li key={i}>
                   <span className="shared-line-text">

@@ -257,6 +257,7 @@ export function BatchDetailScreen({ id, openEntry }: { id: string; openEntry?: s
       estimated: abvEstimate(b, data.events) != null,
       bottled: bottled ?? null,
       recipeName: data.recipe?.name ?? null,
+      added: addedLines(data.events),
       // The steps of the version it was brewed from, when that's known.
       steps: data.recipe ? (b.recipeVersion != null && versionOf(data.recipe, b.recipeVersion) ? recipeAt(data.recipe, b.recipeVersion).steps : data.recipe.steps) : [],
     });

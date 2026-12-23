@@ -1,9 +1,10 @@
 // What a shared recipe or batch shows: on the card image and as copied text. Costs are never part
 // of it. Notes and the rating are only included when the person turns them on.
 
-import type { AgeFor, Batch, IngredientLine, Recipe } from '../db/types.ts';
+import type { AgeFor, Batch, BatchEvent, IngredientLine, Recipe } from '../db/types.ts';
 import { abv, withFed } from './calc.ts';
 import { fmtDate, fmtPercent, fmtSG } from './format.ts';
+import { additionsText, commonNote, groupRepeats, noteOf } from './groupLines.ts';
 import { groupByStage, ingredientStageLabel, joinAmount, stageOf } from './stages.ts';
 
 export interface ShareStat {
@@ -80,11 +81,19 @@ export function ingredientText(line: IngredientLine): string {
   const amount = line.amount.trim();
   if (line.quantity != null && line.unit != null) {
     const qty = joinAmount(line.quantity, line.unit).trim();
-    const comma = amount.indexOf(', ');
-    const note = comma >= 0 ? amount.slice(comma + 2).trim() : '';
-    return [qty ? `${qty} ${name}` : name, note].filter(Boolean).join(', ');
+    return [qty ? `${qty} ${name}` : name, noteOf(line)].filter(Boolean).join(', ');
   }
   return amount ? `${amount} ${name}` : name;
+}
+
+/**
+ * A stage's ingredients as text. One added more than once is a single line with its total:
+ * "3.6 g Fermaid O, in 4 additions of 0.9 g". `added` (batches) puts the logged ones in date order.
+ */
+export function ingredientTexts(lines: IngredientLine[], added?: Map<string, BatchEvent>): string[] {
+  return groupRepeats(lines, added).map((g) =>
+    g.lines.length === 1 ? ingredientText(g.lines[0]) : [`${g.total} ${g.name.trim()}`, commonNote(g.lines), additionsText(g.lines)].filter(Boolean).join(', '),
+  );
 }
 
 function subtitleOf(beverageType: string, style: string, volume: string): string {
@@ -95,10 +104,10 @@ function subtitleOf(beverageType: string, style: string, volume: string): string
 const named = (lines: IngredientLine[]) => lines.filter((l) => l.name.trim() !== '');
 
 /** The ingredients by stage, only when some go in after Primary; otherwise none, as one list says it all. */
-export function ingredientSections(lines: IngredientLine[]): IngredientSection[] {
+export function ingredientSections(lines: IngredientLine[], added?: Map<string, BatchEvent>): IngredientSection[] {
   const list = named(lines);
   if (!list.some((l) => stageOf(l) !== 'primary')) return [];
-  return groupByStage(list).map((g) => ({ label: ingredientStageLabel(g.stage), items: g.lines.map(ingredientText) }));
+  return groupByStage(list).map((g) => ({ label: ingredientStageLabel(g.stage), items: ingredientTexts(g.lines, added) }));
 }
 
 /** The steps to share: none when they're turned off. */
@@ -135,7 +144,7 @@ export function recipeFacts(recipe: Recipe, volume: string): ShareFacts {
     subtitle: subtitleOf(recipe.beverageType, recipe.style, volume),
     details: [],
     stats,
-    ingredients: named(recipe.ingredients).map(ingredientText),
+    ingredients: ingredientTexts(named(recipe.ingredients)),
     ingredientStages: ingredientSections(recipe.ingredients),
     steps: recipe.steps.map((s) => s.trim()).filter(Boolean),
     notes: recipe.notes.trim(),
@@ -160,6 +169,8 @@ export interface BatchShareInput {
   recipeName: string | null;
   /** Steps to include: the recipe's, when it came from one. */
   steps: string[];
+  /** The timeline entry that logged each ingredient, by line id, so additions read in the order they went in. */
+  added?: Map<string, BatchEvent>;
 }
 
 /** A batch, with its real results: what it was measured at, when it was started and bottled. */
@@ -181,8 +192,8 @@ export function batchFacts(input: BatchShareInput): ShareFacts {
     subtitle: subtitleOf(batch.beverageType, batch.style, input.volume),
     details,
     stats,
-    ingredients: named(batch.ingredients).map(ingredientText),
-    ingredientStages: ingredientSections(batch.ingredients),
+    ingredients: ingredientTexts(named(batch.ingredients), input.added),
+    ingredientStages: ingredientSections(batch.ingredients, input.added),
     steps: input.steps.map((s) => s.trim()).filter(Boolean),
     notes: batch.notes.trim(),
     rating: batch.rating,

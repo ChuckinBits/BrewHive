@@ -7,6 +7,17 @@ a milestone.
 
 ## Unreleased
 
+### One row for repeated additions
+
+- **An ingredient added more than once in a stage is one row with its
+  total**, like "Fermaid O, 4 additions, 3.6 g", on batches and recipes. Tap
+  it to see each addition, with its date, its **Add** button or its edit
+  button. Amounts that convert add up (3 lb and 8 oz is 3.5 lb); weight and
+  volume stay apart. The timeline still shows every entry.
+- **Shared cards and text say how it goes in**: "3.6 g Fermaid O, in 4
+  additions of 0.9 g", or "3.5 lb Clover honey, in 2 additions: 3 lb, then
+  8 oz". Recipe links and files still carry each addition.
+
 ### Splits share one history
 
 - **What came before a split is changed in one place.** The OG, the start

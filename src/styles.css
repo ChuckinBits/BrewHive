@@ -1899,6 +1899,67 @@ button.staged-row:hover {
   text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent);
 }
 
+/* An ingredient added more than once: one row with the total, opening to each addition. */
+.staged-group-name {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.staged-group-name .staged-name {
+  flex: none;
+  max-width: none;
+}
+
+.staged-group > .muted {
+  flex: none;
+}
+
+.staged-group-count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.staged-group-progress {
+  flex: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.staged-parts {
+  margin: 0 0 8px 11px;
+  padding-left: 12px;
+  border-left: 2px solid var(--line);
+}
+
+.staged-parts > li:first-child > .staged-row {
+  border-top: 0;
+}
+
+.staged-part {
+  flex: none;
+  min-width: 14px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.staged-part-amount {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.staged-row-done .staged-part-amount {
+  color: var(--muted);
+}
+
 /* --- Save as recipe (issue #12) ----------------------------------------- */
 
 .hero-note {
