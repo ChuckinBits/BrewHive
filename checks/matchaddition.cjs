@@ -131,6 +131,23 @@ const journal = (...later) => [head, honey('2025-10-01', '3', 'lb'), row('2025-1
   ok(await until(async () => (await read(p)).events.some((e) => e.quantity === '10' && e.ingredientLineId === orig.id)), 'saved: it ticks that one off');
   ok(await lines(p, '10 oz aging, 3 lb primary'), 'and the list is as it was');
 
+  // A new Sugar added entry with the honey that's waiting: ticked off, not listed again.
+  const third = await read(p);
+  await write(p, { events: third.events.filter((e) => e.ingredientLineId === orig.id).map((e) => ({ ...e, deletedAt: new Date().toISOString() })) });
+  await reload(p);
+  await p.getByRole('button', { name: 'Add entry' }).click(); await d.waitFor(); await pick(p, 'Sugar added');
+  await what(p).fill('Clover honey'); await d.getByRole('option', { name: /^Clover honey/ }).first().click();
+  await d.getByLabel('Quantity').fill('2'); await d.getByLabel('Unit').selectOption('oz');
+  const sugarListing = d.locator('select[name=sugar-listing]');
+  ok(await until(async () => (await sugarListing.count()) === 1 && (await sugarListing.inputValue()) === 'new'), 'new Sugar added, 2 oz with 10 oz waiting: a new addition to start');
+  await d.getByLabel('Quantity').fill('10');
+  ok(await until(async () => (await sugarListing.inputValue()) === orig.id), 'of 10 oz: the waiting one');
+  await sugarListing.scrollIntoViewIfNeeded(); await p.waitForTimeout(500);
+  await p.screenshot({ path: out + '/matchaddition-sugar.png' });
+  await save(p, 'Save entry');
+  ok(await until(async () => (await read(p)).events.some((e) => e.partOf && e.quantity === '10' && e.ingredientLineId === orig.id)), 'saved: the honey ticks that one off');
+  ok(await lines(p, '10 oz aging, 3 lb primary'), 'and it is still listed once');
+
   // A new entry changed to Sugar added before it's saved.
   await p.getByRole('button', { name: 'Add entry' }).click(); await d.waitFor(); await pick(p, 'Ingredient');
   await d.getByRole('combobox', { name: 'Ingredient', exact: true }).fill('Cane sugar'); await d.getByRole('option', { name: /^Cane sugar/ }).first().click();

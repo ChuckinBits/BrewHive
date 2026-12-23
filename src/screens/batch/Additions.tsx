@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom';
 import { batches, events, ingredients } from '../../db/store.ts';
 import type { Batch, Dose, IngredientLine, IngredientStage } from '../../db/types.ts';
 import { useIngredientFields, type IngredientValue, type QuickGroup } from '../../components/StagedIngredients.tsx';
+import { lineTickedBy } from '../../lib/additions.ts';
 import { currentCost } from '../../components/CostCard.tsx';
 import { Icon } from '../../icons/Icon.tsx';
 import { newId, parseNum } from '../../lib/format.ts';
@@ -97,17 +98,25 @@ export function additionError(a: AdditionHandle): string | null {
 
 /**
  * Logs additions with an entry: each goes on the batch's ingredient list in this stage, and on the
- * timeline as an Ingredient entry that's part of the entry. Returns the batch as saved.
+ * timeline as an Ingredient entry that's part of the entry. One that was on the list, waiting (ticks),
+ * is ticked off instead of listed again. Returns the batch as saved.
  */
-export async function logAdditions(batch: Batch, values: IngredientValue[], opts: { date: string; stage: IngredientStage; partOf: string; note: string }): Promise<Batch> {
+export async function logAdditions(batch: Batch, values: (IngredientValue & { ticks?: string })[], opts: { date: string; stage: IngredientStage; partOf: string; note: string }): Promise<Batch> {
   if (values.length === 0) return batch;
   const library = await ingredients.list();
   const lines: IngredientLine[] = values.map((v) => {
+    const waiting = v.ticks ? batch.ingredients.find((l) => l.id === v.ticks) : undefined;
+    if (waiting) {
+      const line = lineTickedBy(waiting, { ...v, ingredient: v.name });
+      return { ...line, cost: line.cost ?? currentCost(line, library) };
+    }
     const line: IngredientLine = { id: newId(), name: v.name, amount: v.amount, quantity: v.quantity, unit: v.unit, ingredientId: v.ingredientId, stage: opts.stage, ...(v.dose ? { dose: v.dose } : {}) };
     line.cost = currentCost(line, library);
     return line;
   });
-  const saved = await batches.save({ ...batch, ingredients: [...batch.ingredients, ...lines] });
+  const listed = new Set(batch.ingredients.map((l) => l.id));
+  const kept = batch.ingredients.map((l) => lines.find((x) => x.id === l.id) ?? l);
+  const saved = await batches.save({ ...batch, ingredients: [...kept, ...lines.filter((l) => !listed.has(l.id))] });
   for (const [i, v] of values.entries()) {
     const entry = {
       batchId: batch.id,
