@@ -30,7 +30,7 @@ const ROADMAP: { icon: IconName; title: string; text: string }[] = [
   { icon: 'people', title: 'Community recipes', text: 'Share, rate and tip recipes over Nostr. Planned for v0.6.' },
   { icon: 'sparkle', title: 'AI assistants', text: 'Ask yours about your batches, or have it log for you, through MCP. Planned for later.' },
   { icon: 'flask', title: 'Smart hydrometers', text: 'Gravity readings that log themselves. Planned for later.' },
-  { icon: 'download', title: 'More import formats', text: 'BeerXML and others, beside MeadCorner. Planned for later.' },
+  { icon: 'download', title: 'More import formats', text: 'BeerXML and others. Planned for later.' },
   { icon: 'print', title: 'Printable labels', text: 'Labels for your bottles. Planned for later.' },
 ];
 
