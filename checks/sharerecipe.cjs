@@ -59,8 +59,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => { const t = await text(); return t.startsWith('My words') && !t.includes('#/r/') && !t.includes('Add this recipe'); }), 'Recipe link off takes it out');
   await s.flip('Recipe link');
   await p.getByRole('button', { name: 'Reset' }).click();
-  ok(!(await s.isOn('Shared by')), 'Shared by is off until turned on');
-  await s.included(async (sheet) => { await sheet.getByRole('switch', { name: 'Shared by' }).click(); await sheet.getByLabel('Your name').fill('Chuck'); });
+  ok(!(await s.isOn('Your name')), 'Your name is off until turned on');
+  await s.included(async (sheet) => { await sheet.getByRole('switch', { name: 'Your name' }).click(); await sheet.getByLabel('Name to show').fill('Chuck'); });
   ok(await until(async () => (await text()).includes('\nShared by Chuck\nMade with BrewHive') && read(codeOf(await text())).by === 'Chuck'), 'your name goes in the text and the link');
   await s.to('X');
   ok(await until(async () => (await text()).includes('#/r/')), 'X gets the link too');

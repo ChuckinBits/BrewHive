@@ -255,8 +255,8 @@ test('the places used lately: newest first, each once, three at most', () => {
 });
 
 test('what goes along, in a line', () => {
-  assert.equal(includedText({ steps: true, notes: false, name: false }), 'Ingredients and steps, without notes or name.');
-  assert.equal(includedText({ steps: true, 'recipe link': true, notes: false, rating: false, name: false }), 'Ingredients, steps and recipe link, without notes, rating or name.');
-  assert.equal(includedText({ steps: true, notes: undefined, name: true }), 'Ingredients, steps and name.');
+  assert.equal(includedText({ steps: true, notes: false, 'your name': false }), 'Ingredients and steps, without notes or your name.');
+  assert.equal(includedText({ steps: true, 'recipe link': true, notes: false, rating: false, 'your name': false }), 'Ingredients, steps and recipe link, without notes, rating or your name.');
+  assert.equal(includedText({ steps: true, notes: undefined, 'your name': true }), 'Ingredients, steps and your name.');
   assert.equal(includedText({}), 'Ingredients.');
 });

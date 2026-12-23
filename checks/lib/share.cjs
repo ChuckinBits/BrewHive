@@ -32,7 +32,7 @@ module.exports = (p) => {
     isOn: (name) => included(async () => (await toggle(name).getAttribute('aria-checked')) === 'true'),
     /** Whether What's included has the switch. */
     offers: (name) => included(async () => (await toggle(name).count()) === 1),
-    /** A choice by its button, such as Dark. */
+    /** A choice by its button, such as On the card. */
     choose: (name) => included(() => sheet.getByRole('button', { name, exact: true }).click()),
   };
 };

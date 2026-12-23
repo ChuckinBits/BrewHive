@@ -410,11 +410,10 @@ export function ShareSheet({ facts, art, photos, color, recipe, shareId, author,
   const inPost = tab === 'post';
   const nameOn = author === undefined ? !!by : undefined;
   const goesAlong = { steps: facts.steps.length ? steps : undefined, notes: facts.notes ? notes : undefined };
-  const picked = asHtml ? '' : photo ? (only ? 'Your photo, ' : 'Your photo on the card, ') : 'Drawing, ';
-  const colors = theme === 'light' ? 'light' : 'dark';
+  const picked = asHtml ? '' : photo ? (only ? 'Your photo. ' : 'Your photo on the card. ') : 'Drawing. ';
   const summary = inPost
-    ? `${picked ? picked + colors : colors === 'light' ? 'Light' : 'Dark'}. ${includedText({ ...goesAlong, 'recipe link': withLink, rating: facts.rating != null ? rating : undefined, name: nameOn })}`
-    : includedText({ ...goesAlong, name: nameOn });
+    ? `${picked}${includedText({ ...goesAlong, 'recipe link': withLink, rating: facts.rating != null ? rating : undefined, 'your name': nameOn })}`
+    : includedText({ ...goesAlong, 'your name': nameOn });
   const includedRow = (
     <button type="button" className="share-included" disabled={busy} onClick={() => setIncluding(true)}>
       <span>
@@ -498,6 +497,10 @@ export function ShareSheet({ facts, art, photos, color, recipe, shareId, author,
             ) : (
               drawing && <Making label="Drawing the card…" ms={withPhoto ? 2500 : 1200} className="share-making" />
             )}
+          </div>
+          {/* Light unless picked, whatever theme the app is in, so shared cards look alike. */}
+          <div className="share-choices">
+            <Segmented label="Colors" value={theme} options={THEMES} onChange={setTheme} />
           </div>
           {onAddAge && (
             <button type="button" className="link-btn share-add-age" onClick={onAddAge}>
@@ -621,11 +624,6 @@ export function ShareSheet({ facts, art, photos, color, recipe, shareId, author,
               {only && <p className="field-hint share-photo-hint">The recipe goes in the {dest.text === 'caption' ? 'caption' : 'text'} below the photo.</p>}
             </div>
           )}
-          {inPost && (
-            <div className="share-choices">
-              <Segmented label="Colors" value={theme} options={THEMES} onChange={setTheme} />
-            </div>
-          )}
           {facts.steps.length > 0 && !(inPost && only) && <Switch label="Steps" on={steps} onChange={setSteps} />}
           {facts.notes && <Switch label="Notes" on={notes} onChange={setNotes} />}
           {inPost && facts.rating != null && <Switch label="Your rating" on={rating} onChange={setRating} />}
@@ -643,7 +641,7 @@ export function ShareSheet({ facts, art, photos, color, recipe, shareId, author,
           )}
           {author === undefined ? (
             <>
-              <Switch label="Shared by" hint="Your name, with the recipe. Off until you turn it on." on={!!settings.shareBy} onChange={(on) => void saveSettings({ shareBy: on })} />
+              <Switch label="Your name" hint="Says who shared it. Off until you turn it on." on={!!settings.shareBy} onChange={(on) => void saveSettings({ shareBy: on })} />
               {settings.shareBy && <NameInput saved={settings.shareName ?? ''} />}
             </>
           ) : (
@@ -666,7 +664,7 @@ export function ShareSheet({ facts, art, photos, color, recipe, shareId, author,
 function NameInput({ saved }: { saved: string }) {
   const [name, setName] = useState(saved);
   return (
-    <Field label="Your name">
+    <Field label="Name to show">
       <input
         type="text"
         name="share-name"

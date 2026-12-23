@@ -17,8 +17,10 @@ versions are releases within a milestone.
   lately on top. Messages, WhatsApp, Signal and Telegram made the same thing,
   so they're one place now.
 - **What's included** has every choice behind one row that says what goes
-  along: steps, notes, your rating and name, and in Post the picture, its
-  colors and the recipe link.
+  along: steps, notes, your rating and your name (it was **Shared by**), and in
+  Post the picture and the recipe link.
+- **Light or Dark** is under the picture in Post. It starts light whatever theme
+  the app is in, so shared recipes look alike.
 - **With BrewHive Cloud Sharing on, links are short ones**, made as you copy
   or share. A long link is only offered when a short one can't be made. With it
   off, Share copies the long link, as before.

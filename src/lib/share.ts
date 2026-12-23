@@ -347,7 +347,7 @@ export const latelyWith = (lately: string[] | undefined, id: DestinationId): str
 const listed = (words: string[], last: string) => (words.length > 1 ? `${words.slice(0, -1).join(', ')} ${last} ${words.at(-1)}` : (words[0] ?? ''));
 
 /**
- * What goes along, in a line: "Ingredients and steps, without notes or name." Only what there is to
+ * What goes along, in a line: "Ingredients and steps, without notes or your name." Only what there is to
  * include is given; undefined leaves it out.
  */
 export function includedText(has: Record<string, boolean | undefined>): string {
