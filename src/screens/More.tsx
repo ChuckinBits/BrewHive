@@ -25,8 +25,10 @@ import { APP_VERSION, REPO_URL, SITE_URL } from '../lib/version.ts';
 import { Link } from '../lib/router.tsx';
 
 const ROADMAP: { icon: IconName; title: string; text: string }[] = [
-  { icon: 'upload', title: 'Sync and encrypted backups', text: 'With BrewHive Cloud, or on your own server. Planned for v0.5.' },
+  { icon: 'upload', title: 'Sync and encrypted backups', text: 'With BrewHive Cloud, or on your own server. Planned for v0.4.' },
+  { icon: 'phone', title: 'iPhone and Android apps', text: 'BrewHive from the App Store and Google Play. Planned for v0.5.' },
   { icon: 'people', title: 'Community recipes', text: 'Share, rate and tip recipes over Nostr. Planned for v0.6.' },
+  { icon: 'sparkle', title: 'AI assistants', text: 'Ask yours about your batches, or have it log for you, through MCP. Planned for later.' },
 ];
 
 export function MoreScreen() {

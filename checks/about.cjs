@@ -15,7 +15,11 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok((await about.getAttribute('href')) === 'https://brewhive.app/#site', 'it opens the landing page at brewhive.app/#site');
   ok(await about.evaluate((a) => !!a.nextElementSibling && a.nextElementSibling.matches('footer.about')), 'it is the last row, just above the footer');
   ok((await p.locator('footer.about a', { hasText: 'brewhive.app' }).getAttribute('href')) === 'https://brewhive.app/#site', 'the footer link goes to the landing page too');
-  ok(await p.locator('.roadmap strong', { hasText: 'Sync and encrypted backups' }).count() === 1, 'Coming next names BrewHive Cloud sync');
+  const next = (await p.locator('.roadmap li').allInnerTexts()).map((t) => t.replace(/\s+/g, ' '));
+  ok(next.length === 4, 'Coming next lists four things');
+  ok(/^Sync and encrypted backups.*BrewHive Cloud.*own server.*v0\.4\./.test(next[0]), 'sync, with BrewHive Cloud or your own server, is first, in v0.4');
+  ok(/^iPhone and Android apps.*v0\.5\./.test(next[1]) && /^Community recipes.*v0\.6\./.test(next[2]), 'then the phone apps in v0.5 and community recipes in v0.6');
+  ok(/^AI assistants.*MCP.*later\./.test(next[3]), 'and AI assistants through MCP for later');
   await about.scrollIntoViewIfNeeded();
   await p.screenshot({ path: `${out}/about.png` });
 

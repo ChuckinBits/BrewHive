@@ -2,8 +2,8 @@
 
 All notable changes to BrewHive are listed here. Versions follow the roadmap:
 minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
-phone apps, 0.5 sync, 0.6 community) and patch versions are releases within
-a milestone.
+BrewHive Cloud and self-hosting, 0.5 phone apps, 0.6 community) and patch
+versions are releases within a milestone.
 
 ## Unreleased
 
@@ -79,6 +79,13 @@ a milestone.
   vary from brew to brew, and "Day 1" is never written. An addition made on
   several days always says which, like "Add Fermaid O on days 2, 3, 4 and 7",
   so a nutrient schedule isn't lost.
+
+### Roadmap
+
+- **v0.4 is BrewHive Cloud, or your own server.** Short links, QR codes and
+  public recipes come first, then sync and encrypted backups. The phone apps
+  move to v0.5, community recipes stay in v0.6, and AI assistants through MCP
+  are planned for later. **Coming next** in **More** lists them.
 
 ## v0.3.21 – 2026-12-22
 

@@ -567,7 +567,7 @@ export interface Recipe extends Base {
   notes: string;
   /** How long to age it before it's ready, such as 6 months. Missing or null when not said. */
   ageFor?: AgeFor | null;
-  /** Reserved for the Nostr community in v0.5. */
+  /** Reserved for the Nostr community in v0.6. */
   isPublished: boolean;
   /** The batch this recipe was last saved or updated from, if any. */
   updatedFromBatchId?: string | null;
