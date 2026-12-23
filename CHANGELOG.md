@@ -5,7 +5,7 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 phone apps, 0.5 sync, 0.6 community) and patch versions are releases within
 a milestone.
 
-## Unreleased
+## v0.3.21 – 2026-12-22
 
 ### One row for repeated additions
 
@@ -115,6 +115,12 @@ a milestone.
 
 - **Import from another app** is gone from More. Import batch from CSV is at
   the bottom of a new batch, and Import a recipe is on Recipes.
+
+**Updating from v0.3.20:** nothing to do. Your brew log, recipes and
+photos carry over as they are. Batches you split before take the OG of the
+batch they were split from, so their ABV can change if you had corrected
+that OG after the split. A recipe you saved from a batch with step feeding
+gets the fed points with **Update recipe** on that batch.
 
 ## v0.3.20 – 2026-12-21
 
