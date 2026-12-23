@@ -38,7 +38,7 @@ function refusalText(why: string, { what = '', where = '' }: { what?: string; wh
   const place = PLACES[where] ?? 'the recipe';
   if (why === 'contact') return { title: `There’s ${CONTACTS[what] ?? 'a web address'} in ${place}`, text: 'Public Recipes can’t have web addresses, emails or phone numbers. Take it out, then make a new link.' };
   if (why === 'word') return { title: `A word in ${place} can’t be listed`, text: 'Change it, then make a new link.' };
-  if (why === 'thin') return { title: 'It needs a little more to be listed', text: 'Add at least two ingredients with amounts, and a step. Steps has to be on in Share too. Then make a new link.' };
+  if (why === 'thin') return { title: 'It needs a little more to be listed', text: 'Add at least two ingredients with amounts, and a step. Steps has to be on in What’s included too. Then make a new link.' };
   if (why === 'abv') return { title: 'Its ABV doesn’t look right', text: 'Check the target gravities or ABV, then make a new link.' };
   if (why === 'copy') return { title: 'This recipe is already listed', text: 'The same one was listed before.' };
   if (why === 'off') return { title: 'This recipe can’t be listed', text: 'It was taken off Public Recipes after a report.' };

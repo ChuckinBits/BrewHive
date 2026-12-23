@@ -40,8 +40,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.getByRole('switch', { name: /BrewHive Cloud Sharing/ }).click();
   await p.goto(url + '#/recipes'); await p.locator('.shelf-item').first().click();
   await p.getByRole('button', { name: 'Share recipe' }).click();
-  await p.getByRole('button', { name: 'Share via BrewHive Cloud' }).click();
-  await p.getByRole('button', { name: 'Make short link' }).click();
+  await p.getByRole('button', { name: 'Copy short link' }).click();
   const link = await p.locator('.cloud-link').textContent();
   ok((await p.getByText('This preview keeps its links in this browser').count()) === 1, 'a short link can be made in the preview, which says it stays there');
   await p.goto(url + '#/recipes/import');
@@ -49,8 +48,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.getByText('This is your own recipe').waitFor();
   ok(true, 'and pasted into Import, it opens');
   await p.goto(url + '#/recipes'); await p.locator('.shelf-item').first().click();
-  await p.getByRole('button', { name: 'Share recipe' }).click(); await p.getByRole('button', { name: 'Share via BrewHive Cloud' }).click();
-  await p.getByRole('switch', { name: 'Make public' }).click(); await p.getByRole('button', { name: 'Make short link' }).click();
+  await p.getByRole('button', { name: 'Share recipe' }).click();
+  await p.getByRole('switch', { name: 'Make public' }).click(); await p.getByRole('button', { name: 'QR code' }).click();
   const open = await p.locator('.cloud-link').textContent();
   await p.goto(url + '#/recipes/import');
   await p.getByLabel('Or paste a link').fill(`https://${open}`); await p.getByRole('button', { name: 'Open the recipe' }).click();
@@ -59,7 +58,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.goto(url + '#/recipes/public'); await p.locator('.shelf a.shelf-item').first().waitFor();
   const shown = await p.locator('.shelf a.shelf-item').count();
   await p.goto(url + '#/recipes'); await p.locator('.shelf-item').first().click();
-  await p.getByRole('button', { name: 'Share recipe' }).click(); await p.getByRole('button', { name: 'Share via BrewHive Cloud' }).click();
+  await p.getByRole('button', { name: 'Share recipe' }).click();
   await p.getByRole('switch', { name: 'List in Public Recipes' }).click();
   await p.locator('.switch-on[aria-label="List in Public Recipes"]').waitFor(); await p.waitForTimeout(300);
   await p.goto(url + '#/recipes/public'); await p.locator('.shelf a.shelf-item').nth(shown).waitFor();

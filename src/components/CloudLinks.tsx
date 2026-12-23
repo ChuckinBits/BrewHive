@@ -1,5 +1,5 @@
-// BrewHive Cloud Sharing: the sheet that makes a recipe's short link and QR code, and the row on a
-// recipe or batch that lists the ones it has.
+// BrewHive Cloud Sharing: making a recipe's short link, showing it with its QR code, and the row on a
+// recipe or batch that lists the ones it has. Share's Link tab (ShareLink.tsx) is where they're made.
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { downloadFile } from '../db/backup.ts';
@@ -21,7 +21,7 @@ export interface LinkOwner {
   links: ShortLink[];
 }
 
-const problemOf = (e: unknown): string => {
+export const problemOf = (e: unknown): string => {
   if (!(e instanceof CloudError)) console.error(e);
   return e instanceof CloudError ? e.message : 'Something went wrong. Try again.';
 };
@@ -71,7 +71,9 @@ export function PublicRecipesSwitch({ link, wanted, onWanted }: { link?: ShortLi
   return link ? <ListSwitch key={link.secret} link={link} start={wanted} /> : <Switch label="List in Public Recipes" hint={LIST_HINT} on={wanted} onChange={onWanted} />;
 }
 
-function ListSwitch({ link, start }: { link: ShortLink; start: boolean }) {
+function ListSwitch({ link, start: wanted }: { link: ShortLink; start: boolean }) {
+  // As it was when the link came: the choice is used once, so a link taken off the list stays off.
+  const [start] = useState(wanted);
   const { status, busy, problem, set } = useListing(link, start);
   const on = busy && !status ? start : !!status?.listed;
   return (
@@ -88,7 +90,7 @@ function ListSwitch({ link, start }: { link: ShortLink; start: boolean }) {
 }
 
 /** A link, its QR code and what to do with them. */
-function LinkView({ link, name, children }: { link: ShortLink; name: string; children?: ReactNode }) {
+export function LinkView({ link, name, onCopy, children }: { link: ShortLink; name: string; onCopy?: () => void; children?: ReactNode }) {
   const url = linkUrl(link);
   const code = useMemo(() => qrCode(url), [url]);
   const size = code.length + QR_QUIET * 2;
@@ -122,9 +124,9 @@ function LinkView({ link, name, children }: { link: ShortLink; name: string; chi
       </svg>
       <p className="cloud-link">{url.replace('https://', '')}</p>
       <div className="cloud-two">
-        <button type="button" className="btn btn-primary" onClick={() => void copy()}>
+        <button type="button" className="btn btn-primary" onClick={onCopy ?? (() => void copy())}>
           <Icon name="copy" size={20} />
-          Copy link
+          Copy short link
         </button>
         <button type="button" className="btn" onClick={() => void save()}>
           <Icon name="download" size={20} />
@@ -137,91 +139,22 @@ function LinkView({ link, name, children }: { link: ShortLink; name: string; chi
   );
 }
 
-interface CloudSheetProps {
-  owner: LinkOwner;
-  name: string;
-  /** Such as "v2". Blank for a batch, or with versions off. */
-  versionLabel: string;
-  /** What goes along, in words. */
-  about: string;
-  /** The recipe as a code (recipeShare.ts), '' while it's being made, and what it was made for. */
-  code: string;
-  contents: string;
-  version?: number;
-  /** Marks the recipe as shared, before the link is kept with it. */
-  onShared: () => void | Promise<void>;
-  onClose: () => void;
-}
-
-/** Opened from Share. Nothing is sent until Make short link is tapped. */
-export function CloudSheet({ owner, name, versionLabel, about, code, contents, version, onShared, onClose }: CloudSheetProps) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  // Encrypted to start, unless the link Share uses for these choices is a public one.
-  const inUse = owner.links.find((l) => l.contents === contents);
-  const [picked, setPicked] = useState<boolean | null>(null);
-  const isPublic = picked ?? !!inUse?.public;
-  // For a public link that isn't made yet.
-  const [listIt, setListIt] = useState(false);
-  const link = owner.links.find((l) => l.contents === contents && !!l.public === isPublic);
-  const make = async () => {
-    setBusy(true);
-    setError('');
-    try {
-      const made = await (isPublic ? makePublicLink : makeShortLink)(code, { contents, ...(version !== undefined ? { version } : {}) });
-      try {
-        await onShared();
-        if (!(await changeShortLinks(owner.kind, owner.id, (links) => [made, ...links]))) throw new Error('The recipe is gone');
-      } catch (e) {
-        // A link this device couldn't keep could never be deleted, so it doesn't stay.
-        await deleteShortLink(made).catch(() => {});
-        throw e;
-      }
-    } catch (e) {
-      setError(problemOf(e));
-    }
-    setBusy(false);
-  };
-  return (
-    <Sheet title="Share via BrewHive Cloud" onClose={onClose}>
-      <div className="cloud-sheet">
-        <h3 className="cloud-head">Short link</h3>
-        <p>
-          For <strong>{name}</strong>
-          {versionLabel && ` ${versionLabel}`}. {about}
-        </p>
-        <Switch
-          label="Make public"
-          hint={isPublic ? 'Not encrypted. Chats show a preview with its icon, name and ABV, AI assistants can open it, and the link is the shortest.' : 'Encrypted by default. Only people with the link can read the recipe.'}
-          on={isPublic}
-          onChange={(on) => {
-            if (busy) return;
-            setPicked(on);
-            setListIt(false);
-            setError('');
-          }}
-        />
-        {isPublic && <PublicRecipesSwitch link={link} wanted={listIt} onWanted={(on) => !busy && setListIt(on)} />}
-        {link ? (
-          <LinkView link={link} name={name}>
-            <p className="field-hint">Works until you delete it.{link === inUse && ' The text in Share uses it now too.'}</p>
-          </LinkView>
-        ) : (
-          <>
-            {error && (
-              <p className="form-error" role="alert">
-                {error}
-              </p>
-            )}
-            <button type="button" className="btn btn-primary btn-block" disabled={busy || !code || !contents} onClick={() => void make()}>
-              {busy ? 'Making it…' : 'Make short link'}
-            </button>
-            <p className="field-hint">Nothing is sent until you tap this.</p>
-          </>
-        )}
-      </div>
-    </Sheet>
-  );
+/**
+ * Makes a short link for a recipe's code and keeps it with the recipe or batch. `onShared` marks the
+ * recipe as shared, before the link is kept with it.
+ */
+export async function makeAndKeep(owner: LinkOwner, recipe: { code: string; contents: string; version?: number }, isPublic: boolean, onShared: () => void | Promise<void>): Promise<ShortLink> {
+  const { code, contents, version } = recipe;
+  const made = await (isPublic ? makePublicLink : makeShortLink)(code, { contents, ...(version !== undefined ? { version } : {}) });
+  try {
+    await onShared();
+    if (!(await changeShortLinks(owner.kind, owner.id, (links) => [made, ...links]))) throw new Error('The recipe is gone');
+  } catch (e) {
+    // A link this device couldn't keep could never be deleted, so it doesn't stay.
+    await deleteShortLink(made).catch(() => {});
+    throw e;
+  }
+  return made;
 }
 
 const kindOf = (link: ShortLink) => (link.public ? 'public' : 'encrypted');

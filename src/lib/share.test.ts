@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Batch, IngredientLine, Recipe } from '../db/types.ts';
-import { DESTINATIONS, batchFacts, captionText, cardFileName, countedLength, destinationOf, discordText, bbcodeText, fmtAgeFor, hashtags, ingredientSections, ingredientText, recipeFacts, redditText, shareText, textFor } from './share.ts';
+import { DESTINATIONS, batchFacts, captionText, cardFileName, countedLength, destinationOf, discordText, bbcodeText, fmtAgeFor, hashtags, includedText, ingredientSections, latelyWith, placeName, ingredientText, recipeFacts, redditText, shareText, textFor } from './share.ts';
 
 const line = (name: string, quantity: string, unit: string, note = ''): IngredientLine => ({
   id: name,
@@ -239,4 +239,24 @@ test('the recipe link and name go before the last line, as each place writes lin
 test('a link counts the same however long, where the place shortens links', () => {
   assert.equal(countedLength('Hi https://a.b/cccccccccccccccccccccccccccccccc', 23), 26);
   assert.equal(countedLength('Hi https://a.b/c'), 16);
+});
+
+test('chat apps are one place, also for whoever shared to one of them before', () => {
+  assert.equal(DESTINATIONS.length, 16);
+  for (const id of ['whatsapp', 'signal', 'telegram', 'messages']) assert.equal(destinationOf(id).id, 'messages');
+  assert.equal(placeName(destinationOf('messages')), 'a chat');
+  assert.equal(placeName(destinationOf('story')), 'Story');
+});
+
+test('the places used lately: newest first, each once, three at most', () => {
+  assert.deepEqual(latelyWith(undefined, 'x'), ['x']);
+  assert.deepEqual(latelyWith(['x', 'reddit', 'nostr'], 'discord'), ['discord', 'x', 'reddit']);
+  assert.deepEqual(latelyWith(['x', 'reddit', 'nostr'], 'reddit'), ['reddit', 'x', 'nostr']);
+});
+
+test('what goes along, in a line', () => {
+  assert.equal(includedText({ steps: true, notes: false, name: false }), 'Ingredients and steps, without notes or name.');
+  assert.equal(includedText({ steps: true, 'recipe link': true, notes: false, rating: false, name: false }), 'Ingredients, steps and recipe link, without notes, rating or name.');
+  assert.equal(includedText({ steps: true, notes: undefined, name: true }), 'Ingredients, steps and name.');
+  assert.equal(includedText({}), 'Ingredients.');
 });

@@ -7,16 +7,32 @@ a milestone.
 
 ## Unreleased
 
+### A simpler Share
+
+- **Share has two tabs.** **Link** copies a link that adds the recipe to
+  someone's BrewHive, with the recipe file beside it. **Post** makes the
+  picture and text for wherever it's going. Share opens on the tab you used
+  last.
+- **One list of places** instead of a row of chips, with the ones you used
+  lately on top. Messages, WhatsApp, Signal and Telegram made the same thing,
+  so they're one place now.
+- **What's included** has every choice behind one row that says what goes
+  along: steps, notes, your rating and name, and in Post the picture, its
+  colors and the recipe link.
+- **With BrewHive Cloud Sharing on, links are short ones**, made as you copy
+  or share. A long link is only offered when a short one can't be made. With it
+  off, Share copies the long link, as before.
+
 ### Short links and QR codes
 
 - **BrewHive Cloud Sharing (free) makes short links and QR codes** for your
   recipes and batches: 46 characters instead of several hundred, and a code
   small enough for a bottle label. Turn it on in **More**; it's off to start.
-  Then **Share via BrewHive Cloud** is the first button in Share.
+  Then **Copy short link** in Share makes one and copies it.
 - **They're encrypted** unless you say otherwise. The recipe is locked on your device before it's sent,
   and the key is in the part of the link browsers don't send, so BrewHive
-  Cloud can't read it. Only a recipe you make a link for is sent, with what you
-  chose in Share.
+  Cloud can't read it. Only a recipe you copy or share a link for is sent, with
+  what you chose in Share.
 - **A link is a snapshot**, of that version and those choices, and works until
   you delete it. A recipe or batch with links has a row that lists them, to
   show the QR code again or delete one. Deleting it stops it everywhere,

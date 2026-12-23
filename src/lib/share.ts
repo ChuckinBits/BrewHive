@@ -278,9 +278,6 @@ export type DestinationId =
   | 'nostr'
   | 'forum'
   | 'messages'
-  | 'whatsapp'
-  | 'signal'
-  | 'telegram'
   | 'email'
   | 'website'
   | 'custom';
@@ -288,6 +285,10 @@ export type DestinationId =
 export interface Destination {
   id: DestinationId;
   label: string;
+  /** What its button and text call it, when that isn't the label's first part. */
+  name?: string;
+  /** Its group in the list. */
+  group: DestinationGroup;
   /** The card's shape, or null for Custom, where it's picked. */
   shape: CardShapeId | null;
   text: TextFormat;
@@ -303,34 +304,56 @@ export interface Destination {
    * html: copies the card as HTML, for a page. email: copies the card itself, to paste into an email.
    */
   send: 'image' | 'text' | 'both' | 'html' | 'email';
-  /** One line on what it makes. */
-  about: string;
+  /** One line on what it makes, for the few where the picture doesn't say. */
+  about?: string;
 }
 
+export type DestinationGroup = 'Social' | 'Chats' | 'Elsewhere';
+export const DESTINATION_GROUPS: DestinationGroup[] = ['Social', 'Chats', 'Elsewhere'];
+
 export const DESTINATIONS: Destination[] = [
-  { id: 'instagram', label: 'Instagram', shape: 'tall', text: 'caption', limit: 2200, noLinks: true, send: 'image', about: 'A tall 4:5 image with the steps, which Instagram shows whole. A caption with hashtags is copied to paste under it.' },
-  { id: 'facebook', label: 'Facebook', shape: 'tall', text: 'caption', limit: 5000, send: 'image', about: 'A tall 4:5 image with the steps, and a caption copied to paste with it.' },
-  { id: 'reddit', label: 'Reddit', shape: 'square', text: 'reddit', limit: 40000, send: 'text', about: 'Text formatted for a Reddit post. Save the image too, to post it with the text.' },
-  { id: 'messages', label: 'Messages', shape: 'square', text: 'plain', send: 'both', about: 'The image and the recipe as text, for a text message.' },
-  { id: 'whatsapp', label: 'WhatsApp', shape: 'square', text: 'plain', send: 'both', about: 'The image and the recipe as text.' },
-  { id: 'signal', label: 'Signal', shape: 'square', text: 'plain', send: 'both', about: 'The image and the recipe as text.' },
-  { id: 'telegram', label: 'Telegram', shape: 'square', text: 'plain', send: 'both', about: 'The image and the recipe as text.' },
-  { id: 'discord', label: 'Discord', shape: 'square', text: 'discord', limit: 2000, send: 'both', about: 'The image, and text formatted for Discord.' },
-  { id: 'threads', label: 'Threads', shape: 'tall', text: 'caption', limit: 500, noLinks: true, send: 'image', about: 'A tall 4:5 image with the steps, and a short caption copied to paste with it.' },
-  { id: 'x', label: 'X', shape: 'square', text: 'caption', limit: 280, linkCounts: 23, send: 'image', about: 'A square image, and a short post copied to paste with it.' },
-  { id: 'bluesky', label: 'Bluesky', shape: 'square', text: 'caption', limit: 300, linkCounts: 32, send: 'image', about: 'A square image, and a short post copied to paste with it.' },
-  { id: 'mastodon', label: 'Mastodon', shape: 'square', text: 'caption', limit: 500, linkCounts: 23, send: 'image', about: 'A square image, and a post with hashtags copied to paste with it.' },
-  { id: 'pinterest', label: 'Pinterest', shape: 'pin', text: 'caption', limit: 500, noLinks: true, send: 'image', about: 'A tall 2:3 pin with the steps, and a description copied to paste with it.' },
-  { id: 'story', label: 'Story · TikTok', shape: 'story', text: 'caption', limit: 150, noLinks: true, send: 'image', about: 'Full screen, 9:16, for Instagram and Facebook stories, TikTok, Snapchat and WhatsApp status.' },
-  { id: 'nostr', label: 'Nostr', shape: 'square', text: 'nostr', send: 'text', about: 'A note with hashtags to paste into your Nostr app. Save the image too, if your app can attach one.' },
-  { id: 'forum', label: 'Forum', shape: 'square', text: 'bbcode', send: 'text', about: 'Text in BBCode, for forums like Homebrew Talk. Save the image too, to attach it.' },
-  { id: 'email', label: 'Email', shape: 'square', text: 'plain', send: 'email', about: 'A card to paste into your email. The people you send it to can add the recipe.' },
-  { id: 'website', label: 'Website', shape: 'square', text: 'plain', send: 'html', about: 'A card for your blog or site, as HTML. No scripts, and nothing loads from other sites.' },
-  { id: 'custom', label: 'Custom', shape: null, text: 'plain', send: 'both', about: 'Pick the shape yourself.' },
+  { id: 'instagram', label: 'Instagram', group: 'Social', shape: 'tall', text: 'caption', limit: 2200, noLinks: true, send: 'image' },
+  { id: 'facebook', label: 'Facebook', group: 'Social', shape: 'tall', text: 'caption', limit: 5000, send: 'image' },
+  { id: 'reddit', label: 'Reddit', group: 'Social', shape: 'square', text: 'reddit', limit: 40000, send: 'text' },
+  { id: 'messages', label: 'Messages, WhatsApp, Signal, Telegram', name: 'a chat', group: 'Chats', shape: 'square', text: 'plain', send: 'both' },
+  { id: 'discord', label: 'Discord', group: 'Chats', shape: 'square', text: 'discord', limit: 2000, send: 'both' },
+  { id: 'threads', label: 'Threads', group: 'Social', shape: 'tall', text: 'caption', limit: 500, noLinks: true, send: 'image' },
+  { id: 'x', label: 'X', group: 'Social', shape: 'square', text: 'caption', limit: 280, linkCounts: 23, send: 'image' },
+  { id: 'bluesky', label: 'Bluesky', group: 'Social', shape: 'square', text: 'caption', limit: 300, linkCounts: 32, send: 'image' },
+  { id: 'mastodon', label: 'Mastodon', group: 'Social', shape: 'square', text: 'caption', limit: 500, linkCounts: 23, send: 'image' },
+  { id: 'pinterest', label: 'Pinterest', group: 'Social', shape: 'pin', text: 'caption', limit: 500, noLinks: true, send: 'image' },
+  { id: 'story', label: 'Story · TikTok', group: 'Social', shape: 'story', text: 'caption', limit: 150, noLinks: true, send: 'image', about: 'Full screen, 9:16, for Instagram and Facebook stories, TikTok, Snapchat and WhatsApp status.' },
+  { id: 'nostr', label: 'Nostr', group: 'Social', shape: 'square', text: 'nostr', send: 'text' },
+  { id: 'forum', label: 'Forum', group: 'Elsewhere', shape: 'square', text: 'bbcode', send: 'text' },
+  { id: 'email', label: 'Email', group: 'Elsewhere', shape: 'square', text: 'plain', send: 'email', about: 'A card to paste into your email. The people you send it to can add the recipe.' },
+  { id: 'website', label: 'Website', group: 'Elsewhere', shape: 'square', text: 'plain', send: 'html', about: 'A card for your blog or site, as HTML. No scripts, and nothing loads from other sites.' },
+  { id: 'custom', label: 'Custom', group: 'Elsewhere', shape: null, text: 'plain', send: 'both' },
 ];
 
+/** Places that had a row of their own before v0.3.22, and make what Messages makes. */
+const SAME_AS_MESSAGES = ['whatsapp', 'signal', 'telegram'];
+
 export function destinationOf(id: string | undefined): Destination {
-  return DESTINATIONS.find((d) => d.id === id) ?? DESTINATIONS[0];
+  const now = id && SAME_AS_MESSAGES.includes(id) ? 'messages' : id;
+  return DESTINATIONS.find((d) => d.id === now) ?? DESTINATIONS[0];
+}
+
+/** "Instagram", "Story", "a chat": what its button and text call it. */
+export const placeName = (d: Destination): string => d.name ?? d.label.split(' · ')[0];
+
+/** The places shared to lately, newest first, once `id` is one of them. */
+export const latelyWith = (lately: string[] | undefined, id: DestinationId): string[] => [id, ...(lately ?? []).filter((x) => x !== id)].slice(0, 3);
+
+const listed = (words: string[], last: string) => (words.length > 1 ? `${words.slice(0, -1).join(', ')} ${last} ${words.at(-1)}` : (words[0] ?? ''));
+
+/**
+ * What goes along, in a line: "Ingredients and steps, without notes or name." Only what there is to
+ * include is given; undefined leaves it out.
+ */
+export function includedText(has: Record<string, boolean | undefined>): string {
+  const words = (on: boolean) => Object.keys(has).filter((k) => has[k] === on);
+  const off = listed(words(false), 'or');
+  return `${listed(['Ingredients', ...words(true)], 'and')}${off ? `, without ${off}` : ''}.`;
 }
 
 const TAGS: Record<string, string[]> = {

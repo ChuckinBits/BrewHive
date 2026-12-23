@@ -5421,7 +5421,7 @@ body.coaching .app {
 
 /* Share: the card preview, and the app's drawing it copies, kept out of sight */
 .share-art-source { position: absolute; left: -10000px; top: 0; width: 1px; height: 1px; overflow: hidden; pointer-events: none; }
-.share-preview { display: flex; align-items: center; justify-content: center; width: 100%; max-width: 340px; margin: 0 auto 14px; border-radius: 14px; background: var(--surface-2); overflow: hidden; }
+.share-preview { display: flex; align-items: center; justify-content: center; width: 100%; max-width: 230px; margin: 0 auto 14px; border-radius: 14px; background: var(--surface-2); overflow: hidden; }
 .share-preview-square { aspect-ratio: 1 / 1; }
 .share-preview-tall { aspect-ratio: 4 / 5; }
 .share-preview img { display: block; width: 100%; height: 100%; object-fit: contain; }
@@ -5432,15 +5432,11 @@ body.coaching .app {
 .share-choices > * { width: 100%; }
 .share-choices .segmented { display: flex; }
 .share-choices .segmented > button { flex: 1 1 0; }
-.share-preview-pin { aspect-ratio: 2 / 3; max-width: 280px; }
-.share-preview-story { aspect-ratio: 9 / 16; max-width: 236px; }
-.share-to { display: flex; gap: 8px; overflow-x: auto; margin: 0 -20px 6px; padding: 2px 20px 8px; scrollbar-width: none; scroll-padding: 0 20px; }
-.share-to::-webkit-scrollbar { display: none; }
-.share-chip { flex: none; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; }
-.share-chip-on { background: var(--ink); border-color: var(--ink); color: var(--bg); }
-.share-about { margin: 0 0 12px; }
+.share-preview-pin { aspect-ratio: 2 / 3; max-width: 200px; }
+.share-preview-story { aspect-ratio: 9 / 16; max-width: 170px; }
 .share-add-age { display: flex; align-items: center; gap: 6px; margin: -4px auto 12px; padding: 6px 4px; border: 0; background: none; color: var(--accent-ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
-.share-text { display: block; box-sizing: border-box; width: 100%; min-height: 140px; max-height: 260px; resize: vertical; margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); color: var(--ink); font: 13px/1.5 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.share-text { display: block; box-sizing: border-box; width: 100%; height: 84px; min-height: 84px; max-height: 260px; resize: vertical; margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); color: var(--ink); font: 13px/1.5 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.share-text-open { height: 200px; }
 .share-text-field { margin: 0 0 12px; }
 .share-text-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; font-weight: 600; }
 .share-count { margin-left: auto; color: var(--muted); font-size: 0.85rem; font-weight: 400; font-variant-numeric: tabular-nums; }
@@ -5853,8 +5849,108 @@ body.coaching .app {
   font-size: 14px;
 }
 
-.share-file {
-  margin-top: 10px;
+.share-tabs {
+  margin-bottom: 14px;
+}
+
+.share-tabs .segmented {
+  display: flex;
+}
+
+.share-tabs .segment {
+  flex: 1 1 0;
+}
+
+.share-what {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.share-what svg {
+  flex: none;
+  width: auto;
+  height: 58px;
+}
+
+.share-what strong {
+  display: block;
+  font-size: 18px;
+}
+
+.share-included {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 0 0 12px;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cloud-sheet > .share-included {
+  margin: 0;
+}
+
+.share-included > span {
+  flex: 1;
+}
+
+.share-included .field-hint {
+  display: block;
+}
+
+.share-included > strong {
+  color: var(--accent-ink);
+  font-size: 14px;
+}
+
+.share-inline-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-ink);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.share-place {
+  margin-bottom: 14px;
+}
+
+.share-problem {
+  display: grid;
+  gap: 10px;
+}
+
+.share-save {
+  display: block;
+  margin: 12px auto 0;
+  padding: 6px 12px;
+  border: 0;
+  background: none;
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.share-pending {
+  margin: 10px 0 0;
+  text-align: center;
+}
+
+.share-done {
+  margin-top: 14px;
 }
 
 .share-author {
@@ -6016,10 +6112,6 @@ body.coaching .app {
 
 .cloud-card .switch-text > span:first-child {
   font-weight: 700;
-}
-
-.share-cloud {
-  margin: 18px 0 2px;
 }
 
 .cloud-sheet {

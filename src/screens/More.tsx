@@ -195,7 +195,7 @@ export function MoreScreen() {
           label="BrewHive Cloud Sharing (Free)"
           hint={
             settings.cloudSharing
-              ? 'On. You can make encrypted short links and QR codes in Share. Only a recipe you make a link for is sent. Everything else stays on this device.'
+              ? 'On. Links you copy or share are short and encrypted, with a QR code. Only a recipe you copy or share a link for is sent. Everything else stays on this device.'
               : links
                 ? `Off. Your ${plural(links, 'short link')} ${links === 1 ? 'keeps' : 'keep'} working. Turn this on to see or delete ${links === 1 ? 'it' : 'them'}.`.replace('Your 1 short', 'Your short')
                 : 'Off. Turn on to make free, encrypted short links and QR codes for your recipes. You can still share with long links, pictures, captions and files.'

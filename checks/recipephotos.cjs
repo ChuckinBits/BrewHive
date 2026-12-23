@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const sharing = require('./lib/share.cjs');
 const BASE = process.env.BREWHIVE_URL || 'http://localhost:4173';
 const until = async (read, ms = Number(process.env.CHECK_WAIT || 5000)) => {
   const end = Date.now() + ms;
@@ -43,14 +44,17 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
 
   // Sharing the recipe offers its photos
   await p.getByRole('button', { name: 'Share recipe' }).click();
+  const s = sharing(p);
+  await s.tab('Post').click();
   const picture = p.getByRole('radiogroup', { name: 'Picture' });
-  ok(await until(async () => (await picture.getByRole('radio').count()) === 3), 'Share offers the drawing and two photos: the cover and the batch photo');
+  const pictures = () => s.included(() => until(async () => (await picture.getByRole('radio').count()) === 3));
+  ok(await pictures(), 'Share offers the drawing and two photos: the cover and the batch photo');
   const preview = p.locator('.share-preview img');
   const pixel = () => preview.evaluate((img) => { const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; const g = c.getContext('2d'); g.drawImage(img, 0, 0); return [...g.getImageData(40, 40, 1, 1).data].slice(0, 3); });
   const drawn = async () => !(await p.locator('.share-preview[aria-busy="true"]').count()) && (await preview.count()) === 1;
-  await picture.getByRole('radio').nth(1).click();
+  await s.included(() => picture.getByRole('radio').nth(1).click());
   ok(await until(async () => (await drawn()) && ((c) => c[0] > c[1] + 60)(await pixel())), 'the cover comes first, and fills the picture');
-  await picture.getByRole('radio').nth(2).click();
+  await s.included(() => picture.getByRole('radio').nth(2).click());
   ok(await until(async () => (await drawn()) && ((c) => c[1] > c[0] + 40)(await pixel())), 'then the batch photo');
   await p.getByRole('button', { name: 'Close' }).click();
 
@@ -61,7 +65,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(!(await p.getByText(/couldn.t be drawn/).count()), 'and the screen is still drawn');
   ok(await until(async () => (await p.locator('.hero-art-btn image').count()) === 0), 'the book shows its icon again');
   await p.getByRole('button', { name: 'Share recipe' }).click();
-  ok(await until(async () => (await picture.getByRole('radio').count()) === 3), 'Share still offers both photos, as the one taken for the recipe stays');
+  ok(await pictures(), 'Share still offers both photos, as the one taken for the recipe stays');
 
   ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await b.close();

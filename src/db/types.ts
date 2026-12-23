@@ -904,6 +904,10 @@ export interface Settings {
   shoppingLinks?: boolean;
   /** Where Share last sent a recipe or batch, such as 'reddit' (see lib/share.ts), to start there next time. */
   shareTo?: string;
+  /** The places shared to lately, newest first: they lead the list. */
+  shareLately?: string[];
+  /** The tab Share was last on. Missing means Link. */
+  shareTab?: 'link' | 'post';
   /** The name for "Shared by", and whether shares carry it. Off until turned on. */
   shareName?: string;
   shareBy?: boolean;

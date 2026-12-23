@@ -95,15 +95,3 @@ export async function contentsOf(shared: object): Promise<string> {
 
 /** "2 short links" from recipes and batches, for More. */
 export const countLinks = (records: { shortLinks?: ShortLink[] }[]): number => records.reduce((n, r) => n + (r.shortLinks?.length ?? 0), 0);
-
-/** What Share lets through, for the Cloud sheet. Only what the recipe has, and could go along, is given. */
-export function contentsText(has: { steps?: boolean; notes?: boolean; name?: boolean }): string {
-  const words = { steps: 'steps', notes: 'your notes', name: 'your name' };
-  const list = (on: boolean, last: string) => {
-    const w = (['steps', 'notes', 'name'] as const).filter((k) => has[k] === on).map((k) => words[k]);
-    return w.length > 1 ? `${w.slice(0, -1).join(', ')} ${last} ${w.at(-1)}` : (w[0] ?? '');
-  };
-  const [on, off] = [list(true, 'and'), list(false, 'or')];
-  if (on) return `It has what you chose in Share: ${on}${off ? `, but not ${off}` : ''}.`;
-  return off ? `It has the recipe, but not ${off}, as you chose in Share.` : 'It has the recipe as you see it in Share.';
-}
