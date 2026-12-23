@@ -18,6 +18,7 @@ has the details. A public one looks like `https://cloud.brewhive.app/r/k7Qm2xV9`
 | `DELETE /links/:id` with `Authorization: Bearer <delete code>` | Erases it. Its id can't be used again |
 | `GET /r/:id` | A public recipe as a page, with what chats need for a preview |
 | `GET` and `POST /r/:id/report` | A form to report it, and sending that form |
+| `GET /book/:icon/:color.png` | The picture chats show for a recipe with that icon and color |
 
 A recipe can be up to 32 KB as it's kept. One visitor can make about 5 links a minute, and everyone
 together 2,000 a day (`LINKS_A_DAY` in `src/links.ts`). Opening links has no limit of its own. Nothing
@@ -27,10 +28,14 @@ is logged, and no IP address is stored.
 | --- | --- |
 | `src/links.ts` | The requests, with the web's own `Request` and `Response` |
 | `src/page.ts` | The pages: a public recipe, and reporting it |
+| `src/book.ts`, `src/covers.ts` | A recipe's book, with its icon and color, on its page and as a picture for chats |
 | `src/store.ts` | The three SQLite tables |
 | `src/tell.ts` | Telling a Discord channel or Telegram chat about a report |
 | `src/worker.ts`, `wrangler.jsonc` | Running it on Cloudflare Workers, with D1 |
 | `src/node.ts` | Running it on Node, with a SQLite file |
+
+After changing an icon or the book, run `npm run build:covers` in the repository's root to draw
+`src/covers.ts` again. A test says when an icon is missing.
 
 ## On Cloudflare
 

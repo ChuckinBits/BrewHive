@@ -129,7 +129,7 @@ export function CloudSheet({ owner, name, versionLabel, about, code, contents, v
         </p>
         <Switch
           label="Make public"
-          hint={isPublic ? 'Not encrypted. Chats show a preview with its name and ABV, AI assistants can open it, and the link is the shortest.' : 'Encrypted by default. Only people with the link can read the recipe.'}
+          hint={isPublic ? 'Not encrypted. Chats show a preview with its icon, name and ABV, AI assistants can open it, and the link is the shortest.' : 'Encrypted by default. Only people with the link can read the recipe.'}
           on={isPublic}
           onChange={(on) => {
             if (busy) return;

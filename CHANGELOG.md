@@ -26,8 +26,11 @@ a milestone.
   posting where everyone can read it: `cloud.brewhive.app/r/` and 8
   characters. It opens as a page with the whole recipe, so people without
   BrewHive and AI assistants can read it, and chats show a preview with its
-  name and ABV. A button on the page adds it to BrewHive, and another reports
+  name and ABV. Both show its icon and color, on the book BrewHive draws for
+  it. A button on the page adds it to BrewHive, and another reports
   it. Search engines are asked to leave these pages out.
+- A shared recipe with four or five icons keeps them all. It used to arrive with
+  three.
 - Anyone can open a short link, with the switch on or off, or paste one into
   **Import a recipe**. It needs the internet the first time; once added, the
   recipe works offline.

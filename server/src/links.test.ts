@@ -129,6 +129,7 @@ test('a public link opens as a page with the recipe, what chats need for a previ
   assert.match(html, /<meta property="og:description" content="13\.8% ABV · Mead · Melomel · 1 gal">/);
   assert.match(html, /<h3>Primary<\/h3><ul><li>3 lb Clover honey<\/li><\/ul><h3>Secondary<\/h3><ul><li>2 lb Blackberries<\/li>/);
   assert.match(html, /<ol><li>Mix the must\.<\/li>/);
+  assert.match(html, /<meta property="og:image" content="https:\/\/links\.example\.com\/book\/traditional\/f0a83a\.png">/);
   const code = /href="https:\/\/brewhive\.app\/app\/#\/r\/([\w-]+)"/.exec(html)![1];
   assert.deepEqual(await decodeShared(code), await decodeShared(await encodeShared(recipe())));
   assert.deepEqual([got.headers.get('x-robots-tag'), got.headers.get('cache-control')], ['noindex', 'no-store']);
@@ -140,6 +141,23 @@ test('a public link opens as a page with the recipe, what chats need for a previ
   assert.equal((await (await get(server, PUBLIC)).json()).data, code);
   // A copy of the app hosted elsewhere opens its own.
   assert.match(await (await view({ ...server, addStart: 'https://brew.example.com/#/r/' })).text(), /href="https:\/\/brew\.example\.com\/#\/r\/1/);
+});
+
+test('the page and its preview show the recipe’s icons and color', async () => {
+  const server = setUp();
+  await publish(server, recipe({ icon: 'blackberry', extraIcons: ['apple~red'], color: '#4A2A5E' }));
+  const html = await (await view(server)).text();
+  assert.match(html, /<rect x="14" y="18" width="60" height="106" rx="4" fill="#4A2A5E"/);
+  assert.equal(html.match(/viewBox="0 0 48 48"/g)?.length, 2);
+  const address = /property="og:image" content="([^"]+)"/.exec(html)![1];
+  assert.equal(address, `${BASE}/book/blackberry/4a2a5e.png`);
+  const ask = (url: string, method = 'GET') => handle(new Request(url, { method }), server);
+  const got = await ask(address);
+  assert.deepEqual([got.status, got.headers.get('content-type'), got.headers.get('cache-control')], [200, 'image/png', 'public, max-age=604800']);
+  assert.equal(Buffer.from(await got.arrayBuffer()).toString('latin1', 1, 4), 'PNG');
+  assert.equal((await ask(address, 'HEAD')).status, 200);
+  assert.equal((await ask(address, 'POST')).status, 405);
+  for (const path of ['/book/nope/4a2a5e.png', '/book/apple/red.png', '/book/apple', '/book/']) assert.equal((await ask(BASE + path)).status, 404, path);
 });
 
 test('nothing in a recipe becomes part of the page', async () => {

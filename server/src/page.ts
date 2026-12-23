@@ -6,6 +6,8 @@ import { escapeHtml as e } from '../../src/lib/htmlCard.ts';
 import { fmtVolume } from '../../src/lib/format.ts';
 import { linkFor, recipeFromShared, type SharedRecipe } from '../../src/lib/recipeShare.ts';
 import { recipeFacts, statsLine, type ShareFacts } from '../../src/lib/share.ts';
+import { COVER_SIZE } from './covers.ts';
+import { bookBody, picturePath } from './book.ts';
 
 export const REASONS = [
   { id: 'spam', label: 'It’s spam, or not a recipe' },
@@ -23,6 +25,7 @@ const STYLE = `:root{color-scheme:light dark;--bg:#f6ead6;--card:#fffcf5;--ink:#
 *{box-sizing:border-box}body{margin:0;padding:16px;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;overflow-wrap:anywhere}
 main{max-width:560px;margin:0 auto;padding:20px;background:var(--card);border:1px solid var(--line);border-top:8px solid var(--band,#f0a83a);border-radius:18px}
 h1{margin:0;font-size:1.7rem;line-height:1.2}h2{margin:24px 0 6px;font-size:1.05rem;color:var(--head)}h3{margin:12px 0 4px;font-size:1rem}p{margin:6px 0}
+.top{display:flex;gap:14px;align-items:center}.top svg{flex:none;width:80px;height:125px}.top div{min-width:0}
 ul,ol{margin:0;padding-left:24px}li{margin:4px 0}.muted,footer{color:var(--muted)}.stats{font-weight:700}.notes{white-space:pre-line}
 .btn{display:block;width:100%;margin:20px 0 6px;padding:14px;border:0;border-radius:14px;background:#f0a83a;color:#2a1f14;font:inherit;font-weight:700;text-align:center;text-decoration:none;cursor:pointer}
 a{color:var(--head)}:focus-visible{outline:3px solid var(--head);outline-offset:2px}footer{max-width:560px;margin:16px auto;font-size:.9rem;text-align:center}
@@ -62,7 +65,7 @@ function factsOf(shared: SharedRecipe): ShareFacts {
 
 export function recipePage(shared: SharedRecipe, { address, code, addStart }: { address: string; code: string; addStart?: string }): string {
   const facts = factsOf(shared);
-  const stats = statsLine(facts.stats);
+  const stats = statsLine(facts.stats.filter((s) => s.label !== 'ABV'));
   const abv = facts.stats.find((s) => s.label === 'ABV')?.value;
   const color = shared.color ?? '#f0a83a';
   // What a chat shows: the name, then the ABV and what it is.
@@ -77,12 +80,15 @@ export function recipePage(shared: SharedRecipe, { address, code, addStart }: { 
     meta('og:title', facts.name),
     meta('og:description', summary),
     meta('og:url', address),
-    meta('og:image', 'https://brewhive.app/icons/icon-512.png'),
+    meta('og:image', new URL(picturePath(shared.icon, color), address).href),
+    meta('og:image:width', String(COVER_SIZE)),
+    meta('og:image:height', String(COVER_SIZE)),
+    meta('og:image:alt', 'The recipe’s book, with its icon and color'),
   ].join('');
   const list = (tag: 'ul' | 'ol', items: string[]) => `<${tag}>${items.map((i) => `<li>${e(i)}</li>`).join('')}</${tag}>`;
   const main = [
-    `<h1>${e(facts.name)}</h1>`,
-    facts.subtitle && `<p class="muted">${e(facts.subtitle)}</p>`,
+    // Cropped to the book: the app's canvas leaves room around it for a shelf.
+    `<div class="top"><svg viewBox="13 17 70 108" aria-hidden="true">${bookBody([shared.icon ?? '', ...(shared.extraIcons ?? [])], color)}</svg><div><h1>${e(facts.name)}</h1>${facts.subtitle ? `<p class="muted">${e(facts.subtitle)}</p>` : ''}${abv ? `<p class="stats">${e(abv)} ABV</p>` : ''}</div></div>`,
     stats && `<p class="stats">${e(stats)}</p>`,
     shared.by && `<p class="muted">Shared by ${e(shared.by)}</p>`,
     shared.basedOn && `<p class="muted">Based on ${e(shared.basedOn.name)}${shared.basedOn.by ? ` by ${e(shared.basedOn.by)}` : ''}</p>`,

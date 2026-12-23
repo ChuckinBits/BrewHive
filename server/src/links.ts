@@ -10,12 +10,14 @@
 //   DELETE /links/:id   Authorization: Bearer <delete code>
 //   GET    /r/:id                                    a public recipe, as a page
 //   GET    /r/:id/report, POST /r/:id/report         says something's wrong with it
+//   GET    /book/:icon/:color.png                    the picture chats show for a recipe
 //
 // Written with the web's own Request and Response, so it runs on Cloudflare (worker.ts), on Node
 // (node.ts), or anywhere else that has them.
 
 import { decodeShared, encodeShared } from '../../src/lib/recipeShare.ts';
 import { PUBLIC_ID } from '../../src/lib/shortLink.ts';
+import { bookPng } from './book.ts';
 import { REASONS, messagePage, recipePage, reportPage } from './page.ts';
 import type { Link, LinkStore } from './store.ts';
 
@@ -127,6 +129,7 @@ async function answer(request: Request, server: LinkServer, visitor: string): Pr
   if (pathname === '/links') return request.method === 'POST' ? add(request, server, visitor) : no(405, 'method');
   if (pathname === '/public') return request.method === 'POST' ? addPublic(request, server, visitor) : no(405, 'method');
   if (pathname.startsWith('/r/')) return publicPage(request, server, visitor);
+  if (pathname.startsWith('/book/')) return picture(request);
   const id = /^\/links\/([^/]+)$/.exec(pathname)?.[1];
   if (!id || !(ID.test(id) || PUBLIC_ID.test(id))) return no(404, 'missing');
   if (request.method === 'GET') {
@@ -193,6 +196,15 @@ async function keep(given: Link, server: LinkServer): Promise<Response> {
     return link?.data === data && link.deleteHash === deleteHash ? json(200, { id }) : no(409, 'taken');
   }
   return json(201, { id });
+}
+
+/** A recipe's icon and color as a picture, for chats. It's the same for every recipe that has them, so it can be kept. */
+function picture(request: Request): Response {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return no(405, 'method');
+  const [, icon = '', color = ''] = /^\/book\/([a-z~-]{1,40})\/([0-9a-f]{6})\.png$/.exec(new URL(request.url).pathname) ?? [];
+  const png = bookPng(icon, color);
+  if (!png) return no(404, 'missing');
+  return new Response(png, { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=604800', 'X-Content-Type-Options': 'nosniff' } });
 }
 
 async function publicPage(request: Request, server: LinkServer, visitor: string): Promise<Response> {
