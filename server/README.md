@@ -43,9 +43,9 @@ The free plan is enough to start with.
    the root directory. Each merge to `main` then deploys it. Leave its build
    watch paths as they are, or watch `server/*` and `src/*`: the server reads recipes with the app's
    own code.
-4. For public links, give the Worker a name of your own: **Settings**, **Domains & Routes**, **Add**,
-   **Custom Domain**, such as `cloud.brewhive.app`. The domain has to be on Cloudflare's DNS in the
-   same account. BrewHive's own is in `src/lib/cloudAddress.ts`.
+4. For public links, put an address of your own in place of `cloud.brewhive.app` in `wrangler.jsonc`.
+   The domain has to be on Cloudflare's DNS in the same account, and deploying adds the address to it.
+   Without one, take the `routes` line out: BrewHive's own address won't deploy from your account.
 
 From your own computer instead: `npm ci`, `npx wrangler login`, then `npm run deploy` in this folder.
 With `database_id` taken out, that makes the database too.
