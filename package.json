@@ -11,6 +11,7 @@
     "build:checks": "vite build --mode checks",
     "build:site": "node scripts/build-site.mjs",
     "build:preview": "node scripts/build-preview.mjs",
+    "build:covers": "node scripts/build-covers.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "node --test \"src/**/*.test.ts\" \"server/src/**/*.test.ts\"",

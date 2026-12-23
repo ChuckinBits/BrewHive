@@ -37,7 +37,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
       seen.push({ method: r.method(), url: r.url(), body: r.postData() || '' });
       if (answer) return answer(route);
       const response = await handle(new Request(r.url(), { method: r.method(), headers: r.headers(), body: r.postData() || undefined }), { store });
-      return route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() });
+      return route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: Buffer.from(await response.arrayBuffer()) });
     });
     const p = await ctx.newPage(); p.setDefaultTimeout(10000);
     p.on('pageerror', (e) => errors.push(e.message));
@@ -201,7 +201,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await cloudBtn.click();
   const pub = sheet.getByRole('switch', { name: 'Make public' });
   await pub.click();
-  ok(/Not encrypted\. Chats show a preview with its name and ABV, AI assistants can open it, and the link is the shortest\./.test(await flat(sheet)), 'Make public says what changes');
+  ok(/Not encrypted\. Chats show a preview with its icon, name and ABV, AI assistants can open it, and the link is the shortest\./.test(await flat(sheet)), 'Make public says what changes');
   const before = seen.length;
   await p.screenshot({ path: `${out}/cloudlinks-public.png` });
   ok(seen.length === before && (await sheet.getByRole('button', { name: 'Make short link' }).count()) === 1, 'and sends nothing by itself');
@@ -225,6 +225,15 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok((await w.getByRole('heading', { name: 'Bramble Melomel' }).count()) === 1 && (await w.getByText('Clover honey').count()) > 0 && (await w.locator('ol li').count()) > 0, 'it opens as a page with the ingredients and steps');
   const meta = (name) => w.locator(`meta[property="og:${name}"]`).getAttribute('content');
   ok((await meta('title')) === 'Bramble Melomel' && /^\d+(\.\d)?% ABV · Mead · Melomel/.test(await meta('description')), 'and has the name and ABV for chat previews');
+  // The page's book is the app's own drawing, and chats get a picture of it.
+  const shapes = (svg) => svg.evaluate((el) => [...el.querySelectorAll('rect, circle, path')].filter((x) => !x.closest('defs')).map((x) => ['x', 'y', 'width', 'height', 'cx', 'cy', 'r', 'd', 'fill', 'opacity'].map((a) => x.getAttribute(a) ?? '').join(' ')));
+  const inApp = await shapes(p.locator('.hero svg.vessel').first());
+  const onPage = await shapes(w.locator('.top svg').first());
+  ok(onPage.length > 8 && inApp.join('|') === onPage.join('|'), 'its book is drawn as the app draws it, with the icon and color');
+  const chat = await w.context().newPage();
+  const picture = await chat.goto(await meta('image'));
+  ok(/\/book\/blackberry\/[0-9a-f]{6}\.png$/.test(await meta('image')) && picture.status() === 200 && (await chat.locator('img').evaluate((i) => i.naturalWidth)) === 400, 'and chats get a picture of it');
+  await chat.screenshot({ path: `${out}/cloudlinks-chat-picture.png` }); await chat.close();
   const wide = () => w.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   ok((await wide()) <= 0, 'nothing scrolls sideways on a phone');
   await w.screenshot({ path: `${out}/cloudlinks-page.png`, fullPage: true });

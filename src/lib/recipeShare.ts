@@ -21,6 +21,7 @@ import {
   type RecipeSnapshot,
   type VolumeUnit,
 } from '../db/types.ts';
+import { MAX_ICONS } from '../icons/stack.ts';
 import { groupAmount, groupRepeats } from './groupLines.ts';
 import { matchIngredient } from './importing.ts';
 import type { ShareFacts } from './share.ts';
@@ -265,7 +266,7 @@ export function readShared(value: unknown): SharedRecipe {
     targetAbv: within(value.targetAbv, 0, 100),
     ageFor: ageAmount !== undefined && (age.unit === 'weeks' || age.unit === 'months') ? { amount: ageAmount, unit: age.unit } : undefined,
     icon: text(value.icon, 40),
-    extraIcons: list(value.extraIcons, 2).filter((i): i is string => typeof i === 'string' && i.length <= 40),
+    extraIcons: list(value.extraIcons, MAX_ICONS - 1).filter((i): i is string => typeof i === 'string' && i.length <= 40),
     color: /^#[0-9a-f]{6}$/i.test(String(value.color)) ? String(value.color) : undefined,
     ...fit(
       list(value.ingredients, 10_000).flatMap((v): SharedIngredient[] => {

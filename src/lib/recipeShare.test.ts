@@ -132,6 +132,12 @@ test('a recipe from outside is checked: wrong values go, a newer format asks to 
   assert.throws(() => readShared({ ...share(), name: '' }), /damaged/);
 });
 
+test('a shared recipe keeps all of its icons, up to five', () => {
+  const read = (extraIcons: string[]) => readShared({ brewhive: 'recipe', format: 1, id: 'x', version: 1, name: 'Many', type: 'mead', extraIcons, ingredients: [], steps: [] }).extraIcons;
+  assert.deepEqual(read(['apple~red', 'pear', 'plum', 'hops']), ['apple~red', 'pear', 'plum', 'hops']);
+  assert.equal(read(['apple', 'pear', 'plum', 'hops', 'kiwi'])?.length, 4);
+});
+
 test('past 200 ingredients or steps, the rest is left out and it says how many', async () => {
   const many = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `m${i}`, name: `Fruit ${i}`, amount: '1 lb' }));
   const big = share(recipe({ ingredients: many(230), steps: Array.from({ length: 201 }, (_, i) => `Step ${i}`) }));

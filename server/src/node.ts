@@ -29,7 +29,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       const request = new Request(new URL(req.url ?? '/', address), { method: req.method, headers: req.headers as Record<string, string>, ...body });
       const response = await handle(request, { store, tell, addStart: process.env.ADD_START });
       res.writeHead(response.status, Object.fromEntries(response.headers));
-      res.end(await response.text());
+      res.end(Buffer.from(await response.arrayBuffer()));
     })().catch(() => {
       if (!res.headersSent) res.writeHead(400);
       res.end();
