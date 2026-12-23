@@ -16,6 +16,8 @@ export interface AdditionValue {
   unit: string;
   ingredientId?: string;
   dose?: Dose;
+  /** The batch's ingredient it ticks off, when it was on the list, waiting. */
+  ticks?: string;
 }
 
 /** One addition line as saved: the part it started from (editing), and what it holds now (null when left empty). */

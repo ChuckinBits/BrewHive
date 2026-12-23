@@ -1,6 +1,6 @@
 // Adding or editing a timeline entry: the Add entry grid and every kind of entry's fields.
 
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { batches, cellar, events, ingredients, photos as photoStore, reminders, syncOgEntry, useFeature, useQuery } from '../../db/store.ts';
 import { AddPhotoButton, savePhotos, type ReadyPhoto } from '../../components/PhotoSheet.tsx';
 import { PhotoImg, useBlobUrl } from '../../components/PhotoImg.tsx';
@@ -407,6 +407,23 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
   }, [allEntries]);
   const [sugarTyped, setSugarTyped] = useState<Record<string, { name: string; quantity: string; unit: string }>>({});
   const sugarsTyped = (sugarLines ?? []).map((l) => sugarTyped[l.key]).filter((t) => t && t.name.trim() !== '');
+  // A sweetener that's on the batch's list and not on the timeline yet: it can be the one going in. As
+  // with an ingredient entry, the same amount is picked to start; each waiting one is taken once.
+  const [sugarListing, setSugarListing] = useState<Record<string, string>>({});
+  const sugarWaiting = new Map<string, { choices: IngredientLine[]; pick: string }>();
+  if (type === 'feeding' || type === 'backsweeten') {
+    const taken = new Set<string>();
+    for (const l of sugarLines ?? []) {
+      const t = sugarTyped[l.key];
+      if (l.partId || !t?.name.trim() || !allEntries || (batch.parentId && !allBatches)) continue;
+      const found = waitingLines(batch.ingredients, timeline, { ingredient: t.name, amount: joinAmount(t.quantity, t.unit), quantity: t.quantity, unit: t.unit }, lineStage).filter((w) => w.same && !taken.has(w.line.id));
+      if (!found.length) continue;
+      const picked = sugarListing[l.key];
+      const pick = picked === 'new' || found.some((w) => w.line.id === picked) ? picked : found[0].exact ? found[0].line.id : 'new';
+      if (pick !== 'new') taken.add(pick);
+      sugarWaiting.set(l.key, { choices: found.map((w) => w.line), pick });
+    }
+  }
   const sugarAdds = sugarsTyped.map((t) => {
     const item = (library ?? []).find((i) => i.name.trim().toLowerCase() === t.name.trim().toLowerCase());
     const sugar = item ? fermentableOf(item) : fermentableOf({ name: t.name, category: '' });
@@ -489,7 +506,11 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
       if (problem) return setError(problem);
     }
     const sugarValues: AdditionLine[] = [];
-    for (const { line, handle } of sugarHandles) sugarValues.push({ partId: line.partId, value: handle && handle.name.trim() ? await handle.commit() : null });
+    for (const { line, handle } of sugarHandles) {
+      const value = handle && handle.name.trim() ? await handle.commit() : null;
+      const pick = sugarWaiting.get(line.key)?.pick;
+      sugarValues.push({ partId: line.partId, value: value && pick && pick !== 'new' ? { ...value, ticks: pick } : value });
+    }
     const entryDate = date || nowLocal();
     // Two steps: the reminder for the second, set now so the first step's entry can point to it.
     const followUp =
@@ -823,8 +844,8 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
         {kind === 'sg-after' && (
           <>
             {(sugarLines ?? []).map((l, i) => (
+              <Fragment key={l.key}>
               <AdditionField
-                key={l.key}
                 start={l.start}
                 defaultUnit={settings.units === 'us' ? 'lb' : 'g'}
                 label={i === 0 ? 'What you added (optional)' : 'And'}
@@ -846,6 +867,22 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
                     : undefined
                 }
               />
+              {sugarWaiting.has(l.key) && (
+                <Field
+                  label="On the batch ingredients"
+                  hint={sugarWaiting.get(l.key)!.pick === 'new' ? 'Lists it as another addition. If it was one of the waiting ones, pick that instead.' : 'Ticks it off, instead of listing it twice.'}
+                >
+                  <select name="sugar-listing" value={sugarWaiting.get(l.key)!.pick} onChange={(e) => setSugarListing((all) => ({ ...all, [l.key]: e.target.value }))}>
+                    {sugarWaiting.get(l.key)!.choices.map((line) => (
+                      <option key={line.id} value={line.id}>
+                        {[line.name, line.amount].filter(Boolean).join(', ')} ({ingredientStageLabel(line.stage ?? 'primary')})
+                      </option>
+                    ))}
+                    <option value="new">Add as a new ingredient</option>
+                  </select>
+                </Field>
+              )}
+              </Fragment>
             ))}
             {sugarLines && (
               <div className="button-row additions-add">
