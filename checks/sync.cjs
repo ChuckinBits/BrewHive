@@ -73,7 +73,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   // Turning it on
   await phone.tap('Turn on', phone.card);
   let s = phone.sheet('Turn on sync and backup');
-  ok(/Photos aren’t synced yet/.test(await flat(s)) && /No email or password needed/.test(await flat(s)), 'turning it on says what syncs, that photos don’t yet, and that it takes no email');
+  ok(/cellar, photos and the rest/.test(await flat(s)) && /No email or password needed/.test(await flat(s)), 'turning it on says what syncs, and that it takes no email');
   await phone.tap('Continue', s);
   ok(/Type the code first/.test(await flat(s)), 'it needs a code');
   await phone.shot('2-turn-on');
@@ -101,7 +101,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await s.getByLabel('Type its last 4 characters').fill(key.slice(-4)); await phone.tap('I saved it, turn on', s);
   ok(await until(async () => /Up to date · synced just now/.test(await flat(phone.card))), 'with a good code it’s on, and up to date');
   ok(/This one is “Phone”/.test(await flat(phone.card)) && /Saved [A-Z][a-z]+ \d/.test(await flat(phone.card)), 'it says what this device is called and when the key was saved');
-  ok(await until(async () => (await phone.getByText(/Your brew log syncs, but its photos don’t yet/).count()) === 1), 'Backups says photos are only in backup files');
+  ok(await until(async () => (await phone.getByText(/Your brew log syncs, with its photos\. A backup file is a copy you keep yourself/).count()) === 1), 'Backups says what a file is still for');
   await phone.waitForTimeout(300); await phone.card.scrollIntoViewIfNeeded(); await phone.shot('4-on');
   const everything = () => seen.map((r) => r.body).join('\n');
   ok(seen.some((r) => r.path === '/sync/records' && r.method === 'POST') && !/Orchard|Cyser|Phone/.test(everything()) && !everything().includes(key) && !everything().includes(key.replaceAll(' ', '')), 'nothing readable was sent, and never the key');

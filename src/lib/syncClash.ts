@@ -12,7 +12,7 @@ const LABELS: Record<string, string> = {
   units: 'Volume & weight', tempUnit: 'Temperature unit', ingredientCategories: 'Ingredient categories', vesselSort: 'Vessel order', shareName: 'Shared by', shareBy: 'Shared by',
 };
 const GRAVITIES = new Set(['og', 'fg', 'targetOG', 'targetFG']);
-const KINDS: Partial<Record<StoreName, string>> = { events: 'A timeline entry', settings: 'Settings', stock: 'A stock entry', packaging: 'A packaging entry', pours: 'A pour', reminders: 'A reminder' };
+const KINDS: Partial<Record<StoreName, string>> = { events: 'A timeline entry', settings: 'Settings', stock: 'A stock entry', packaging: 'A packaging entry', pours: 'A pour', reminders: 'A reminder', photos: 'A photo' };
 
 /** "bottleSizeMl" as "Bottle size ml", for a field with no label of its own. */
 const words = (field: string) => field.replace(/([A-Z])/g, (c) => ` ${c.toLowerCase()}`).replace(/^./, (c) => c.toUpperCase());

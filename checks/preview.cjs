@@ -54,6 +54,9 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await card.getByText('Up to date').waitFor();
   await p.goto(url + '#/'); await p.locator('.shelf-item', { hasText: 'Harvest Cyser' }).first().waitFor();
   ok(true, 'and BREW BREW BREW links to a pretend brew log');
+  await p.locator('.shelf-item', { hasText: 'Orchard Cyser' }).first().click();
+  await p.locator('.photo-strip img').first().waitFor();
+  ok(true, 'with a photo from the pretend phone');
   await p.goto(url + '#/more');
   // Short links have a stand-in here, as the preview can't reach BrewHive Cloud
   await p.getByRole('switch', { name: /BrewHive Cloud Sharing/ }).click();

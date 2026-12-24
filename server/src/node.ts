@@ -2,15 +2,18 @@
 //
 //   node server/src/node.ts        PORT=8787  DB_FILE=brewhive-links.db  HOST=127.0.0.1
 //                                  APP_DIR=dist to serve the app too
+//                                  PHOTO_DIR=brewhive-photos for synced photos
 //                                  ADDRESS, REPORT_WEBHOOK, ADD_START and SYNC_CODE: see README.md
 //
 // Put it behind something that does HTTPS and limits how fast one visitor can make links.
 
 import { createServer } from 'node:http';
+import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { appFile } from './files.ts';
 import { forget, handle } from './links.ts';
+import { folderFiles } from './photoFiles.ts';
 import { sqlStore, type LinkStore } from './store.ts';
 import { forgetSync, handleSync, isSync, type SyncServer } from './sync.ts';
 import { syncStore, type SyncStore } from './syncStore.ts';
@@ -33,7 +36,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const host = process.env.HOST ?? '127.0.0.1';
   const file = process.env.DB_FILE ?? 'brewhive-links.db';
   const store = sqliteStore(file);
-  const sync: SyncServer | null = process.env.SYNC_CODE ? { store: sqliteSync(file), ownCode: process.env.SYNC_CODE } : null;
+  const photoDir = process.env.PHOTO_DIR ?? join(dirname(file), 'brewhive-photos');
+  const sync: SyncServer | null = process.env.SYNC_CODE ? { store: sqliteSync(file), photos: { files: folderFiles(photoDir), bytes: Number.MAX_SAFE_INTEGER, allBytes: Number.MAX_SAFE_INTEGER }, ownCode: process.env.SYNC_CODE } : null;
   const address = process.env.ADDRESS ?? `http://${host}:${port}`;
   const appDir = process.env.APP_DIR;
   const tell = process.env.REPORT_WEBHOOK ? teller(process.env.REPORT_WEBHOOK) : undefined;

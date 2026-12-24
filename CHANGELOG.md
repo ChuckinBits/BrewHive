@@ -23,8 +23,9 @@ versions are releases within a milestone.
 - **Joining two brew logs shows what happens first**, and offers a backup.
 - **Remove a device** you've lost, make a new recovery key, or delete the synced
   copy. Erasing everything on one device leaves the others alone.
-- **Photos don't sync yet.** They stay on the device that has them and in your
-  backup files.
+- **Photos sync too.** Each one is encrypted on your device like the rest. They
+  go one at a time, after your batches and recipes, so a lot of them doesn't hold
+  anything up. More shows how far they are, and how much space you've used.
 - **On your own server** it works now: one program serves the app, short links and
   sync ([how](server/README.md#the-app-links-and-sync-together)). On BrewHive Cloud it's
   still being tried out, and needs a code. We'll say here when it opens.

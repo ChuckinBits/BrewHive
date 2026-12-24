@@ -2,7 +2,7 @@
 
 import { forget, handle } from './links.ts';
 import { sqlStore, type Sql } from './store.ts';
-import { forgetSync, handleSync, isSync, type SyncServer } from './sync.ts';
+import { forgetSync, handleSync, isSync, type PhotoFiles, type SyncServer } from './sync.ts';
 import { syncStore } from './syncStore.ts';
 import { teller } from './tell.ts';
 
@@ -10,10 +10,17 @@ import { teller } from './tell.ts';
 interface Database {
   prepare(statement: string): { bind(...values: (string | number)[]): { all(): Promise<{ results: Record<string, unknown>[] }> } };
 }
+interface Bucket {
+  put(key: string, body: ReadableStream<Uint8Array>): Promise<{ size: number }>;
+  get(key: string): Promise<{ body: ReadableStream<Uint8Array>; size: number } | null>;
+  delete(keys: string[]): Promise<void>;
+}
 interface Env {
   DB: Database;
   /** A database of its own for sync and backup. Missing: they're off. */
   SYNC_DB?: Database;
+  /** Where sync keeps photos, on R2. Missing: they stay on their devices. */
+  SYNC_PHOTOS?: Bucket;
   /** Cloudflare's rate limiter. It counts in memory near the visitor, so no address is ever stored. */
   NEW_LINKS?: { limit(of: { key: string }): Promise<{ success: boolean }> };
   /** Where to say a link was reported, on Discord or Telegram: see tell.ts. Set as a secret, as anyone who has it can post there. */
@@ -34,7 +41,25 @@ export function visitorOf(address: string): string {
 
 const sqlOf = (db: Database): Sql => async (statement, ...values) => (await db.prepare(statement).bind(...values).all()).results;
 const storeOf = (env: Env) => sqlStore(sqlOf(env.DB));
-const syncOf = (env: Env, allow?: SyncServer['allow']): SyncServer | null => (env.SYNC_DB ? { store: syncStore(sqlOf(env.SYNC_DB)), allow } : null);
+
+const GB = 1_000_000_000;
+/** For each account's photos: about 5,000 at the Standard size. */
+const PHOTOS_EACH = 1 * GB;
+/** For everyone's together. R2 is free up to 10 GB, so photos alone can't start a bill. */
+const PHOTOS_ALL = 9 * GB;
+
+const bucketFiles = (bucket: Bucket): PhotoFiles => ({
+  async put(path, body, size) {
+    const kept = await bucket.put(path, body);
+    if (kept.size === size) return true;
+    await bucket.delete([path]);
+    return false;
+  },
+  get: (path) => bucket.get(path),
+  remove: (paths) => bucket.delete(paths),
+});
+const syncOf = (env: Env, allow?: SyncServer['allow']): SyncServer | null =>
+  env.SYNC_DB ? { store: syncStore(sqlOf(env.SYNC_DB)), photos: env.SYNC_PHOTOS && { files: bucketFiles(env.SYNC_PHOTOS), bytes: PHOTOS_EACH, allBytes: PHOTOS_ALL }, allow } : null;
 
 export default {
   /** Once a day (triggers in wrangler.jsonc). */

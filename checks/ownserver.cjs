@@ -36,6 +36,11 @@ let server;
   };
   const flat = async (loc) => ((await loc.textContent().catch(() => '')) || '').replace(/\s+/g, ' ').trim();
   const p = await device();
+  const pick = `${dir}/photo.jpg`;
+  await p.goto(`${url}/#/batches/new`); await p.getByLabel('Name', { exact: true }).fill('House Batch'); await p.getByRole('button', { name: 'Start batch' }).click(); await until(() => !/new$/.test(p.url()));
+  fs.writeFileSync(pick, Buffer.from(await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 800; c.height = 600; c.getContext('2d').fillRect(50, 50, 300, 300); return c.toDataURL('image/jpeg').split(',')[1]; }), 'base64'));
+  const [chooser] = await Promise.all([p.waitForEvent('filechooser'), p.getByRole('button', { name: 'Add photos' }).click()]); await chooser.setFiles(pick);
+  await p.getByRole('dialog').last().getByRole('button', { name: /^Add/ }).last().click(); await p.locator('.photo-strip img').first().waitFor();
   await p.goto(`${url}/#/recipes/new`); await p.getByLabel('Name', { exact: true }).fill('House Traditional'); await p.locator('form button[type="submit"]').click(); await until(() => !/new$/.test(p.url()));
   await p.goto(`${url}/#/more`);
   ok(await until(async () => /with a copy on your server that only you can read.*On your own server, localhost:\d+/.test(await flat(p.card))), 'sync is offered there without opening its address first, and names the server');
@@ -54,6 +59,9 @@ let server;
   await until(async () => /Up to date/.test(await flat(q.card)));
   await q.goto(`${url}/#/recipes`);
   ok(await until(async () => (await q.locator('.shelf-item', { hasText: 'House Traditional' }).count()) === 1), 'a second device links and gets the recipe');
+
+  await q.goto(`${url}/#/`); await q.locator('.shelf-item', { hasText: 'House Batch' }).first().click();
+  ok(await until(async () => (await q.locator('.photo-strip img').count()) === 1) && fs.readdirSync(path.join(dir, 'brewhive-photos'), { recursive: true }).length === 2, 'and the photo, which the server keeps in a folder by its database');
 
   // The same address does links
   await q.goto(`${url}/#/more`); await q.getByRole('switch', { name: /BrewHive Cloud Sharing/ }).click();

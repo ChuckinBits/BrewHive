@@ -1,12 +1,13 @@
 // What syncs. Everything in the brew log does, except what's only for this device: the sample
-// batches, starter ingredients nobody has touched, and how lists look. Photos come later.
+// batches, starter ingredients nobody has touched, and how lists look. For a photo it's the record: syncPhotos.ts
+// does the photo itself.
 
 import type { StoreName } from '../db/idb.ts';
 import type { Settings } from '../db/types.ts';
-import { cleanSettings } from '../db/validate.ts';
+import { cleanRecord, cleanSettings } from '../db/validate.ts';
 import type { SyncRecord } from './syncMerge.ts';
 
-export const SYNC_STORES: StoreName[] = ['recipes', 'batches', 'events', 'cellar', 'pours', 'ingredients', 'equipment', 'stock', 'shopping', 'packaging', 'reminders', 'settings'];
+export const SYNC_STORES: StoreName[] = ['recipes', 'batches', 'events', 'cellar', 'pours', 'ingredients', 'equipment', 'stock', 'shopping', 'packaging', 'reminders', 'photos', 'settings'];
 
 /** A record's place on the device, such as 'batches/3f2a': its store, then its id. */
 export type SyncKey = `${StoreName}/${string}`;
@@ -29,6 +30,13 @@ export function cleanShared(sent: unknown): SyncRecord {
   return sharedSettings({ ...cleanSettings(sent, {} as Settings), ...(typeof shoppingLinks === 'boolean' ? { shoppingLinks } : {}) });
 }
 
+/** A photo's record as another device sent it, or null. Its JPEG comes by itself, so the size is taken as given. */
+export function cleanPhoto(sent: unknown): SyncRecord | null {
+  const photo = cleanRecord('photos', { ...Object(sent), blob: new Blob([]) }) as SyncRecord | null;
+  const { bytes } = Object(sent) as { bytes?: unknown };
+  return photo && { ...photo, bytes: !photo.deletedAt && Number.isSafeInteger(bytes) && (bytes as number) > 0 ? bytes : 0 };
+}
+
 /** This device's settings with the shared ones put in. One that's missing goes back to its default. */
 export function withShared(settings: Settings, shared: SyncRecord): Settings {
   const own = Object.fromEntries(Object.entries(settings).filter(([f]) => !(SHARED as readonly string[]).includes(f)));
@@ -45,6 +53,10 @@ export function staysHere(records: ReadonlyMap<SyncKey, SyncRecord>, samples: Re
     const { store, id } = placeOf(key);
     if (store === 'ingredients') return id.startsWith('starter-') && record.createdAt === record.updatedAt;
     if (isSample(store, id) || ofSampleBatch(record) || isSample('batches', record.parentId)) return true;
+    if (store === 'photos') {
+      // One with no JPEG is nothing to anyone, and one that's only on a sample goes with it.
+      return (!record.deletedAt && !record.bytes) || (!record.batchId && (isSample('recipes', record.recipeId) || isSample('cellar', record.cellarId)));
+    }
     if (store !== 'pours' && store !== 'packaging') return false;
     const bottle = records.get(keyOf('cellar', String(record.cellarEntryId)));
     return isSample('cellar', record.cellarEntryId) || (!!bottle && ofSampleBatch(bottle));

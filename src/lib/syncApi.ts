@@ -29,23 +29,36 @@ export interface SyncDevice {
   me: boolean;
 }
 
+/** What the server keeps for this account. `photoMost` is null for no limit, and 0 when it keeps no photos. */
+export interface SyncSpace {
+  records: number;
+  bytes: number;
+  photos: number;
+  photoBytes: number;
+  photoMost: number | null;
+}
+
 const WAIT_MS = 30_000;
+/** A photo gets longer: this slow a connection still works. */
+const SLOWEST_BYTES_PER_MS = 20;
 type Fetch = (url: string, options: RequestInit) => Promise<Response>;
 
 export function syncApi(address: string, ask: Fetch = (url, options) => fetch(url, options)) {
-  const send = async <T>(method: string, path: string, token?: string, body?: object): Promise<T> => {
+  /** `size` is a photo's, sent or asked for, which isn't JSON. */
+  const send = async <T>(method: string, path: string, token?: string, body?: object, size = 0): Promise<T> => {
+    const raw = body instanceof ArrayBuffer;
     let response: Response;
     let answer: unknown;
     try {
       response = await ask(`${address}/sync${path}`, {
         method,
-        headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) },
-        ...(body ? { body: JSON.stringify(body) } : {}),
+        headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body ? { 'Content-Type': raw ? 'application/octet-stream' : 'application/json' } : {}) },
+        ...(body ? { body: raw ? body : JSON.stringify(body) } : {}),
         credentials: 'omit',
         referrerPolicy: 'no-referrer',
-        signal: AbortSignal.timeout(WAIT_MS),
+        signal: AbortSignal.timeout(WAIT_MS + Math.ceil(size / SLOWEST_BYTES_PER_MS)),
       });
-      answer = response.status === 204 ? null : await response.json();
+      answer = response.status === 204 ? null : size && !body && response.ok ? await response.arrayBuffer() : await response.json();
     } catch {
       throw new SyncError('offline');
     }
@@ -68,6 +81,12 @@ export function syncApi(address: string, ask: Fetch = (url, options) => fetch(ur
       nameMe: (name: string) => send<null>('PUT', '/devices/me', token, { name }),
       /** 'me' for this one. */
       removeDevice: (id: string) => send<null>('DELETE', `/devices/${id}`, token),
+      space: () => send<SyncSpace>('GET', '/space', token),
+      /** Sending one that's there already is fine. */
+      addPhoto: (name: string, locked: ArrayBuffer) => send<null>('PUT', `/photos/${name}`, token, locked, locked.byteLength),
+      /** `size` is about how big it is, for how long to wait. */
+      photo: (name: string, size: number) => send<ArrayBuffer>('GET', `/photos/${name}`, token, undefined, Math.max(1, size)),
+      removePhoto: (name: string) => send<null>('DELETE', `/photos/${name}`, token),
       removeAccount: () => send<null>('DELETE', '/account', token),
     }),
   };

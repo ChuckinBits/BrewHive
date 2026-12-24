@@ -195,7 +195,8 @@ export const photos = {
       const full = asBlob(f?.full);
       return full ? { full, thumb: asBlob(f?.thumb) } : null;
     });
-    reading.catch(() => forget(id));
+    // One that isn't here may still come, from another device.
+    reading.then((f) => !f && forget(id), () => forget(id));
     recentFiles.set(id, reading);
     while (recentFiles.size > RECENT_LIMIT) forget(recentFiles.keys().next().value as string);
     return reading;

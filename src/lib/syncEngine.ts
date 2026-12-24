@@ -7,7 +7,7 @@ import { canonical } from './restorePlan.ts';
 import { SyncError, type DeviceApi, type SyncRow } from './syncApi.ts';
 import type { RecordKeys } from './syncKeys.ts';
 import { mergeRecords, type Clash, type SyncRecord } from './syncMerge.ts';
-import { SYNC_STORES, cleanShared, keyOf, placeOf, type SyncKey } from './syncScope.ts';
+import { SYNC_STORES, cleanPhoto, cleanShared, keyOf, placeOf, type SyncKey } from './syncScope.ts';
 
 /** What a record is sent as. Goes up when an older BrewHive would misread records, which then waits for an update. */
 export const SYNC_FORMAT = 1;
@@ -28,8 +28,8 @@ export interface SyncWrite {
 
 /** The device's own storage. */
 export interface SyncDeviceStore {
-  /** Everything that can sync (see syncScope.ts), deleted records too. */
-  read(): Promise<{ records: Map<SyncKey, SyncRecord>; synced: Map<SyncKey, Synced>; cursor: number; staysHere: (key: SyncKey, record: SyncRecord) => boolean }>;
+  /** Everything that can sync (see syncScope.ts), deleted records too. `notYet` are ones to send later: see syncPhotos.ts. */
+  read(): Promise<{ records: Map<SyncKey, SyncRecord>; synced: Map<SyncKey, Synced>; cursor: number; staysHere: (key: SyncKey, record: SyncRecord) => boolean; notYet?: (key: SyncKey, record: SyncRecord) => boolean }>;
   /** Saves all of it or none. False, saving nothing, when a record isn't as it was read any more. */
   save(write: SyncWrite): Promise<boolean>;
 }
@@ -67,6 +67,9 @@ export async function syncNow(device: SyncDeviceStore, api: DeviceApi, keys: Rec
   }
   throw new SyncError('busy');
 }
+
+/** What's on a batch's timeline, which keeps the batch when it was deleted elsewhere meanwhile. */
+const isLogged = (key: SyncKey) => ['events', 'photos'].includes(placeOf(key).store);
 
 /** What changed here since it last synced. */
 export function waitingToSend({ records, synced, staysHere }: Awaited<ReturnType<SyncDeviceStore['read']>>): [SyncKey, SyncRecord][] {
@@ -133,7 +136,7 @@ async function receive(device: SyncDeviceStore, api: DeviceApi, keys: RecordKeys
     function keepBatchesInUse() {
       const isIncoming = new Set(incoming.map((i) => i.key));
       for (const { key, theirs } of incoming) {
-        if (placeOf(key).store !== 'events' || theirs.deletedAt) continue;
+        if (!isLogged(key) || theirs.deletedAt || now(key)?.deletedAt) continue;
         const batchKey = keyOf('batches', String(theirs.batchId));
         const batch = now(batchKey);
         const before = synced.get(batchKey)?.record;
@@ -144,7 +147,7 @@ async function receive(device: SyncDeviceStore, api: DeviceApi, keys: RecordKeys
       if (!deleted.size) return;
       for (const [key, record] of records) {
         const batchId = String(record.batchId);
-        if (placeOf(key).store !== 'events' || record.deletedAt || !deleted.has(batchId) || !changedHere(key)) continue;
+        if (!isLogged(key) || now(key)!.deletedAt || !deleted.has(batchId) || !changedHere(key)) continue;
         const batch = now(keyOf('batches', batchId))!;
         // Not when it was deleted here too: that came after what was logged.
         if (records.get(keyOf('batches', batchId))?.deletedAt) continue;
@@ -180,7 +183,7 @@ export async function readRow(keys: RecordKeys, row: { id: string; data: string 
   if (typeof sent.v === 'number' && sent.v > SYNC_FORMAT) throw new SyncError('update');
   const store = SYNC_STORES.find((s) => s === sent.s);
   if (!store) return null;
-  const theirs = store === 'settings' ? cleanShared(sent.r) : (cleanRecord(store, sent.r) as SyncRecord | null);
+  const theirs = store === 'settings' ? cleanShared(sent.r) : store === 'photos' ? cleanPhoto(sent.r) : (cleanRecord(store, sent.r) as SyncRecord | null);
   return theirs && typeof theirs.id === 'string' ? { key: keyOf(store, theirs.id), theirs } : null;
 }
 
@@ -188,7 +191,7 @@ export async function readRow(keys: RecordKeys, row: { id: string; data: string 
 async function send(device: SyncDeviceStore, api: DeviceApi, keys: RecordKeys, result: SyncResult): Promise<boolean> {
   const read = await device.read();
   const { synced, cursor } = read;
-  const changed = waitingToSend(read);
+  const changed = waitingToSend(read).filter(([key, record]) => !read.notYet?.(key, record));
   result.tooBig = [];
   let all = true;
   let batch: { key: SyncKey; record: SyncRecord; id: string; base: number; data: string }[] = [];

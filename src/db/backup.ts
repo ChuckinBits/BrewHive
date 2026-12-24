@@ -4,7 +4,7 @@
 // Restoring takes two steps: openBackup reads a file and says what would change, and
 // restoreBackup saves it.
 
-import { getAll, putMany, writeTogether, type StoreName } from './idb.ts';
+import { getAll, getIds, putMany, writeTogether, type StoreName } from './idb.ts';
 import type { Photo, Settings } from './types.ts';
 import { isZip, makeZip, readZip, type ZipEntry, type ZipInput } from '../lib/zip.ts';
 import { upgradeSettings } from '../lib/units.ts';
@@ -64,14 +64,18 @@ export async function backupSize(): Promise<BackupSize> {
 /**
  * The backup file: JSON with no photos, or a zip with them. Without photos, photo records are
  * left out too, so it restores as if there were none (a recipe's cover just doesn't show).
+ * `missing` are photos still to come from another device: they aren't in it.
  */
-export async function backupFile(withPhotos: boolean): Promise<{ blob: Blob; name: string }> {
+export async function backupFile(withPhotos: boolean): Promise<{ blob: Blob; name: string; missing: number }> {
   const backup = await createBackup();
   // Named for today where you are (exportedAt is UTC, a day ahead on an American evening).
   const name = `brewhive-backup-${today()}`;
-  const all = await getAll<Photo>('photos');
+  const records = await getAll<Photo>('photos');
+  const here = new Set(await getIds('photoFiles'));
+  const all = records.filter((p) => !isKept(p) || here.has(p.id));
+  const missing = withPhotos ? records.length - all.length : 0;
   if (!withPhotos || all.length === 0) {
-    return { blob: new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }), name: `${name}.json` };
+    return { blob: new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }), name: `${name}.json`, missing };
   }
   backup.data.photos = photoRecords(all);
   const files: ZipInput[] = [{ name: BACKUP_JSON, data: JSON.stringify(backup, null, 2) }];
@@ -86,7 +90,7 @@ export async function backupFile(withPhotos: boolean): Promise<{ blob: Blob; nam
       },
     });
   }
-  return { blob: await makeZip(files), name: `${name}.zip` };
+  return { blob: await makeZip(files), name: `${name}.zip`, missing };
 }
 
 export function downloadFile({ blob, name }: { blob: Blob; name: string }): void {
