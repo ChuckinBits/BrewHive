@@ -4,6 +4,7 @@
 import { PackStatusPill, PackagingForm, addCommonPackaging, packDetail } from './Packaging.tsx';
 import { usePackaging } from '../lib/usePackaging.ts';
 import { useState } from 'react';
+import { CollapsibleCard } from '../components/CollapsibleCard.tsx';
 import { ConfirmSheet, Field, Segmented, Sheet, TopBar, UnitField, VOLUME_UNITS, toast } from '../components/ui.tsx';
 import { batches, currencyOf, equipment, saveSettings, useFeature, useQuery, useSettings } from '../db/store.ts';
 import { GEAR_ICONS, VESSEL_TYPES, type Batch, type Equipment, type GearIcon, type VesselSort, type VesselType, type VolumeUnit } from '../db/types.ts';
@@ -59,6 +60,8 @@ export function EquipmentScreen() {
       </button>
     );
   };
+  // Said when Bottles and supplies is folded, so what's running low isn't hidden.
+  const short = packs ? packs.items.filter((p) => ['low', 'out'].includes(packs.ledgers.get(p.id)?.status ?? '')).length : 0;
   const vesselCost = priceTotal(vessels);
   const gearCost = priceTotal(gear);
   const unpriced = vesselCost.unpriced + gearCost.unpriced;
@@ -67,11 +70,12 @@ export function EquipmentScreen() {
     <>
       <TopBar title="Equipment" back="/more" />
 
-      <section className="card">
-        <div className="card-head">
-          <h2>Vessels</h2>
-          {vessels.length > 0 && <span className="muted">{free === vessels.length ? 'All free' : `${free} of ${vessels.length} free`}</span>}
-        </div>
+      <CollapsibleCard
+        id="vessels"
+        title="Vessels"
+        badge={vessels.length > 0 && <span className="muted">{free === vessels.length ? 'All free' : `${free} of ${vessels.length} free`}</span>}
+        summary={vessels.length ? plural(vessels.length, 'vessel') : undefined}
+      >
         {groupVessels(vessels, unit).length > 1 && (
           <Segmented<VesselSort>
             label="Sort vessels"
@@ -125,10 +129,9 @@ export function EquipmentScreen() {
           <Icon name="plus" size={20} />
           Add vessel
         </button>
-      </section>
+      </CollapsibleCard>
 
-      <section className="card" aria-label="Bottles and supplies">
-        <h2>Bottles and supplies</h2>
+      <CollapsibleCard id="supplies" title="Bottles and supplies" summary={packs?.items.length ? [plural(packs.items.length, 'kind'), short && `${short} low or out`].filter(Boolean).join(' · ') : undefined}>
         {!packs || packs.items.length === 0 ? (
           <>
             <p className="muted">Empty bottles, corks, caps and capsules. Bottling takes them out, the empties you keep from a pour come back, and their price goes into what a bottle costs.</p>
@@ -171,10 +174,9 @@ export function EquipmentScreen() {
           <Icon name="plus" size={20} />
           Add bottles or supplies
         </button>
-      </section>
+      </CollapsibleCard>
 
-      <section className="card">
-        <h2>Other gear</h2>
+      <CollapsibleCard id="gear" title="Other gear" summary={gear.length ? plural(gear.length, 'item') : undefined}>
         {gear.length === 0 ? (
           <p className="muted">Hydrometers, siphons, pH meters, airlocks: whatever you'd like to keep a list of, with notes and what it cost.</p>
         ) : (
@@ -202,7 +204,7 @@ export function EquipmentScreen() {
           <Icon name="plus" size={20} />
           Add gear
         </button>
-      </section>
+      </CollapsibleCard>
 
       {vessels.length + gear.length > 0 && (
         <section className="card">

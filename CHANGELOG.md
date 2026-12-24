@@ -31,8 +31,18 @@ versions are releases within a milestone.
   still being tried out, and needs a code. We'll say here when it opens.
 - [How sync works](docs/sync.md) has the details.
 
+### Tidier screens
+
+- **Fold the sections in Equipment.** Tap **Vessels**, **Bottles and supplies** or
+  **Other gear** to close it, and again to open it. Closed, each says how many it
+  has, and what's low or out. They stay the way you left them.
+- **Coming next in More starts closed.** Tap it to see what's planned.
+
 ### Fixes
 
+- **Going back keeps your filter.** Open a batch from **Bottled**, go back, and
+  you're still on Bottled instead of Active. The Cellar's filters do the same. They
+  start over when you reopen BrewHive.
 - **A paused BrewHive page no longer keeps the others from opening** in nearly every
   case. A phone can pause a page in the background halfway through a save, and every
   other BrewHive page then said it "couldn't open its data" until the browser was

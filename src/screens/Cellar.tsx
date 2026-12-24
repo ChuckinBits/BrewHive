@@ -18,6 +18,7 @@ import { DEFAULT_FLAVOR, getFlavor, iconsOf } from '../icons/FlavorIcon.tsx';
 import { Icon } from '../icons/Icon.tsx';
 import { fmtBottle, fmtDate, fmtDateShort, fmtPercent, parseNum, plural, today } from '../lib/format.ts';
 import { goBack, Link, navigate } from '../lib/router.tsx';
+import { useListFilter } from '../lib/useListFilter.ts';
 
 const SORTS = [
   { id: 'newest', label: 'Newest' },
@@ -37,8 +38,8 @@ function readiness(entry: CellarEntry): string {
 export function CellarScreen() {
   const { view, sort, setView, setSort } = usePrefs('cellar', 'newest');
   const list = useQuery(() => cellar.list());
-  // Always opens on what is still in the cellar.
-  const [filter, setFilter] = useState<CellarFilter>('in');
+  // Opens on what is still in the cellar, and keeps the filter picked after that.
+  const [filter, setFilter] = useListFilter<CellarFilter>('cellar', 'in');
   const allPhotos = useQuery(() => photos.list()) ?? [];
   const allPours = useQuery(() => pours.list()) ?? [];
   if (!list) return <TopBar title="Cellar" />;

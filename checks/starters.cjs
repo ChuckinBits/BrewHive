@@ -90,7 +90,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => (batchCost === recipeCost && await card.getByText(/^No cost:|^No amount:|^Cost in other units:/).count() === 0)), 'First Traditional costs the same as a recipe and as a batch: ' + recipeCost);
   await open('#/recipes'); await p.getByRole('link', { name: /Bramble Melomel/ }).first().click(); await p.waitForSelector('.hero');
   const bramble = await card.locator('.cost-total').textContent();
-  await open('#/batches'); await p.getByRole('link', { name: /Bramble Melomel #2/ }).first().click(); await p.waitForSelector('.hero');
+  await open('#/batches'); await p.getByRole('button', { name: /^Active/ }).click(); await p.getByRole('link', { name: /Bramble Melomel #2/ }).first().click(); await p.waitForSelector('.hero');
   const brambleBatch = await factOf('Ingredient cost');
   const perGallon = await factOf('Per gallon');
   ok(perGallon === brambleBatch, 'a 1 gallon batch costs the same per gallon as in total: ' + perGallon);

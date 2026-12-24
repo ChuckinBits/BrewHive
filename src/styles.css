@@ -4048,7 +4048,7 @@ p.stock-on-list {
   margin-top: 10px;
 }
 
-/* Batch page cards that fold to their title. */
+/* Cards that fold to their title: on the batch page, in Equipment and in More. */
 .fold-title {
   min-width: 0;
 }
