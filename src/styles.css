@@ -18,6 +18,10 @@
   --warn: #9a4d0c;
   --warn-soft: #fbe3c6;
   --tile: #fff4dc;
+  --stage-1: #e8a33a;
+  --stage-2: #b5701c;
+  --stage-3: #6e3f0c;
+  --stage-unknown: #cdbfa8;
   --glass: rgba(255, 255, 255, 0.72);
   --wood-top: #d3a56c;
   --wood: #b98a54;
@@ -38,6 +42,10 @@
     --line: #3a2d20;
     --accent-ink: #f7c46c;
     --accent-soft: #3b2a10;
+    --stage-1: #ffe0a3;
+    --stage-2: #f2a93b;
+    --stage-3: #b8731c;
+    --stage-unknown: #5a4a38;
     --danger: #ffb4ab;
     --danger-soft: #4a1f1c;
     --warn: #f2b46a;
@@ -60,6 +68,10 @@
   --line: #3a2d20;
   --accent-ink: #f7c46c;
   --accent-soft: #3b2a10;
+  --stage-1: #ffe0a3;
+  --stage-2: #f2a93b;
+  --stage-3: #b8731c;
+  --stage-unknown: #5a4a38;
   --danger: #ffb4ab;
   --danger-soft: #4a1f1c;
   --warn: #f2b46a;
@@ -4076,6 +4088,90 @@ p.stock-on-list {
 
 .fold-chevron.open {
   transform: rotate(90deg);
+}
+
+/* Stats on a batch: the time in each stage, one hue from light to dark in the order they come. */
+.stage-time {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.stage-time .field-hint {
+  margin: 0;
+}
+
+.stage-primary {
+  background: var(--stage-1);
+}
+
+.stage-secondary {
+  background: var(--stage-2);
+}
+
+.stage-aging {
+  background: var(--stage-3);
+}
+
+.stage-unknown {
+  background: var(--stage-unknown);
+}
+
+.stage-bar {
+  display: flex;
+  gap: 2px;
+  width: 100%;
+  height: 14px;
+  border-radius: 7px;
+  overflow: hidden;
+}
+
+.stage-bar span {
+  flex: 0 1 0;
+  min-width: 3px;
+}
+
+.stage-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stage-rows li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.stage-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.stage-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.stage-dates {
+  display: inline-block; /* drops to its own line whole */
+  margin-left: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.stage-rows strong {
+  flex: none;
+  font-variant-numeric: tabular-nums;
 }
 
 .fold-summary {

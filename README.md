@@ -16,7 +16,7 @@ The latest release is **v0.4.1**: a complete local brew log that installs as an 
 
 ## What it does today
 
-- **Batches.** Track each batch from Planned through Primary, Secondary, Aging and Bottled, then archive it. Log gravity readings, ingredients, nutrients, step feeding, backsweetening, stabilizing, carbonation, racking, tastings and notes on a timeline, divided by stage. An ingredient added more than once is one row with its total *(v0.3.21)*. See the ABV, a gravity chart and the points of sugar added.
+- **Batches.** Track each batch from Planned through Primary, Secondary, Aging and Bottled, then archive it. Log gravity readings, ingredients, nutrients, step feeding, backsweetening, stabilizing, carbonation, racking, tastings and notes on a timeline, divided by stage. An ingredient added more than once is one row with its total *(v0.3.21)*. See the ABV, a gravity chart, the points of sugar added, and stats such as the time in each stage and how fast it fermented.
 - **Final gravity.** Moving a batch to Aging or bottling it asks for the final reading, which settles the ABV. No reading? Enter an estimated ABV instead.
 - **Targets.** Aim for a final gravity or an ABV. Aiming for an ABV shows the gravity it finishes at, or how much more sugar it needs, and the batch page says when the target is reached.
 - **Recipes.** Save ingredients by stage, steps and targets, then start a batch from a recipe with one tap. Save a batch as a recipe, and update the recipe as the batch evolves, with its steps drafted from the batch's timeline if you like (days and notes optional).

@@ -7,6 +7,18 @@ versions are releases within a milestone.
 
 ## Unreleased
 
+### Batch stats
+
+- **See how long a batch spent in each stage.** The new **Stats** card on a batch
+  has a bar with the days in Primary, Secondary and Aging, and the time from the
+  start to bottles and in bottles since. It's worked out from your timeline, so
+  older batches have it too. A split batch counts the time before the split.
+- **How fermentation went:** days to the final gravity, the average and fastest
+  rate, and when it was last racked. Attenuation, the rate now and the days to your
+  target moved here from Details.
+- **If a stage change is missing**, Stats says so instead of guessing, and **Add a
+  stage change** fills it in.
+
 ### Sync and encrypted backups
 
 - **Keep the same brew log on your phone and computer.** Turn on **Sync and

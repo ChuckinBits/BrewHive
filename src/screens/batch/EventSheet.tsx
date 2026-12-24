@@ -52,6 +52,8 @@ interface EventSheetProps {
   existing: BatchEvent | null;
   /** A new entry's type to start at, such as a reading for a reminder's Done. */
   startType?: EventType;
+  /** A new Stage change to start on, and when: one the timeline is missing. */
+  startStage?: { stage: BatchStatus; date: string } | null;
   onClose: () => void;
   /** Called after a backsweetening ticked to ferment is added to a batch that is past fermentation. */
   onRestart: () => void;
@@ -107,7 +109,7 @@ const NOT_ON_SPLIT: EventType[] = ['status', 'rack'];
 const latestShared = (splitAt: string) => (splitAt.length === 10 ? `${splitAt}T00:00` : splitAt.slice(0, 16));
 
 /** Adds a timeline entry, or edits one: its kind, date, reading and note. */
-export function EventSheet({ batch, settings, existing, startType, onClose, onRestart, onLogged, onStabilized, onSecondary, onRacked }: EventSheetProps) {
+export function EventSheet({ batch, settings, existing, startType, startStage, onClose, onRestart, onLogged, onStabilized, onSecondary, onRacked }: EventSheetProps) {
   const isStage = existing?.type === 'status';
   // "Batch rating" entries come from the rating slider; they are edited, not added, here.
   const isReview = existing?.type === 'review';
@@ -116,8 +118,8 @@ export function EventSheet({ batch, settings, existing, startType, onClose, onRe
   const [type, setType] = useState<EventType>(existing?.type ?? startType ?? 'gravity');
   const [reminding, setReminding] = useState(false);
   // A new stage change starts on the stage after the timeline's latest (see below), unless one is picked.
-  const [pickedStage, setStage] = useState<BatchStatus | null>(existing ? (existing.toStatus ?? stageFromNote(existing.note ?? '') ?? batch.status) : null);
-  const [date, setDate] = useState(existing ? existing.date.slice(0, 16) : batch.status === 'split' && batch.splitAt ? latestShared(batch.splitAt) : nowLocal());
+  const [pickedStage, setStage] = useState<BatchStatus | null>(existing ? (existing.toStatus ?? stageFromNote(existing.note ?? '') ?? batch.status) : (startStage?.stage ?? null));
+  const [date, setDate] = useState(existing ? existing.date.slice(0, 16) : batch.status === 'split' && batch.splitAt ? latestShared(batch.splitAt) : (startStage?.date ?? nowLocal()));
   const [value, setValue] = useState(existing ? valueToInput(existing, settings) : '');
   const [place, setPlace] = useState(existing?.place ?? '');
   const [tempUnit, setTempUnit] = useState<TempUnit>(existing?.tempUnit ?? settings.tempUnit);

@@ -73,6 +73,7 @@ import { BottleSheet } from './batch/BottleSheet.tsx';
 import { carbonationOf, carbonationSummary } from '../lib/carbonation.ts';
 import { LogIngredientSheet } from './batch/LogIngredientSheet.tsx';
 import { NutrientCard } from './batch/NutrientCard.tsx';
+import { StatsCard } from './batch/StatsCard.tsx';
 
 /** The batch stage an ingredient stage's "Move to" button moves to. */
 const STATUS_FOR_STAGE: Record<IngredientStage, BatchStatus> = { primary: 'primary', secondary: 'secondary', aging: 'aging', bottling: 'bottled' };
@@ -143,6 +144,8 @@ export function BatchDetailScreen({ id, openEntry }: { id: string; openEntry?: s
   const [entry, setEntry] = useState<BatchEvent | 'new' | null>(null);
   // A new entry of a type, from a reminder's Done.
   const [entryType, setEntryType] = useState<EventType>('gravity');
+  // From Stats: the stage change the timeline is missing.
+  const [entryStage, setEntryStage] = useState<{ stage: BatchStatus; date: string } | null>(null);
   // Reminders: adding (true) or editing one.
   const [reminding, setReminding] = useState<Reminder | true | null>(null);
   // Change on a suggestion: the reminder sheet starts from it.
@@ -292,7 +295,7 @@ export function BatchDetailScreen({ id, openEntry }: { id: string; openEntry?: s
   const final = finalReading(data.events);
   const sweetShown = sweetnessEntries(data.events);
   const reached = targetReached(aimed, data.events);
-  // Progress, in Details: how far it has fermented, how fast (while fermenting), and how long to go.
+  // Progress, in Stats: how far it has fermented, how fast (while fermenting), and how long to go.
   const attenuationNow = attenuation(batch, data.events);
   const rate = isFermenting(batch.status) ? fermentationRate(batch, data.events) : null;
   const toTarget = daysToTarget(aimed, data.events);
@@ -617,6 +620,25 @@ export function BatchDetailScreen({ id, openEntry }: { id: string; openEntry?: s
 
       <RatingCard value={batch.rating} name={batch.name} onChange={(rating) => setBatchRating(batch, rating)} />
 
+      <StatsCard
+        batch={batch}
+        events={data.events}
+        splitFrom={parentBatch?.name}
+        attenuation={attenuationNow}
+        rate={rate}
+        toTarget={toTarget}
+        // A split batch's stages are its sub-batches' now, so none are added to it.
+        onAddStage={
+          batch.status === 'split'
+            ? undefined
+            : (start) => {
+                setEntryType('status');
+                setEntryStage(start);
+                setEntry('new');
+              }
+        }
+      />
+
       <CollapsibleCard
         id="details"
         title="Details"
@@ -672,25 +694,6 @@ export function BatchDetailScreen({ id, openEntry }: { id: string; openEntry?: s
                   </>
                 )}
               </dd>
-            </>
-          )}
-          {attenuationNow != null && (
-            <>
-              <dt>Attenuation</dt>
-              <dd>{Math.round(attenuationNow)}%</dd>
-            </>
-          )}
-          {rate != null && (
-            <>
-              <dt>Fermentation rate</dt>
-              <dd>{rate < 10 ? rate.toFixed(1) : Math.round(rate)} pts/day</dd>
-            </>
-          )}
-          {toTarget && (
-            <>
-              <dt>To {fmtSG(toTarget.targetFG)}</dt>
-              {/* Counted from the last reading, so the date stays put as the days go by. */}
-              <dd>{`${toTarget.days < 1 ? 'Less than a day' : `About ${plural(Math.ceil(toTarget.days), 'day')}`} (${fmtDateShort(toTarget.date)})`}</dd>
             </>
           )}
           <CostFacts lines={batch.ingredients} volumeL={batch.volumeL} batchId={batch.id} />
@@ -889,7 +892,12 @@ export function BatchDetailScreen({ id, openEntry }: { id: string; openEntry?: s
         </div>
       )}
       {entry && (
-        <EventSheet batch={batch} settings={settings} existing={entry === 'new' ? null : entry} startType={entryType} onClose={() => setEntry(null)} onLogged={offerPrimary} onRestart={() => setRestarting(true)} onStabilized={() => setFinishing('stabilized')} onSecondary={() => hasVessels && setRacking(true)} onRacked={(stage, several, date) => void afterRack(stage, several, date)} />
+        <EventSheet batch={batch} settings={settings} existing={entry === 'new' ? null : entry} startType={entryType} startStage={entryStage} onClose={() => {
+          setEntry(null);
+          // Add entry starts on Gravity again after a missing stage change.
+          if (entryStage) setEntryType('gravity');
+          setEntryStage(null);
+        }} onLogged={offerPrimary} onRestart={() => setRestarting(true)} onStabilized={() => setFinishing('stabilized')} onSecondary={() => hasVessels && setRacking(true)} onRacked={(stage, several, date) => void afterRack(stage, several, date)} />
       )}
       {logging && <LogIngredientSheet batch={batch} line={logging} onClose={() => setLogging(null)} onLogged={offerPrimary} />}
       {loggingDose && <LogIngredientSheet batch={batch} line={loggingDose} when={nowLocal()} onClose={() => setLoggingDose(null)} onLogged={offerPrimary} />}
