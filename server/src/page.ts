@@ -3,7 +3,7 @@
 // whoever shared it, so all of it is escaped, and none of it becomes a link.
 
 import { escapeHtml as e } from '../../src/lib/htmlCard.ts';
-import { BEVERAGE_TYPES } from '../../src/db/types.ts';
+import { BEVERAGE_TYPES, OFFERED_TYPES } from '../../src/db/types.ts';
 import { fmtPercent, fmtVolume } from '../../src/lib/format.ts';
 import { linkFor, recipeFromShared, type SharedRecipe } from '../../src/lib/recipeShare.ts';
 import { recipeFacts, statsLine, type ShareFacts } from '../../src/lib/share.ts';
@@ -162,7 +162,7 @@ export function listPage({ recipes, more }: { recipes: Listed[]; more: boolean }
   const main = [
     '<h1>Public recipes</h1>\n<p class="muted">Shared by people who use BrewHive</p>',
     `<form action="/recipes" role="search"><input type="search" name="q" value="${e(now.q)}" maxlength="60" placeholder="Search a name or ingredient" aria-label="Search a name or ingredient">${hidden('type', now.type ?? '')}${hidden('sort', now.sort, 'newest')}${hidden('view', now.view, 'grid')}</form>`,
-    `<nav aria-label="Kind">${link({ type: '' }, 'All', !now.type)}${BEVERAGE_TYPES.map((t) => link({ type: t.id }, t.label, now.type === t.id)).join('')}</nav>`,
+    `<nav aria-label="Kind">${link({ type: '' }, 'All', !now.type)}${OFFERED_TYPES.map((t) => link({ type: t.id }, t.label, now.type === t.id)).join('')}</nav>`,
     `<nav aria-label="Order and view">${link({ sort: 'newest' }, 'Newest', now.sort === 'newest')}${link({ sort: 'name' }, 'Name', now.sort === 'name')}${link({ view: 'grid', page: now.page + 1 }, 'Grid', now.view === 'grid', 'push')}${link({ view: 'list', page: now.page + 1 }, 'List', now.view === 'list')}</nav>`,
     items.length ? `<ul class="books ${now.view}">${items.join('\n')}</ul>` : none,
     (now.page > 0 || more) && `<nav class="pages" aria-label="Pages">${now.page > 0 ? link({ page: now.page }, 'Previous') : ''}${more ? link({ page: now.page + 2 }, 'Next') : ''}</nav>`,

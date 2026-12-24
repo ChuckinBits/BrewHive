@@ -5,6 +5,22 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 BrewHive Cloud and self-hosting, 0.5 phone apps, 0.6 community) and patch
 versions are releases within a milestone.
 
+## Unreleased
+
+- **List in Public Recipes works as soon as you turn it on.** It used to wait
+  until you copied the link or showed its QR code. Share says when the recipe
+  is on the list, or why it can't be. Turning it off takes the recipe off right
+  away, and its link keeps working.
+- **Public Recipes is open to everyone**, under **Recipes**. Looking through it
+  and adding recipes doesn't need BrewHive Cloud Sharing turned on any more.
+  Nothing loads until you open it, and only your search is sent. Listing your own
+  still needs the switch.
+- **A shared recipe opens with its steps showing.** They used to start
+  collapsed.
+- **Beer and kombucha aren't offered for now** when you add a batch, a recipe or
+  an import, or as kinds in Public Recipes. Batches and recipes that already are
+  beer or kombucha keep working, and keep their type and styles when you edit them.
+
 ## v0.4.0 – 2026-12-23
 
 ### A simpler Share

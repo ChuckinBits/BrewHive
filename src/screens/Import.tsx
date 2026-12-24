@@ -4,9 +4,10 @@
 import { useMemo, useRef, useState } from 'react';
 import { batches, categoriesOf, ingredients, useQuery, useSettings } from '../db/store.ts';
 import { saveImport, undoImport } from '../db/importBatch.ts';
-import { BATCH_STATUSES, BEVERAGE_TYPES, INGREDIENT_STAGES, eventTitle, type BatchStatus, type BeverageType, type IngredientStage, type VolumeUnit } from '../db/types.ts';
+import { BATCH_STATUSES, INGREDIENT_STAGES, eventTitle, type BatchStatus, type BeverageType, type IngredientStage, type VolumeUnit } from '../db/types.ts';
 import { IconPicker } from '../components/IconPicker.tsx';
 import { StyleField, useNameAndStyle } from '../components/StyleField.tsx';
+import { TypeField } from '../components/TypeField.tsx';
 import { Field, TopBar, UnitField, VOLUME_UNITS, toast } from '../components/ui.tsx';
 import { Icon } from '../icons/Icon.tsx';
 import { eventValue } from './batch/entries.ts';
@@ -183,15 +184,7 @@ function ImportPreview({ plan, onOtherFile }: { plan: ImportPlan; onOtherFile: (
       </Field>
       <IconPicker icon={draft.icon} extraIcons={draft.extraIcons} color={draft.color} onChange={naming.onIcon} />
       <div className="form-pair">
-        <Field label="Type">
-          <select value={draft.beverageType} onChange={(e) => naming.onType(e.target.value as BeverageType)}>
-            {BEVERAGE_TYPES.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.label}
-              </option>
-            ))}
-          </select>
-        </Field>
+        <TypeField value={draft.beverageType} onChange={naming.onType} />
         <StyleField value={draft.style} type={draft.beverageType} onChange={naming.onStyle} />
       </div>
       <div className="form-pair">

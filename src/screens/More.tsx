@@ -203,7 +203,7 @@ export function MoreScreen() {
               ? 'On. Links you copy or share are short and encrypted, with a QR code. Only a recipe you copy or share a link for is sent. Everything else stays on this device.'
               : links
                 ? `Off. Your ${plural(links, 'short link')} ${links === 1 ? 'keeps' : 'keep'} working. Turn this on to see or delete ${links === 1 ? 'it' : 'them'}.`.replace('Your 1 short', 'Your short')
-                : 'Off. Turn on to make free, encrypted short links and QR codes for your recipes. You can still share with long links, pictures, captions and files.'
+                : 'Off. Turn on to make free, encrypted short links and QR codes for your recipes. Without it, you can share with long links, pictures, captions and files, and look through Public Recipes.'
           }
           on={settings.cloudSharing === true}
           onChange={(on) => void saveSettings({ cloudSharing: on })}
@@ -215,7 +215,7 @@ export function MoreScreen() {
         <p className="muted">
           {settings.cloudSharing || links
             ? 'Your brew log is stored on this device only, and short links don’t back it up. Save a backup now and then, especially before clearing your browser data.'
-            : 'Everything is stored on this device only. Nothing is sent anywhere. Save a backup now and then, especially before clearing your browser data.'}
+            : 'Your brew log is stored on this device only. None of it is sent anywhere. Save a backup now and then, especially before clearing your browser data.'}
         </p>
         <button type="button" className="btn backup-btn" data-tour="backup" onClick={() => exportBackup(true)}>
           <Icon name="download" size={20} />

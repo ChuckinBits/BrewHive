@@ -17,6 +17,13 @@ export const BEVERAGE_TYPES: { id: BeverageType; label: string }[] = [
   { id: 'other', label: 'Other' },
 ];
 
+const NOT_OFFERED: BeverageType[] = ['beer', 'kombucha'];
+/**
+ * The kinds to choose from. Beer and kombucha aren't offered for now, but everything that's already one
+ * keeps working. To offer them again, take them out of NOT_OFFERED.
+ */
+export const OFFERED_TYPES = BEVERAGE_TYPES.filter((t) => !NOT_OFFERED.includes(t.id));
+
 /** Common mead styles, each with a one-line explanation shown in the style picker. */
 export const MEAD_STYLES: { name: string; about: string }[] = [
   { name: 'Traditional', about: 'Just honey, water and yeast. The honey itself is the star.' },
@@ -911,7 +918,7 @@ export interface Settings {
   /** The name for "Shared by", and whether shares carry it. Off until turned on. */
   shareName?: string;
   shareBy?: boolean;
-  /** BrewHive Cloud Sharing: short links and QR codes in Share. Off until turned on. */
+  /** BrewHive Cloud Sharing: short links and QR codes in Share, and listing in Public Recipes. Off until turned on. Looking through Public Recipes doesn't need it. */
   cloudSharing?: boolean;
   /** Simple or Advanced (see lib/features.ts). Missing means Advanced, for people who used BrewHive before. */
   mode?: 'simple' | 'advanced';

@@ -415,7 +415,7 @@ function Preview({ shared, shortLink, publicId, isNew }: { shared: SharedRecipe;
       )}
 
       {shared.steps.length > 0 && (
-        <details className="card shared-steps">
+        <details className="card shared-steps" open>
           <summary>
             <h2>Steps</h2>
             <span className="muted">{plural(shared.steps.length, 'step')}</span>

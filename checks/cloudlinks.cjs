@@ -70,7 +70,16 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const card = p.getByRole('region', { name: 'BrewHive Cloud Sharing' });
   const toggle = p.getByRole('switch', { name: 'BrewHive Cloud Sharing (Free)' });
 
-  // Off to start: nothing of it shows
+  // Public Recipes is open to everyone, and loads when it's opened
+  await p.goto(BASE + '/#/recipes'); await p.getByRole('link', { name: 'Public recipes' }).waitFor(); await p.waitForTimeout(300);
+  ok(seen.length === 0, 'with it off, Recipes has Public recipes, and asks the server for nothing');
+  await p.getByRole('link', { name: 'Public recipes' }).click();
+  ok(await until(async () => (await p.getByText('Nothing is listed yet').count()) === 1) && (await p.getByText(/They come from BrewHive Cloud, and nothing of yours is shared/).count()) === 1 && (await p.getByText(/turn on BrewHive Cloud Sharing in More, then make a public link/).count()) === 1, 'opened, it says where they come from and how to list one');
+  ok(seen.length > 0 && seen.every((r) => r.method === 'GET' && new URL(r.url).pathname === '/recipes.json'), 'and only asks for the list');
+  await p.screenshot({ path: `${out}/cloudlinks-public-off.png` });
+  seen.length = 0;
+
+  // Off to start: Share has nothing of it
   await openBramble(); await share();
   ok((await sheet.getByRole('button', { name: 'Copy link', exact: true }).count()) === 1 && (await copyShort.count()) + (await sheet.getByRole('switch', { name: 'Make public' }).count()) === 0, 'off until turned on: Share copies the long link');
   await sheet.getByRole('button', { name: 'BrewHive Cloud Sharing' }).click();
@@ -296,14 +305,17 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   if ((await pub.getAttribute('aria-checked')) === 'true') await pub.click();
   ok((await listIt.count()) === 0, 'an encrypted link has no List in Public Recipes');
   await pub.click();
-  ok((await listIt.getAttribute('aria-checked')) === 'false' && /Anyone can find it, on brewhive\.app and in the app\. Off, only people with the link can\./.test(await flat(sheet)), 'a public one does, off to start');
-  await listIt.click();
+  ok((await listIt.getAttribute('aria-checked')) === 'false' && /Adds it right away, for anyone to find on brewhive\.app and in the app\. Off, only people with the link can\./.test(await flat(sheet)), 'a public one does, off to start');
   await p.screenshot({ path: `${out}/cloudlinks-listing.png` });
-  await sheet.getByRole('button', { name: 'QR code' }).click();
-  ok(await until(async () => (await store.search({ words: [], sort: 'newest', page: 0 })).recipes.length === 1) && (await until(async () => (await listIt.getAttribute('aria-checked')) === 'true')), 'made with it on, the recipe is listed');
+  answer = (route) => route.abort(); await listIt.click();
+  ok(await until(async () => /can’t be reached/.test(await flat(sheet.getByRole('alert'))) && (await listIt.getAttribute('aria-checked')) === 'false'), 'if its link can’t be made, the switch goes back off and says why');
+  answer = null; await listIt.click();
+  ok(await until(async () => (await store.search({ words: [], sort: 'newest', page: 0 })).recipes.length === 1) && (await until(async () => (await listIt.getAttribute('aria-checked')) === 'true')), 'turned on, the recipe is listed right away, with nothing else to tap');
+  ok(await until(async () => /It’s in Public Recipes, where anyone can find it\. Turn this off to take it off/.test(await flat(sheet))) && (await p.getByText('Added to Public Recipes').count()) === 1, 'and Share says so');
+  await p.screenshot({ path: `${out}/cloudlinks-listed-share.png` });
   const listedId = (await flat(p.locator('.cloud-link'))).slice(-8);
   await listIt.click();
-  ok(await until(async () => (await store.search({ words: [], sort: 'newest', page: 0 })).recipes.length === 0), 'turned off again, it isn’t');
+  ok(await until(async () => (await store.search({ words: [], sort: 'newest', page: 0 })).recipes.length === 0) && (await until(async () => (await p.getByText('Taken off Public Recipes').count()) === 1)) && (await sheet.getByRole('button', { name: 'Copy short link' }).count()) === 1, 'turned off, it’s taken off right away, and its link stays');
   await s.flip('Steps'); await s.flip('Steps'); await qr.waitFor(); await p.waitForTimeout(300);
   ok((await store.search({ words: [], sort: 'newest', page: 0 })).recipes.length === 0 && (await listIt.getAttribute('aria-checked')) === 'false', 'and it stays off when its choices come back');
   answer = says(422, 'thin'); await listIt.click();
@@ -340,6 +352,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await w.screenshot({ path: `${out}/cloudlinks-public-recipes-list.png`, fullPage: true });
   await w.getByRole('searchbox').fill('lemon'); await w.getByRole('searchbox').press('Enter');
   ok(await until(async () => (await w.locator('.books.list li').count()) === 1), 'searching keeps the view');
+  ok((await w.getByRole('navigation', { name: 'Kind' }).getByRole('link').allTextContents()).join() === 'All,Mead,Cider,Wine,Other', 'the kinds are the ones a batch can be');
   await w.goto(publicAddress + '/recipes'); await w.getByRole('link', { name: 'Cider', exact: true }).click();
   ok(await until(async () => (await w.locator('.books li').count()) === 1), 'a kind shows only those');
   await w.setViewportSize({ width: 1100, height: 800 }); await w.goto(publicAddress + '/recipes'); await w.screenshot({ path: `${out}/cloudlinks-public-recipes-wide.png` }); await w.setViewportSize({ width: 390, height: 844 });
@@ -347,6 +360,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   // In the app
   await p.goto(BASE + '/#/recipes'); await p.getByRole('link', { name: 'Public recipes' }).click();
   ok(await until(async () => (await p.locator('.shelf a.shelf-item').count()) === 5), 'the app shows them on a shelf');
+  ok((await p.getByRole('group', { name: 'Kind' }).getByRole('button').allTextContents()).join() === 'All,Mead,Cider,Wine,Other', 'with the same kinds');
   await p.screenshot({ path: `${out}/cloudlinks-app-public.png` });
   await p.getByRole('button', { name: 'List view' }).click();
   ok(await until(async () => (await p.locator('.item-list li').count()) === 5 && /Lemon Pyment ?[^·]+ · by Ash ?13/.test(await flat(p.locator('.item-list li', { hasText: 'Lemon' })))), 'or as a list, with who shared it and the ABV');
@@ -355,6 +369,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => (await p.locator('.item-list li').count()) === 1), 'searching looks at names and ingredients');
   await p.locator('.item-list a').click();
   await p.getByRole('button', { name: 'Add to my recipes' }).waitFor();
+  ok(await p.locator('.shared-steps ol').isVisible(), 'its steps are showing');
+  await p.screenshot({ path: `${out}/cloudlinks-app-opened.png`, fullPage: true });
   ok((await p.getByRole('link', { name: 'Report this recipe' }).getAttribute('href')) === `${publicAddress}/r/abcdefgA/report`, 'opening one shows the recipe before it’s added, with a way to report it');
   await p.getByRole('link', { name: 'Back' }).click();
   ok(await until(async () => (await p.getByRole('searchbox').inputValue().catch(() => '')) === 'blackberr cyser' && (await p.locator('.item-list li').count()) === 1), 'Back returns to the search');
@@ -367,6 +383,10 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
 
   // Three reports, each from its own connection
   const say = async (address) => { from = address; await w.goto(`${publicAddress}/r/${listedId}/report`); await w.getByLabel('It’s spam, or not a recipe').check(); await w.getByLabel(/Anything that helps/).fill('An ad'); await w.getByRole('button', { name: 'Send report' }).click(); return flat(w.locator('h1')); };
+  const off = await visitor();
+  await off.goto(BASE + '/#/recipes'); await off.getByRole('link', { name: 'Public recipes' }).click();
+  await off.locator('.shelf a.shelf-item', { hasText: 'Orchard Cyser' }).click(); await off.getByRole('button', { name: 'Add to my recipes' }).click();
+  ok(await until(async () => (await off.getByRole('button', { name: 'Make it mine' }).count()) === 1), 'someone new, with no recipes and the switch off, finds one and adds it');
   await say('203.0.113.1');
   ok((await say('203.0.113.1')) === 'We already have a report from here', 'the same connection reports a recipe once');
   await say('203.0.113.2');
