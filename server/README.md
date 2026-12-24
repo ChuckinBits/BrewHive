@@ -36,8 +36,8 @@ is logged, and no IP address is stored. Public Recipes takes 200 new recipes a d
 | `src/book.ts`, `src/covers.ts` | A recipe's book, with its icon and color, on its page and as a picture for chats |
 | `src/store.ts` | The SQLite tables |
 | `src/tell.ts` | Telling a Discord channel or Telegram chat about a report |
-| `src/sync.ts`, `src/syncStore.ts`, `src/codes.ts` | Sync: its requests, its tables, and making codes. Off unless set up |
-| `src/worker.ts`, `wrangler.jsonc` | Running it on Cloudflare Workers, with D1 |
+| `src/sync.ts`, `src/syncStore.ts`, `src/photoFiles.ts`, `src/codes.ts` | Sync: its requests, its tables, photos in a folder, and making codes. Off unless set up |
+| `src/worker.ts`, `wrangler.jsonc` | Running it on Cloudflare Workers, with D1 and R2 |
 | `src/node.ts`, `src/files.ts` | Running it on Node, with a SQLite file, and serving the app too |
 
 After changing an icon or the book, run `npm run build:covers` in the repository's root to draw
@@ -57,6 +57,7 @@ The free plan is enough to start with.
 4. For public links, put an address of your own in place of `cloud.brewhive.app` in `wrangler.jsonc`.
    The domain has to be on Cloudflare's DNS in the same account, and deploying adds the address to it.
    Without one, take the `routes` line out: BrewHive's own address won't deploy from your account.
+5. Set up [sync](#sync), or take its two lines out: `SYNC_DB` and `r2_buckets`.
 
 From your own computer instead: `npm ci`, `npx wrangler login`, then `npm run deploy` in this folder.
 With `database_id` taken out, that makes the database too.
@@ -101,7 +102,8 @@ Then open the address, and turn on **Sync and backup** in More with your `SYNC_C
 
 To update, pull the new version, build again and restart. Back up `DB_FILE` as you would any database
 (stop the server first, or use SQLite's `.backup`). It holds the synced brew logs, encrypted, so you still need a
-linked device or the recovery key to open them.
+linked device or the recovery key to open them. Synced photos are files in a `brewhive-photos` folder next to it, or
+wherever `PHOTO_DIR` says. Back that up too.
 
 ## Reports, and taking a link down
 
@@ -160,8 +162,18 @@ how, and what the server can see. Without the settings below, every `/sync` requ
   for no sync. Each account then needs a code. In
   the repository's root, `node server/src/codes.ts 5 365` makes five that last a year each, and prints the SQL to
   run in that database's **Console**. Keep the codes, since the database only has their hashes.
+- **Photos on Cloudflare:** turn on R2 in the dashboard and make a bucket named `brewhive-photos`, with no public
+  access. Deploying fails if the bucket isn't there. Take the `r2_buckets` line out to sync everything but photos.
 
-An account can have 20 devices, 50,000 records and 50 MB.
+An account can have 20 devices, 50,000 records and 50 MB, and on Cloudflare 1 GB of photos. All accounts together can
+have 9 GB of photos, so storage alone stays inside R2's free 10 GB. Both are in `src/worker.ts`. On your own machine, photos
+can take as much as the disk has. One photo can be 25 MB.
+
+To see how much photos take, in the sync database's **Console** (the line with no account is everyone together):
+
+```sql
+SELECT account, photos, bytes / 1000000.0 AS mb, bytes / photos / 1000 AS kb_each FROM sync_space WHERE photos > 0;
+```
 
 ## Trying it
 

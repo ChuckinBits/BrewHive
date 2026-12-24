@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { sha256 } from './links.ts';
 import { sqliteSync } from './node.ts';
-import { LINK_MINUTES, MAX_CHANGES, MAX_DEVICES, MAX_RECORD, handleSync, plainCode, type SyncServer } from './sync.ts';
+import { folderFiles } from './photoFiles.ts';
+import { LINK_MINUTES, MAX_CHANGES, MAX_DEVICES, MAX_PHOTO, MAX_RECORD, forgetSync, handleSync, plainCode, type PhotoFiles, type SyncServer } from './sync.ts';
 import { newCodes } from './codes.ts';
 
 const BASE = 'https://cloud.example.com/sync';
@@ -175,4 +179,127 @@ test('only so many devices, and only so many tries at once', async () => {
   assert.equal(await recover(0, 'hasty'), 429);
   for (let n = 1; n < MAX_DEVICES; n++) assert.equal(await recover(n), 200);
   assert.equal(await recover(MAX_DEVICES), 409);
+});
+
+const memoryFiles = () => {
+  const kept = new Map<string, Uint8Array>();
+  const files: PhotoFiles = {
+    async put(path, body, size) {
+      const bytes = new Uint8Array(await new Response(body).arrayBuffer());
+      if (bytes.length !== size) return false;
+      kept.set(path, bytes);
+      return true;
+    },
+    async get(path) {
+      const bytes = kept.get(path);
+      return bytes ? { body: new Response(bytes as Uint8Array<ArrayBuffer>).body!, size: bytes.length } : null;
+    },
+    remove: async (paths) => paths.forEach((p) => kept.delete(p)),
+  };
+  return { kept, files };
+};
+const withPhotos = (files: PhotoFiles, more: Partial<SyncServer> = {}, bytes = 1000, allBytes = 1500) => setUp({ photos: { files, bytes, allBytes }, ...more });
+const photo = (server: SyncServer, method: string, device: string, id: string, size = 0) =>
+  handleSync(new Request(`${BASE}/photos/${id.length === 1 ? name(id) : id}`, { method, headers: { Authorization: `Bearer ${token(device)}`, ...(size ? { 'Content-Length': String(size) } : {}) }, ...(size ? { body: new Uint8Array(size).fill(7) } : {}) }), server);
+const space = async (server: SyncServer, device: string) => {
+  const { photos, photoBytes } = (await ask(server, 'GET', '/space', token(device))).body;
+  return [photos, photoBytes];
+};
+
+test('photos are kept for the account that sent them, and deleted when it says', async () => {
+  const { kept, files } = memoryFiles();
+  const server = withPhotos(files);
+  await turnOn(server);
+  await turnOn(server, 'b', 's');
+  assert.equal((await photo(server, 'PUT', 'a', 'x', 300)).status, 204);
+  assert.equal((await photo(server, 'PUT', 'a', 'x', 300)).status, 204, 'twice is fine');
+  const got = await photo(server, 'GET', 'a', 'x');
+  assert.deepEqual([got.status, got.headers.get('cache-control'), (await got.arrayBuffer()).byteLength], [200, 'no-store', 300]);
+  assert.deepEqual([(await photo(server, 'GET', 'b', 'x')).status, (await photo(server, 'GET', 'c', 'x')).status], [404, 401]);
+  await photo(server, 'DELETE', 'b', 'x');
+  assert.deepEqual(await space(server, 'a'), [1, 300]);
+  assert.equal((await photo(server, 'DELETE', 'a', 'x')).status, 204);
+  assert.deepEqual([kept.size, (await photo(server, 'GET', 'a', 'x')).status, await space(server, 'a')], [0, 404, [0, 0]]);
+  assert.deepEqual([(await photo(server, 'PUT', 'a', '..%2Fx', 5)).status, (await photo(server, 'PUT', 'a', 'x')).status], [400, 400]);
+});
+
+test('photos have a limit for each account, and one for everyone', async () => {
+  const { files } = memoryFiles();
+  const server = withPhotos(files);
+  await turnOn(server);
+  await turnOn(server, 'b', 's');
+  const send = async (device: string, id: string, size: number) => (await photo(server, 'PUT', device, id, size)).status;
+  assert.deepEqual([await send('a', 'x', 600), await send('a', 'y', 401), await send('a', 'y', 400)], [204, 507, 204]);
+  assert.deepEqual([await send('b', 'x', 501), await send('b', 'x', 500)], [507, 204]);
+  await photo(server, 'DELETE', 'a', 'x');
+  assert.equal(await send('b', 'y', 500), 204);
+  assert.deepEqual([await space(server, 'a'), await space(server, 'b')], [[1, 400], [2, 1000]]);
+  assert.equal(await send('a', 'z', MAX_PHOTO + 1), 413);
+});
+
+test('a photo that never came whole is not there, and goes a day or two later', async () => {
+  const { kept, files } = memoryFiles();
+  let now = '2026-12-24T10:00:00Z';
+  const server = withPhotos({ ...files, put: async () => { throw new Error('The connection dropped'); } }, { now: () => new Date(now) });
+  await turnOn(server);
+  assert.equal((await photo(server, 'PUT', 'a', 'x', 300)).status, 503);
+  assert.deepEqual([(await photo(server, 'GET', 'a', 'x')).status, await space(server, 'a')], [404, [1, 300]]);
+  await forgetSync(server);
+  assert.deepEqual(await space(server, 'a'), [1, 300]);
+  // Trying again takes no more space.
+  server.photos!.files.put = files.put;
+  assert.equal((await photo(server, 'PUT', 'a', 'x', 300)).status, 204);
+  assert.deepEqual(await space(server, 'a'), [1, 300]);
+  server.photos!.files.put = async () => false;
+  assert.equal((await photo(server, 'PUT', 'a', 'y', 100)).status, 400);
+  now = '2026-12-26T10:00:00Z';
+  await forgetSync(server);
+  assert.deepEqual([await space(server, 'a'), kept.size], [[1, 300], 1]);
+});
+
+test('deleting the account deletes its photos, and only those', async () => {
+  const { kept, files } = memoryFiles();
+  const server = withPhotos(files);
+  await turnOn(server);
+  await turnOn(server, 'b', 's');
+  for (const [device, id] of ['ax', 'ay', 'bx']) await photo(server, 'PUT', device, id, 100);
+  const remove = files.remove;
+  files.remove = async () => { throw new Error('Not now'); };
+  assert.equal((await ask(server, 'DELETE', '/account', token('a'))).status, 204);
+  assert.equal(kept.size, 3);
+  files.remove = remove;
+  await forgetSync(server);
+  assert.deepEqual([kept.size, await space(server, 'b')], [1, [1, 100]]);
+});
+
+test('without a place for photos the rest still syncs, and one that ran out can still get them', async () => {
+  const { files } = memoryFiles();
+  const bare = setUp();
+  await turnOn(bare);
+  assert.deepEqual([await (await photo(bare, 'PUT', 'a', 'x', 5)).json(), (await write(bare, 'a', ['x', 0, 'one'])).status], [{ error: 'off' }, 200]);
+  assert.equal((await ask(bare, 'GET', '/space', token('a'))).body.photoMost, 0);
+  const codes = await newCodes(1, 30);
+  let now = '2026-12-24T10:00:00Z';
+  const server = withPhotos(files, { store: sqliteSync(':memory:', codes.sql), now: () => new Date(now) });
+  await turnOn(server, 'a', 'r', codes.codes[0]);
+  await photo(server, 'PUT', 'a', 'x', 100);
+  now = '2027-03-01T00:00:00Z';
+  assert.deepEqual([(await photo(server, 'PUT', 'a', 'y', 100)).status, (await photo(server, 'GET', 'a', 'x')).status], [402, 200]);
+});
+
+test('your own server keeps them in a folder', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'brewhive-photos-'));
+  try {
+    const files = folderFiles(folder);
+    const body = (n: number) => new Response(new Uint8Array(n).fill(9)).body!;
+    assert.equal(await files.put('account/one', body(70_000), 70_000), true);
+    assert.equal(await files.put('account/two', body(5), 6), false);
+    const got = (await files.get('account/one'))!;
+    assert.deepEqual([got.size, (await new Response(got.body).arrayBuffer()).byteLength], [70_000, 70_000]);
+    assert.deepEqual([await files.get('account/two'), await readdir(join(folder, 'account'))], [null, ['one']]);
+    await files.remove(['account/one', 'account/two']);
+    assert.equal(await files.get('account/one'), null);
+  } finally {
+    await rm(folder, { recursive: true });
+  }
 });

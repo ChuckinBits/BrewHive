@@ -10,6 +10,8 @@
 //   POST   /sync/links      { code, wrapped }         a code that links another device, for ten minutes
 //   PUT    /sync/recovery   { recovery, wrapped }     a new recovery key
 //   GET    /sync/devices    PUT /sync/devices/me { name }    DELETE /sync/devices/:id
+//   GET    /sync/space                                how much is kept, and how much can be
+//   PUT    /sync/photos/:name                         a photo, locked. GET and DELETE too
 //   DELETE /sync/account                              deletes everything here
 //
 // All but the first three need a linked device's token: Authorization: Bearer <token>.
@@ -27,6 +29,11 @@ export const MAX_DEVICES = 20;
 export const MAX_RECORDS = 50_000;
 export const MAX_BYTES_KEPT = 50 * 1024 * 1024;
 export const LINK_MINUTES = 10;
+/** The most one photo can be, locked. BrewHive's own are 16 megapixels at most: about 10 MB. */
+export const MAX_PHOTO = 25 * 1024 * 1024;
+export const MAX_PHOTOS = 20_000;
+/** Files deleted at once. R2 takes 1,000. */
+const FORGET_AT_ONCE = 500;
 
 const NAME = /^[A-Za-z0-9_-]{22}$/;
 const HASH = /^[A-Za-z0-9_-]{43}$/;
@@ -35,8 +42,19 @@ const WRAPPED = /^[A-Za-z0-9_-]{82}$/;
 const LOCKED = /^[A-Za-z0-9_-]+$/;
 const DAY = 24 * 60 * 60 * 1000;
 
+/** Where the photos are, each under its account's id, a slash and its name. */
+export interface PhotoFiles {
+  /** Keeps `size` bytes, whole or not at all. False when that isn't how many came. */
+  put(path: string, body: ReadableStream<Uint8Array>, size: number): Promise<boolean>;
+  get(path: string): Promise<{ body: ReadableStream<Uint8Array>; size: number } | null>;
+  /** Fine with ones that aren't there. */
+  remove(paths: string[]): Promise<void>;
+}
+
 export interface SyncServer {
   store: SyncStore;
+  /** Missing: photos stay on their devices, and the rest syncs. `bytes` is the most for each account, and `allBytes` for everyone together. */
+  photos?: { files: PhotoFiles; bytes: number; allBytes: number };
   /** False when this visitor has tried too often just now. Only for turning on, recovering and linking. */
   allow?: (visitor: string) => Promise<boolean>;
   /** A code that always works, for your own server. Missing: only the codes in the database. */
@@ -68,6 +86,7 @@ export async function handleSync(request: Request, server: SyncServer | null, vi
   }
 }
 
+const NO_LIMIT = Number.MAX_SAFE_INTEGER;
 const done = () => new Response(null, { status: 204, headers: HEADERS });
 const nowOf = (server: SyncServer) => server.now?.() ?? new Date();
 const dayOf = (date: Date) => date.toISOString().slice(0, 10);
@@ -115,8 +134,21 @@ async function answer(request: Request, server: SyncServer, visitor: string): Pr
     const devices = await server.store.devices(account);
     return json(200, { devices: devices.map((d) => ({ ...d, me: d.id === device.id })), until: device.account.until });
   }
+  if (asked === 'GET /space') {
+    const [log, photos] = await Promise.all([server.store.size(account), server.store.photoSpace(account)]);
+    const most = Math.min(server.photos?.bytes ?? 0, server.photos?.allBytes ?? 0);
+    return json(200, { records: log.records, bytes: log.bytes, photos: photos.photos, photoBytes: photos.bytes, photoMost: most >= NO_LIMIT ? null : most });
+  }
+  const photo = /^(PUT|GET|DELETE) \/photos\/([^/]+)$/.exec(asked);
+  if (photo) {
+    if (!server.photos) return no(404, 'off');
+    if (!NAME.test(photo[2])) return no(400, 'bad');
+    return onePhoto(photo[1], photo[2], request, device, server, today);
+  }
   if (asked === 'DELETE /account') {
     await server.store.removeAccount(account);
+    // The daily tidying gets any that are left.
+    await forgetPhotos(server).catch((e) => console.error(e instanceof Error ? e.message : 'Photos are left to delete'));
     return done();
   }
   const other = /^DELETE \/devices\/([\w-]{1,60})$/.exec(asked)?.[1];
@@ -189,5 +221,48 @@ async function write(request: Request, device: LinkedDevice, server: SyncServer,
   return json(200, { saved, refused: refused.length ? await server.store.numbers(account, refused) : [] });
 }
 
-/** Deletes codes that ran out. For running once a day. */
-export const forgetSync = (server: SyncServer): Promise<void> => server.store.forgetLinks(nowOf(server).getTime());
+async function onePhoto(method: string, id: string, request: Request, device: LinkedDevice, server: SyncServer, today: string): Promise<Response> {
+  const { files, bytes, allBytes } = server.photos!;
+  const { id: account, until } = device.account;
+  const path = `${account}/${id}`;
+  if (method === 'GET') {
+    const found = (await server.store.hasPhoto(account, id)) ? await files.get(path) : null;
+    return found ? new Response(found.body, { headers: { ...HEADERS, 'Content-Type': 'application/octet-stream', 'Content-Length': String(found.size) } }) : no(404, 'missing');
+  }
+  if (method === 'DELETE') {
+    await server.store.dropPhoto(account, id);
+    await files.remove([path]);
+    await server.store.forgetPhotos([{ account, id }], today);
+    return done();
+  }
+  if (until && until < today) return no(402, 'ended');
+  // What a name stands for never changes, so one that's there is the same photo.
+  if (await server.store.hasPhoto(account, id)) return done();
+  const size = Number(request.headers.get('content-length') ?? NaN);
+  if (!Number.isSafeInteger(size) || size <= 0 || !request.body) return no(400, 'bad');
+  if (size > MAX_PHOTO) return no(413, 'big');
+  if (!(await server.store.expectPhoto({ account, id, size, day: today }, { photos: MAX_PHOTOS, bytes, allBytes }))) return no(507, 'space');
+  if (!(await files.put(path, request.body, size))) return no(400, 'bad');
+  await server.store.havePhoto(account, id);
+  return done();
+}
+
+/** Deletes the files of photos that were dropped, and of ones that never came whole. */
+async function forgetPhotos(server: SyncServer): Promise<void> {
+  if (!server.photos) return;
+  // Not today's or yesterday's: they may still be on their way.
+  const day = dayOf(new Date(nowOf(server).getTime() - DAY));
+  for (let more = true; more; ) {
+    const photos = await server.store.unreadyPhotos(day, FORGET_AT_ONCE);
+    more = photos.length === FORGET_AT_ONCE;
+    if (!photos.length) return;
+    await server.photos.files.remove(photos.map((p) => `${p.account}/${p.id}`));
+    await server.store.forgetPhotos(photos, day);
+  }
+}
+
+/** Deletes codes that ran out, and what's left of deleted photos. For running once a day. */
+export async function forgetSync(server: SyncServer): Promise<void> {
+  await server.store.forgetLinks(nowOf(server).getTime());
+  await forgetPhotos(server);
+}

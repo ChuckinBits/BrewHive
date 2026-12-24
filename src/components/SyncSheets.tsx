@@ -38,21 +38,21 @@ export const problemText = (e: unknown): string => {
   return whyText(e instanceof SyncError ? e.why : 'failed');
 };
 
-/** How far the first sync is. Nothing until there's something to count. */
-export function SyncProgress({ done, total }: { done: number; total: number }) {
+/** How far the first sync is, or the photos. Nothing until there's something to count. */
+export function SyncProgress({ done, total, photos = false }: { done: number; total: number; photos?: boolean }) {
   // What's added meanwhile counts too.
   const of = Math.max(done, total);
   if (!of) return null;
   return (
     <div className="sync-progress">
-      <div className="sync-bar" role="progressbar" aria-label="First sync" aria-valuemin={0} aria-valuemax={of} aria-valuenow={done}>
+      <div className="sync-bar" role="progressbar" aria-label={photos ? 'Photos' : 'First sync'} aria-valuemin={0} aria-valuemax={of} aria-valuenow={done}>
         <span style={{ width: `${(done / of) * 100}%` }} />
       </div>
       <p>
         <strong>
           {done} of {of}
         </strong>
-        <span className="muted">batches, entries and the rest</span>
+        <span className="muted">{photos ? 'photos' : 'batches, entries and the rest'}</span>
       </p>
     </div>
   );
@@ -202,9 +202,8 @@ export function TurnOnSheet({ onClose }: { onClose: () => void }) {
         }}
       >
         <ul className="version-diff restore-changes">
-          <Tick title="The same log on every device">Batches, recipes, cellar and the rest. It still works offline.</Tick>
+          <Tick title="The same log on every device">Batches, recipes, cellar, photos and the rest. It still works offline.</Tick>
           <Tick title="Locked before it leaves">{ownServer ? 'Your server keeps a copy it can’t open. Only your devices and your recovery key can.' : 'We keep a copy we can’t open. Only your devices and your recovery key can.'}</Tick>
-          <Change tone="same" mark="!" title="Photos aren’t synced yet" detail="They stay on the device that has them. Backup files have them too." />
         </ul>
         <Field label={ownServer ? 'Your server’s code' : 'Cloud code'} hint={isDemo() ? 'Any code works in this preview.' : ownServer ? 'The SYNC_CODE it was started with.' : 'From your invitation. No email or password needed.'}>
           <input type="text" className="sync-code-input" autoComplete="off" autoCapitalize={ownServer ? 'off' : 'characters'} spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)} />

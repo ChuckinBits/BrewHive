@@ -102,21 +102,22 @@ export async function linkOpener(code: string): Promise<Opener | null> {
 }
 
 /** A version byte, 12 random bytes, then the locked rest. It only opens again with the same `about`. */
-async function lockBytes(key: CryptoKey, plain: Uint8Array<ArrayBuffer>, about: string): Promise<string> {
+async function lockRaw(key: CryptoKey, plain: BufferSource, about: string): Promise<Uint8Array<ArrayBuffer>> {
   const iv = randomBytes(IV_BYTES);
   const locked = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: utf8(about) }, key, plain));
   const out = new Uint8Array(1 + IV_BYTES + locked.length);
   out[0] = VERSION;
   out.set(iv, 1);
   out.set(locked, 1 + IV_BYTES);
-  return toBase64Url(out);
+  return out;
 }
-
-async function openBytes(key: CryptoKey, data: string, about: string): Promise<Uint8Array<ArrayBuffer>> {
-  const bytes = fromBase64Url(data);
+async function openRaw(key: CryptoKey, bytes: Uint8Array<ArrayBuffer>, about: string): Promise<Uint8Array<ArrayBuffer>> {
   if (bytes[0] !== VERSION) throw new Error('Locked by a newer BrewHive.');
   return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.subarray(1, 1 + IV_BYTES), additionalData: utf8(about) }, key, bytes.subarray(1 + IV_BYTES)));
 }
+
+const lockBytes = async (key: CryptoKey, plain: Uint8Array<ArrayBuffer>, about: string): Promise<string> => toBase64Url(await lockRaw(key, plain, about));
+const openBytes = async (key: CryptoKey, data: string, about: string): Promise<Uint8Array<ArrayBuffer>> => openRaw(key, fromBase64Url(data), about);
 
 export const lockDataKey = (dataKey: Uint8Array<ArrayBuffer>, opener: Opener): Promise<string> => lockBytes(opener.key, dataKey, 'data key');
 export const openDataKey = (wrapped: string, opener: Opener): Promise<Uint8Array<ArrayBuffer>> => openBytes(opener.key, wrapped, 'data key');
@@ -128,16 +129,22 @@ export interface RecordKeys {
   /** Tied to its name, so the server can't hand back one record as another. */
   lock(name: string, value: unknown): Promise<string>;
   open(name: string, data: string): Promise<unknown>;
+  /** The same for a photo's JPEG, with a key of its own and as bytes. */
+  lockPhoto(name: string, jpeg: ArrayBuffer): Promise<ArrayBuffer>;
+  openPhoto(name: string, locked: ArrayBuffer): Promise<ArrayBuffer>;
 }
 
 export async function recordKeys(dataKey: Uint8Array<ArrayBuffer>): Promise<RecordKeys> {
   const base = await crypto.subtle.importKey('raw', dataKey, 'HKDF', false, ['deriveKey']);
   const from = (use: string) => ({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(), info: utf8(`brewhive sync ${use} 1`) });
   const locker = await crypto.subtle.deriveKey(from('records'), base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  const photoLocker = await crypto.subtle.deriveKey(from('photos'), base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
   const namer = await crypto.subtle.deriveKey(from('names'), base, { name: 'HMAC', hash: 'SHA-256', length: 256 }, false, ['sign']);
   return {
     nameOf: async (key) => toBase64Url(new Uint8Array(await crypto.subtle.sign('HMAC', namer, utf8(key))).subarray(0, 16)),
     lock: (name, value) => lockBytes(locker, utf8(JSON.stringify(value)), name),
     open: async (name, data) => JSON.parse(new TextDecoder().decode(await openBytes(locker, data, name))),
+    lockPhoto: async (name, jpeg) => (await lockRaw(photoLocker, jpeg, name)).buffer,
+    openPhoto: async (name, locked) => (await openRaw(photoLocker, new Uint8Array(locked), name)).buffer,
   };
 }

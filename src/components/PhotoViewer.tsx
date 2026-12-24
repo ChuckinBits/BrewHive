@@ -7,6 +7,7 @@ import { PHOTO_QUALITIES, type Photo } from '../db/types.ts';
 import { formatBytes } from '../lib/photos.ts';
 import { Icon } from '../icons/Icon.tsx';
 import { PhotoImg } from './PhotoImg.tsx';
+import { useSyncState } from './SyncCard.tsx';
 import { ConfirmSheet, toast } from './ui.tsx';
 
 interface Props {
@@ -24,6 +25,8 @@ interface Props {
 export function PhotoViewer({ photos, start, onClose, describe, deleteMessage, onDelete }: Props) {
   const [index, setIndex] = useState(Math.min(start, photos.length - 1));
   const [deleting, setDeleting] = useState(false);
+  const syncState = useSyncState();
+  const syncs = !!syncState && !syncState.removed;
   const photo = photos[Math.min(index, photos.length - 1)];
   const [caption, setCaption] = useState(photo?.caption ?? '');
   const ref = useRef<HTMLDivElement>(null);
@@ -126,7 +129,7 @@ export function PhotoViewer({ photos, start, onClose, describe, deleteMessage, o
             ((cover) =>
               cover && (photo.batchId || photo.eventId || photo.cellarId)
                 ? `It's taken off here, and stays the cover of ${cover.name}.`
-                : 'It is removed from this device. A backup you saved before still has it.')(allRecipes.find((r) => r.coverPhotoId === photo.id))
+                : `It is removed from ${syncs ? 'all your synced devices' : 'this device'}. A backup you saved before still has it.`)(allRecipes.find((r) => r.coverPhotoId === photo.id))
           }
           confirmLabel="Delete"
           onClose={() => setDeleting(false)}

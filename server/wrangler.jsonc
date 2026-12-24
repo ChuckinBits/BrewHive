@@ -18,6 +18,9 @@
     { "binding": "DB", "database_name": "brewhive-links", "database_id": "d975cea7-062f-49b3-aa89-f16f9bae466b" },
     { "binding": "SYNC_DB", "database_name": "brewhive-sync", "database_id": "36a4427c-a5fa-469d-9a1f-6b0dff73d29d" },
   ],
+  // Where sync keeps photos, still locked. It needs R2 turned on in the account, and a bucket with this
+  // name before deploying. Without this line, photos stay on their devices and the rest syncs.
+  "r2_buckets": [{ "binding": "SYNC_PHOTOS", "bucket_name": "brewhive-photos" }],
   // New links from one visitor: 5 a minute, about.
   "ratelimits": [{ "name": "NEW_LINKS", "namespace_id": "1", "simple": { "limit": 5, "period": 60 } }],
   // Once a day, deletes the codes that keep one connection to one report of a recipe, after 30 days.

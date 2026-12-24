@@ -5,7 +5,7 @@ page is for anyone checking that claim, running the server, or changing the code
 
 It's under **More**, **Sync and backup**. Copies of the app built for their own server always show it. On
 brewhive.app it's still being tried out: it takes a code, and it's hidden until `brewhive.app/app/#/sync` has
-been opened once on that device. Photos don't sync yet.
+been opened once on that device.
 
 ## What the server can see
 
@@ -13,6 +13,7 @@ Everything from a brew log is encrypted on the device before it's sent. The serv
 
 - records it can't read, under names that say nothing about them
 - how many there are, how big each is, and when a device sends or asks for them
+- photos it can't look at, the same way
 - each device's name, encrypted, and the last day it was here
 - the last day the account can send changes, if its code had an end
 - hashes of the tokens and codes devices show it, never those themselves
@@ -50,8 +51,27 @@ off as another. It could still hold back changes, or give an old copy to a devic
 
 A device that meets a higher `v` than it knows stops and asks to be updated, rather than misreading it.
 
-These stay on the device: photos (for now), sample batches and what's logged on them, starter ingredients
+These stay on the device: sample batches and what's logged on them, starter ingredients
 you haven't changed, and settings about how that device looks.
+
+## Photos
+
+A photo is two things: a record with its caption, date and where it belongs, which syncs like any other, and
+its JPEG, which is a file of its own. The file is a version byte, 12 random bytes and the JPEG encrypted
+with AES-256-GCM, under a key made from the data key just for photos. That's 29 bytes more than the photo. Its name is
+made the same way as a record's, from `photoFiles/<id>`, and is part of what's authenticated.
+
+A file is sent before its record, and deleted before its record says so. So a device never hears of a photo it can't
+get. Photos have their turn after the records, one at a time, and records keep syncing meanwhile. Each device makes
+its own small copy for lists. What's left to do is found by comparing, so stopping halfway is fine here too.
+
+A photo that arrives is saved by itself, and only while BrewHive is in front, for the same reason as below. Until
+then it shows as an empty frame, and a backup file made on that device says how many aren't in it. When the space for
+photos is full, new ones stay on their device and everything else keeps syncing.
+
+A deleted photo stays deleted, even if its caption was changed on another device meanwhile, since the file is gone.
+
+A BrewHive from before photos synced skips their records. Once it's updated, it reads everything once more to get them.
 
 ## Syncing
 
@@ -87,7 +107,7 @@ Each record is compared with how it was when they last agreed:
   keeps its own unit.
 - **The same thing changed:** the newer record's is used. The card in More then lists it, to use the other one instead.
 - **Deleted on one, changed on the other:** the change wins, and it's back. A batch deleted on one device
-  while something was logged on it on another also stays.
+  while something was logged on it, or a photo added, on another also stays.
 - **A new recipe version on both:** both are kept. The one that synced second gets the next number, and
   batches started from it follow.
 
@@ -95,7 +115,7 @@ Each record is compared with how it was when they last agreed:
 
 ## Requests
 
-All answers are JSON, and errors are `{ error }`. After the first three, each needs
+All answers are JSON except a photo, and errors are `{ error }`. After the first three, each needs
 `Authorization: Bearer <device token>`.
 
 | Request | What it does |
@@ -105,6 +125,8 @@ All answers are JSON, and errors are `{ error }`. After the first three, each ne
 | `POST /sync/join` with `{ device }` and the link token as Bearer | Links a device with a link code: `{ wrapped }` |
 | `GET /sync/records?since=<number>` | What changed after that: `{ records: [{ id, seq, data }], more }` |
 | `POST /sync/records` with `{ changes: [{ id, base, data }] }` | Sends changes: `{ saved, refused }` |
+| `PUT`, `GET` and `DELETE /sync/photos/<name>` | Keeps, gives back and deletes a photo's file, as it is |
+| `GET /sync/space` | What's kept: `{ records, bytes, photos, photoBytes, photoMost }` |
 | `POST /sync/links` with `{ code, wrapped }` | Makes a link code |
 | `PUT /sync/recovery` with `{ recovery, wrapped }` | Sets a new recovery key |
 | `GET /sync/devices`, `PUT /sync/devices/me`, `DELETE /sync/devices/:id` | Lists, names and removes devices |
@@ -121,9 +143,10 @@ All answers are JSON, and errors are `{ error }`. After the first three, each ne
 | `src/lib/syncScope.ts` | What syncs and what stays |
 | `src/lib/syncMerge.ts` | Merging a record changed on two devices |
 | `src/lib/syncEngine.ts` | One round of syncing |
+| `src/lib/syncPhotos.ts` | The photos themselves |
 | `src/lib/sync.ts` | When it runs, and what's said when it can't |
 | `src/lib/syncJoin.ts`, `syncClash.ts` | What linking would do, and picking between two changes |
 | `src/db/syncDevice.ts` | What's kept on the device |
 | `src/components/SyncCard.tsx`, `SyncSheets.tsx` | The screens |
 | `src/lib/syncDemo.ts` | The stand-in for hosted previews. The app is built without it |
-| `server/src/sync.ts`, `syncStore.ts` | The server, and its tables |
+| `server/src/sync.ts`, `syncStore.ts`, `photoFiles.ts` | The server, its tables, and photos in a folder |

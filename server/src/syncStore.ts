@@ -55,10 +55,37 @@ export const SYNC_TABLES = [
   'CREATE UNIQUE INDEX IF NOT EXISTS sync_records_new ON sync_records (account, seq, size)',
 ];
 
+/** Apart from the others, as a database from before photos has only those. */
+const PHOTO_TABLES = [
+  // The photos themselves are files (sync.ts). `ready` is 0 until one is all there, and again once it's to be deleted.
+  'CREATE TABLE IF NOT EXISTS sync_photos (account TEXT NOT NULL, id TEXT NOT NULL, size INTEGER NOT NULL, day TEXT NOT NULL, ready INTEGER NOT NULL, PRIMARY KEY (account, id)) WITHOUT ROWID',
+  'CREATE INDEX IF NOT EXISTS sync_photos_unready ON sync_photos (day) WHERE ready = 0',
+  `CREATE TRIGGER IF NOT EXISTS sync_photos_in AFTER INSERT ON sync_photos BEGIN
+    INSERT INTO sync_space (account, photos, bytes) VALUES (NEW.account, 1, NEW.size), ('', 1, NEW.size) ON CONFLICT (account) DO UPDATE SET photos = photos + 1, bytes = bytes + excluded.bytes;
+  END`,
+  `CREATE TRIGGER IF NOT EXISTS sync_photos_new_size AFTER UPDATE OF size ON sync_photos BEGIN
+    UPDATE sync_space SET bytes = bytes + NEW.size - OLD.size WHERE account IN (NEW.account, '');
+  END`,
+  `CREATE TRIGGER IF NOT EXISTS sync_photos_out AFTER DELETE ON sync_photos BEGIN
+    UPDATE sync_space SET photos = photos - 1, bytes = bytes - OLD.size WHERE account IN (OLD.account, '');
+  END`,
+  // The sums for each account, and for all of them under '', so checking for space doesn't read every photo.
+  // Last, as no photo can be added without it: then the triggers are there for the first one.
+  'CREATE TABLE IF NOT EXISTS sync_space (account TEXT PRIMARY KEY, photos INTEGER NOT NULL, bytes INTEGER NOT NULL) WITHOUT ROWID',
+];
+
+/** What an account's photos can take, and what everyone's can. */
+export interface PhotoLimits {
+  photos: number;
+  bytes: number;
+  allBytes: number;
+}
+
 export type SyncStore = ReturnType<typeof syncStore>;
 
 export function syncStore(run: Sql) {
   const sql = withTables(run, SYNC_TABLES);
+  const photoSql = withTables(run, PHOTO_TABLES);
   return {
     /** The days a code gives, or null when it isn't one or someone else used it. */
     async useCode(hash: string, by: string): Promise<number | null> {
@@ -79,6 +106,8 @@ export function syncStore(run: Sql) {
       await sql('UPDATE sync_accounts SET recovery = ?, wrapped = ? WHERE id = ?', recovery, wrapped, account);
     },
     async removeAccount(account: string): Promise<void> {
+      // Its photos are deleted by whoever asks for unreadyPhotos next.
+      await photoSql("UPDATE sync_photos SET ready = 0, day = '' WHERE account = ?", account);
       // Devices first: from then on nothing can add to what's being deleted.
       for (const table of ['sync_devices', 'sync_links', 'sync_records']) await sql(`DELETE FROM ${table} WHERE account = ?`, account);
       await sql('DELETE FROM sync_accounts WHERE id = ?', account);
@@ -157,6 +186,41 @@ export function syncStore(run: Sql) {
       if (!count) return { records: [], more: false };
       const rows = await sql('SELECT id, seq, data FROM sync_records WHERE account = ? AND seq > ? AND seq <= ? ORDER BY seq', account, since, Number(next[count - 1].seq));
       return { records: rows.map((r) => ({ id: String(r.id), seq: Number(r.seq), data: String(r.data) })), more: next.length > count };
+    },
+
+    async hasPhoto(account: string, id: string): Promise<boolean> {
+      return (await photoSql('SELECT id FROM sync_photos WHERE account = ? AND id = ? AND ready = 1', account, id)).length > 0;
+    },
+    /** Keeps a place for a photo that's about to come. False when there's no space for it. */
+    async expectPhoto(p: { account: string; id: string; size: number; day: string }, most: PhotoLimits): Promise<boolean> {
+      const rows = await photoSql(
+        `INSERT INTO sync_photos (account, id, size, day, ready) SELECT ?, ?, ?, ?, 0
+         WHERE NOT EXISTS (SELECT 1 FROM sync_space WHERE account = ? AND (photos >= ? OR bytes + ? > ?)) AND NOT EXISTS (SELECT 1 FROM sync_space WHERE account = '' AND bytes + ? > ?)
+         ON CONFLICT (account, id) DO UPDATE SET size = excluded.size, day = excluded.day, ready = 0 RETURNING id`,
+        ...[p.account, p.id, p.size, p.day, p.account, most.photos, p.size, most.bytes, p.size, most.allBytes],
+      );
+      return rows.length > 0;
+    },
+    /** All of it is there. Nothing happens when the account was deleted meanwhile, so it goes too. */
+    async havePhoto(account: string, id: string): Promise<void> {
+      await sql('UPDATE sync_photos SET ready = 1 WHERE account = ? AND id = ? AND EXISTS (SELECT 1 FROM sync_accounts WHERE id = ?)', account, id, account);
+    },
+    /** Marks one for deleting, for whoever asks for unreadyPhotos next. */
+    async dropPhoto(account: string, id: string): Promise<void> {
+      await photoSql("UPDATE sync_photos SET ready = 0, day = '' WHERE account = ? AND id = ?", account, id);
+    },
+    /** Photos to delete: dropped, or never all there and from before `day`. */
+    async unreadyPhotos(day: string, most: number): Promise<{ account: string; id: string }[]> {
+      const rows = await photoSql('SELECT account, id FROM sync_photos WHERE ready = 0 AND day < ? LIMIT ?', day, most);
+      return rows.map((r) => ({ account: String(r.account), id: String(r.id) }));
+    },
+    /** Once their files are gone. */
+    async forgetPhotos(photos: { account: string; id: string }[], day: string): Promise<void> {
+      await photoSql("DELETE FROM sync_photos WHERE ready = 0 AND day < ? AND (account, id) IN (SELECT value ->> 'account', value ->> 'id' FROM json_each(?))", day, JSON.stringify(photos));
+    },
+    async photoSpace(account: string): Promise<{ photos: number; bytes: number }> {
+      const [row] = await photoSql('SELECT photos, bytes FROM sync_space WHERE account = ?', account);
+      return { photos: Number(row?.photos ?? 0), bytes: Number(row?.bytes ?? 0) };
     },
   };
 }

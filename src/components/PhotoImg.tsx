@@ -2,6 +2,7 @@
 // reads them when it's shown and shows them through a short-lived URL, let go of when it isn't.
 
 import { useEffect, useState } from 'react';
+import { subscribe } from '../db/idb.ts';
 import { photos } from '../db/store.ts';
 import type { Photo } from '../db/types.ts';
 import { framePlacement } from '../lib/photoLinks.ts';
@@ -31,12 +32,22 @@ export function usePhotoUrl(photo: Photo | null | undefined, full = false): stri
       setLoaded(null);
       return;
     }
-    photos.file(id).then(
-      (f) => live && setLoaded(f ? { id, blob: full ? f.full : (f.thumb ?? f.full) } : null),
-      () => live && setLoaded(null),
-    );
+    let stop = () => {};
+    const read = () =>
+      photos.file(id).then(
+        (f) => {
+          if (!live) return;
+          setLoaded(f ? { id, blob: full ? f.full : (f.thumb ?? f.full) } : null);
+          stop();
+          // Still to come from another device: looks again after each change.
+          stop = f ? () => {} : subscribe(() => void read());
+        },
+        () => live && setLoaded(null),
+      );
+    void read();
     return () => {
       live = false;
+      stop();
     };
     // A photo's bytes change only when its size does (a restore): read again then.
   }, [id, full, photo?.bytes, photo?.updatedAt]);

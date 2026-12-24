@@ -107,6 +107,12 @@ export async function getOne<T>(store: StoreName, id: string): Promise<T | undef
   return result(db.transaction(store, 'readonly').objectStore(store).get(id) as IDBRequest<T | undefined>);
 }
 
+/** The ids in a store, without reading what's kept under them. */
+export async function getIds(store: StoreName): Promise<string[]> {
+  const db = await openDb();
+  return (await result(db.transaction(store, 'readonly').objectStore(store).getAllKeys())) as string[];
+}
+
 export async function putMany<T>(store: StoreName, records: T[]): Promise<void> {
   if (records.length === 0) return;
   const db = await openDb();
@@ -147,12 +153,15 @@ export async function readTogether(stores: StoreName[]): Promise<Map<StoreName, 
  * `also` are stores it can save to that nothing is read from. With `quiet`, screens aren't told: for many
  * saves in a row, call notify after the last, or they read everything again after each.
  */
-export async function changeTogether(read: { store: StoreName; id: string }[], also: StoreName[], decide: (found: unknown[]) => { store: StoreName; put: unknown[] }[] | null, quiet = false): Promise<boolean> {
+export async function changeTogether(read: { store: StoreName; id: string }[], also: StoreName[], decide: (found: unknown[]) => { store: StoreName; put?: unknown[]; remove?: string[] }[] | null, quiet = false): Promise<boolean> {
   const db = await openDb();
   const tx = db.transaction([...new Set([...read.map((r) => r.store), ...also])], 'readwrite');
   const found = await Promise.all(read.map((r) => result(tx.objectStore(r.store).get(r.id) as IDBRequest<unknown>)));
   const writes = decide(found);
-  for (const w of writes ?? []) for (const record of w.put) tx.objectStore(w.store).put(record);
+  for (const w of writes ?? []) {
+    for (const record of w.put ?? []) tx.objectStore(w.store).put(record);
+    for (const id of w.remove ?? []) tx.objectStore(w.store).delete(id);
+  }
   await finish(tx);
   if (writes && !quiet) notify();
   return writes !== null;

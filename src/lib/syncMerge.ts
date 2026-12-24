@@ -53,6 +53,7 @@ const TOGETHER: Partial<Record<StoreName, string[][]>> = {
   packaging: [['kind', 'quantity', 'price', 'reason']],
   shopping: [['quantity', 'unit']],
   equipment: [['capacityL', 'capacityUnit']],
+  photos: [['batchId', 'eventId', 'cellarId', 'recipeId']],
 };
 /** Lists whose items are told apart by one of their fields, so each item can be changed on its own. */
 const LISTS: Record<string, string> = { ingredients: 'id', versions: 'number', shortLinks: 'secret', ingredientCategories: 'id' };
@@ -75,14 +76,19 @@ export function mergeRecords(store: StoreName, base: SyncRecord | undefined, min
   // Deleted on one device: it stays deleted, unless the other changed something in it.
   if (!!mine.deletedAt !== !!theirs.deletedAt) {
     const [gone, kept] = mine.deletedAt ? [mine, theirs] : [theirs, mine];
+    // A deleted photo's JPEG is gone everywhere, so a change to its caption can't bring it back.
+    if (store === 'photos' && !base.deletedAt) return { record: gone, ...none };
     // Brought back on one, rather than deleted on the other.
     if (!base.deletedAt && contents(kept) === contents(base)) return { record: gone, ...none };
   }
 
   const clashes: Clash[] = [];
   const [newer, older] = mineNewer ? [mine, theirs] : [theirs, mine];
-  const clash = (field: string, used: Record<string, unknown>, other: Record<string, unknown>, item?: unknown) =>
+  const clash = (field: string, used: Record<string, unknown>, other: Record<string, unknown>, item?: unknown) => {
+    // Where a photo belongs is an id, which says nothing to anyone.
+    if (store === 'photos' && field !== 'caption') return;
     clashes.push({ store, id: mine.id, field, used, other, ...(item === undefined ? {} : { item }), mine: mineNewer, usedAt: newer.updatedAt, otherAt: older.updatedAt });
+  };
   const out: SyncRecord = { ...theirs };
   const set = (field: string, value: unknown) => {
     if (value === undefined) delete out[field];

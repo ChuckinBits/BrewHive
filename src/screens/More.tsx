@@ -59,8 +59,9 @@ export function MoreScreen({ sync }: { sync?: { code?: string } }) {
     // Hosted previews cannot save files to the device.
     if (isDemo()) return toast('Backups are switched off in this preview');
     try {
-      downloadFile(await backupFile(photos));
-      toast('Backup saved to your downloads');
+      const file = await backupFile(photos);
+      downloadFile(file);
+      toast(file.missing ? `Backup saved, without ${plural(file.missing, 'photo')} that ${file.missing === 1 ? 'hasn’t' : 'haven’t'} come to this device yet` : 'Backup saved to your downloads');
     } catch (error) {
       console.error(error);
       toast('The backup could not be saved');
@@ -220,7 +221,7 @@ export function MoreScreen({ sync }: { sync?: { code?: string } }) {
       <section className="card">
         <h2>Backups</h2>
         <p className="muted">
-          {syncs ? 'Your brew log syncs, but its photos don’t yet. A backup file is a copy you keep yourself, with your photos in it, and it works without sync.' : settings.cloudSharing || links
+          {syncs ? 'Your brew log syncs, with its photos. A backup file is a copy you keep yourself, and it works without sync.' : settings.cloudSharing || links
             ? 'Your brew log is stored on this device only, and short links don’t back it up. Save a backup now and then, especially before clearing your browser data.'
             : 'Your brew log is stored on this device only. None of it is sent anywhere. Save a backup now and then, especially before clearing your browser data.'}
         </p>

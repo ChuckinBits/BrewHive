@@ -4,13 +4,15 @@
 import { useSyncExternalStore } from 'react';
 import { notify, subscribe } from '../db/idb.ts';
 import { ensureOgEntries, ensureStarterIngredients } from '../db/store.ts';
-import { changeSyncState, deviceStore, readSyncState, unlinkDevice, type SyncState } from '../db/syncDevice.ts';
+import { changeSyncState, devicePhotos, deviceStore, readSyncState, unlinkDevice, type SyncState } from '../db/syncDevice.ts';
 import { cloudConfig } from './cloudAddress.ts';
 import { isDemo } from './demo.ts';
 import { fromBase64Url } from './shortLink.ts';
 import { SyncError, syncApi, type DeviceApi } from './syncApi.ts';
 import { syncNow, waitingToSend, type SyncDeviceStore, type SyncResult } from './syncEngine.ts';
 import { recordKeys } from './syncKeys.ts';
+import { isPhotoWaiting, newMarks, photoWork, syncPhotos, type PhotoMarks } from './syncPhotos.ts';
+import { placeOf } from './syncScope.ts';
 
 const { address, own } = cloudConfig({ VITE_CLOUD_URL: import.meta.env.VITE_CLOUD_URL });
 /** Your own server's name, or null on BrewHive Cloud. */
@@ -53,10 +55,19 @@ export interface SyncActivity {
   problem: string | null;
   /** How many records have synced, during the first sync. Null before it starts and once it's over. */
   done: number | null;
+  /** How many photos were sent and got, out of those there are to do. Null when there are none. */
+  photos: { done: number; total: number } | null;
+  /** Photos that stay on this device for now, and why. */
+  photosHeld: number;
+  photosWhy: 'space' | 'off' | 'big' | null;
 }
-let activity: SyncActivity = { working: false, waiting: 0, tooBig: 0, problem: null, done: null };
+const QUIET: SyncActivity = { working: false, waiting: 0, tooBig: 0, problem: null, done: null, photos: null, photosHeld: 0, photosWhy: null };
+let activity = QUIET;
 /** Which those are, so they aren't tried again and again. */
 let tooBig = new Set<string>();
+/** What's known about the photos of the account this device is linked to. */
+let marks: PhotoMarks & { token: string } = { token: '', ...newMarks() };
+const marksFor = (token: string) => (marks.token === token ? marks : (marks = { token, ...newMarks() }));
 const watchers = new Set<() => void>();
 function show(change: Partial<SyncActivity>): void {
   activity = { ...activity, ...change };
@@ -75,6 +86,7 @@ const SETTLE_MS = 2000;
 const EVERY_MS = 60_000;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let running: Promise<SyncResult | null> | null = null;
+let photosRunning: Promise<void> | null = null;
 
 /** Someone's in the middle of something: a form would save over what arrived meanwhile. */
 function isEditing(): boolean {
@@ -120,7 +132,7 @@ function deviceInFront({ token, syncedAt }: SyncState): SyncDeviceStore & { save
       const all = await device.read();
       synced = new Set(all.synced.keys());
       if (!syncedAt) show({ done: synced.size });
-      return all;
+      return { ...all, notYet: isPhotoWaiting(all, marksFor(token)) };
     },
     async save(write) {
       if (write.records.length && document.visibilityState === 'hidden') throw new SyncError('background');
@@ -135,13 +147,122 @@ function deviceInFront({ token, syncedAt }: SyncState): SyncDeviceStore & { save
   };
 }
 
-/** Syncs now. Null when sync is off, or it didn't work, which useSyncActivity says. */
+/**
+ * Syncs now, then carries on with the photos without being waited for. Null when sync is off, or it
+ * didn't work, which useSyncActivity says.
+ */
 export function syncThisDevice(): Promise<SyncResult | null> {
-  running ??= alone(round).finally(() => {
-    running = null;
-  });
+  running ??= alone(round)
+    .then((result) => {
+      if (result) photosRunning ??= photosAlone(photoRound).finally(() => (photosRunning = null));
+      return result;
+    })
+    .finally(() => {
+      running = null;
+    });
   return running;
 }
+/** For the button: tries again what couldn't be done before. */
+export function syncAgain(): Promise<SyncResult | null> {
+  marks.stopped = null;
+  marks.stuck.clear();
+  marks.missing.clear();
+  return syncThisDevice();
+}
+
+/**
+ * Photos can take minutes, so they have a turn of their own and records sync meanwhile. A window that keeps
+ * it too long may be paused, so then it's taken: at worst both send the same photo, which is fine.
+ */
+async function photosAlone(run: () => Promise<void>): Promise<void> {
+  if (!navigator.locks) return run();
+  const waiting = new AbortController();
+  const timer = setTimeout(() => waiting.abort(), TURN_MS);
+  let mine = false;
+  const go = () => {
+    mine = true;
+    clearTimeout(timer);
+    return run();
+  };
+  try {
+    await navigator.locks.request('brewhive-sync-photos', { signal: waiting.signal }, go);
+  } catch {
+    // Taken by another window later on is fine too.
+    if (!mine) await navigator.locks.request('brewhive-sync-photos', { steal: true }, go).catch(() => {});
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** How often screens hear about photos that came, as they read everything again each time. */
+const TELL_MS = 2000;
+/** A server that was full or keeps no photos is asked again after this. */
+const PHOTOS_AGAIN_MS = 10 * 60_000;
+/** After photos failed, a change to something else doesn't start them again before this. */
+let photosAgainAt = 0;
+
+/** Never fails: what goes wrong is shown, and it's tried again after the next sync. */
+async function photoRound(): Promise<void> {
+  const state = await readSyncState();
+  if (!state || state.removed) return;
+  const marks = marksFor(state.token);
+  const device = deviceStore(state.token);
+  const photos = devicePhotos(state.token);
+  let looks = 0;
+  let told = Date.now();
+  let untold = false;
+  try {
+    const wasStopped = marks.stopped;
+    await syncPhotos({
+      api: deviceApi(state),
+      keys: await recordKeys(fromBase64Url(state.dataKey)),
+      marks,
+      photos: {
+        ...photos,
+        async save(id, jpeg) {
+          front();
+          const saved = await photos.save(id, jpeg);
+          untold ||= saved;
+          if (untold && Date.now() - told > TELL_MS) {
+            notify();
+            untold = false;
+            told = Date.now();
+          }
+          return saved;
+        },
+      },
+      async look() {
+        looks++;
+        const read = await device.read();
+        const work = photoWork(read, await photos.here(), marks);
+        showPhotos(work.held.length);
+        return work;
+      },
+      async records() {
+        // A form that's open would save over what came in, so they go with the next sync.
+        if (!isEditing()) await syncThisDevice();
+      },
+      ready: front,
+      progress: (done, total) => show({ photos: { done, total } }),
+    });
+    if (marks.stopped && !wasStopped) setTimeout(() => (marks.stopped = null), PHOTOS_AGAIN_MS);
+  } catch (e) {
+    const why = e instanceof SyncError ? e.why : (e as Error | null)?.name === 'QuotaExceededError' ? 'storage' : 'failed';
+    if (!(e instanceof SyncError)) console.error(e);
+    // Turned off meanwhile, or in the background: nothing to say.
+    photosAgainAt = Date.now() + EVERY_MS;
+    if (why !== 'background' && (await readSyncState())?.token === state.token) show({ problem: why });
+  } finally {
+    show({ photos: null });
+    if (untold) notify();
+  }
+  if (looks > 1 && (await readSyncState())?.token === state.token) show({ waiting: (await countWaiting(state)).waiting });
+}
+/** As in deviceInFront: nothing is saved from the background. */
+function front(): void {
+  if (document.visibilityState === 'hidden') throw new SyncError('background');
+}
+const showPhotos = (held: number) => show({ photosHeld: held, photosWhy: held ? (marks.stopped ?? 'big') : null });
 
 async function round(): Promise<SyncResult | null> {
   const state = await readSyncState();
@@ -157,7 +278,7 @@ async function round(): Promise<SyncResult | null> {
       await ensureOgEntries();
     }
     await changeSyncState(state.token, (now) => ({ syncedAt: new Date().toISOString(), clashes: [...now.clashes, ...result.clashes].slice(-MAX_CLASHES) }));
-    show({ working: false, problem: null, done: null, tooBig: tooBig.size, waiting: await countWaiting(state) });
+    show({ working: false, problem: null, done: null, tooBig: tooBig.size, waiting: (await countWaiting(state)).waiting });
     return result;
   } catch (e) {
     const why = e instanceof SyncError ? e.why : 'failed';
@@ -168,7 +289,7 @@ async function round(): Promise<SyncResult | null> {
     }
     if (!(e instanceof SyncError)) console.error(e);
     if (why === 'removed') await changeSyncState(state.token, () => ({ removed: true }));
-    show({ working: false, problem: why, waiting: await countWaiting(state).catch(() => activity.waiting) });
+    show({ working: false, problem: why, waiting: await countWaiting(state).then((n) => n.waiting, () => activity.waiting) });
     return null;
   } finally {
     if (device.saved) notify();
@@ -176,11 +297,18 @@ async function round(): Promise<SyncResult | null> {
 }
 const MAX_CLASHES = 50;
 
-const countWaiting = async (state: SyncState): Promise<number> => waitingToSend(await deviceStore(state.token).read()).filter(([key]) => !tooBig.has(key)).length;
-/** How many records the first sync has: what's in the synced brew log, and what this device will send. */
+/** Leaves out what can't be sent, which would otherwise be tried again and again. `ready` is without photos that aren't sent yet. */
+async function countWaiting(state: SyncState): Promise<{ waiting: number; ready: number }> {
+  const read = await deviceStore(state.token).read();
+  const waiting = waitingToSend(read).filter(([key]) => !tooBig.has(key));
+  if (!waiting.some(([key]) => placeOf(key).store === 'photos')) return { waiting: waiting.length, ready: waiting.length };
+  const { send, drop, held } = photoWork(read, await devicePhotos(state.token).here(), marksFor(state.token));
+  return { waiting: waiting.length - held.length, ready: waiting.length - held.length - send.length - drop.length };
+}
+/** How many records the first sync has: what's in the synced brew log, and what this device will send. Its photos come after. */
 export async function countFirst(there: Iterable<string> = []): Promise<number> {
   const here = await deviceStore('').read();
-  return new Set([...there, ...waitingToSend({ ...here, synced: new Map() }).map(([key]) => key)]).size;
+  return new Set([...there, ...waitingToSend({ ...here, synced: new Map() }).map(([key]) => key).filter((key) => placeOf(key).store !== 'photos')]).size;
 }
 export const deviceApi = (state: Pick<SyncState, 'token'>): DeviceApi => api.as(state.token);
 
@@ -188,9 +316,10 @@ async function afterChange(): Promise<void> {
   const state = await readSyncState();
   if (!state || state.removed) return;
   if (isEditing()) return soon();
-  const waiting = await countWaiting(state);
+  const { waiting, ready } = await countWaiting(state);
   if (waiting !== activity.waiting) show({ waiting });
-  if (waiting) await syncThisDevice();
+  // Each sync saves when it was, which is a change too: photos on their way, or that just failed, don't start another.
+  if (photosRunning || Date.now() < photosAgainAt ? ready : waiting) await syncThisDevice();
 }
 function soon(): void {
   clearTimeout(timer);
@@ -219,7 +348,7 @@ export async function stopSync(everywhere = false): Promise<void> {
   if (everywhere) await deviceApi(state).removeAccount();
   else if (!state.removed) await deviceApi(state).removeDevice('me').catch(() => {});
   await unlinkDevice();
-  show({ working: false, waiting: 0, tooBig: 0, problem: null, done: null });
+  show(QUIET);
 }
 
 /** What to say about each reason sync can stop. */
@@ -235,6 +364,7 @@ export function whyText(why: string, server = ownServer ? 'Your server' : 'BrewH
     link: 'That code doesn’t work. It may have been used, or run out after 10 minutes. Get a new one on your other device.',
     recovery: 'No synced brew log has this key. If you made a new one later, only that one works.',
     space: 'Your synced brew log is full, so new changes stay on this device.',
+    storage: 'There isn’t enough space on this device for the rest of your photos. Free some up, and they come by themselves.',
     ended: 'Your code has run out, so changes stay on this device. Everything here is still yours.',
     update: 'Another device has a newer BrewHive. Close this one and open it again to update it.',
     removed: 'This device isn’t linked any more.',

@@ -6,9 +6,10 @@ import { saveSettled, useQuery } from '../db/store.ts';
 import { changeSyncState, readSyncState, unlinkDevice, type SyncState } from '../db/syncDevice.ts';
 import type { Base } from '../db/types.ts';
 import { fmtDateShort, fmtDateTime, plural, toLocalMinute, today } from '../lib/format.ts';
-import { deviceApi, ownServer, stopSync, syncThisDevice, useSyncActivity, whyText, type SyncActivity } from '../lib/sync.ts';
+import { deviceApi, ownServer, stopSync, syncAgain, useSyncActivity, whyText, type SyncActivity } from '../lib/sync.ts';
 import { changeRecoveryKey, linkedDevices } from '../lib/syncAccount.ts';
-import type { SyncDevice } from '../lib/syncApi.ts';
+import { formatBytes } from '../lib/photos.ts';
+import type { SyncDevice, SyncSpace } from '../lib/syncApi.ts';
 import { clashName, clashText, withOther } from '../lib/syncClash.ts';
 import { newRecoveryKey } from '../lib/syncKeys.ts';
 import type { Clash } from '../lib/syncMerge.ts';
@@ -111,8 +112,38 @@ function FirstStatus({ state, activity }: { state: SyncState; activity: SyncActi
   );
 }
 
+/** Fewer than this are over too soon for a bar. */
+const MANY_PHOTOS = 4;
+
+/** What the server keeps for this account. Asked for when the card opens, and again after photos. */
+function SpaceUsed({ state, photos }: { state: SyncState; photos: boolean }) {
+  const [space, setSpace] = useState<SyncSpace | null>(null);
+  const first = !state.syncedAt;
+  useEffect(() => {
+    let live = true;
+    // An older server doesn't say, and offline it can't.
+    if (!first && !photos) deviceApi(state).space().then((s) => live && setSpace(s), () => {});
+    return () => {
+      live = false;
+    };
+  }, [state.token, first, photos]);
+  if (!space) return null;
+  const { bytes, photoBytes, photoMost } = space;
+  return (
+    <li>
+      <span>
+        Space used
+        <small>
+          {formatBytes(bytes + photoBytes)}, {plural(space.photos, 'photo')}
+          {photoMost && photoBytes > photoMost * 0.8 ? `. Photos can take up to ${formatBytes(photoMost)}` : ''}
+        </small>
+      </span>
+    </li>
+  );
+}
+
 function Status({ state, activity }: { state: SyncState; activity: SyncActivity }) {
-  const { working, waiting, problem, tooBig } = activity;
+  const { working, waiting, problem, tooBig, photos, photosHeld, photosWhy } = activity;
   const last = state.syncedAt ? `Last synced ${sinceText(state.syncedAt)}.` : '';
   const kept = waiting ? `${plural(waiting, 'change')} ${waiting === 1 ? 'is' : 'are'} saved on this ${deviceKind()} and will sync ` : '';
   const [tone, title, detail] =
@@ -120,6 +151,8 @@ function Status({ state, activity }: { state: SyncState; activity: SyncActivity 
       ? ['wait', navigator.onLine === false ? 'Waiting for the internet' : `Waiting for ${serverName}`, `${kept ? `${kept}when ${navigator.onLine === false ? 'you’re back online' : 'it can be reached'}. ` : ''}${last}`]
       : problem
         ? ['wait', 'Not syncing', `${whyText(problem)} ${last}`]
+        : photos
+          ? ['wait', 'Syncing photos…', photos.total >= MANY_PHOTOS ? 'You can use BrewHive meanwhile. Photos carry on whenever it’s open.' : '']
         : working && waiting
           ? ['wait', 'Syncing…', '']
           : waiting
@@ -132,8 +165,15 @@ function Status({ state, activity }: { state: SyncState; activity: SyncActivity 
         <strong>{title}</strong>
         {tone === 'ok' && state.syncedAt && <span className="muted"> · synced {sinceText(state.syncedAt)}</span>}
       </p>
+      {!problem && photos && photos.total >= MANY_PHOTOS && <SyncProgress done={photos.done} total={photos.total} photos />}
       {detail && <p className="muted">{detail}</p>}
       {tooBig > 0 && <p className="muted">{plural(tooBig, 'thing')} {tooBig === 1 ? 'is' : 'are'} too big to sync and {tooBig === 1 ? 'stays' : 'stay'} on this {deviceKind()}.</p>}
+      {photosHeld > 0 && (
+        <p className="muted">
+          {photosWhy === 'space' ? 'Your space for photos is full. ' : photosWhy === 'off' ? `${serverName.replace(/^y/, 'Y')} doesn’t keep photos yet. ` : ''}
+          {plural(photosHeld, 'photo')} {photosHeld === 1 ? 'isn’t' : 'aren’t'} synced and {photosHeld === 1 ? 'stays' : 'stay'} on this {deviceKind()}.
+        </p>
+      )}
     </>
   );
 }
@@ -182,9 +222,10 @@ function Linked({ state, onOpen }: { state: SyncState; onOpen: (open: Open) => v
             Make a new one
           </button>
         </li>
+        <SpaceUsed state={state} photos={!!activity.photos} />
       </ul>
       <div className="button-row">
-        <button type="button" className="btn btn-small" disabled={activity.working} onClick={() => void syncThisDevice()}>
+        <button type="button" className="btn btn-small" disabled={activity.working} onClick={() => void syncAgain()}>
           Sync now
         </button>
         <button type="button" className="btn btn-small btn-quiet" onClick={() => onOpen('off')}>
