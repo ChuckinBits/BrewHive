@@ -54,6 +54,7 @@ Most are named after the issue or release they were written for:
 | `fonts` | Inter and Bricolage Grotesque load from the app itself |
 | `backfilter` | Going back from a batch or a bottle keeps the filter picked on Batches or the Cellar |
 | `equipmentfold` | Vessels, Bottles and supplies, and Other gear fold to a count and stay folded; Add still works once open |
+| `tabjump` | Switching pages on a PC: the shelf is never drawn with the wrong columns, and pages line up with and without a scrollbar |
 | `filterrow` | List filters stay on one line on phones |
 | `badbackup` | A damaged backup restores its good records and skips the rest |
 | `huntfixes` | Removing the latest stage change, bottling more than the batch holds, long names |

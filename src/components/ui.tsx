@@ -1,6 +1,6 @@
 // Small building blocks shared by every screen.
 
-import { Children, cloneElement, isValidElement, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
+import { Children, cloneElement, isValidElement, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import { Icon, type IconName } from '../icons/Icon.tsx';
 import { Link, goBack, useFrom } from '../lib/router.tsx';
 import { fmtRating } from '../lib/format.ts';
@@ -408,11 +408,14 @@ export function Toaster() {
 
 // --- Misc -------------------------------------------------------------------
 
-/** Tracks an element's width, for layouts that depend on it. */
+/**
+ * Tracks an element's width, for layouts that depend on it. Measured before the first draw: after it,
+ * the layout for no width would show for a moment (the shelf's 3 columns, then a PC's 6).
+ */
 export function useWidth<T extends HTMLElement>(): [RefObject<T | null>, number] {
   const ref = useRef<T>(null);
   const [width, setWidth] = useState(0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     setWidth(el.clientWidth);
