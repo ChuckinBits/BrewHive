@@ -49,8 +49,9 @@ const estimatedAbv = (recipe: Recipe) =>
 export function RecipesScreen() {
   const { view, sort, setView, setSort } = usePrefs('recipes', 'name');
   const list = useQuery(() => recipes.list());
-  const allPhotos = useQuery(() => photos.list()) ?? [];
-  if (!list) return <TopBar title="Recipes" />;
+  const allPhotos = useQuery(() => photos.list());
+  // With the photos too, or covers would show their icons first.
+  if (!list || !allPhotos) return <TopBar title="Recipes" />;
 
   const sorted = [...list].sort((a, b) => {
     if (sort === 'rating') return byRating(a, b);
