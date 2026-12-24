@@ -6,7 +6,7 @@
 import { useId, type CSSProperties, type ReactNode } from 'react';
 import { FlavorStack } from '../icons/FlavorIcon.tsx';
 import type { CarbLevel, Photo } from '../db/types.ts';
-import { usePhotoUrl } from './PhotoImg.tsx';
+import { usePhotoThumb } from './PhotoImg.tsx';
 import { framePlacement } from '../lib/photoLinks.ts';
 
 /** A photo filling a label's box, placed by its frame. */
@@ -229,7 +229,7 @@ export function VesselArt({ icon, extraIcons = [], color, level, fermenting: act
   const fermenting = active && !carbonated;
   const clip = useId();
   const labelClip = useId();
-  const url = usePhotoUrl(photo);
+  const { url, waiting } = usePhotoThumb(photo);
   const s = SHAPES[shape];
   const top = s.bottom - Math.max(0, Math.min(1, level)) * s.span;
   const a = s.airlockTop;
@@ -274,17 +274,15 @@ export function VesselArt({ icon, extraIcons = [], color, level, fermenting: act
       <path className="vessel-line" d={s.body} fill="none" strokeWidth="2" strokeLinejoin="round" />
       <path d={s.shine} stroke="#FFFFFF" strokeOpacity="0.5" strokeWidth="3" strokeLinecap="round" fill="none" />
       {s.front}
-      {/* Label with the flavor icon */}
+      {/* Label with the flavor icon, or a photo: blank while that's read, so the icon doesn't show first */}
+      <circle cx={s.label.cx} cy={s.label.cy} r={s.label.r} fill={LABEL_FILL} stroke={LABEL_INK} strokeWidth="1.5" />
       {url && photo ? (
         <>
           <LabelImage url={url} photo={photo} x={s.label.cx - s.label.r} y={s.label.cy - s.label.r} w={s.label.r * 2} h={s.label.r * 2} clip={labelClip} />
           <circle cx={s.label.cx} cy={s.label.cy} r={s.label.r} fill="none" stroke={LABEL_INK} strokeWidth="1.5" />
         </>
       ) : (
-        <>
-          <circle cx={s.label.cx} cy={s.label.cy} r={s.label.r} fill={LABEL_FILL} stroke={LABEL_INK} strokeWidth="1.5" />
-          <FlavorStack icons={[icon, ...extraIcons]} size={s.label.r * 1.43} x={s.label.cx - s.label.r * 0.715} y={s.label.cy - s.label.r * 0.715} />
-        </>
+        !waiting && <FlavorStack icons={[icon, ...extraIcons]} size={s.label.r * 1.43} x={s.label.cx - s.label.r * 0.715} y={s.label.cy - s.label.r * 0.715} />
       )}
     </svg>
   );
@@ -297,7 +295,7 @@ export function Carboy(props: Omit<VesselProps, 'shape'>) {
 
 export function Book({ icon, extraIcons = [], color, size = 118, photo }: Common) {
   const clip = useId();
-  const url = usePhotoUrl(photo);
+  const { url, waiting } = usePhotoThumb(photo);
   return (
     <svg className="vessel" width={(size * W) / H} height={size} viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
       <defs>
@@ -311,16 +309,14 @@ export function Book({ icon, extraIcons = [], color, size = 118, photo }: Common
       {/* Cover, spine and label */}
       <rect className="vessel-line" x="14" y="18" width="60" height="106" rx="4" fill={color} strokeWidth="2" />
       <path d="M18 18h5v106h-5a4 4 0 0 1-4-4V22a4 4 0 0 1 4-4z" fill="#000000" opacity="0.2" />
+      <circle cx="47" cy="60" r="21" fill={LABEL_FILL} stroke={LABEL_INK} strokeWidth="1.5" />
       {url && photo ? (
         <>
           <LabelImage url={url} photo={photo} x={26} y={39} w={42} h={42} clip={clip} />
           <circle cx="47" cy="60" r="21" fill="none" stroke={LABEL_INK} strokeWidth="1.5" />
         </>
       ) : (
-        <>
-          <circle cx="47" cy="60" r="21" fill={LABEL_FILL} stroke={LABEL_INK} strokeWidth="1.5" />
-          <FlavorStack icons={[icon, ...extraIcons]} size={30} x={32} y={45} />
-        </>
+        !waiting && <FlavorStack icons={[icon, ...extraIcons]} size={30} x={32} y={45} />
       )}
       <rect x="32" y="93" width="30" height="3.5" rx="1.75" fill="#FFFFFF" opacity="0.6" />
       <rect x="38" y="101" width="18" height="3.5" rx="1.75" fill="#FFFFFF" opacity="0.4" />
@@ -340,7 +336,7 @@ interface BottleProps extends Common {
 export function Bottle({ icon, extraIcons = [], color, empty = false, carbonation, size = 118, photo }: BottleProps) {
   const clip = useId();
   const labelClip = useId();
-  const url = usePhotoUrl(photo);
+  const { url, waiting } = usePhotoThumb(photo);
   return (
     <svg className="vessel" width={(size * W) / H} height={size} viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
       <defs>
@@ -361,16 +357,14 @@ export function Bottle({ icon, extraIcons = [], color, empty = false, carbonatio
       <path className="vessel-line" d={BOTTLE_BODY} fill="none" strokeWidth="2" strokeLinejoin="round" />
       <rect className="vessel-line" x="40.5" y="4" width="15" height="9" rx="2.5" fill="#F2A93B" strokeWidth="1.75" />
       <path d="M35 62V84" stroke="#FFFFFF" strokeOpacity="0.5" strokeWidth="2.5" strokeLinecap="round" fill="none" />
+      <rect x="31.5" y="68" width="33" height="38" rx="5" fill={LABEL_FILL} stroke={LABEL_INK} strokeWidth="1.5" />
       {url && photo ? (
         <>
           <LabelImage url={url} photo={photo} x={31.5} y={68} w={33} h={38} clip={labelClip} />
           <rect x="31.5" y="68" width="33" height="38" rx="5" fill="none" stroke={LABEL_INK} strokeWidth="1.5" />
         </>
       ) : (
-        <>
-          <rect x="31.5" y="68" width="33" height="38" rx="5" fill={LABEL_FILL} stroke={LABEL_INK} strokeWidth="1.5" />
-          <FlavorStack icons={[icon, ...extraIcons]} size={27} x={34.5} y={73.5} />
-        </>
+        !waiting && <FlavorStack icons={[icon, ...extraIcons]} size={27} x={34.5} y={73.5} />
       )}
     </svg>
   );

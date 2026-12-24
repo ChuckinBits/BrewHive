@@ -145,7 +145,7 @@ export interface PhotoBytes {
 
 // Photos read lately, so a strip or a list doesn't read them again on every change. Small: a few
 // dozen thumbnails, and full photos only while they're being looked at.
-const recentFiles = new Map<string, Promise<PhotoBytes | null>>();
+const recentFiles = new Map<string, { reading: Promise<PhotoBytes | null>; read?: PhotoBytes | null }>();
 const RECENT_LIMIT = 80;
 const forget = (id: string) => recentFiles.delete(id);
 const asBlob = (bytes: ArrayBuffer | Blob | null | undefined) => (bytes ? (bytes instanceof Blob ? bytes : new Blob([bytes], { type: 'image/jpeg' })) : null);
@@ -189,17 +189,22 @@ export const photos = {
       // Most recently used goes last, so the oldest is let go first.
       recentFiles.delete(id);
       recentFiles.set(id, known);
-      return known;
+      return known.reading;
     }
     const reading = getOne<PhotoFile>('photoFiles', id).then((f) => {
       const full = asBlob(f?.full);
       return full ? { full, thumb: asBlob(f?.thumb) } : null;
     });
+    const kept: { reading: Promise<PhotoBytes | null>; read?: PhotoBytes | null } = { reading };
     // One that isn't here may still come, from another device.
-    reading.then((f) => !f && forget(id), () => forget(id));
-    recentFiles.set(id, reading);
+    reading.then((f) => (f ? (kept.read = f) : forget(id)), () => forget(id));
+    recentFiles.set(id, kept);
     while (recentFiles.size > RECENT_LIMIT) forget(recentFiles.keys().next().value as string);
     return reading;
+  },
+  /** The same, at once, when it was read lately and hasn't changed since: for a first draw that can't wait. */
+  recentFile(id: string): PhotoBytes | null {
+    return recentFiles.get(id)?.read ?? null;
   },
   /** A photo's bytes as kept, without filling the cache (for a backup). */
   async rawFile(id: string): Promise<PhotoFile | undefined> {

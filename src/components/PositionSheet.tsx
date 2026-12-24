@@ -6,7 +6,7 @@ import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { photos as photoStore } from '../db/store.ts';
 import { MAX_FRAME_ZOOM, type Photo, type PhotoFrame } from '../db/types.ts';
 import { framePlacement, moveFrame } from '../lib/photoLinks.ts';
-import { usePhotoUrl } from './PhotoImg.tsx';
+import { useFullPhotoUrl } from './PhotoImg.tsx';
 import { Sheet, toast } from './ui.tsx';
 
 /** The shapes a photo is positioned in, at the size they're edited. */
@@ -29,7 +29,7 @@ interface Props {
 
 export function PositionSheet({ photo, shape, initial, covered, onDone, onClose }: Props) {
   const box = typeof shape === 'string' ? SHAPES[shape] : shape;
-  const url = usePhotoUrl(photo, true);
+  const url = useFullPhotoUrl(photo);
   const [frame, setFrame] = useState<PhotoFrame>(() => moveFrame(initial !== undefined ? initial : photo.frame, box.w, box.h, photo.width, photo.height, 0, 0));
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<{ distance: number; zoom: number } | null>(null);
