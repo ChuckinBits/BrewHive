@@ -32,17 +32,26 @@ interface Props {
   /** Copies the link, making a short one first if needed. */
   onCopy: () => void;
   onCopyLong: () => void;
-  /** Makes the short link, to show its QR code. */
+  /** Makes the short link, to show its QR code or list it. */
   onMake: () => void;
   onSaveFile: () => void;
 }
 
 export function ShareLink({ name, about, art, cloudOn, link, longLink, isPublic, onPublic, busy, ready, problem, included, onCopy, onCopyLong, onMake, onSaveFile }: Props) {
-  // For a public link that isn't made yet. Used once, by the link it was chosen for.
+  // Listing it, while its public link is being made. Used once, by the link it was chosen for.
   const [listIt, setListIt] = useState(false);
   useEffect(() => {
     if (link) setListIt(false);
   }, [link?.secret]);
+  // No link, so it isn't listed: turning the switch on again tries again.
+  useEffect(() => {
+    if (problem) setListIt(false);
+  }, [problem]);
+  const list = (on: boolean) => {
+    if (busy || !ready || !on) return;
+    setListIt(true);
+    onMake();
+  };
   const fileBtn = (
     <button type="button" className="btn" disabled={!ready} onClick={onSaveFile}>
       <Icon name="download" size={20} />
@@ -70,7 +79,7 @@ export function ShareLink({ name, about, art, cloudOn, link, longLink, isPublic,
           }}
         />
       )}
-      {cloudOn && isPublic && <PublicRecipesSwitch link={link} wanted={listIt} onWanted={(on) => !busy && setListIt(on)} />}
+      {cloudOn && isPublic && <PublicRecipesSwitch link={link} wanted={listIt} onWanted={list} />}
       {included}
       {!cloudOn ? (
         <>
@@ -121,7 +130,7 @@ export function ShareLink({ name, about, art, cloudOn, link, longLink, isPublic,
               {fileBtn}
             </div>
           )}
-          <p className="field-hint">{problem ? 'A long link has the whole recipe inside, so it works without BrewHive Cloud.' : 'Nothing is sent until you tap Copy short link or QR code.'}</p>
+          <p className="field-hint">{problem ? 'A long link has the whole recipe inside, so it works without BrewHive Cloud.' : isPublic ? 'Nothing is sent until you copy the link, show its QR code or list it.' : 'Nothing is sent until you tap Copy short link or QR code.'}</p>
         </>
       )}
     </div>

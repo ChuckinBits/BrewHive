@@ -5,6 +5,13 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 BrewHive Cloud and self-hosting, 0.5 phone apps, 0.6 community) and patch
 versions are releases within a milestone.
 
+## Unreleased
+
+- **List in Public Recipes works as soon as you turn it on.** It used to wait
+  until you copied the link or showed its QR code. Share says when the recipe
+  is on the list, or why it can't be. Turning it off takes the recipe off right
+  away, and its link keeps working.
+
 ## v0.4.0 – 2026-12-23
 
 ### A simpler Share

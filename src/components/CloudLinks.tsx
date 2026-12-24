@@ -34,25 +34,29 @@ function useListing(link: ShortLink, start = false) {
   const [status, setStatus] = useState<ListingStatus | null>(null);
   const [busy, setBusy] = useState(true);
   const [problem, setProblem] = useState<{ title?: string; text: string } | null>(null);
-  const run = async (ask: Promise<ListingStatus>) => {
+  const run = async (ask: Promise<ListingStatus>, changing: boolean) => {
     setBusy(true);
     setProblem(null);
     try {
-      setStatus(await ask);
+      const now = await ask;
+      setStatus(now);
+      if (changing && !(now.listed && now.state === 'hidden')) toast(now.listed ? 'Added to Public Recipes' : 'Taken off Public Recipes');
     } catch (e) {
       setProblem({ title: e instanceof CloudError ? e.title : undefined, text: problemOf(e) });
     }
     setBusy(false);
   };
   useEffect(() => {
-    void run(start ? setListed(link, true) : listingOf(link));
+    void run(start ? setListed(link, true) : listingOf(link), start);
     // Once for each link: what happens later is up to whoever taps.
   }, [link.secret]);
-  return { status, busy, problem, set: (on: boolean) => void run(setListed(link, on)) };
+  return { status, busy, problem, set: (on: boolean) => void run(setListed(link, on), true) };
 }
 
 const HIDDEN = 'Hidden from Public Recipes after reports, until we’ve looked';
-const LIST_HINT = 'Anyone can find it, on brewhive.app and in the app. Off, only people with the link can.';
+const LIST_HINT = 'Adds it right away, for anyone to find on brewhive.app and in the app. Off, only people with the link can.';
+const LISTED = 'It’s in Public Recipes, where anyone can find it. Turn this off to take it off the list. The link keeps working.';
+const ADDING = 'Adding it…';
 
 function ListingProblem({ problem }: { problem: { title?: string; text: string } }) {
   return (
@@ -65,10 +69,11 @@ function ListingProblem({ problem }: { problem: { title?: string; text: string }
 
 /**
  * "List in Public Recipes", under Make public, with what the server says when a recipe can't be listed.
- * Until there's a link, it only keeps the choice (`wanted`), and the link is listed once it's made.
+ * Turning it on lists the recipe right away. That takes a public link, so without one `onWanted` makes it,
+ * and it's listed as soon as it's there (`wanted`).
  */
 export function PublicRecipesSwitch({ link, wanted, onWanted }: { link?: ShortLink; wanted: boolean; onWanted: (on: boolean) => void }) {
-  return link ? <ListSwitch key={link.secret} link={link} start={wanted} /> : <Switch label="List in Public Recipes" hint={LIST_HINT} on={wanted} onChange={onWanted} />;
+  return link ? <ListSwitch key={link.secret} link={link} start={wanted} /> : <Switch label="List in Public Recipes" hint={wanted ? ADDING : LIST_HINT} on={wanted} onChange={onWanted} />;
 }
 
 function ListSwitch({ link, start: wanted }: { link: ShortLink; start: boolean }) {
@@ -76,9 +81,10 @@ function ListSwitch({ link, start: wanted }: { link: ShortLink; start: boolean }
   const [start] = useState(wanted);
   const { status, busy, problem, set } = useListing(link, start);
   const on = busy && !status ? start : !!status?.listed;
+  const hint = busy && on && !status ? ADDING : !status?.listed ? LIST_HINT : status.state === 'hidden' ? `${HIDDEN}.` : LISTED;
   return (
     <>
-      <Switch label="List in Public Recipes" hint={status?.listed && status.state === 'hidden' ? `${HIDDEN}.` : LIST_HINT} on={on} onChange={(want) => !busy && set(want)} />
+      <Switch label="List in Public Recipes" hint={hint} on={on} onChange={(want) => !busy && set(want)} />
       {problem && (
         <>
           <ListingProblem problem={problem} />
