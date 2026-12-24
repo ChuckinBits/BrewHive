@@ -54,6 +54,8 @@ versions are releases within a milestone.
 - **Batches and bottles no longer jump when you switch pages on a PC.** The shelf was
   drawn with 3 columns for a moment before it had the window's width. Pages also line
   up with each other now, with or without a scrollbar.
+- **Labels with a photo no longer show their icon first.** Coming back to a page, the
+  photo is there right away. The first time, the label is blank until it's read.
 
 ## v0.4.1 – 2026-12-23
 

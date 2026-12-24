@@ -40,9 +40,10 @@ export function CellarScreen() {
   const list = useQuery(() => cellar.list());
   // Opens on what is still in the cellar, and keeps the filter picked after that.
   const [filter, setFilter] = useListFilter<CellarFilter>('cellar', 'in');
-  const allPhotos = useQuery(() => photos.list()) ?? [];
-  const allPours = useQuery(() => pours.list()) ?? [];
-  if (!list) return <TopBar title="Cellar" />;
+  const allPhotos = useQuery(() => photos.list());
+  const allPours = useQuery(() => pours.list());
+  // Drawn once it's all here: labels would show their icons first, and Stats would push the shelf down.
+  if (!list || !allPhotos || !allPours) return <TopBar title="Cellar" />;
   const labelOf = (entry: CellarEntry) => labelPhoto(entry.id, allPhotos);
 
   const counts = Object.fromEntries(CELLAR_FILTERS.map((f) => [f.id, list.filter((e) => inCellarFilter(e, f.id)).length])) as Record<CellarFilter, number>;
