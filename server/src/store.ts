@@ -92,17 +92,21 @@ const TABLES = [
   'CREATE TABLE IF NOT EXISTS reporters (code TEXT PRIMARY KEY, day TEXT NOT NULL) WITHOUT ROWID',
 ];
 
-export function sqlStore(run: Sql): LinkStore {
-  /** The tables are made the first time they're missed, so a new database needs no setting up. */
-  const sql: Sql = async (statement, ...values) => {
+/** Makes the tables the first time they're missed, so a new database needs no setting up. */
+export const withTables =
+  (run: Sql, tables: string[]): Sql =>
+  async (statement, ...values) => {
     try {
       return await run(statement, ...values);
     } catch (e) {
       if (!/no such table/i.test(String(e))) throw e;
-      for (const table of TABLES) await run(table);
+      for (const table of tables) await run(table);
       return run(statement, ...values);
     }
   };
+
+export function sqlStore(run: Sql): LinkStore {
+  const sql = withTables(run, TABLES);
   /** One more for the day's count, unless it's full. */
   const count = async (day: string, most: number) =>
     (await sql('INSERT INTO days (day, made) VALUES (?, 1) ON CONFLICT (day) DO UPDATE SET made = made + 1 WHERE made < ? RETURNING made', day, most)).length > 0;

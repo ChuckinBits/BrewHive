@@ -36,6 +36,7 @@ is logged, and no IP address is stored. Public Recipes takes 200 new recipes a d
 | `src/book.ts`, `src/covers.ts` | A recipe's book, with its icon and color, on its page and as a picture for chats |
 | `src/store.ts` | The SQLite tables |
 | `src/tell.ts` | Telling a Discord channel or Telegram chat about a report |
+| `src/sync.ts`, `src/syncStore.ts`, `src/codes.ts` | Sync: its requests, its tables, and making codes. Off unless set up |
 | `src/worker.ts`, `wrangler.jsonc` | Running it on Cloudflare Workers, with D1 |
 | `src/node.ts` | Running it on Node, with a SQLite file |
 
@@ -126,6 +127,20 @@ node -e "import('./src/lib/shortLink.ts').then(async (m) => console.log(await m.
 ```sql
 UPDATE links SET data = '', delete_hash = '' WHERE id = '<the id>';
 ```
+
+## Sync (not in the app yet)
+
+The server can also keep encrypted brew logs in sync between devices. [docs/sync.md](../docs/sync.md) says
+how, and what the server can see. No version of the app uses it yet, so there's nothing to turn on for now.
+Without the settings below, every `/sync` request is answered with a 404.
+
+- **On your own machine:** start the server with `SYNC_CODE` set to a code of your own. Whoever has the code
+  can start a synced log on your server, so make it hard to guess. The logs go in the same `DB_FILE`.
+- **On Cloudflare:** bind a second, empty D1 database as `SYNC_DB`. Each account then needs a code. In
+  the repository's root, `node server/src/codes.ts 5 365` makes five that last a year each, and prints the SQL to
+  run in that database's **Console**. Keep the codes, since the database only has their hashes.
+
+An account can have 20 devices, 50,000 records and 50 MB.
 
 ## Trying it
 
