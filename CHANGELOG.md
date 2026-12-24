@@ -19,6 +19,16 @@ versions are releases within a milestone.
 - **If a stage change is missing**, Stats says so instead of guessing, and **Add a
   stage change** fills it in.
 
+### A calmer batch page
+
+- **Coming up** sits under a batch's numbers, with its reminders and only the next
+  nutrient dose, so what to do next is in one place. With nothing to do, it isn't there.
+- **Nutrient doses are in Ingredients now**, instead of a card of their own that listed
+  them a second time. **Fermaid O** opens to every dose, when it's due and **Add**, with
+  **Change** and **Remove** for the schedule under them. Once they're all in, it folds to
+  one row.
+- **Rating** moved down, right above the timeline.
+
 ### Sync and encrypted backups
 
 - **Keep the same brew log on your phone and computer.** Turn on **Sync and

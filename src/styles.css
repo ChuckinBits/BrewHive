@@ -2000,6 +2000,30 @@ button.staged-row:hover {
   color: var(--muted);
 }
 
+/* A nutrient dose still to give: when, under its amount. */
+.staged-when {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.staged-when-due {
+  color: var(--warn);
+}
+
+/* Under the doses: which schedule they're from, and Change or Remove it. */
+.schedule-foot {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.schedule-foot > span {
+  flex: 1;
+}
+
 /* --- Save as recipe (issue #12) ----------------------------------------- */
 
 .hero-note {
@@ -3740,58 +3764,6 @@ p.stock-on-list {
   align-self: center;
   margin-top: 2px;
   font-size: 11px;
-}
-
-.nutrient-card > p.muted {
-  margin: 0;
-}
-
-.dose-list {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.dose {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 0;
-  border-top: 1px solid var(--line);
-}
-
-.dose-mark {
-  display: inline-flex;
-  flex: none;
-  color: var(--muted);
-}
-
-.dose-logged .dose-mark {
-  color: var(--accent-ink);
-}
-
-.dose-due .dose-mark,
-.dose-due .dose-text > span {
-  color: var(--warn);
-}
-
-.dose-text {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.dose-text > span {
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.dose-logged .dose-text strong {
-  font-weight: 500;
 }
 
 .dose-plan {
