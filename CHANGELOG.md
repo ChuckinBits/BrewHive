@@ -5,6 +5,20 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 BrewHive Cloud and self-hosting, 0.5 phone apps, 0.6 community) and patch
 versions are releases within a milestone.
 
+## Unreleased
+
+### Sync and encrypted backups, the groundwork
+
+- **Nothing changes in the app yet.** This is the first part of keeping one brew
+  log on several devices: the code that encrypts and merges, and the server
+  that passes it along. Turning it on comes in a later version.
+- **The server can't read your log.** Everything is encrypted on your device,
+  under a recovery key only you have. No email address or password.
+- **Changes made offline are merged.** Edits to different parts of a batch or
+  recipe are both kept, and new recipe versions from two devices both stay.
+- [How sync works](docs/sync.md) has the details. The server has sync off unless
+  it's set up.
+
 ## v0.4.1 – 2026-12-23
 
 ### Gifted bottles and cellar stats

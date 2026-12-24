@@ -138,7 +138,7 @@ src/
 public/
   sw.js             Service worker for offline use
   manifest.webmanifest, icons
-server/             BrewHive Cloud short links: the server, for Cloudflare or your own machine
+server/             BrewHive Cloud: the server for short links (and sync, later), for Cloudflare or your own machine
 ```
 
 The app has only two runtime dependencies, React and React DOM. Volumes are stored in liters, temperatures in °C and gravity as SG; the screens convert to the units chosen under More, or on each batch.

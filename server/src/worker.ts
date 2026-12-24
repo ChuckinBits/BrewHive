@@ -1,12 +1,19 @@
 // The server on Cloudflare Workers, with its database on D1. See wrangler.jsonc.
 
 import { forget, handle } from './links.ts';
-import { sqlStore } from './store.ts';
+import { sqlStore, type Sql } from './store.ts';
+import { forgetSync, handleSync, isSync, type SyncServer } from './sync.ts';
+import { syncStore } from './syncStore.ts';
 import { teller } from './tell.ts';
 
 /** The parts of Cloudflare's own types used here. */
+interface Database {
+  prepare(statement: string): { bind(...values: (string | number)[]): { all(): Promise<{ results: Record<string, unknown>[] }> } };
+}
 interface Env {
-  DB: { prepare(statement: string): { bind(...values: (string | number)[]): { all(): Promise<{ results: Record<string, unknown>[] }> } } };
+  DB: Database;
+  /** A database of its own for sync and backup. Missing: they're off. */
+  SYNC_DB?: Database;
   /** Cloudflare's rate limiter. It counts in memory near the visitor, so no address is ever stored. */
   NEW_LINKS?: { limit(of: { key: string }): Promise<{ success: boolean }> };
   /** Where to say a link was reported, on Discord or Telegram: see tell.ts. Set as a secret, as anyone who has it can post there. */
@@ -25,26 +32,32 @@ export function visitorOf(address: string): string {
   return all.slice(0, 4).join(':');
 }
 
-const storeOf = (env: Env) => sqlStore(async (statement, ...values) => (await env.DB.prepare(statement).bind(...values).all()).results);
+const sqlOf = (db: Database): Sql => async (statement, ...values) => (await db.prepare(statement).bind(...values).all()).results;
+const storeOf = (env: Env) => sqlStore(sqlOf(env.DB));
+const syncOf = (env: Env, allow?: SyncServer['allow']): SyncServer | null => (env.SYNC_DB ? { store: syncStore(sqlOf(env.SYNC_DB)), allow } : null);
 
 export default {
   /** Once a day (triggers in wrangler.jsonc). */
-  scheduled(_event: unknown, env: Env): Promise<void> {
-    return forget({ store: storeOf(env) });
+  async scheduled(_event: unknown, env: Env): Promise<void> {
+    const sync = syncOf(env);
+    await Promise.all([forget({ store: storeOf(env) }), sync && forgetSync(sync)]);
   },
   fetch(request: Request, env: Env): Promise<Response> {
     const store = storeOf(env);
     const limiter = env.NEW_LINKS;
+    const allow = limiter && (async (visitor: string) => (await limiter.limit({ key: visitor })).success);
+    const visitor = visitorOf(request.headers.get('cf-connecting-ip') ?? '');
+    if (isSync(request)) return handleSync(request, syncOf(env, allow), visitor);
     return handle(
       request,
       {
         store,
-        allow: limiter && (async (visitor) => (await limiter.limit({ key: visitor })).success),
+        allow,
         tell: env.REPORT_WEBHOOK ? teller(env.REPORT_WEBHOOK) : undefined,
         secret: env.REPORT_WEBHOOK,
         addStart: env.ADD_START,
       },
-      visitorOf(request.headers.get('cf-connecting-ip') ?? ''),
+      visitor,
     );
   },
 };

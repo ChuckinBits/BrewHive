@@ -56,7 +56,7 @@ export interface LinkServer {
   now?: () => Date;
 }
 
-const HEADERS = {
+export const HEADERS = {
   // Any BrewHive can open a link, self-hosted ones too. There are no cookies or accounts to protect.
   'Access-Control-Allow-Origin': '*',
   // A deleted link has to stop working at once, so nothing on the way keeps a copy.
@@ -64,9 +64,9 @@ const HEADERS = {
   'X-Content-Type-Options': 'nosniff',
 };
 
-const json = (status: number, body: object) => new Response(JSON.stringify(body), { status, headers: { ...HEADERS, 'Content-Type': 'application/json' } });
+export const json = (status: number, body: object) => new Response(JSON.stringify(body), { status, headers: { ...HEADERS, 'Content-Type': 'application/json' } });
 /** `error` is a word the app has its own message for. */
-const no = (status: number, error: string) => json(status, { error });
+export const no = (status: number, error: string) => json(status, { error });
 
 const utf8 = (text: string) => new TextEncoder().encode(text);
 const base64Url = (bytes: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -97,14 +97,14 @@ const page = (status: number, html: string) =>
 const gone = () => page(404, messagePage('This link doesn’t open a recipe', 'It may have been deleted, or part of it is missing. Ask whoever sent it for a new one.'));
 
 /** Compares every character, so the time it takes doesn't say how much of a guess was right. */
-function same(a: string, b: string): boolean {
+export function same(a: string, b: string): boolean {
   let different = a.length ^ b.length;
   for (let i = 0; i < a.length; i++) different |= a.charCodeAt(i) ^ b.charCodeAt(i % (b.length || 1));
   return different === 0;
 }
 
 /** The body as text, or null once it's past the limit, without reading the rest. */
-async function readUpTo(request: Request, max: number): Promise<string | null> {
+export async function readUpTo(request: Request, max: number): Promise<string | null> {
   if (Number(request.headers.get('content-length') ?? 0) > max) return null;
   if (!request.body) return '';
   const reader = request.body.getReader();
