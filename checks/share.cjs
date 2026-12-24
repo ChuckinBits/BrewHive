@@ -62,11 +62,14 @@ const pngSize = (file) => { const b = fs.readFileSync(file); return [b.readUInt3
   ok(text.includes('Ingredients:\n• 3 lb Clover honey') && text.endsWith('#mead #meadmaking #homebrew #melomel #brewhive'), 'with the ingredients and hashtags');
   ok(!/\$|cost|price/i.test(text) && !text.includes('Rated') && !text.includes('Deep purple'), 'and no costs, rating or notes while they are off');
 
-  const lightSrc = await preview.getAttribute('src');
+  // The light card's address can still change as the recipe goes into it, so this waits for the dark colors themselves.
+  const corner = () => preview.evaluate((img) => { const c = document.createElement('canvas'); c.width = 4; c.height = 4; const x = c.getContext('2d'); x.drawImage(img, 0, 0, 4, 4); return [...x.getImageData(0, 0, 1, 1).data]; });
+  // Nothing is drawn (no alpha) while a new picture loads, so that counts as neither.
+  const isDark = ([red, green, blue, alpha]) => alpha === 255 && Math.max(red, green, blue) < 60;
+  const isLight = ([red, green, blue, alpha]) => alpha === 255 && Math.min(red, green, blue) > 180;
+  ok(await until(async () => isLight(await corner())), 'the card is in light colors');
   await p.getByRole('button', { name: 'Dark', exact: true }).click();
-  ok(await until(async () => (await size()) === '1080x1350' && (await preview.getAttribute('src')) !== lightSrc), 'Dark draws it again');
-  const dark = await preview.evaluate((img) => { const c = document.createElement('canvas'); c.width = 4; c.height = 4; const x = c.getContext('2d'); x.drawImage(img, 0, 0, 4, 4); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); });
-  ok(dark.every((v) => v < 60), `in dark colors (${dark})`);
+  ok(await until(async () => (await size()) === '1080x1350' && isDark(await corner())), 'Dark draws it again, in dark colors');
   await save('share-tall-dark.png');
   await p.getByRole('button', { name: 'Light', exact: true }).click();
 
