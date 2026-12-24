@@ -5,7 +5,7 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 BrewHive Cloud and self-hosting, 0.5 phone apps, 0.6 community) and patch
 versions are releases within a milestone.
 
-## Unreleased
+## v0.4.2 – 2026-12-24
 
 ### Batch stats
 
@@ -28,34 +28,6 @@ versions are releases within a milestone.
   **Change** and **Remove** for the schedule under them. Once they're all in, it folds to
   one row.
 - **Rating** moved down, right above the timeline.
-
-### Sync and encrypted backups
-
-- **Keep the same brew log on your phone and computer.** Turn on **Sync and
-  backup** in More, save your recovery key, and link your other devices with a code
-  or a QR code. Changes go both ways by themselves, and it still works offline.
-- **Only you can read it.** Everything is encrypted on your device before it's
-  sent. There's no email address or password. The recovery key gets your brew log
-  back if you lose every device, and nobody can reset it for you.
-- **Nothing is lost when two devices change the same batch or recipe.** Edits to
-  different things are both kept. If the same thing changed on both, BrewHive uses
-  the newer one and lets you pick the other.
-- **See how far the first sync is**, in More and while a device is linking. If it stops
-  partway, it says why and carries on from there by itself.
-- **Joining two brew logs shows what happens first**, and offers a backup.
-- **Remove a device** you've lost, make a new recovery key, or delete the synced
-  copy. Erasing everything on one device leaves the others alone.
-- **Photos sync too.** Each one is encrypted on your device like the rest. They
-  go one at a time, after your batches and recipes, so a lot of them doesn't hold
-  anything up. More shows how far they are, and how much space you've used.
-- **Go back to an earlier day.** **Earlier days** lists what was changed or deleted on
-  each of the last 30 days. Pick one to see what comes back and what goes back to how it
-  was, then bring back only what was deleted, or do all of it. What you've added since
-  stays. Deleted photos can come back too, unless their space was needed.
-- **On your own server** it works now: one program serves the app, short links and
-  sync ([how](server/README.md#the-app-links-and-sync-together)). On BrewHive Cloud it's
-  still being tried out, and needs a code. We'll say here when it opens.
-- [How sync works](docs/sync.md) has the details.
 
 ### Tidier screens
 
@@ -84,6 +56,39 @@ versions are releases within a milestone.
   up with each other now, with or without a scrollbar.
 - **Labels with a photo no longer show their icon first.** Coming back to a page, the
   photo is there right away. The first time, the label is blank until it's read.
+
+### Sync and encrypted backups, on your own server
+
+- **Not open on BrewHive Cloud yet.** On brewhive.app it's still being tried out and
+  needs a code. We'll say here when it opens. On your own server it works now: one
+  program serves the app, short links and sync
+  ([how](server/README.md#the-app-links-and-sync-together)).
+- **Keep the same brew log on your phone and computer.** Turn on **Sync and
+  backup** in More, save your recovery key, and link your other devices with a code
+  or a QR code. Changes go both ways by themselves, and it still works offline.
+- **Only you can read it.** Everything is encrypted on your device before it's
+  sent. There's no email address or password. The recovery key gets your brew log
+  back if you lose every device, and nobody can reset it for you.
+- **Nothing is lost when two devices change the same batch or recipe.** Edits to
+  different things are both kept. If the same thing changed on both, BrewHive uses
+  the newer one and lets you pick the other.
+- **See how far the first sync is**, in More and while a device is linking. If it stops
+  partway, it says why and carries on from there by itself.
+- **Joining two brew logs shows what happens first**, and offers a backup.
+- **Remove a device** you've lost, make a new recovery key, or delete the synced
+  copy. Erasing everything on one device leaves the others alone.
+- **Photos sync too.** Each one is encrypted on your device like the rest. They
+  go one at a time, after your batches and recipes, so a lot of them doesn't hold
+  anything up. More shows how far they are, and how much space you've used.
+- **Go back to an earlier day.** **Earlier days** lists what was changed or deleted on
+  each of the last 30 days. Pick one to see what comes back and what goes back to how it
+  was, then bring back only what was deleted, or do all of it. What you've added since
+  stays. Deleted photos can come back too, unless their space was needed.
+- [How sync works](docs/sync.md) has the details.
+
+**Updating from v0.4.1:** nothing to do. Your brew log, recipes and photos carry over
+as they are. Stats are worked out from the timelines you already have, and nutrient
+schedules you've started are in Ingredients, with their doses still logged.
 
 ## v0.4.1 – 2026-12-23
 

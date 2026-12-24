@@ -73,7 +73,10 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     const og = await calc.getByLabel('Original gravity').inputValue();
     ok(og === '1.114', 'its OG filled in: ' + og);
     // Pitched 2 days ago: doses 1 and 2 due, and its readings since are past the 1/3 sugar break
-    const pitched = new Date(Date.now() - 50 * 3600_000);
+    // (yesterday at 18:00). Never pitched after 17:00 two days ago, so dose 1 is always due before
+    // that reading, whatever time the check runs: Coming up goes by when each dose was due.
+    const twoDaysAgo = new Date(); twoDaysAgo.setDate(twoDaysAgo.getDate() - 2); twoDaysAgo.setHours(17, 0, 0, 0);
+    const pitched = new Date(Math.min(Date.now() - 50 * 3600_000, twoDaysAgo.getTime()));
     await calc.getByLabel('Pitched').fill(local(pitched));
     const each = await text(stat('Each dose'));
     await calc.getByRole('button', { name: 'Add this schedule to Bramble Melomel #2' }).click();
