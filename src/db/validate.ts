@@ -237,6 +237,7 @@ const CHECKS: Record<string, (r: Rec) => boolean> = {
   pours: (r) => {
     if (!hasText(r, 'cellarEntryId') || !hasText(r, 'date') || !isNumber(r.count)) return false;
     if (!oneOf(r.type, POUR_IDS)) r.type = 'drank';
+    if ('givenTo' in r && !(isText(r.givenTo) && r.givenTo)) delete r.givenTo;
     text(r, 'note');
     numberOrNull(r, 'rating');
     if (!('rating' in r)) r.rating = null;

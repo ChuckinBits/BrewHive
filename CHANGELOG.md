@@ -7,6 +7,10 @@ versions are releases within a milestone.
 
 ## Unreleased
 
+- **Say who you gifted a bottle to.** Pick **Gifted** in **Log a pour** and type a
+  name in **Given to**, or tap someone you've gifted before. The bottle's pours
+  then say "Gifted 1 bottle to Sam". For bottles you've already gifted, edit the
+  pour. Names stay in your browser and your backups.
 - **List in Public Recipes works as soon as you turn it on.** It used to wait
   until you copied the link or showed its QR code. Share says when the recipe
   is on the list, or why it can't be. Turning it off takes the recipe off right

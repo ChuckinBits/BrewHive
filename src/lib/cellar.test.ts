@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Batch, CellarEntry } from '../db/types.ts';
-import { inCellarFilter, shouldAskToArchive, shouldResetArchivePrompt } from './cellar.ts';
+import type { Batch, CellarEntry, Pour } from '../db/types.ts';
+import { giftNames, inCellarFilter, pourTitle, shouldAskToArchive, shouldResetArchivePrompt, suggestGiftNames } from './cellar.ts';
 
 const batch = (patch: Partial<Batch> = {}) => ({ id: 'b1', status: 'bottled', ...patch }) as Batch;
 const entry = (count: number, batchId: string | null = 'b1') => ({ id: Math.random().toString(), batchId, count }) as CellarEntry;
@@ -31,4 +31,27 @@ test('cellar filters', () => {
   assert.equal(inCellarFilter(entry(0), 'in'), false);
   assert.equal(inCellarFilter(entry(0), 'empty'), true);
   assert.equal(inCellarFilter(entry(0), 'all'), true);
+});
+
+const gift = (givenTo: string | undefined, date: string, type: Pour['type'] = 'gifted') => ({ id: Math.random().toString(), type, givenTo, date, createdAt: `${date}T12:00:00Z`, count: 1 }) as Pour;
+
+test('gift names: the latest first, each person once, only from gifts', () => {
+  const pours = [gift('sam', '2026-10-01'), gift('Priya', '2026-11-01'), gift('Sam ', '2026-12-01'), gift(undefined, '2026-12-02'), gift('  ', '2026-12-03'), gift('Judge', '2026-12-04', 'competition')];
+  assert.deepEqual(giftNames(pours), ['Sam', 'Priya']);
+  assert.deepEqual(giftNames([]), []);
+});
+
+test('gift name suggestions follow what is typed', () => {
+  const names = ['Sam', 'Priya', 'The neighbors'];
+  assert.deepEqual(suggestGiftNames(names, ''), names);
+  assert.deepEqual(suggestGiftNames(names, 'NEIGH'), ['The neighbors']);
+  assert.deepEqual(suggestGiftNames(names, 'sam'), names, 'a whole name keeps the others in reach');
+  assert.deepEqual(suggestGiftNames(names, 'Zed'), []);
+  assert.equal(suggestGiftNames(names, '', 2).length, 2);
+});
+
+test('pour titles name who a gift went to', () => {
+  assert.equal(pourTitle({ type: 'gifted', count: 1, givenTo: 'Sam' }), 'Gifted 1 bottle to Sam');
+  assert.equal(pourTitle({ type: 'gifted', count: 2 }), 'Gifted 2 bottles');
+  assert.equal(pourTitle({ type: 'drank', count: 1, givenTo: 'Sam' }), 'Drank 1 bottle');
 });

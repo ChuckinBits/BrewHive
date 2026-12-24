@@ -8,7 +8,7 @@ import { usePackaging } from '../lib/usePackaging.ts';
 import { CARB_LEVELS, POUR_TYPES, type Batch, type CarbLevel, type CellarEntry, type Pour, type PourType } from '../db/types.ts';
 import { carbLevelLabel } from '../lib/carbonation.ts';
 import { archiveBatch } from '../db/actions.ts';
-import { CELLAR_FILTERS, inCellarFilter, shouldAskToArchive, shouldResetArchivePrompt, type CellarFilter } from '../lib/cellar.ts';
+import { CELLAR_FILTERS, giftNames, inCellarFilter, pourTitle, shouldAskToArchive, shouldResetArchivePrompt, suggestGiftNames, type CellarFilter } from '../lib/cellar.ts';
 import { IconPicker } from '../components/IconPicker.tsx';
 import { StyleField } from '../components/StyleField.tsx';
 import { Collection, SortSelect, ViewToggle, byRating, type ShelfEntry } from '../components/Shelf.tsx';
@@ -219,7 +219,7 @@ export function CellarDetailScreen({ id }: { id: string }) {
         ) : (
           <ol className="timeline">
             {data.pours.map((pour) => {
-              const title = `${POUR_TYPES.find((t) => t.id === pour.type)?.label} ${plural(pour.count, 'bottle')}`;
+              const title = pourTitle(pour);
               return (
                 <li key={pour.id} className="timeline-row">
                   <button type="button" className="timeline-entry" onClick={() => setEditingPour(pour)} aria-label={`Edit ${title}, ${fmtDate(pour.date)}`}>
@@ -314,6 +314,8 @@ function PourSheet({
 }) {
   const [count, setCount] = useState(existing ? String(existing.count) : '1');
   const [type, setType] = useState<PourType>(existing?.type ?? 'drank');
+  const [givenTo, setGivenTo] = useState(existing?.givenTo ?? '');
+  const names = suggestGiftNames(giftNames(useQuery(() => pours.list()) ?? []), givenTo);
   const [date, setDate] = useState(existing?.date ?? today());
   const [note, setNote] = useState(existing?.note ?? '');
   const [rating, setRating] = useState<number | null>(existing?.rating ?? null);
@@ -334,7 +336,7 @@ function PourSheet({
     const bottles = parseNum(count);
     if (bottles == null || bottles < 1 || !Number.isInteger(bottles)) return setError('Enter how many bottles.');
     if (bottles > available) return setError(`Only ${plural(available, 'bottle')} ${existing ? 'available for this pour' : 'left'}.`);
-    const fields = { cellarEntryId: entry.id, date: date || today(), count: bottles, type, note: note.trim(), rating };
+    const fields = { cellarEntryId: entry.id, date: date || today(), count: bottles, type, givenTo: (type === 'gifted' && givenTo.trim()) || undefined, note: note.trim(), rating };
     const pour = await pours.save(existing ? { ...existing, ...fields } : fields);
     // The empties kept from it: one entry per pour, following its count and date.
     if (bottle) {
@@ -390,6 +392,25 @@ function PourSheet({
             <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </Field>
         </div>
+        {type === 'gifted' && (
+          <div className="given-to">
+            <Field label="Given to (optional)">
+              <input name="given-to" type="text" value={givenTo} placeholder="Name" maxLength={60} autoComplete="off" onChange={(e) => setGivenTo(e.target.value)} />
+            </Field>
+            {names.length > 0 && (
+              <div className="chips" role="group" aria-label="People you've gifted before">
+                {names.map((name) => {
+                  const on = name.toLocaleLowerCase() === givenTo.trim().toLocaleLowerCase();
+                  return (
+                    <button key={name} type="button" className={on ? 'chip chip-on' : 'chip'} aria-pressed={on} onClick={() => setGivenTo(on ? '' : name)}>
+                      {name}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
         {bottle && (
           <label className="check-field">
             <input name="keep" type="checkbox" checked={keep} onChange={(e) => setKeepTouched(e.target.checked)} />
@@ -403,7 +424,7 @@ function PourSheet({
             </span>
           </label>
         )}
-        <Field label="Tasting note (optional)">
+        <Field label={type === 'gifted' ? 'Note (optional)' : 'Tasting note (optional)'}>
           <textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
         <RatingInput value={rating} onChange={setRating} />

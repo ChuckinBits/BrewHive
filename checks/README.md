@@ -44,6 +44,7 @@ Most are named after the issue or release they were written for:
 | `v022`, `v023`, `v024grid` | The v0.2.2, v0.2.3 and v0.2.4 changes |
 | `bottled`, `resweet`, `targetsweet` | Bottling, backsweetening, sweetness |
 | `backsweetenreminder` | "Backsweeten or bottle": Done asks which, backsweetening ticks it off, splitting gives each sub-batch a copy |
+| `giftnames` | Given to on a gifted pour: typing a name, tapping one used before, editing and clearing it, and only for gifts |
 | `editsugar` | Sugar added with several sweeteners, and editing them: changing, adding, removing or clearing; the estimate by volume; saving a new sweetener to your ingredients |
 | `stageat`, `stagefwd`, `ogfgprimary`, `logstages` | Timeline stages and logging ingredients |
 | `unitsetting`, `unitsfollow`, `starters`, `catorder`, `picknote`, `nopitch` | Settings and the ingredient library |

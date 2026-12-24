@@ -591,7 +591,7 @@ async function writeSampleData(): Promise<void> {
 
   const samplePours: Pour[] = [
     { id: newId(), cellarEntryId: c1.id, date: daysFromToday(-30), count: 1, type: 'drank', note: 'Dry and floral. A little hot still.', rating: 7, ...stamp() },
-    { id: newId(), cellarEntryId: c1.id, date: daysFromToday(-12), count: 1, type: 'gifted', note: 'For the neighbors', rating: null, ...stamp() },
+    { id: newId(), cellarEntryId: c1.id, date: daysFromToday(-12), count: 1, type: 'gifted', givenTo: 'The neighbors', note: 'A thank you for the wildflower honey', rating: null, ...stamp() },
     { id: newId(), cellarEntryId: c2.id, date: daysFromToday(-8), count: 2, type: 'competition', note: 'County fair, melomel category. Second place; the judges said give it time.', rating: 7.5, ...stamp() },
   ];
 
