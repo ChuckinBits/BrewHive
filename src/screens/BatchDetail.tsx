@@ -622,25 +622,6 @@ export function BatchDetailScreen({ id, openEntry }: { id: string; openEntry?: s
 
       <RatingCard value={batch.rating} name={batch.name} onChange={(rating) => setBatchRating(batch, rating)} />
 
-      <StatsCard
-        batch={batch}
-        events={data.events}
-        splitFrom={parentBatch?.name}
-        attenuation={attenuationNow}
-        rate={rate}
-        toTarget={toTarget}
-        // A split batch's stages are its sub-batches' now, so none are added to it.
-        onAddStage={
-          batch.status === 'split'
-            ? undefined
-            : (start) => {
-                setEntryType('status');
-                setEntryStage(start);
-                setEntry('new');
-              }
-        }
-      />
-
       <CollapsibleCard
         id="details"
         title="Details"
@@ -701,6 +682,25 @@ export function BatchDetailScreen({ id, openEntry }: { id: string; openEntry?: s
           <CostFacts lines={batch.ingredients} volumeL={batch.volumeL} batchId={batch.id} />
         </dl>
       </CollapsibleCard>
+
+      <StatsCard
+        batch={batch}
+        events={data.events}
+        splitFrom={parentBatch?.name}
+        attenuation={attenuationNow}
+        rate={rate}
+        toTarget={toTarget}
+        // A split batch's stages are its sub-batches' now, so none are added to it.
+        onAddStage={
+          batch.status === 'split'
+            ? undefined
+            : (start) => {
+                setEntryType('status');
+                setEntryStage(start);
+                setEntry('new');
+              }
+        }
+      />
 
       {batch.ingredients.length > 0 && (
         <CollapsibleCard

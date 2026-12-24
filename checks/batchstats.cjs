@@ -44,6 +44,8 @@ const day = (offset) => { const d = new Date(); d.setDate(d.getDate() + offset);
   ok(/^\d\.\d pts\/day$/.test(await fact('Average rate')) && parseFloat(await fact('Fastest')) > parseFloat(await fact('Average rate')), `average ${await fact('Average rate')}, fastest ${await fact('Fastest')}`);
   const details = p.locator('.fold-card').filter({ has: p.getByRole('button', { name: 'Details', exact: true }) });
   ok((await details.locator('dt', { hasText: /Attenuation|rate|^To / }).count()) === 0, "Details doesn't say them again");
+  const titles = await p.locator('.fold-card .fold-toggle').allTextContents();
+  ok(titles.indexOf('Details') >= 0 && titles.indexOf('Stats') === titles.indexOf('Details') + 1, `Stats comes right after Details: ${titles.join(', ')}`);
   await shot('aging');
   await card.getByRole('button', { name: 'Stats', exact: true }).click();
   await is(async () => clean(await card.locator('.fold-summary').textContent().catch(() => '')), 'Aging for 60 days · 120 days since the start', 'folded');
