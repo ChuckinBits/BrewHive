@@ -11,6 +11,13 @@ versions are releases within a milestone.
   name in **Given to**, or tap someone you've gifted before. The bottle's pours
   then say "Gifted 1 bottle to Sam". For bottles you've already gifted, edit the
   pour. Names stay in your browser and your backups.
+- **Cellar stats.** **Stats**, at the top of the Cellar, counts the bottles you
+  drank, gifted and entered in competitions, for all time or by year. Each has its
+  own page: your favorites and latest pours, who got what bottles, and every
+  competition entry with its result. Tap a person to see their bottles or rename
+  them, and tap a pour to edit it.
+- **Competition and Result** when you log a bottle entered in a competition. A
+  result like "2nd place" or "gold" counts as an award in the stats.
 - **List in Public Recipes works as soon as you turn it on.** It used to wait
   until you copied the link or showed its QR code. Share says when the recipe
   is on the list, or why it can't be. Turning it off takes the recipe off right

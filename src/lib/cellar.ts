@@ -37,29 +37,35 @@ export function shouldResetArchivePrompt(batch: Batch | null | undefined, entrie
   return !!batch?.archivePromptDismissed && bottlesLeftFromBatch(batch.id, entries) > 0;
 }
 
-const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
+/** Capitals and spaces around it don't make another name. */
+export const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
 
-/** Everyone gifted a bottle, the latest first. Capitals don't make a second person: the latest spelling is used. */
-export function giftNames(pours: Pour[]): string[] {
+/** The people gifted bottles, or the competitions entered, the latest first. Each once, as last spelled. */
+export function usedNames(pours: Pour[], field: 'givenTo' | 'competition'): string[] {
+  const type = field === 'givenTo' ? 'gifted' : 'competition';
   const names: string[] = [];
-  const gifts = pours.filter((p) => p.type === 'gifted' && p.givenTo?.trim());
-  for (const p of gifts.sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))) {
-    const name = p.givenTo!.trim();
-    if (!names.some((n) => sameName(n, name))) names.push(name);
+  for (const p of pours.filter((x) => x.type === type).sort(latestFirst)) {
+    const name = p[field]?.trim();
+    if (name && !names.some((n) => sameName(n, name))) names.push(name);
   }
   return names;
 }
 
+/** Pours by date, then in the order they were logged, the latest first. */
+export const latestFirst = (a: Pour, b: Pour) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt);
+
 /** Names to offer under the field: the latest few, or those matching what's typed so far. */
-export function suggestGiftNames(names: string[], typed: string, max = 6): string[] {
+export function suggestNames(names: string[], typed: string, max = 6): string[] {
   const query = typed.trim().toLocaleLowerCase();
   // A whole name was typed or picked: keep showing the others, so it's easy to change.
   if (!query || names.some((n) => sameName(n, query))) return names.slice(0, max);
   return names.filter((n) => n.toLocaleLowerCase().includes(query)).slice(0, max);
 }
 
-/** "Gifted 1 bottle to Sam", or without a name, "Gifted 1 bottle". */
-export function pourTitle(pour: Pick<Pour, 'type' | 'count' | 'givenTo'>): string {
-  const title = `${POUR_TYPES.find((t) => t.id === pour.type)?.label} ${plural(pour.count, 'bottle')}`;
+/** "Gifted 1 bottle to Sam", "Entered 2 bottles in County fair", or without a name, "Gifted 1 bottle". */
+export function pourTitle(pour: Pick<Pour, 'type' | 'count' | 'givenTo' | 'competition'>): string {
+  const bottles = plural(pour.count, 'bottle');
+  if (pour.type === 'competition' && pour.competition) return `Entered ${bottles} in ${pour.competition}`;
+  const title = `${POUR_TYPES.find((t) => t.id === pour.type)?.label} ${bottles}`;
   return pour.type === 'gifted' && pour.givenTo ? `${title} to ${pour.givenTo}` : title;
 }

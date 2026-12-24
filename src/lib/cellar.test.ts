@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Batch, CellarEntry, Pour } from '../db/types.ts';
-import { giftNames, inCellarFilter, pourTitle, shouldAskToArchive, shouldResetArchivePrompt, suggestGiftNames } from './cellar.ts';
+import { inCellarFilter, pourTitle, shouldAskToArchive, shouldResetArchivePrompt, suggestNames, usedNames } from './cellar.ts';
 
 const batch = (patch: Partial<Batch> = {}) => ({ id: 'b1', status: 'bottled', ...patch }) as Batch;
 const entry = (count: number, batchId: string | null = 'b1') => ({ id: Math.random().toString(), batchId, count }) as CellarEntry;
@@ -37,21 +37,24 @@ const gift = (givenTo: string | undefined, date: string, type: Pour['type'] = 'g
 
 test('gift names: the latest first, each person once, only from gifts', () => {
   const pours = [gift('sam', '2026-10-01'), gift('Priya', '2026-11-01'), gift('Sam ', '2026-12-01'), gift(undefined, '2026-12-02'), gift('  ', '2026-12-03'), gift('Judge', '2026-12-04', 'competition')];
-  assert.deepEqual(giftNames(pours), ['Sam', 'Priya']);
-  assert.deepEqual(giftNames([]), []);
+  assert.deepEqual(usedNames(pours, 'givenTo'), ['Sam', 'Priya']);
+  assert.deepEqual(usedNames([], 'givenTo'), []);
+  assert.deepEqual(usedNames([{ ...pours[0], type: 'competition', competition: 'County fair' }], 'competition'), ['County fair']);
 });
 
 test('gift name suggestions follow what is typed', () => {
   const names = ['Sam', 'Priya', 'The neighbors'];
-  assert.deepEqual(suggestGiftNames(names, ''), names);
-  assert.deepEqual(suggestGiftNames(names, 'NEIGH'), ['The neighbors']);
-  assert.deepEqual(suggestGiftNames(names, 'sam'), names, 'a whole name keeps the others in reach');
-  assert.deepEqual(suggestGiftNames(names, 'Zed'), []);
-  assert.equal(suggestGiftNames(names, '', 2).length, 2);
+  assert.deepEqual(suggestNames(names, ''), names);
+  assert.deepEqual(suggestNames(names, 'NEIGH'), ['The neighbors']);
+  assert.deepEqual(suggestNames(names, 'sam'), names, 'a whole name keeps the others in reach');
+  assert.deepEqual(suggestNames(names, 'Zed'), []);
+  assert.equal(suggestNames(names, '', 2).length, 2);
 });
 
-test('pour titles name who a gift went to', () => {
+test('pour titles name who a gift went to, and the competition', () => {
   assert.equal(pourTitle({ type: 'gifted', count: 1, givenTo: 'Sam' }), 'Gifted 1 bottle to Sam');
   assert.equal(pourTitle({ type: 'gifted', count: 2 }), 'Gifted 2 bottles');
   assert.equal(pourTitle({ type: 'drank', count: 1, givenTo: 'Sam' }), 'Drank 1 bottle');
+  assert.equal(pourTitle({ type: 'competition', count: 2, competition: 'County fair' }), 'Entered 2 bottles in County fair');
+  assert.equal(pourTitle({ type: 'competition', count: 1 }), 'Competition 1 bottle');
 });

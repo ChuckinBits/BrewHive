@@ -1,19 +1,19 @@
 // The cellar: bottled brews waiting to be enjoyed, with a pour log.
 
 import { useState } from 'react';
-import { batches, cellar, packaging, photos, pours, releasePhotos, usePrefs, useQuery } from '../db/store.ts';
+import { batches, cellar, photos, pours, releasePhotos, usePrefs, useQuery } from '../db/store.ts';
 import { labelPhoto } from '../lib/photoLinks.ts';
 import { LabelSheet } from '../components/LabelSheet.tsx';
-import { usePackaging } from '../lib/usePackaging.ts';
-import { CARB_LEVELS, POUR_TYPES, type Batch, type CarbLevel, type CellarEntry, type Pour, type PourType } from '../db/types.ts';
+import { LastBottleSheet, PourSheet } from '../components/PourSheet.tsx';
+import { CARB_LEVELS, type Batch, type CarbLevel, type CellarEntry, type Pour } from '../db/types.ts';
 import { carbLevelLabel } from '../lib/carbonation.ts';
-import { archiveBatch } from '../db/actions.ts';
-import { CELLAR_FILTERS, giftNames, inCellarFilter, pourTitle, shouldAskToArchive, shouldResetArchivePrompt, suggestGiftNames, type CellarFilter } from '../lib/cellar.ts';
+import { CELLAR_FILTERS, inCellarFilter, pourTitle, type CellarFilter } from '../lib/cellar.ts';
+import { countByType, livePours } from '../lib/cellarStats.ts';
 import { IconPicker } from '../components/IconPicker.tsx';
 import { StyleField } from '../components/StyleField.tsx';
 import { Collection, SortSelect, ViewToggle, byRating, type ShelfEntry } from '../components/Shelf.tsx';
 import { Bottle } from '../components/Vessels.tsx';
-import { ConfirmSheet, EmptyState, Fab, Field, RatingBadge, RatingCard, RatingInput, Segmented, Sheet, Stat, TopBar, toast } from '../components/ui.tsx';
+import { ConfirmSheet, EmptyState, Fab, Field, RatingBadge, RatingCard, Segmented, Stat, TopBar, toast } from '../components/ui.tsx';
 import { DEFAULT_FLAVOR, getFlavor, iconsOf } from '../icons/FlavorIcon.tsx';
 import { Icon } from '../icons/Icon.tsx';
 import { fmtBottle, fmtDate, fmtDateShort, fmtPercent, parseNum, plural, today } from '../lib/format.ts';
@@ -40,6 +40,7 @@ export function CellarScreen() {
   // Always opens on what is still in the cellar.
   const [filter, setFilter] = useState<CellarFilter>('in');
   const allPhotos = useQuery(() => photos.list()) ?? [];
+  const allPours = useQuery(() => pours.list()) ?? [];
   if (!list) return <TopBar title="Cellar" />;
   const labelOf = (entry: CellarEntry) => labelPhoto(entry.id, allPhotos);
 
@@ -55,6 +56,9 @@ export function CellarScreen() {
   });
 
   const total = list.reduce((sum, entry) => sum + entry.count, 0);
+  // Bottles that have left: shown once there are any.
+  const out = countByType(livePours(allPours, list));
+  const left = out.drank + out.gifted + out.competition;
 
   const items: ShelfEntry[] = sorted.map((entry) => ({
     key: entry.id,
@@ -83,6 +87,20 @@ export function CellarScreen() {
         </EmptyState>
       ) : (
         <>
+          {left > 0 && (
+            <Link to="/cellar-stats" className="card more-link">
+              <span className="timeline-icon">
+                <Icon name="chart" size={20} />
+              </span>
+              <span className="more-link-text">
+                <strong>Stats</strong>
+                <span className="muted">
+                  {[out.drank && `${out.drank} drank`, out.gifted && `${out.gifted} gifted`, out.competition && `${out.competition} in competitions`].filter(Boolean).join(', ')}
+                </span>
+              </span>
+              <Icon name="chevron" size={18} />
+            </Link>
+          )}
           <div className="toolbar">
             <div className="chips" role="group" aria-label="Filter cellar">
               {CELLAR_FILTERS.map((f) => (
@@ -234,6 +252,7 @@ export function CellarDetailScreen({ id }: { id: string }) {
                         </strong>
                         <time dateTime={pour.date}>{fmtDateShort(pour.date)}</time>
                       </span>
+                      {pour.result && <span className="timeline-note pour-result">{pour.result}</span>}
                       {pour.note && <span className="timeline-note">{pour.note}</span>}
                     </span>
                     <span className="timeline-edit">
@@ -256,26 +275,7 @@ export function CellarDetailScreen({ id }: { id: string }) {
 
       {pouring && <PourSheet entry={entry} existing={null} onClose={() => setPouring(false)} onLastBottle={setAskArchive} />}
       {editingPour && <PourSheet entry={entry} existing={editingPour} onClose={() => setEditingPour(null)} onLastBottle={setAskArchive} />}
-      {askArchive && (
-        <ConfirmSheet
-          title="Archive the batch?"
-          message={`That was the last bottle of ${askArchive.name}. Archive the batch?`}
-          confirmLabel="Archive"
-          cancelLabel="Not now"
-          tone="normal"
-          onClose={async () => {
-            setAskArchive(null);
-            const latest = await batches.get(askArchive.id);
-            if (latest) await batches.save({ ...latest, archivePromptDismissed: true });
-          }}
-          onConfirm={async () => {
-            setAskArchive(null);
-            const latest = await batches.get(askArchive.id);
-            if (latest) await archiveBatch(latest);
-            toast('Batch archived');
-          }}
-        />
-      )}
+      {askArchive && <LastBottleSheet batch={askArchive} onClose={() => setAskArchive(null)} />}
       {labelOpen && <LabelSheet entry={entry} label={data.label} onClose={() => setLabelOpen(false)} />}
       {deleting && (
         <ConfirmSheet
@@ -292,171 +292,6 @@ export function CellarDetailScreen({ id }: { id: string }) {
         />
       )}
     </>
-  );
-}
-
-/**
- * Logs a pour, or edits or removes one. Bottles left always follows: a pour
- * takes its bottles from the entry, and editing or removing it puts back
- * what it no longer uses.
- */
-function PourSheet({
-  entry,
-  existing,
-  onClose,
-  onLastBottle,
-}: {
-  entry: CellarEntry;
-  existing: Pour | null;
-  onClose: () => void;
-  /** Called when this leaves a bottled batch with no bottles anywhere in the cellar. */
-  onLastBottle: (batch: Batch) => void;
-}) {
-  const [count, setCount] = useState(existing ? String(existing.count) : '1');
-  const [type, setType] = useState<PourType>(existing?.type ?? 'drank');
-  const [givenTo, setGivenTo] = useState(existing?.givenTo ?? '');
-  const names = suggestGiftNames(giftNames(useQuery(() => pours.list()) ?? []), givenTo);
-  const [date, setDate] = useState(existing?.date ?? today());
-  const [note, setNote] = useState(existing?.note ?? '');
-  const [rating, setRating] = useState<number | null>(existing?.rating ?? null);
-  const [error, setError] = useState('');
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
-  // Finishing bottles can put the empties back with your bottles: ticked for Drank, unticked for
-  // Gifted and Competition (they leave), until you change it.
-  const packs = usePackaging();
-  const bottle = entry.packaging?.bottleId ? packs?.items.find((i) => i.id === entry.packaging!.bottleId) : undefined;
-  const kept = existing ? packs?.entries.find((e) => e.kind === 'returned' && e.pourId === existing.id) : undefined;
-  const [keepTouched, setKeepTouched] = useState<boolean | null>(null);
-  const keep = keepTouched ?? (existing ? !!kept : type === 'drank');
-
-  // The most this pour can be: what is left, plus what it already took.
-  const available = entry.count + (existing?.count ?? 0);
-
-  const save = async () => {
-    const bottles = parseNum(count);
-    if (bottles == null || bottles < 1 || !Number.isInteger(bottles)) return setError('Enter how many bottles.');
-    if (bottles > available) return setError(`Only ${plural(available, 'bottle')} ${existing ? 'available for this pour' : 'left'}.`);
-    const fields = { cellarEntryId: entry.id, date: date || today(), count: bottles, type, givenTo: (type === 'gifted' && givenTo.trim()) || undefined, note: note.trim(), rating };
-    const pour = await pours.save(existing ? { ...existing, ...fields } : fields);
-    // The empties kept from it: one entry per pour, following its count and date.
-    if (bottle) {
-      const keptNow = packs?.entries.find((e) => e.kind === 'returned' && e.pourId === pour.id);
-      if (keep)
-        await packaging.save({ ...(keptNow ?? {}), equipmentId: bottle.id, kind: 'returned', date: `${fields.date}T23:59`, quantity: bottles, note: entry.name, cellarEntryId: entry.id, pourId: pour.id });
-      else if (keptNow) await packaging.remove(keptNow.id);
-    }
-    const left = available - bottles;
-    await cellar.save({ ...entry, count: left });
-    onClose();
-    // The archive prompt says it was the last bottle, so no toast on top of it.
-    if (!(await afterCountChange())) toast(left === 0 ? 'That was the last bottle' : existing ? 'Pour updated' : 'Pour logged');
-  };
-
-  // Ask to archive once a batch's last bottle is gone; forget "Not now" once bottles come back.
-  const afterCountChange = async (): Promise<boolean> => {
-    if (!entry.batchId) return false;
-    const batch = await batches.get(entry.batchId);
-    const entries = await cellar.list();
-    if (shouldResetArchivePrompt(batch, entries)) await batches.save({ ...batch!, archivePromptDismissed: false });
-    else if (shouldAskToArchive(batch, entries)) {
-      onLastBottle(batch!);
-      return true;
-    }
-    return false;
-  };
-
-  const remove = async () => {
-    if (!existing) return;
-    await pours.remove(existing.id);
-    await cellar.save({ ...entry, count: entry.count + existing.count });
-    toast(`Pour removed, ${plural(existing.count, 'bottle')} back in the cellar`);
-    onClose();
-    await afterCountChange();
-  };
-
-  return (
-    <Sheet title={existing ? 'Edit pour' : 'Log a pour'} onClose={onClose}>
-      <form
-        className="form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void save();
-        }}
-      >
-        <Segmented label="What happened to it?" value={type} options={POUR_TYPES} onChange={setType} />
-        <div className="form-pair">
-          <Field label="Bottles">
-            <input type="text" inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value)} />
-          </Field>
-          <Field label="Date">
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          </Field>
-        </div>
-        {type === 'gifted' && (
-          <div className="given-to">
-            <Field label="Given to (optional)">
-              <input name="given-to" type="text" value={givenTo} placeholder="Name" maxLength={60} autoComplete="off" onChange={(e) => setGivenTo(e.target.value)} />
-            </Field>
-            {names.length > 0 && (
-              <div className="chips" role="group" aria-label="People you've gifted before">
-                {names.map((name) => {
-                  const on = name.toLocaleLowerCase() === givenTo.trim().toLocaleLowerCase();
-                  return (
-                    <button key={name} type="button" className={on ? 'chip chip-on' : 'chip'} aria-pressed={on} onClick={() => setGivenTo(on ? '' : name)}>
-                      {name}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
-        {bottle && (
-          <label className="check-field">
-            <input name="keep" type="checkbox" checked={keep} onChange={(e) => setKeepTouched(e.target.checked)} />
-            <span>
-              Keep the empty {(parseNum(count) ?? 1) === 1 ? 'bottle' : 'bottles'}
-              <span className="field-hint">
-                {' '}
-                Back to {bottle.name}
-                {packs?.ledgers.get(bottle.id) ? ` (${packs.ledgers.get(bottle.id)!.count} → ${packs.ledgers.get(bottle.id)!.count + (keep ? (parseNum(count) ?? 0) - (kept?.quantity ?? 0) : -(kept?.quantity ?? 0))})` : ''}
-              </span>
-            </span>
-          </label>
-        )}
-        <Field label={type === 'gifted' ? 'Note (optional)' : 'Tasting note (optional)'}>
-          <textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
-        </Field>
-        <RatingInput value={rating} onChange={setRating} />
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
-        <button type="submit" className="btn btn-primary btn-block">
-          {existing ? 'Save changes' : 'Save pour'}
-        </button>
-        {existing &&
-          (confirmingDelete ? (
-            <div className="confirm-inline" role="group" aria-label="Confirm removal">
-              <p>Remove this pour? {plural(existing.count, 'bottle')} will go back in the cellar.</p>
-              <div className="button-row">
-                <button type="button" className="btn" onClick={() => setConfirmingDelete(false)}>
-                  Keep it
-                </button>
-                <button type="button" className="btn btn-danger" onClick={() => void remove()}>
-                  Remove
-                </button>
-              </div>
-            </div>
-          ) : (
-            <button type="button" className="btn btn-danger-quiet btn-block" onClick={() => setConfirmingDelete(true)}>
-              <Icon name="trash" size={20} />
-              Remove pour
-            </button>
-          ))}
-      </form>
-    </Sheet>
   );
 }
 

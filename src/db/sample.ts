@@ -592,7 +592,7 @@ async function writeSampleData(): Promise<void> {
   const samplePours: Pour[] = [
     { id: newId(), cellarEntryId: c1.id, date: daysFromToday(-30), count: 1, type: 'drank', note: 'Dry and floral. A little hot still.', rating: 7, ...stamp() },
     { id: newId(), cellarEntryId: c1.id, date: daysFromToday(-12), count: 1, type: 'gifted', givenTo: 'The neighbors', note: 'A thank you for the wildflower honey', rating: null, ...stamp() },
-    { id: newId(), cellarEntryId: c2.id, date: daysFromToday(-8), count: 2, type: 'competition', note: 'County fair, melomel category. Second place; the judges said give it time.', rating: 7.5, ...stamp() },
+    { id: newId(), cellarEntryId: c2.id, date: daysFromToday(-8), count: 2, type: 'competition', competition: 'County fair', result: '2nd place, melomel', note: 'The judges said give it time.', rating: 7.5, ...stamp() },
   ];
 
   await putMany('recipes', [traditional, blackberry, cyser]);

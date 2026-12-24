@@ -2349,6 +2349,25 @@ button.staged-row:hover {
   margin-bottom: 10px;
 }
 
+.stats-years {
+  margin-bottom: 14px;
+}
+
+.stats-count {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-total {
+  text-align: center;
+}
+
+.pour-result {
+  color: var(--ink);
+  font-weight: 600;
+}
+
 .given-to .chips {
   margin-top: 8px;
 }
