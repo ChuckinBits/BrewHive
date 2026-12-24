@@ -2,7 +2,7 @@
 
 *From first pitch to final pour.*
 
-BrewHive is an open source, private-by-default visual brew log: every batch sits on a shelf in its own vessel and color, so tracking brews is fun to look at and easy to start. It is built for mead first, with room for cider, wine, beer and kombucha. Your data stays on your device: there is no account and no tracking, and nothing is sent anywhere unless you choose to share it.
+BrewHive is an open source, private-by-default visual brew log: every batch sits on a shelf in its own vessel and color, so tracking brews is fun to look at and easy to start. It is built for mead first, with room for cider and wine. Your data stays on your device: there is no account and no tracking, and nothing is sent anywhere unless you choose to share it.
 
 **Use it at [brewhive.app](https://brewhive.app).** It runs in any modern browser and can be installed to your home screen or desktop from there.
 
@@ -12,7 +12,7 @@ BrewHive is an open source, private-by-default visual brew log: every batch sits
   <img src="site/img/cellar.webp" width="250" alt="The Cellar: bottles on a shelf, with ratings." />
 </p>
 
-The latest release is **v0.4.0**: a complete local brew log that installs as an app from the browser, with an ingredient library and stock, a shopping list, bottles and supplies, calculators (including the OG to aim for from a target ABV) and TOSNA nutrient schedules, stabilizing in one or two steps, importing batches from MeadCorner, ingredients that scale with the batch, reminders, photos, recipe versions, sharing recipes and batches as cards made for each place, recipes others can add to their own BrewHive by link or file, encrypted short links, QR codes and Public Recipes with BrewHive Cloud (optional and free), batch costs, your equipment, and batches you can rack into several vessels or split into sub-batches. Simple mode keeps it to a plain brew log, and a short lesson shows you around. The rest of **v0.4** adds sync and encrypted backups, with BrewHive Cloud or a server of your own. See the [roadmap](#roadmap) and the [changelog](CHANGELOG.md).
+The latest release is **v0.4.1**: a complete local brew log that installs as an app from the browser, with an ingredient library and stock, a shopping list, bottles and supplies, calculators (including the OG to aim for from a target ABV) and TOSNA nutrient schedules, stabilizing in one or two steps, importing batches from MeadCorner, ingredients that scale with the batch, reminders, photos, recipe versions, sharing recipes and batches as cards made for each place, recipes others can add to their own BrewHive by link or file, encrypted short links, QR codes and Public Recipes with BrewHive Cloud (optional and free), batch costs, cellar stats, your equipment, and batches you can rack into several vessels or split into sub-batches. Simple mode keeps it to a plain brew log, and a short lesson shows you around. The rest of **v0.4** adds sync and encrypted backups, with BrewHive Cloud or a server of your own. See the [roadmap](#roadmap) and the [changelog](CHANGELOG.md).
 
 ## What it does today
 
@@ -38,7 +38,7 @@ The latest release is **v0.4.0**: a complete local brew log that installs as an 
 - **Lessons** *(v0.3.14)*. A welcome on a first visit, and short guided lessons that ring what to tap, with the sample batches to practise on. Lesson 1, Getting around, is in More.
 - **Splitting batches** *(v0.3)*. Rack a batch into several vessels and keep it one batch, or split it into sub-batches that go their own way from there. What came before the split stays shared: change it on the original and every split follows.
 - **Equipment** *(v0.3)*. Your vessels (carboys, buckets, jugs, kegs, barrels) with their capacity, and the rest of your gear with notes and prices. Pick a vessel when you start a batch; moving to Secondary asks which vessel it was racked into, and the timeline records each move. See which vessels are free, and how much headspace a batch has.
-- **Cellar.** Bottling a batch adds it to the cellar, in as many bottle sizes as you filled. Log each bottle you drink, gift (and to whom) or enter in a competition (and how it did), and edit or remove pours. Stats shows how many of each, your favorites, who got what bottles, and your competition results.
+- **Cellar.** Bottling a batch adds it to the cellar, in as many bottle sizes as you filled. Log each bottle you drink, gift (and to whom) or enter in a competition (and how it did), and edit or remove pours. Stats shows how many of each, your favorites, who got what bottles, and your competition results *(v0.4.1)*.
 - **Shelf view.** Every collection can be shown as a list or as a shelf: carboys for batches, books for recipes and archived batches, and bottles for the cellar. Carboys bubble while a batch is in primary.
 - **Icons and ratings.** Give anything up to three of 30 flavor icons, any color, and a 0 to 10 rating. Picking an icon suggests a name and a style for the type of brew.
 - **Backup.** Save everything to one JSON file and restore it on any device. With photos, the backup is a zip of that file and the photos *(v0.3.13)*. Before anything is restored you see what's in the file and what it would add, replace or delete.
@@ -150,7 +150,7 @@ The app has only two runtime dependencies, React and React DOM. Volumes are stor
 | **v0.1** (released) | Local PWA: recipes, batches, timeline, cellar, shelf views, icons, ratings, backup |
 | **v0.2** (released, latest v0.2.9) | Ingredient library: categories, icons, 100 starter ingredients, costs and batch totals |
 | **v0.3** (released, latest v0.3.21) | Equipment screen (vessels and gear, in v0.3.0), splitting batches across vessels (v0.3.1), ingredient inventory (v0.3.7), shopping list (v0.3.8), bottles and supplies (v0.3.9), calculators and nutrient schedules (v0.3.11), reminders (v0.3.12), photos (v0.3.13), Simple / Advanced mode and lessons (v0.3.14), importing from MeadCorner (v0.3.18), sharing recipes and batches (v0.3.19), recipe versions (v0.3.20), recipes shared by link or file (v0.3.21) |
-| **v0.4** (in progress, latest v0.4.0) | BrewHive Cloud, or your own server: short links, QR codes and public recipes (v0.4.0). Sync and encrypted backups come next |
+| **v0.4** (in progress, latest v0.4.1) | BrewHive Cloud, or your own server: short links, QR codes and public recipes (v0.4.0), names on gifted bottles and cellar stats (v0.4.1). Sync and encrypted backups come next |
 | v0.5 | iOS and Android apps with Capacitor |
 | v0.6 | Community recipes on Nostr, with zaps |
 | Later | AI assistants through MCP: ask yours about your batches, or have it log for you. Smart hydrometers, BeerXML and more import formats, printable labels |
