@@ -2,14 +2,14 @@
 // comes back online, and once a minute. Does nothing until sync is turned on (components/SyncCard.tsx).
 
 import { useSyncExternalStore } from 'react';
-import { subscribe } from '../db/idb.ts';
+import { notify, subscribe } from '../db/idb.ts';
 import { ensureOgEntries, ensureStarterIngredients } from '../db/store.ts';
 import { changeSyncState, deviceStore, readSyncState, unlinkDevice, type SyncState } from '../db/syncDevice.ts';
 import { cloudConfig } from './cloudAddress.ts';
 import { isDemo } from './demo.ts';
 import { fromBase64Url } from './shortLink.ts';
 import { SyncError, syncApi, type DeviceApi } from './syncApi.ts';
-import { syncNow, waitingToSend, type SyncResult } from './syncEngine.ts';
+import { syncNow, waitingToSend, type SyncDeviceStore, type SyncResult } from './syncEngine.ts';
 import { recordKeys } from './syncKeys.ts';
 
 const { address, own } = cloudConfig({ VITE_CLOUD_URL: import.meta.env.VITE_CLOUD_URL });
@@ -80,8 +80,48 @@ function isEditing(): boolean {
   return /\/(new|edit)(\?|$)/.test(window.location.hash) || document.body.classList.contains('sheet-open') || on instanceof HTMLInputElement || on instanceof HTMLTextAreaElement;
 }
 
-/** One tab at a time, where the browser can say so. */
-const alone = <T>(run: () => Promise<T>): Promise<T> => (navigator.locks ? (navigator.locks.request('brewhive-sync', run) as Promise<T>) : run());
+/** How long to wait for another window that's syncing. It may be paused, and then it never finishes. */
+const TURN_MS = 30_000;
+/** One tab at a time, where the browser can say so. Null when another one keeps the turn. */
+async function alone<T>(run: () => Promise<T>): Promise<T | null> {
+  if (!navigator.locks) return run();
+  const waiting = new AbortController();
+  const timer = setTimeout(() => waiting.abort(), TURN_MS);
+  let mine = false;
+  try {
+    return (await navigator.locks.request('brewhive-sync', { signal: waiting.signal }, () => {
+      mine = true;
+      clearTimeout(timer);
+      return run();
+    })) as T;
+  } catch (e) {
+    if (mine || !waiting.signal.aborted) throw e;
+    show({ problem: 'window' });
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * The device's own database, except that nothing from other devices is saved while BrewHive is in the
+ * background: a phone can pause it there at any moment, and halfway through a save it would keep the
+ * database locked. What's here is still sent, so a change made just before leaving gets there.
+ */
+function deviceInFront(token: string): SyncDeviceStore & { saved: boolean } {
+  const device = deviceStore(token);
+  return {
+    /** Whether anything came in that screens should show. */
+    saved: false,
+    read: () => device.read(),
+    async save(write) {
+      if (write.records.length && document.visibilityState === 'hidden') throw new SyncError('background');
+      const done = await device.save(write);
+      if (done && write.records.length) this.saved = true;
+      return done;
+    },
+  };
+}
 
 /** Syncs now. Null when sync is off, or it didn't work, which useSyncActivity says. */
 export function syncThisDevice(): Promise<SyncResult | null> {
@@ -95,7 +135,7 @@ async function round(): Promise<SyncResult | null> {
   const state = await readSyncState();
   if (!state || state.removed) return null;
   show({ working: true });
-  const device = deviceStore(state.token);
+  const device = deviceInFront(state.token);
   try {
     const result = await syncNow(device, deviceApi(state), await recordKeys(fromBase64Url(state.dataKey)));
     tooBig = new Set(result.tooBig);
@@ -109,10 +149,17 @@ async function round(): Promise<SyncResult | null> {
     return result;
   } catch (e) {
     const why = e instanceof SyncError ? e.why : 'failed';
+    // Not a problem: it carries on when BrewHive is back in front.
+    if (why === 'background') {
+      show({ working: false });
+      return null;
+    }
     if (!(e instanceof SyncError)) console.error(e);
     if (why === 'removed') await changeSyncState(state.token, () => ({ removed: true }));
     show({ working: false, problem: why, waiting: await countWaiting(state).catch(() => activity.waiting) });
     return null;
+  } finally {
+    if (device.saved) notify();
   }
 }
 const MAX_CLASHES = 50;
@@ -174,6 +221,7 @@ export function whyText(why: string, server = ownServer ? 'Your server' : 'BrewH
     ended: 'Your code has run out, so changes stay on this device. Everything here is still yours.',
     update: 'Another device has a newer BrewHive. Close this one and open it again to update it.',
     removed: 'This device isn’t linked any more.',
+    window: 'Another BrewHive window on this device is still syncing, or paused in the background. Close it, then try again.',
     insecure: 'Sync needs a secure (https) address, and this copy of BrewHive isn’t on one.',
   };
   return reasons[why] ?? 'Something went wrong. Try again.';

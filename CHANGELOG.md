@@ -28,6 +28,17 @@ versions are releases within a milestone.
   still being tried out, and needs a code. We'll say here when it opens.
 - [How sync works](docs/sync.md) has the details.
 
+### Fixes
+
+- **A paused BrewHive page no longer keeps the others from opening** in nearly every
+  case. A phone can pause a page in the background halfway through a save, and every
+  other BrewHive page then said it "couldn't open its data" until the browser was
+  force stopped. Saves now finish without the page, and sync saves a little at a
+  time, only while BrewHive is in front.
+- **If storage is still locked, BrewHive keeps trying** and opens by itself once it
+  can. It also says what to do if it stays that way, and not to clear the browser's
+  data, which would erase your brew log.
+
 ## v0.4.1 – 2026-12-23
 
 ### Gifted bottles and cellar stats

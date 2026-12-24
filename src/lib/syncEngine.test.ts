@@ -7,7 +7,7 @@ import type { Recipe } from '../db/types.ts';
 import { canonical } from './restorePlan.ts';
 import { fromBase64Url } from './shortLink.ts';
 import { changeRecoveryKey, join, linkedDevices, makeLinkCode, nameThisDevice, newAccount, recover, turnOn, type SyncAccount } from './syncAccount.ts';
-import { syncApi, type DeviceApi } from './syncApi.ts';
+import { SyncError, syncApi, type DeviceApi } from './syncApi.ts';
 import { SYNC_FORMAT, syncNow, type SyncDeviceStore, type SyncResult, type Synced } from './syncEngine.ts';
 import { newRecoveryKey, recordKeys, type RecordKeys } from './syncKeys.ts';
 import type { SyncRecord } from './syncMerge.ts';
@@ -303,6 +303,26 @@ test('a first sync of a big log takes several requests', async () => {
   for (let i = 0; i < 1200; i++) a.entry(`e${i}`, 'Bramble');
   assert.equal((await a.sync()).sent, 1201);
   assert.equal((await b.sync()).received, 1201);
+  agree([a, b]);
+});
+
+test('what comes in is saved a little at a time, and carries on where it stopped', async () => {
+  const [a, b] = await devices(2);
+  a.batch('Bramble');
+  for (let i = 0; i < 119; i++) a.entry(`e${i}`, 'Bramble');
+  await a.sync();
+  const save = b.save.bind(b);
+  const sizes: number[] = [];
+  b.save = async (write) => {
+    // BrewHive goes to the background after the second save (see deviceInFront in sync.ts).
+    if (sizes.length === 2) throw new SyncError('background');
+    sizes.push(write.records.length);
+    return save(write);
+  };
+  await assert.rejects(b.sync(), { why: 'background' });
+  assert.deepEqual([sizes, b.records.size], [[25, 25], 50]);
+  b.save = save;
+  assert.equal((await b.sync()).received, 70);
   agree([a, b]);
 });
 

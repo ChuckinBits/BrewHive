@@ -62,7 +62,10 @@ export const changeSyncState = (token: string, change: (state: SyncState) => Par
 
 type SyncedRow = Synced & { id: string };
 
-/** The device's own database, for syncEngine.ts. `token` is the account's: nothing is saved once it's unlinked. */
+/**
+ * The device's own database, for syncEngine.ts. `token` is the account's: nothing is saved once it's unlinked.
+ * Its saves are quiet: call notify (idb.ts) when the sync is over.
+ */
 export const deviceStore = (token: string): SyncDeviceStore => ({
   async read() {
     const stores = await readTogether([...SYNC_STORES, 'sync', 'synced']);
@@ -97,6 +100,6 @@ export const deviceStore = (token: string): SyncDeviceStore => ({
       puts.push({ store: 'synced', put: synced.map(({ key, synced: s }): SyncedRow => ({ id: key, ...s })) });
       if (cursor !== undefined) puts.push({ store: 'sync', put: [{ ...state, cursor }] });
       return puts;
-    });
+    }, true);
   },
 });

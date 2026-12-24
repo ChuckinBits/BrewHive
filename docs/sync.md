@@ -69,6 +69,11 @@ fine: the next sync carries on.
 This happens a couple of seconds after a change, when BrewHive is opened or comes back online, and once a
 minute while it's open. It waits while a form is open, so it can't change what you're editing.
 
+What comes in is saved 25 records at a time, and only while BrewHive is in front. A phone can pause a page in
+the background at any moment, and one that's paused halfway through a save keeps the database locked for
+every other BrewHive page. Changes made here are still sent from the background. If another window has been
+syncing for 30 seconds, sync says so and tries again later.
+
 The data key, the device token, the last number and each record as it last synced are kept in the
 device's own database, apart from the brew log. They're never in a backup file. Erasing everything on a device
 unlinks it first, so the others aren't emptied.
