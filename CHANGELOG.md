@@ -57,6 +57,9 @@ versions are releases within a milestone.
 - **If storage is still locked, BrewHive keeps trying** and opens by itself once it
   can. It also says what to do if it stays that way, and not to clear the browser's
   data, which would erase your brew log.
+- **Batches and bottles no longer jump when you switch pages on a PC.** The shelf was
+  drawn with 3 columns for a moment before it had the window's width. Pages also line
+  up with each other now, with or without a scrollbar.
 
 ## v0.4.1 – 2026-12-23
 

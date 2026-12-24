@@ -150,7 +150,8 @@ textarea {
 
 .app {
   max-width: 720px;
-  margin: 0 auto;
+  /* Centered in the window, scrollbar included (as 50vw is), so pages with one and without line up. */
+  margin: 0 auto 0 max(0px, calc(50vw - 360px));
   min-height: 100dvh;
   padding-top: env(safe-area-inset-top, 0px);
   padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px));
@@ -247,7 +248,7 @@ textarea {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   max-width: 720px;
-  margin: 0 auto;
+  margin: 0 auto 0 max(0px, calc(50vw - 360px)); /* in line with .app */
   padding: 8px max(8px, env(safe-area-inset-right, 0px)) 10px max(8px, env(safe-area-inset-left, 0px));
 }
 
