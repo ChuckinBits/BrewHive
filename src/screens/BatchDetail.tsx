@@ -152,7 +152,8 @@ export function BatchDetailScreen({ id, openEntry }: { id: string; openEntry?: s
   const [suggestedStart, setSuggestedStart] = useState<Suggestion | null>(null);
   const allReminders = useQuery(() => reminders.list()) ?? [];
   // This batch's photos: of the batch, its timeline entries and its bottles' labels.
-  const batchPhotos = photosNewestFirst((useQuery(() => photoStore.list()) ?? []).filter((p) => p.batchId === id && p.bytes > 0));
+  const allPhotos = useQuery(() => photoStore.list());
+  const batchPhotos = photosNewestFirst((allPhotos ?? []).filter((p) => p.batchId === id && p.bytes > 0));
   const photosOf = (eventId: string) => batchPhotos.filter((p) => p.eventId === eventId).reverse();
   // Entries imported from another app whose photo didn't come over, and hasn't been added since.
   const missingPhotos = (data?.events ?? []).filter((e) => e.photoMissing && !data?.inherited.has(e.id) && photosOf(e.id).length === 0);
@@ -268,7 +269,8 @@ export function BatchDetailScreen({ id, openEntry }: { id: string; openEntry?: s
     });
   }, [data, settings]);
 
-  if (!data) return <TopBar title="Batch" back="/" />;
+  // With the photos too, or the vessel would show its icon before its cover.
+  if (!data || !allPhotos) return <TopBar title="Batch" back="/" />;
   const { batch } = data;
   if (!batch) {
     return (
