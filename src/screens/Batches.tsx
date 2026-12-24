@@ -19,6 +19,7 @@ import { DueBell, DueDrop } from '../components/DueSection.tsx';
 import { ReminderSheet } from './ReminderSheet.tsx';
 import { iconsOf } from '../icons/FlavorIcon.tsx';
 import { Link, navigate } from '../lib/router.tsx';
+import { useListFilter } from '../lib/useListFilter.ts';
 import { GetStarted } from '../components/Lessons.tsx';
 
 type Filter = 'active' | 'bottled' | 'archived' | 'all';
@@ -58,7 +59,7 @@ export function batchSubtitle(batch: Batch): string {
 
 export function BatchesScreen() {
   const { view, sort, setView, setSort } = usePrefs('batches', 'newest');
-  const [filter, setFilter] = useState<Filter>('active');
+  const [filter, setFilter] = useListFilter<Filter>('batches', 'active');
   const data = useQuery(async () => ({ batches: await batches.list(), events: await events.list(), equipment: await equipment.list(), reminders: await reminders.list(), photos: await photoStore.list() }));
   const [reminding, setReminding] = useState<Reminder | true | null>(null);
   // The bell's drop-down, closed each time Batches opens.

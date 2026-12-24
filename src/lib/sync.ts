@@ -12,7 +12,9 @@ import { SyncError, syncApi, type DeviceApi } from './syncApi.ts';
 import { syncNow, waitingToSend, type SyncDeviceStore, type SyncResult } from './syncEngine.ts';
 import { recordKeys } from './syncKeys.ts';
 import { isPhotoWaiting, newMarks, photoWork, syncPhotos, type PhotoMarks } from './syncPhotos.ts';
-import { placeOf } from './syncScope.ts';
+import { placeOf, type SyncKey } from './syncScope.ts';
+import { readEarlier, stamped, type Earlier, type GoBack } from './syncEarlier.ts';
+import type { SyncRecord } from './syncMerge.ts';
 
 const { address, own } = cloudConfig({ VITE_CLOUD_URL: import.meta.env.VITE_CLOUD_URL });
 /** Your own server's name, or null on BrewHive Cloud. */
@@ -351,6 +353,24 @@ export async function stopSync(everywhere = false): Promise<void> {
   show(QUIET);
 }
 
+/** Going back to an earlier day: what the server has kept, and what this device has now of what syncs. */
+export async function lookEarlier(state: SyncState): Promise<{ earlier: Earlier; records: Map<SyncKey, SyncRecord> }> {
+  // So that it's compared with the newest there is. Asking for the copies says why, when it can't.
+  await syncThisDevice();
+  const earlier = await readEarlier(deviceApi(state), await recordKeys(fromBase64Url(state.dataKey)));
+  const { records, staysHere } = await deviceStore(state.token).read();
+  return { earlier, records: new Map([...records].filter(([key, record]) => !staysHere(key, record))) };
+}
+/** Saves it here, and then it syncs. False, saving nothing, when something changed since it was looked at. */
+export async function goBack(state: SyncState, changes: GoBack[]): Promise<boolean> {
+  if (!(await deviceStore(state.token).save({ records: stamped(changes, new Date().toISOString()), synced: [] }))) return false;
+  await ensureStarterIngredients();
+  await ensureOgEntries();
+  notify();
+  void syncThisDevice();
+  return true;
+}
+
 /** What to say about each reason sync can stop. */
 export function whyText(why: string, server = ownServer ? 'Your server' : 'BrewHive Cloud'): string {
   const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
@@ -369,6 +389,7 @@ export function whyText(why: string, server = ownServer ? 'Your server' : 'BrewH
     update: 'Another device has a newer BrewHive. Close this one and open it again to update it.',
     removed: 'This device isn’t linked any more.',
     window: 'Another BrewHive window on this device is still syncing, or paused in the background. Close it, then try again.',
+    missing: `${ownServer ? 'Your server is from before BrewHive could do this. Update it' : 'BrewHive Cloud can’t do this yet. Try again later'}.`,
     insecure: 'Sync needs a secure (https) address, and this copy of BrewHive isn’t on one.',
   };
   return reasons[why] ?? 'Something went wrong. Try again.';

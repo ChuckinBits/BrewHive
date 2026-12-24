@@ -37,6 +37,14 @@ export interface Row {
   data: string;
 }
 
+/** A record as it was before it changed. */
+export interface EarlierRow {
+  id: string;
+  /** The start of the quarter hour it changed in, in milliseconds. */
+  at: number;
+  data: string;
+}
+
 /** The most a page of records can be together, unless one alone is bigger. */
 const PAGE_BYTES = 2_000_000;
 const PAGE_ROWS = 500;
@@ -57,9 +65,11 @@ export const SYNC_TABLES = [
 
 /** Apart from the others, as a database from before photos has only those. */
 const PHOTO_TABLES = [
-  // The photos themselves are files (sync.ts). `ready` is 0 until one is all there, and again once it's to be deleted.
+  // The photos themselves are files (sync.ts). `ready` is 0 until one is all there, and again once
+  // its file is to go. It's 2 for one that was deleted and can still be brought back, and `day` is then when that was.
   'CREATE TABLE IF NOT EXISTS sync_photos (account TEXT NOT NULL, id TEXT NOT NULL, size INTEGER NOT NULL, day TEXT NOT NULL, ready INTEGER NOT NULL, PRIMARY KEY (account, id)) WITHOUT ROWID',
   'CREATE INDEX IF NOT EXISTS sync_photos_unready ON sync_photos (day) WHERE ready = 0',
+  'CREATE INDEX IF NOT EXISTS sync_photos_deleted ON sync_photos (account, day, size) WHERE ready = 2',
   `CREATE TRIGGER IF NOT EXISTS sync_photos_in AFTER INSERT ON sync_photos BEGIN
     INSERT INTO sync_space (account, photos, bytes) VALUES (NEW.account, 1, NEW.size), ('', 1, NEW.size) ON CONFLICT (account) DO UPDATE SET photos = photos + 1, bytes = bytes + excluded.bytes;
   END`,
@@ -74,6 +84,15 @@ const PHOTO_TABLES = [
   'CREATE TABLE IF NOT EXISTS sync_space (account TEXT PRIMARY KEY, photos INTEGER NOT NULL, bytes INTEGER NOT NULL) WITHOUT ROWID',
 ];
 
+/** Apart from the others too, as it's newer. */
+const EARLIER_TABLES = [
+  // What a record was before its first change in each quarter hour: every time zone's days start at one. In the
+  // order they're read, and with the size first so that adding them up doesn't read what's in them.
+  'CREATE TABLE IF NOT EXISTS sync_earlier (account TEXT NOT NULL, at INTEGER NOT NULL, id TEXT NOT NULL, size INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (account, at, id)) WITHOUT ROWID',
+  // For an account that had too much: only what's after `at` is all there.
+  'CREATE TABLE IF NOT EXISTS sync_earlier_cut (account TEXT PRIMARY KEY, at INTEGER NOT NULL) WITHOUT ROWID',
+];
+
 /** What an account's photos can take, and what everyone's can. */
 export interface PhotoLimits {
   photos: number;
@@ -86,6 +105,7 @@ export type SyncStore = ReturnType<typeof syncStore>;
 export function syncStore(run: Sql) {
   const sql = withTables(run, SYNC_TABLES);
   const photoSql = withTables(run, PHOTO_TABLES);
+  const earlierSql = withTables(run, EARLIER_TABLES);
   return {
     /** The days a code gives, or null when it isn't one or someone else used it. */
     async useCode(hash: string, by: string): Promise<number | null> {
@@ -110,6 +130,7 @@ export function syncStore(run: Sql) {
       await photoSql("UPDATE sync_photos SET ready = 0, day = '' WHERE account = ?", account);
       // Devices first: from then on nothing can add to what's being deleted.
       for (const table of ['sync_devices', 'sync_links', 'sync_records']) await sql(`DELETE FROM ${table} WHERE account = ?`, account);
+      for (const table of ['sync_earlier', 'sync_earlier_cut']) await earlierSql(`DELETE FROM ${table} WHERE account = ?`, account);
       await sql('DELETE FROM sync_accounts WHERE id = ?', account);
     },
 
@@ -188,6 +209,42 @@ export function syncStore(run: Sql) {
       return { records: rows.map((r) => ({ id: String(r.id), seq: Number(r.seq), data: String(r.data) })), more: next.length > count };
     },
 
+    /**
+     * Before these are written: keeps what they'd replace, unless what was there before is kept for that
+     * quarter hour already. One that's then refused did no harm, as it was like that at some point in it.
+     * `most` is the bytes kept for an account, and the oldest go first.
+     */
+    async keepEarlier(account: string, changes: Change[], at: number, most: number): Promise<void> {
+      const replaced = JSON.stringify(changes.filter((c) => c.base).map(({ id, base }) => ({ id, base })));
+      const kept = await earlierSql(
+        `INSERT INTO sync_earlier (account, at, id, size, data)
+         SELECT r.account, ?, r.id, r.size, r.data FROM json_each(?) j JOIN sync_records r ON r.account = ? AND r.id = j.value ->> 'id' AND r.seq = j.value ->> 'base'
+         WHERE true ON CONFLICT DO NOTHING RETURNING size`,
+        ...[at, replaced, account],
+      );
+      if (!kept.length) return;
+      const [sum] = await earlierSql('SELECT SUM(size) AS bytes FROM sync_earlier WHERE account = ?', account);
+      if (Number(sum.bytes) <= most) return;
+      // Whole quarter hours: the running total takes all of one together.
+      const [cut] = await earlierSql('SELECT MAX(at) AS at FROM (SELECT at, SUM(size) OVER (ORDER BY at DESC) AS upto FROM sync_earlier WHERE account = ?) WHERE upto > ?', account, most);
+      await earlierSql('INSERT INTO sync_earlier_cut (account, at) VALUES (?, ?) ON CONFLICT (account) DO UPDATE SET at = excluded.at', account, Number(cut.at));
+      await earlierSql('DELETE FROM sync_earlier WHERE account = ? AND at <= ?', account, Number(cut.at));
+    },
+    /** A page of them after one, oldest first, and whether there's more. `cut` is the last quarter hour some went from, or 0. */
+    async earlier(account: string, after: { at: number; id: string }): Promise<{ changes: EarlierRow[]; more: boolean; cut: number }> {
+      const next = await earlierSql('SELECT at, id, size FROM sync_earlier WHERE account = ? AND (at, id) > (?, ?) ORDER BY at, id LIMIT ?', account, after.at, after.id, PAGE_ROWS + 1);
+      const [cut] = await earlierSql('SELECT at FROM sync_earlier_cut WHERE account = ?', account);
+      let bytes = 0;
+      let count = 0;
+      while (count < Math.min(next.length, PAGE_ROWS) && (count === 0 || bytes + Number(next[count].size) <= PAGE_BYTES)) bytes += Number(next[count++].size);
+      const last = next[count - 1];
+      const rows = count ? await earlierSql('SELECT at, id, data FROM sync_earlier WHERE account = ? AND (at, id) > (?, ?) AND (at, id) <= (?, ?) ORDER BY at, id', account, after.at, after.id, Number(last.at), String(last.id)) : [];
+      return { changes: rows.map((r) => ({ id: String(r.id), at: Number(r.at), data: String(r.data) })), more: next.length > count, cut: Number(cut?.at ?? 0) };
+    },
+    async forgetEarlier(before: number): Promise<void> {
+      await earlierSql('DELETE FROM sync_earlier WHERE at < ?', before);
+    },
+
     async hasPhoto(account: string, id: string): Promise<boolean> {
       return (await photoSql('SELECT id FROM sync_photos WHERE account = ? AND id = ? AND ready = 1', account, id)).length > 0;
     },
@@ -205,9 +262,30 @@ export function syncStore(run: Sql) {
     async havePhoto(account: string, id: string): Promise<void> {
       await sql('UPDATE sync_photos SET ready = 1 WHERE account = ? AND id = ? AND EXISTS (SELECT 1 FROM sync_accounts WHERE id = ?)', account, id, account);
     },
-    /** Marks one for deleting, for whoever asks for unreadyPhotos next. */
-    async dropPhoto(account: string, id: string): Promise<void> {
-      await photoSql("UPDATE sync_photos SET ready = 0, day = '' WHERE account = ? AND id = ?", account, id);
+    /** Deletes one, so that it can still be brought back. One that never came whole is only to go. */
+    async deletePhoto(account: string, id: string, day: string): Promise<void> {
+      await photoSql("UPDATE sync_photos SET day = CASE ready WHEN 1 THEN ? ELSE '' END, ready = CASE ready WHEN 1 THEN 2 ELSE 0 END WHERE account = ? AND id = ? AND ready < 2", day, account, id);
+    },
+    /** False when it isn't there any more. */
+    async bringBackPhoto(account: string, id: string): Promise<boolean> {
+      return (await photoSql('UPDATE sync_photos SET ready = 1 WHERE account = ? AND id = ? AND ready = 2 RETURNING id', account, id)).length > 0;
+    },
+    /** The ones that can be brought back. */
+    async deletedPhotos(account: string): Promise<string[]> {
+      return (await photoSql('SELECT id FROM sync_photos WHERE account = ? AND ready = 2', account)).map((r) => String(r.id));
+    },
+    /** Lets go of enough of an account's deleted ones for `size` bytes, or of everyone's. The oldest go first. False when there are none. */
+    async makeRoom(account: string | null, size: number): Promise<boolean> {
+      const rows = await photoSql(
+        `UPDATE sync_photos SET ready = 0, day = '' WHERE ready = 2 AND (account, id) IN
+         (SELECT account, id FROM (SELECT account, id, size, SUM(size) OVER (ORDER BY day, account, id) AS upto FROM sync_photos WHERE ready = 2${account === null ? '' : ' AND account = ?'}) WHERE upto - size < ?) RETURNING id`,
+        ...(account === null ? [size] : [account, size]),
+      );
+      return rows.length > 0;
+    },
+    /** Lets go of the ones deleted before `day`. */
+    async dropDeleted(day: string): Promise<void> {
+      await photoSql("UPDATE sync_photos SET ready = 0, day = '' WHERE ready = 2 AND day < ?", day);
     },
     /** Photos to delete: dropped, or never all there and from before `day`. */
     async unreadyPhotos(day: string, most: number): Promise<{ account: string; id: string }[]> {
@@ -218,9 +296,11 @@ export function syncStore(run: Sql) {
     async forgetPhotos(photos: { account: string; id: string }[], day: string): Promise<void> {
       await photoSql("DELETE FROM sync_photos WHERE ready = 0 AND day < ? AND (account, id) IN (SELECT value ->> 'account', value ->> 'id' FROM json_each(?))", day, JSON.stringify(photos));
     },
+    /** Without the deleted ones, which make room when it's needed. */
     async photoSpace(account: string): Promise<{ photos: number; bytes: number }> {
       const [row] = await photoSql('SELECT photos, bytes FROM sync_space WHERE account = ?', account);
-      return { photos: Number(row?.photos ?? 0), bytes: Number(row?.bytes ?? 0) };
+      const [gone] = await photoSql('SELECT COUNT(*) AS photos, COALESCE(SUM(size), 0) AS bytes FROM sync_photos WHERE account = ? AND ready = 2', account);
+      return { photos: Number(row?.photos ?? 0) - Number(gone.photos), bytes: Number(row?.bytes ?? 0) - Number(gone.bytes) };
     },
   };
 }

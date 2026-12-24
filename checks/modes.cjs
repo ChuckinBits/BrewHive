@@ -45,7 +45,7 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 5000)) => {
   const advancedCalcs = await calcTitles();
   ok(['Hydrometer temperature', 'Refractometer', 'Nutrients (TOSNA)', 'Priming sugar', 'Fortification'].every((t) => advancedCalcs.includes(t)), 'all the calculators');
   await openBatch('Orange Blossom Traditional');
-  ok((await p.getByRole('heading', { name: 'Nutrient schedule' }).count()) === 1, 'the batch has its nutrient schedule');
+  ok((await p.getByRole('group', { name: 'Nutrient schedule' }).count()) === 1, 'the batch has its nutrient schedule');
   ok((await p.locator('dt', { hasText: 'Ingredient cost' }).count()) === 1, 'and its cost');
   await p.goto(BASE + '/');
   ok(await until(async () => /Nutrients due/.test(await text(p.locator('.shelf-item', { hasText: 'Orange Blossom Traditional' })))), 'the batch list says Nutrients due');
@@ -60,7 +60,7 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 5000)) => {
   const simpleCalcs = await calcTitles();
   ok(['ABV', 'Honey and sugar', 'Backsweetening'].every((t) => simpleCalcs.includes(t)) && !['Hydrometer temperature', 'Refractometer', 'Nutrients (TOSNA)', 'Priming sugar', 'Fortification'].some((t) => simpleCalcs.includes(t)), 'Calculators: ABV, honey and sugar, backsweetening: ' + simpleCalcs.join(', '));
   await openBatch('Orange Blossom Traditional');
-  ok((await p.getByRole('heading', { name: 'Nutrient schedule' }).count()) === 0, 'no nutrient schedule on the batch');
+  ok((await p.getByRole('group', { name: 'Nutrient schedule' }).count()) === 0, 'no nutrient schedule on the batch');
   ok((await p.locator('dt', { hasText: 'Ingredient cost' }).count()) === 0, 'no cost');
   ok((await p.getByRole('button', { name: 'Plan bottling' }).count()) === 0, 'no Plan bottling');
   await p.goto(BASE + '/');
@@ -76,7 +76,7 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 5000)) => {
   // Advanced again: back as it was
   await setMode('Advanced');
   await openBatch('Orange Blossom Traditional');
-  ok((await p.getByRole('heading', { name: 'Nutrient schedule' }).count()) === 1 && (await p.locator('dt', { hasText: 'Ingredient cost' }).count()) === 1, 'Advanced again: the nutrient schedule and cost are back, as they were');
+  ok((await p.getByRole('group', { name: 'Nutrient schedule' }).count()) === 1 && (await p.locator('dt', { hasText: 'Ingredient cost' }).count()) === 1, 'Advanced again: the nutrient schedule and cost are back, as they were');
 
   // Customize: costs off, the rest on
   await p.goto(BASE + '/#/more');
@@ -84,7 +84,7 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 5000)) => {
   await p.getByRole('switch', { name: 'Costs and prices' }).click();
   ok(await until(async () => (await p.getByRole('switch', { name: 'Costs and prices' }).getAttribute('aria-checked')) === 'false'), 'Customize: Costs and prices off');
   await openBatch('Orange Blossom Traditional');
-  ok((await p.locator('dt', { hasText: 'Ingredient cost' }).count()) === 0 && (await p.getByRole('heading', { name: 'Nutrient schedule' }).count()) === 1, 'no cost, but the nutrient schedule stays');
+  ok((await p.locator('dt', { hasText: 'Ingredient cost' }).count()) === 0 && (await p.getByRole('group', { name: 'Nutrient schedule' }).count()) === 1, 'no cost, but the nutrient schedule stays');
   await p.goto(BASE + '/#/more');
   ok(/9 of 10 on/.test(await text(p.getByRole('button', { name: /^Customize/ }))), 'Customize says 9 of 10 on');
   await p.getByRole('button', { name: /^Customize/ }).click();

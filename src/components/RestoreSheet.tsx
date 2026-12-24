@@ -176,7 +176,7 @@ export function Change({ tone, mark, title, rest, detail }: { tone: Tone; mark: 
   );
 }
 
-function ChangeList({ title, mark, tone, rows }: { title: string; mark: string; tone: Tone; rows: ChangeRow[] }) {
+export function ChangeList({ title, mark, tone, rows }: { title: string; mark: string; tone: Tone; rows: ChangeRow[] }) {
   if (rows.length === 0) return null;
   const more = countOf(rows.slice(MOST_ROWS));
   return (

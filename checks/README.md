@@ -52,6 +52,10 @@ Most are named after the issue or release they were written for:
 | `listmemory` | Lists remembering their search and filters |
 | `csp` | No Content-Security-Policy violations on any screen |
 | `fonts` | Inter and Bricolage Grotesque load from the app itself |
+| `backfilter` | Going back from a batch or a bottle keeps the filter picked on Batches or the Cellar |
+| `equipmentfold` | Vessels, Bottles and supplies, and Other gear fold to a count and stay folded; Add still works once open |
+| `coverflash` | A label with a photo never shows its icon first, on the shelves and the batch page; a changed, deleted or missing photo isn't shown |
+| `tabjump` | Switching pages on a PC: the shelf is never drawn with the wrong columns, and pages line up with and without a scrollbar |
 | `filterrow` | List filters stay on one line on phones |
 | `badbackup` | A damaged backup restores its good records and skips the rest |
 | `huntfixes` | Removing the latest stage change, bottling more than the batch holds, long names |
@@ -62,7 +66,8 @@ Most are named after the issue or release they were written for:
 | `matchaddition` | An ingredient entry changed to Sugar added keeps its ingredient, amount and one line; Add and ingredient entries match one that's waiting instead of listing it twice; an import's combined totals change by the difference |
 | `groupadditions` | An ingredient added more than once: one row with its total on a batch, its form, a recipe and a shared recipe, opening to log or edit each addition, one line when shared, and one change in Update recipe and versions |
 | `cloudlinks` | BrewHive Cloud Sharing: off until switched on, making an encrypted short link and QR code from Share's Link tab, or as a post is copied or shared, what's sent, opening it as someone else or from Import, the list on a recipe or batch, deleting one, and what's said when a link is gone, the server says no or there's no internet. Make public: the shorter link, its page and preview text, reporting it and deleting it. Public Recipes: listing a recipe, what the filter says, finding it on the web page and in the app as books or a list, three reports hiding it, and the private page that puts it back. Uses the real server (`server/src`) with its database in memory |
-| `targetdate` | The days to the target gravity in a batch's Details, with the date they land on, which stays put from day to day and shows plainly once passed |
+| `batchstats` | Stats on a batch: days in each stage, start to bottles, how fermentation went, adding a missing stage change, a split batch, folding |
+| `targetdate` | The days to the target gravity in a batch's Stats, with the date they land on, which stays put from day to day and shows plainly once passed |
 | `targetog` | A target ABV with no OG: the OG suggested in the batch and recipe forms, the ABV calculator's From a target mode and its honey link |
 | `restorepreview` | What's in a backup before it's restored: what's added, replaced, deleted or left, by name; the settings switch; saving a backup first; Cancel; a zip that unpacks to too much |
 | `roundtrip` | Back up, erase, restore: every record and setting comes back as it was |
@@ -74,6 +79,7 @@ Most are named after the issue or release they were written for:
 | `firstsync` | How far the first sync is: turning it on, stopping partway and carrying on, and linking a device, never saying Up to date before it's over |
 | `sync` | Sync and backup with several devices: hidden until its address is opened, turning it on, the recovery key, linking by code and QR code, putting two brew logs together, changes both ways, waiting while it's in the background, another window that's stuck, offline, the same thing changed on two devices, removing a device, recovering, a new key, turning off, and erasing one device without emptying the others. Uses the real server with its database in memory |
 | `syncphotos` | Photos between two devices: one added in the app, a long line of them while the rest syncs, nothing saved in the background, a backup made before they've all come, no space left, deleting, and a device from before photos synced |
+| `earlierdays` | Going back to an earlier day on two devices: what each day says, bringing back a deleted batch with its photo, going back all the way, what was added since staying, an older server and no connection |
 | `ownserver` | Your own server, run as `server/README.md` says: the app, short links and sync, with a photo, from one program, with nothing sent anywhere else |
 | `preview` | The one-file preview (`npm run build:preview`): demo mode, sync and links with their stand-ins, no service worker, nothing loaded from elsewhere but fonts |
 

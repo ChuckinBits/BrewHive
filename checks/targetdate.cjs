@@ -1,6 +1,6 @@
 const { chromium } = require('playwright');
 const BASE = process.env.BREWHIVE_URL || 'http://localhost:4173';
-// The "To 1.000" row in a batch's Details: the days to the target, counted from the last reading,
+// The "To 1.000" row in a batch's Stats: the days to the target, counted from the last reading,
 // with the date they land on in brackets. The date is fixed by the reading, so it doesn't move
 // as the days go by, and a date already passed shows the same way.
 const until = async (read, ms = Number(process.env.CHECK_WAIT || 5000)) => {
@@ -22,7 +22,7 @@ const short = (ymd) => { const [y, m, dd] = ymd.split('-').map(Number); return `
   const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-US' })).newPage();
   const errors = []; p.on('pageerror', (e) => errors.push(e.message));
   const d = p.getByRole('dialog').last();
-  const details = p.locator('section.card', { has: p.getByRole('heading', { name: 'Details' }) });
+  const details = p.locator('section.card', { has: p.getByRole('heading', { name: 'Stats' }) });
   const fact = async (label) => { const dt = details.locator('dt', { hasText: new RegExp('^' + label + '$') }); return (await dt.count()) ? (await dt.locator('xpath=following-sibling::dd[1]').textContent()).trim() : null; };
   const reading = async (sg, when) => {
     await p.getByRole('button', { name: 'Add entry' }).click(); await d.waitFor();
@@ -39,7 +39,7 @@ const short = (ymd) => { const [y, m, dd] = ymd.split('-').map(Number); return `
   // 1.040 to 1.029 in 18 days: 0.6 a day. 29 points left: 47.5 days after the reading 2 days ago.
   await reading('1.040', `${day(-20)}T12:00`);
   await reading('1.029', `${day(-2)}T12:00`);
-  ok(await until(async () => (await fact('Fermentation rate')) === '0.6 pts/day'), 'rate 0.6 pts/day: ' + await fact('Fermentation rate'));
+  ok(await until(async () => (await fact('Rate now')) === '0.6 pts/day'), 'rate 0.6 pts/day: ' + await fact('Rate now'));
   ok(await until(async () => (await fact('To 1.000')) === `About 48 days (${short(day(45))})`), 'days from the last reading, and the date they land on: ' + await fact('To 1.000'));
   await details.scrollIntoViewIfNeeded(); await p.screenshot({ path: `${out}/targetdate-ahead.png` });
 
@@ -54,7 +54,7 @@ const short = (ymd) => { const [y, m, dd] = ymd.split('-').map(Number); return `
   const q = await (await b2.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-US' })).newPage();
   q.on('pageerror', (e) => errors.push(e.message));
   const d2 = q.getByRole('dialog').last();
-  const details2 = q.locator('section.card', { has: q.getByRole('heading', { name: 'Details' }) });
+  const details2 = q.locator('section.card', { has: q.getByRole('heading', { name: 'Stats' }) });
   const fact2 = async (label) => { const dt = details2.locator('dt', { hasText: new RegExp('^' + label + '$') }); return (await dt.count()) ? (await dt.locator('xpath=following-sibling::dd[1]').textContent()).trim() : null; };
   await q.goto(BASE + '/#/batches/new'); await q.waitForSelector('form');
   await q.getByRole('textbox', { name: 'Name' }).fill('Forgotten mead'); await q.getByLabel('Start date').fill(day(-30));

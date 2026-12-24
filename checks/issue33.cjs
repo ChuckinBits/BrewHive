@@ -57,7 +57,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => (await fact('Per bottle') === '$1.54 (750 mL)' && await fact('Per gallon') === '$7.75')), 'Details: per bottle $1.54, per gallon $7.75');
   ok(await until(async () => (await details.getByText('No cost: Cinnamon sticks.').count() === 1)), 'cinnamon is listed as not counted');
   const heads = await p.locator('section.card h2').allTextContents();
-  ok(heads.indexOf('Details') >= 0 && heads.indexOf('Details') === heads.indexOf('Ingredients') - 1, 'Details comes right before Ingredients: ' + heads.join(', '));
+  ok(heads.indexOf('Details') >= 0 && heads.indexOf('Stats') === heads.indexOf('Details') + 1 && heads.indexOf('Ingredients') === heads.indexOf('Stats') + 1, 'Details, then Stats, then Ingredients: ' + heads.join(', '));
   await details.evaluate(e => e.scrollIntoView({ block: 'start' })); await p.evaluate(() => window.scrollBy(0, -80)); await p.waitForTimeout(3500); await p.screenshot({ path: out + '/33-card.png' });
 
   // A price change: the batch keeps its price; a recipe uses today's

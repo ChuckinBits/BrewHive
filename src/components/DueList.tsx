@@ -7,6 +7,7 @@ import { reminders } from '../db/store.ts';
 import type { Reminder } from '../db/types.ts';
 import { Icon, type IconName } from '../icons/Icon.tsx';
 import { fmtDateTime, nowLocal } from '../lib/format.ts';
+import { doseWhen } from '../lib/nutrients.ts';
 import { actionFor, canSnooze, doneNow, reminderTitle, snoozed, type DueItem } from '../lib/reminders.ts';
 import type { BatchAction } from '../lib/pendingAction.ts';
 
@@ -39,7 +40,8 @@ export function DueList({
         {items.map((item) => {
           const title = item.kind === 'dose' ? `${item.dose.index < 0 ? item.dose.line.name : `Dose ${item.dose.index + 1}`}: ${item.dose.line.amount}${item.dose.index < 0 ? '' : ` ${item.dose.line.name}`}` : reminderTitle(item.reminder);
           const due = item.dueAt <= now;
-          const where = [showBatch ? item.batch?.name : null, item.kind === 'dose' && item.dose.atGravity != null && !due ? `At ${item.dose.atGravity.toFixed(3)} or ${fmtDateTime(item.dueAt)}` : fmtDateTime(item.dueAt), item.kind === 'reminder' && item.reminder.repeat !== 'none' ? item.reminder.repeat : null].filter(Boolean).join(' · ');
+          // On the batch's own page a dose says what it's waiting for; across batches, just when.
+          const where = !showBatch && item.kind === 'dose' ? doseWhen(item.dose) : [showBatch ? item.batch?.name : null, item.kind === 'dose' && item.dose.atGravity != null && !due ? `At ${item.dose.atGravity.toFixed(3)} or ${fmtDateTime(item.dueAt)}` : fmtDateTime(item.dueAt), item.kind === 'reminder' && item.reminder.repeat !== 'none' ? item.reminder.repeat : null].filter(Boolean).join(' · ');
           const action = actionFor(item);
           return (
             <li key={item.kind === 'dose' ? item.dose.line.id : item.reminder.id} className={`due-item${due ? ' due-now' : ''}`}>
@@ -52,7 +54,7 @@ export function DueList({
                 {item.kind === 'reminder' && item.reminder.note && <span className="muted">{item.reminder.note}</span>}
               </span>
               <button type="button" className={`btn btn-small${due ? ' btn-primary' : ''}`} onClick={() => (action ? onAct(item, action) : item.kind === 'reminder' && void finish(item.reminder))}>
-                Done
+                {!showBatch && item.kind === 'dose' ? 'Log it' : 'Done'}
               </button>
               {item.kind === 'reminder' && (
                 <button type="button" className="btn btn-small btn-quiet due-more" aria-label={`More for ${title}`} onClick={() => setMenu(item.reminder)}>

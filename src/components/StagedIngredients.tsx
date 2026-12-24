@@ -15,6 +15,7 @@ import { groupRepeats, type LineGroup } from '../lib/groupLines.ts';
 import { groupByStage, ingredientStageLabel, joinAmount, splitAmount } from '../lib/stages.ts';
 import { CategoryChips, IngredientForm } from '../screens/Ingredients.tsx';
 import { averageCost, fmtAmount, needFor, type Ledger } from '../lib/stock.ts';
+import { doseWhen, type Dose as ScheduledDose } from '../lib/nutrients.ts';
 import { doseAmount, doseFromTotal, doseTotal } from '../lib/dose.ts';
 import { useStock } from '../lib/useStock.ts';
 import { StockCard } from './StockCard.tsx';
@@ -27,11 +28,27 @@ interface EditableProps {
   onEdit: (line: IngredientLine) => void;
 }
 
+/** A batch's nutrient schedule, for the rows of its doses. */
+export interface DoseSchedule {
+  doses: ScheduledDose[];
+  /** Still being given: the doses say when they're due, and their row starts open while any are left. */
+  going: boolean;
+  /** Under the doses: which schedule it is, and Change or Remove it. */
+  foot: ReactNode;
+}
+
+/** A dosed ingredient's additions by dose number, then any that aren't part of the schedule. */
+function byDose(lines: IngredientLine[], doseOf: (line: IngredientLine) => ScheduledDose | undefined): { line: IngredientLine; n: number }[] {
+  const doses = lines.flatMap((line) => { const d = doseOf(line); return d ? [{ line, n: d.index + 1 }] : []; }).sort((a, b) => a.n - b.n);
+  const last = doses.at(-1)?.n ?? 0;
+  return [...doses, ...lines.filter((l) => !doseOf(l)).map((line, i) => ({ line, n: last + i + 1 }))];
+}
+
 /**
  * A stage's rows. An ingredient added more than once is one row with its total, folded until tapped;
  * open, it lists each addition. `row` draws a line, and `part` says which addition it is in a group.
  */
-function StageRows({ lines, added, row, status, note }: {
+function StageRows({ lines, added, row, status, note, schedule }: {
   lines: IngredientLine[];
   added?: Map<string, BatchEvent>;
   row: (line: IngredientLine, part?: { n: number; of: number }) => ReactNode;
@@ -39,30 +56,39 @@ function StageRows({ lines, added, row, status, note }: {
   status?: (group: LineGroup<IngredientLine>) => ReactNode;
   /** Beside its number of additions, such as Short. */
   note?: (group: LineGroup<IngredientLine>) => ReactNode;
+  schedule?: DoseSchedule | null;
 }) {
-  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  // Rows tapped open or closed; the rest are closed, except nutrient doses still to give.
+  const [tapped, setTapped] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const doseOf = (line: IngredientLine) => schedule?.doses.find((d) => d.line.id === line.id);
+  // The schedule's own line goes under the row its last dose is in.
+  const lastDose = schedule?.doses.at(-1)?.line.id;
   const id = useId();
-  const toggle = (key: string) => {
-    const next = new Set(open);
-    if (!next.delete(key)) next.add(key);
-    setOpen(next);
-  };
   return (
     <ul className="staged-list">
       {groupRepeats(lines, added).map((g, i) => {
-        if (g.lines.length === 1) return <li key={g.lines[0].id}>{row(g.lines[0])}</li>;
-        const isOpen = open.has(g.key);
+        const foot = schedule?.going && g.lines.some((l) => l.id === lastDose) ? schedule.foot : null;
+        if (g.lines.length === 1)
+          return (
+            <li key={g.lines[0].id}>
+              {row(g.lines[0])}
+              {foot}
+            </li>
+          );
+        const doses = g.lines.flatMap((l) => doseOf(l) ?? []);
+        const isOpen = tapped.get(g.key) ?? (!!schedule?.going && doses.some((d) => !d.logged));
         const done = added != null && g.lines.every((l) => added.has(l.id));
         return (
           <li key={g.key}>
-            <button type="button" className={`staged-row staged-group${done ? ' staged-row-done' : ''}`} aria-expanded={isOpen} aria-controls={isOpen ? `${id}-${i}` : undefined} onClick={() => toggle(g.key)}>
+            <button type="button" className={`staged-row staged-group${done ? ' staged-row-done' : ''}`} aria-expanded={isOpen} aria-controls={isOpen ? `${id}-${i}` : undefined} onClick={() => setTapped(new Map(tapped).set(g.key, !isOpen))}>
               <span className={`fold-chevron${isOpen ? ' open' : ''}`} aria-hidden="true">
                 <Icon name="chevron" size={16} />
               </span>
               <span className="staged-group-name">
                 <span className="staged-name">{g.name}</span>
                 <span className="staged-group-count">
-                  {g.lines.length} additions
+                  {g.lines.length} {doses.length === g.lines.length ? 'doses' : 'additions'}
+                  {isOpen && doses.length > 0 && schedule?.going && ' · TOSNA'}
                   {note?.(g)}
                 </span>
               </span>
@@ -71,11 +97,12 @@ function StageRows({ lines, added, row, status, note }: {
             </button>
             {isOpen && (
               <ul className="staged-list staged-parts" id={`${id}-${i}`} aria-label={`${g.name} additions`}>
-                {g.lines.map((line, n) => (
-                  <li key={line.id}>{row(line, { n: n + 1, of: g.lines.length })}</li>
+                {(doses.length ? byDose(g.lines, doseOf) : g.lines.map((line, n) => ({ line, n: n + 1 }))).map(({ line, n }) => (
+                  <li key={line.id}>{row(line, { n, of: g.lines.length })}</li>
                 ))}
               </ul>
             )}
+            {isOpen && foot}
           </li>
         );
       })}
@@ -84,18 +111,30 @@ function StageRows({ lines, added, row, status, note }: {
 }
 
 /** A row's name and amount. In a group the name is on the row above, so it's the addition's number instead. */
-function RowText({ line, part }: { line: IngredientLine; part?: { n: number } }) {
+function RowText({ line, part, dose }: { line: IngredientLine; part?: { n: number }; dose?: ScheduledDose }) {
+  // A dose still to give says when.
+  const when = dose && !dose.logged && <span className={dose.state === 'due' ? 'staged-when staged-when-due' : 'staged-when'}>{doseWhen(dose)}</span>;
   if (!part)
     return (
       <>
-        <span className="staged-name">{line.name}</span>
+        {when ? (
+          <span className="staged-group-name">
+            <span className="staged-name">{line.name}</span>
+            {when}
+          </span>
+        ) : (
+          <span className="staged-name">{line.name}</span>
+        )}
         <span className="muted">{line.amount}</span>
       </>
     );
   return (
     <>
       <span className="staged-part">{part.n}</span>
-      <span className="staged-part-amount">{line.amount}</span>
+      <span className="staged-part-amount">
+        {line.amount}
+        {when}
+      </span>
     </>
   );
 }
@@ -149,6 +188,8 @@ interface LoggableProps {
   canAdd?: boolean;
   /** Stock against what an unlogged line needs, for tracked ingredients: Have, Short or Out. */
   stockFor?: (line: IngredientLine) => StockNote | null;
+  /** Its nutrient schedule, if it has one: the doses among these ingredients. */
+  schedule?: DoseSchedule | null;
 }
 
 export interface StockNote {
@@ -193,7 +234,8 @@ const MOVE_LABEL: Record<IngredientStage, string> = { primary: 'Primary', second
  * On the batch page: ingredients for the current stage, or any earlier one, can be tapped to log
  * them on the timeline. The next stage that has ingredients offers to move the batch on to it.
  */
-export function LoggableIngredients({ lines, current, logUpTo = current, added, onLog, onMoveTo, canAdd = true, stockFor }: LoggableProps) {
+export function LoggableIngredients({ lines, current, logUpTo = current, added, onLog, onMoveTo, canAdd = true, stockFor, schedule }: LoggableProps) {
+  const doseOf = (line: IngredientLine) => (schedule?.going ? schedule.doses.find((d) => d.line.id === line.id) : undefined);
   const groups = groupByStage(lines);
   const reached = (stage: IngredientStage) => stageReached(stage, current);
   const next = onMoveTo ? groups.find((g) => !reached(g.stage))?.stage : undefined;
@@ -216,6 +258,7 @@ export function LoggableIngredients({ lines, current, logUpTo = current, added, 
             <StageRows
               lines={group.lines}
               added={added}
+              schedule={schedule}
               status={(g) => {
                 const dates = g.lines.flatMap((l) => added.get(l.id)?.date ?? []).sort();
                 if (dates.length === g.lines.length) return <AddedOn date={dates[dates.length - 1]} />;
@@ -240,8 +283,8 @@ export function LoggableIngredients({ lines, current, logUpTo = current, added, 
                   );
                 if (canLog)
                   return (
-                    <button type="button" className="staged-row staged-row-open" onClick={() => onLog(line)} aria-label={`Log ${line.name} as added${part ? `, addition ${part.n} of ${part.of}` : ''}`}>
-                      <RowText line={line} part={part} />
+                    <button type="button" className="staged-row staged-row-open" onClick={() => onLog(line)} aria-label={`Log ${line.name} as added${part ? `, addition ${part.n} of ${part.of}` : ''}${doseOf(line) ? `. ${doseWhen(doseOf(line)!)}` : ''}`}>
+                      <RowText line={line} part={part} dose={doseOf(line)} />
                       <StockTag note={stockFor?.(line)} />
                       <span className="staged-action staged-action-add">
                         <Icon name="plus" size={16} />
@@ -251,7 +294,7 @@ export function LoggableIngredients({ lines, current, logUpTo = current, added, 
                   );
                 return (
                   <div className="staged-row">
-                    <RowText line={line} part={part} />
+                    <RowText line={line} part={part} dose={doseOf(line)} />
                     <StockTag note={stockFor?.(line)} />
                   </div>
                 );

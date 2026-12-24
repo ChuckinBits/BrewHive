@@ -136,13 +136,13 @@ test('a caption goes without the photo, and a deleted photo goes everywhere', as
   assert.ok(phone.photo('one')!.caption === 'Racked' && !net.asked.some((a) => /photos/.test(a)));
   phone.remove('one');
   await phone.sync();
-  assert.equal(net.kept.size, 0);
+  assert.equal((await phone.api.space()).photos, 0);
   await pc.sync();
   assert.ok(pc.photo('one')!.deletedAt && !pc.jpegs.has('one'));
 });
 
 test('a photo deleted on one device stays deleted when its caption changed on the other', async () => {
-  const { net, phone, pc } = await two();
+  const { phone, pc } = await two();
   phone.add('one');
   await phone.sync();
   await pc.sync();
@@ -151,7 +151,7 @@ test('a photo deleted on one device stays deleted when its caption changed on th
   await phone.sync();
   await pc.sync();
   await phone.sync();
-  assert.ok(phone.photo('one')!.deletedAt && pc.photo('one')!.deletedAt && !pc.jpegs.size && !net.kept.size);
+  assert.ok(phone.photo('one')!.deletedAt && pc.photo('one')!.deletedAt && !pc.jpegs.size && (await phone.api.space()).photos === 0);
 });
 
 test('a photo added to a batch that was deleted elsewhere brings the batch back', async () => {

@@ -129,7 +129,7 @@ export function PhotoViewer({ photos, start, onClose, describe, deleteMessage, o
             ((cover) =>
               cover && (photo.batchId || photo.eventId || photo.cellarId)
                 ? `It's taken off here, and stays the cover of ${cover.name}.`
-                : `It is removed from ${syncs ? 'all your synced devices' : 'this device'}. A backup you saved before still has it.`)(allRecipes.find((r) => r.coverPhotoId === photo.id))
+                : `It is removed from ${syncs ? 'all your synced devices' : 'this device'}. ${syncs ? 'Earlier days, under Sync and backup, can bring it back for 30 days.' : 'A backup you saved before still has it.'}`)(allRecipes.find((r) => r.coverPhotoId === photo.id))
           }
           confirmLabel="Delete"
           onClose={() => setDeleting(false)}

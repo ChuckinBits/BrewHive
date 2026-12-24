@@ -233,6 +233,19 @@ test('another device’s change that lands just before this one’s is merged, n
   assert.deepEqual([a.get('batches', 'Bramble')?.notes, a.get('batches', 'Bramble')?.rating], ['From a', 9]);
 });
 
+test('a batch deleted along with its photos stays deleted, also when one of them stays as a recipe’s cover', async () => {
+  const [a, b] = await devices(2);
+  const photo = { batchId: 'Cyser', eventId: null, cellarId: null, recipeId: null, width: 4, height: 3, bytes: 9, quality: 'standard', caption: '', takenAt: '2026-12-01T10:00', frame: null };
+  a.batch('Cyser');
+  a.put('photos', 'cover', photo);
+  await settle([a, b]);
+  a.put('batches', 'Cyser', { deletedAt: '2026-12-24T10:00:00.000Z' });
+  a.put('photos', 'cover', { batchId: null, recipeId: 'r' });
+  await settle([a, b]);
+  agree([a, b]);
+  assert.ok(b.get('batches', 'Cyser')?.deletedAt);
+});
+
 test('samples and untouched starter ingredients stay on the device', async () => {
   const [a, b] = await devices(2);
   a.batch('Sample');

@@ -53,7 +53,7 @@ export function statusAt(date: string, current: BatchStatus, entries: BatchEvent
  * else Primary. A batch logged as Bottled and given its history afterwards says it moved from
  * Bottled, which can't be.
  */
-function stageBeforeFirstChange(first: BatchEvent): BatchStatus {
+export function stageBeforeFirstChange(first: BatchEvent): BatchStatus {
   const order: BatchStatus[] = ['primary', 'secondary', 'aging', 'bottled'];
   const from = first.fromStatus;
   const to = stageOfEntry(first);
@@ -156,7 +156,7 @@ export interface TimelineSection {
   events: BatchEvent[];
 }
 
-function stageOfEntry(e: BatchEvent): BatchStatus | undefined {
+export function stageOfEntry(e: BatchEvent): BatchStatus | undefined {
   if (e.type !== 'status') return undefined;
   if (e.toStatus) return e.toStatus;
   // Entries made before stages were stored: read the stage from the wording.

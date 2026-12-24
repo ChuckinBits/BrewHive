@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Batch, BatchEvent, IngredientLine } from '../db/types.ts';
-import { addHours, dosesDue, dosesOf, fermaidOGrams, goFerm, sugarBreak, yanTarget } from './nutrients.ts';
+import { addHours, dosesDue, doseWhen, dosesOf, fermaidOGrams, goFerm, nextDose, sugarBreak, yanTarget } from './nutrients.ts';
 
 test('TOSNA 3.0: Fermaid-O from the Brix, volume and nitrogen need', () => {
   // 1.100 is about 23.8 °Brix: 1 gal at medium is 23.8 × 10 × 1 × 0.9 ÷ 50 ≈ 4.3 g
@@ -46,4 +46,25 @@ test('Go-Ferm in the schedule: due at pitching', () => {
   assert.equal(d[0].index, -1);
   assert.equal(d[0].dueAt, '2026-11-30T18:00');
   assert.deepEqual(d.map((x) => x.state), ['due', 'upcoming', 'upcoming', 'upcoming', 'upcoming']);
+});
+
+test('the next dose: one at a time, the earliest not logged', () => {
+  const at = (now: string, logged: string[], b = batch()) => nextDose(b, dosesOf(b, logged.map((id) => ev({ type: 'ingredient', ingredientLineId: id, date: '2026-12-01T19:00' })), now))?.line.id ?? null;
+  assert.equal(at('2026-12-01T10:00', []), 'd1', 'before it is due too');
+  assert.equal(at('2026-12-05T10:00', []), 'd1', 'three due: the first');
+  assert.equal(at('2026-12-05T10:00', ['d1']), 'd2');
+  assert.equal(at('2026-12-05T10:00', ['d2']), 'd1', 'one skipped comes first');
+  assert.equal(at('2026-12-05T10:00', ['d1', 'd2', 'd3', 'd4']), null);
+  assert.equal(at('2026-12-05T10:00', [], batch('bottled')), null);
+});
+
+test('when a dose is due, or went in', () => {
+  const t = [ev({ type: 'ingredient', ingredientLineId: 'd1', date: '2026-12-01T19:00' })];
+  const said = dosesOf(batch(), t, '2026-12-02T20:00').map(doseWhen);
+  assert.match(said[0], /^Added Dec 1/);
+  assert.match(said[1], /^Due Dec 2/);
+  assert.match(said[2], /^Dec 3/);
+  assert.match(said[3], /^At 1\.080 or below, or Dec 7/);
+  const reached = dosesOf(batch(), [ev({ type: 'gravity', value: 1.079, date: '2026-12-04T09:00' })], '2026-12-04T10:00');
+  assert.equal(doseWhen(reached[3]), 'Due: 1.079 reached the 1/3 sugar break');
 });

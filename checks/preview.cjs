@@ -58,6 +58,12 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.locator('.photo-strip img').first().waitFor();
   ok(true, 'with a photo from the pretend phone');
   await p.goto(url + '#/more');
+  await card.getByRole('button', { name: 'Look at earlier days' }).click();
+  await p.getByRole('dialog', { name: 'Earlier days' }).getByRole('listitem').filter({ hasText: /^Yesterday.*Orange Blossom deleted/ }).getByRole('button').click();
+  await p.getByRole('button', { name: 'Bring back what was deleted' }).click();
+  await p.goto(url + '#/'); await p.locator('.shelf-item', { hasText: 'Orange Blossom' }).first().waitFor();
+  ok(true, 'and a batch deleted yesterday, which Earlier days brings back');
+  await p.goto(url + '#/more');
   // Short links have a stand-in here, as the preview can't reach BrewHive Cloud
   await p.getByRole('switch', { name: /BrewHive Cloud Sharing/ }).click();
   await p.goto(url + '#/recipes'); await p.locator('.shelf-item').first().click();

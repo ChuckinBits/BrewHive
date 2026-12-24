@@ -8,6 +8,7 @@ import { BackupTooBigError, LARGE_BACKUP_BYTES, backupFile, backupSize, download
 import { clearAll } from '../db/idb.ts';
 import { hasSampleData, loadSampleData } from '../db/sample.ts';
 import { BackupRefusedSheet, RestoreSheet, type PickedBackup } from '../components/RestoreSheet.tsx';
+import { CollapsibleCard } from '../components/CollapsibleCard.tsx';
 import { ClearSampleSheet, LessonList } from '../components/Lessons.tsx';
 import { batches, currencyOf, ensureStarterIngredients, recipes, rememberTheme, saveSettings, useQuery, useSettings } from '../db/store.ts';
 import { formatBytes } from '../lib/photos.ts';
@@ -377,8 +378,7 @@ export function MoreScreen({ sync }: { sync?: { code?: string } }) {
         {clearingSample && <ClearSampleSheet onClose={() => setClearingSample(false)} />}
       </section>
 
-      <section className="card">
-        <h2>Coming next</h2>
+      <CollapsibleCard id="coming-next" title="Coming next" startsFolded summary={`${ROADMAP.length} things planned`}>
         <ul className="roadmap">
           {ROADMAP.map((item) => (
             <li key={item.title}>
@@ -392,7 +392,7 @@ export function MoreScreen({ sync }: { sync?: { code?: string } }) {
             </li>
           ))}
         </ul>
-      </section>
+      </CollapsibleCard>
 
       <a href={`${SITE_URL}/#site`} className="card more-link">
         <span className="timeline-icon">

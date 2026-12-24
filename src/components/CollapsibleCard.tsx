@@ -1,15 +1,16 @@
-// A batch page card that folds to its title: tap the title to hide it, and again to show it. Folded,
-// it shows a short summary. Each card remembers whether it was folded, on every batch.
+// A card that folds to its title: tap the title to hide it, and again to show it. Folded, it shows a
+// short summary. Each card remembers whether it was folded (a batch page's cards, on every batch).
 
 import { useState, type ReactNode } from 'react';
 import { Icon } from '../icons/Icon.tsx';
 
 const key = (id: string) => `brewhive.card-folded.${id}`;
-function remembered(id: string): boolean {
+function remembered(id: string, startsFolded: boolean): boolean {
   try {
-    return localStorage.getItem(key(id)) === '1';
+    const saved = localStorage.getItem(key(id));
+    return saved === null ? startsFolded : saved === '1';
   } catch {
-    return false;
+    return startsFolded;
   }
 }
 
@@ -19,6 +20,7 @@ export function CollapsibleCard({
   summary,
   badge,
   actions,
+  startsFolded = false,
   className = '',
   children,
 }: {
@@ -31,15 +33,18 @@ export function CollapsibleCard({
   badge?: ReactNode;
   /** Buttons beside the title, shown when open. */
   actions?: ReactNode;
+  /** Folded until it's first opened. */
+  startsFolded?: boolean;
   className?: string;
   children: ReactNode;
 }) {
-  const [folded, setFolded] = useState(() => remembered(id));
+  const [folded, setFolded] = useState(() => remembered(id, startsFolded));
   const toggle = () => {
-    setFolded(!folded);
+    const next = !folded;
+    setFolded(next);
     try {
-      if (folded) localStorage.removeItem(key(id));
-      else localStorage.setItem(key(id), '1');
+      if (next === startsFolded) localStorage.removeItem(key(id));
+      else localStorage.setItem(key(id), next ? '1' : '0');
     } catch {
       // Not remembered, but still folded.
     }

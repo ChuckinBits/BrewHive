@@ -4,7 +4,7 @@
 // built without this file (sync.ts).
 
 import { handleSync, type PhotoFiles } from '../../server/src/sync.ts';
-import type { Account, Change, LinkedDevice, Row, SyncStore } from '../../server/src/syncStore.ts';
+import type { Account, Change, EarlierRow, LinkedDevice, Row, SyncStore } from '../../server/src/syncStore.ts';
 import { fromBase64Url } from './shortLink.ts';
 import { join, nameThisDevice, newAccount, turnOn, type SyncAccount } from './syncAccount.ts';
 import { syncApi } from './syncApi.ts';
@@ -21,7 +21,8 @@ interface Kept {
   devices: { id: string; account: string; token: string; name: string; seen: string }[];
   links: { account: string; code: string; wrapped: string; expires: number }[];
   records: (Row & { account: string })[];
-  photos?: { account: string; id: string; size: number; ready: boolean }[];
+  photos?: { account: string; id: string; size: number; ready: boolean; deleted?: boolean }[];
+  earlier?: (EarlierRow & { account: string })[];
 }
 let kept: Kept | null = null;
 function all(): Kept {
@@ -75,7 +76,7 @@ const store: SyncStore = {
     Object.assign(all().accounts.find((a) => a.id === account)!, { recovery, wrapped });
   },
   async removeAccount(account) {
-    kept = { accounts: all().accounts.filter((a) => a.id !== account), devices: all().devices.filter((d) => d.account !== account), links: all().links.filter((l) => l.account !== account), records: all().records.filter((r) => r.account !== account), photos: (all().photos ?? []).filter((p) => p.account !== account) };
+    kept = { accounts: all().accounts.filter((a) => a.id !== account), devices: all().devices.filter((d) => d.account !== account), links: all().links.filter((l) => l.account !== account), records: all().records.filter((r) => r.account !== account), photos: (all().photos ?? []).filter((p) => p.account !== account), earlier: (all().earlier ?? []).filter((e) => e.account !== account) };
   },
   async addDevice(d) {
     all().devices.push({ id: d.id, account: d.account, token: d.token, name: '', seen: d.day });
@@ -119,7 +120,16 @@ const store: SyncStore = {
   },
   numbers: async (account, ids) => recordsOf(account).filter((r) => ids.includes(r.id)).map(({ id, seq }) => ({ id, seq })),
   read: async (account, since) => ({ records: recordsOf(account).filter((r) => r.seq > since).sort((a, b) => a.seq - b.seq).map(({ id, seq, data }) => ({ id, seq, data })), more: false }),
-  hasPhoto: async (account, id) => photosOf(account).some((p) => p.id === id && p.ready && files.has(`${account}/${id}`)),
+  async keepEarlier(account, changes, at) {
+    const list = (all().earlier ??= []);
+    for (const { id, base } of changes) {
+      const old = recordsOf(account).find((r) => r.id === id && r.seq === base);
+      if (old && !list.some((e) => e.account === account && e.id === id && e.at === at)) list.push({ account, id, at, data: old.data });
+    }
+  },
+  earlier: async (account) => ({ changes: (all().earlier ?? []).filter((e) => e.account === account).sort((a, b) => a.at - b.at).map(({ id, at, data }) => ({ id, at, data })), more: false, cut: 0 }),
+  async forgetEarlier() {},
+  hasPhoto: async (account, id) => photosOf(account).some((p) => p.id === id && p.ready && !p.deleted && files.has(`${account}/${id}`)),
   async expectPhoto({ account, id, size }) {
     await store.forgetPhotos([{ account, id }], '');
     all().photos!.push({ account, id, size, ready: false });
@@ -128,21 +138,36 @@ const store: SyncStore = {
   async havePhoto(account, id) {
     for (const p of photosOf(account)) if (p.id === id) p.ready = true;
   },
-  async dropPhoto() {},
+  async deletePhoto(account, id) {
+    for (const p of photosOf(account)) if (p.id === id) p.deleted = true;
+  },
+  async bringBackPhoto(account, id) {
+    const photo = photosOf(account).find((p) => p.id === id && p.deleted && files.has(`${account}/${id}`));
+    if (photo) delete photo.deleted;
+    return !!photo;
+  },
+  deletedPhotos: async (account) => photosOf(account).filter((p) => p.deleted && files.has(`${account}/${p.id}`)).map((p) => p.id),
+  makeRoom: async () => false,
+  async dropDeleted() {},
   unreadyPhotos: async () => [],
   async forgetPhotos(gone) {
     all().photos = (all().photos ?? []).filter((p) => !gone.some((g) => g.account === p.account && g.id === p.id));
   },
-  photoSpace: async (account) => ({ photos: photosOf(account).length, bytes: photosOf(account).reduce((n, p) => n + p.size, 0) }),
+  async photoSpace(account) {
+    const here = photosOf(account).filter((p) => !p.deleted);
+    return { photos: here.length, bytes: here.reduce((n, p) => n + p.size, 0) };
+  },
 };
 
 const PLACE = 'https://preview.invalid';
+/** The example's changes are made on earlier days. */
+let daysAgo = 0;
 const ask = async (url: string, options: RequestInit): Promise<Response> => {
   const { pathname, search } = new URL(url);
   const request = new Request(PLACE + pathname + search, { method: options.method, headers: options.headers, body: options.body });
   // A browser says how long a body is only once it's sent.
   if (options.body instanceof ArrayBuffer) Object.defineProperty(request, 'headers', { value: new Headers([...request.headers, ['Content-Length', String(options.body.byteLength)]]) });
-  const response = await handleSync(request, { store, photos: { files: photoFiles, bytes: PHOTOS_EACH, allBytes: PHOTOS_EACH }, ownCode: '' });
+  const response = await handleSync(request, { store, photos: { files: photoFiles, bytes: PHOTOS_EACH, allBytes: PHOTOS_EACH }, ownCode: '', now: () => new Date(Date.now() - daysAgo * 86_400_000) });
   if (options.method !== 'GET') save();
   return response;
 };
@@ -189,7 +214,7 @@ const brew = (id: string, name: string, icon: string, notes: string) => {
 };
 
 /** Syncs some batches from a device that's only pretend. */
-async function sendFrom(account: SyncAccount, name: string, batches: ReturnType<typeof brew>[], jpeg?: Blob): Promise<void> {
+async function sendFrom(account: SyncAccount, name: string, batches: ReturnType<typeof brew>[], jpeg?: Blob): Promise<ReturnType<typeof memoryDevice>> {
   const pretend = direct.as(account.token);
   await nameThisDevice(pretend, account, name);
   const device = memoryDevice();
@@ -209,6 +234,7 @@ async function sendFrom(account: SyncAccount, name: string, batches: ReturnType<
   for (const b of batches) device.records.set(keyOf('batches', b.id), b);
   await syncNow(device, pretend, keys);
   save();
+  return device;
 }
 
 /** A brew log to link to, with a code that always works. */
@@ -216,7 +242,15 @@ async function haveExample(): Promise<void> {
   const opener = (await linkOpener(DEMO_LINK))!;
   if (all().links.some((l) => l.code === opener.hash)) return;
   const { account } = await turnOn(direct, '', await newAccount());
-  await sendFrom(account, 'Old phone', [brew('demo-sync-1', 'Orchard Cyser', 'apple', 'From the pretend phone in this preview.'), brew('demo-sync-2', 'Harvest Cyser', 'apple', 'From the pretend phone in this preview.')], await pretendPhoto());
+  daysAgo = 3;
+  const deleted = brew('demo-sync-3', 'Orange Blossom', 'orange', 'Deleted yesterday, by mistake.');
+  const phone = await sendFrom(account, 'Old phone', [brew('demo-sync-1', 'Orchard Cyser', 'apple', 'From the pretend phone in this preview.'), brew('demo-sync-2', 'Harvest Cyser', 'apple', 'From the pretend phone in this preview.'), deleted], await pretendPhoto());
+  // For Earlier days
+  daysAgo = 1;
+  const at = new Date(Date.now() - 86_400_000).toISOString();
+  phone.records.set(keyOf('batches', deleted.id), { ...deleted, updatedAt: at, deletedAt: at });
+  await syncNow(phone, direct.as(account.token), await recordKeys(fromBase64Url(account.dataKey)));
+  daysAgo = 0;
   await direct.as(account.token).addLink(opener.hash, await lockDataKey(fromBase64Url(account.dataKey), opener));
 }
 

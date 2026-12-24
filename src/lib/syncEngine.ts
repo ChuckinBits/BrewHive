@@ -147,7 +147,9 @@ async function receive(device: SyncDeviceStore, api: DeviceApi, keys: RecordKeys
       if (!deleted.size) return;
       for (const [key, record] of records) {
         const batchId = String(record.batchId);
-        if (!isLogged(key) || now(key)!.deletedAt || !deleted.has(batchId) || !changedHere(key)) continue;
+        if (!isLogged(key) || now(key)!.deletedAt || !deleted.has(batchId)) continue;
+        // As it was here, not with what just came in: a photo that left the batch as it was deleted isn't a reason to keep it.
+        if (staysHere(key, record) || same(record, synced.get(key)?.record)) continue;
         const batch = now(keyOf('batches', batchId))!;
         // Not when it was deleted here too: that came after what was logged.
         if (records.get(keyOf('batches', batchId))?.deletedAt) continue;

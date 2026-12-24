@@ -156,9 +156,10 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await open('#/equipment');
   ok(await until(async () => (await countOf('750 ml wine bottles')) === '15' && (await countOf('#9 corks')) === '20'), 'and back to 10: 15 and 20 again');
   await p.goto(batchUrl); await p.waitForSelector('.hero');
-  ok(await until(async () => /Packaging\$1\.80 a bottle/.test(await text(p.locator('dl.facts').first())) || /Packaging \$1\.80 a bottle/.test(await text(p.locator('dl').first()))), 'the batch shows packaging: $1.80 a bottle ($1.50 + $0.20 + $0.10)');
+  const facts = p.locator('.fold-card', { has: p.getByRole('button', { name: 'Details', exact: true }) }).locator('dl.facts');
+  ok(await until(async () => /Packaging ?\$1\.80 a bottle/.test(await text(facts))), 'the batch shows packaging: $1.80 a bottle ($1.50 + $0.20 + $0.10)');
   ok(/750 ml wine bottles \$1\.50, #9 corks \$0\.20, Shrink capsules \$0\.10\./.test(await text(p.locator('.facts-note').first().locator('xpath=..'))), 'with what each part adds');
-  ok(/with packaging/.test(await text(p.locator('dl').first())), 'and the cost per bottle includes it');
+  ok(/with packaging/.test(await text(facts)), 'and the cost per bottle includes it');
 
   // Stages: Plan bottling until bottled; Bottle this batch not while planned
   await open('#/'); await p.getByRole('link', { name: /Strawberry Sunrise/ }).first().click(); await p.waitForSelector('.hero');

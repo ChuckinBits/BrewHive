@@ -20,6 +20,12 @@ export interface SyncChange {
   base: number;
   data: string;
 }
+/** A record as it was before it changed, in the quarter hour that started `at` (milliseconds). */
+export interface EarlierRow {
+  id: string;
+  at: number;
+  data: string;
+}
 export interface SyncDevice {
   id: string;
   /** Locked. */
@@ -75,6 +81,8 @@ export function syncApi(address: string, ask: Fetch = (url, options) => fetch(ur
       read: (since: number) => send<{ records: SyncRow[]; more: boolean }>('GET', `/records?since=${since}`, token),
       /** `refused` are those another device changed first, with the number they have now. */
       write: (changes: SyncChange[]) => send<{ saved: { id: string; seq: number }[]; refused: { id: string; seq: number }[] }>('POST', '/records', token, { changes }),
+      /** What records were before they changed, after one of them. `cut` is the last quarter hour some are missing from. `photos` are deleted ones that can come back, on the first page. */
+      earlier: (after?: EarlierRow) => send<{ changes: EarlierRow[]; more: boolean; cut: number; photos: string[] }>('GET', `/earlier${after ? `?at=${after.at}&id=${after.id}` : ''}`, token),
       addLink: (code: string, wrapped: string) => send<{ expires: number }>('POST', '/links', token, { code, wrapped }),
       setRecovery: (recovery: string, wrapped: string) => send<null>('PUT', '/recovery', token, { recovery, wrapped }),
       devices: () => send<{ devices: SyncDevice[]; until: string }>('GET', '/devices', token),
@@ -86,6 +94,8 @@ export function syncApi(address: string, ask: Fetch = (url, options) => fetch(ur
       addPhoto: (name: string, locked: ArrayBuffer) => send<null>('PUT', `/photos/${name}`, token, locked, locked.byteLength),
       /** `size` is about how big it is, for how long to wait. */
       photo: (name: string, size: number) => send<ArrayBuffer>('GET', `/photos/${name}`, token, undefined, Math.max(1, size)),
+      /** One that was deleted, while the server still has it. */
+      bringBackPhoto: (name: string) => send<null>('POST', `/photos/${name}`, token),
       removePhoto: (name: string) => send<null>('DELETE', `/photos/${name}`, token),
       removeAccount: () => send<null>('DELETE', '/account', token),
     }),

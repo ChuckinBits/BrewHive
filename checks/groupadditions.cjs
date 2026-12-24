@@ -28,8 +28,10 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
 
   const group = p.locator('button.staged-group', { hasText: 'Fermaid O' });
   const parts = p.getByRole('list', { name: 'Fermaid O additions' }).getByRole('listitem');
-  ok(await until(async () => (await group.count()) === 1 && /4 additions.*3\.6 g.*1 of 4 added/.test(await flat(group))), 'four doses are one row: 4 additions, 3.6 g, 1 of 4 added');
-  ok((await p.locator('.staged-row', { hasText: 'Fermaid O' }).count()) === 1 && (await group.getAttribute('aria-expanded')) === 'false' && (await parts.count()) === 0, 'folded to start with');
+  ok(await until(async () => (await group.count()) === 1 && /4 doses.*3\.6 g.*1 of 4 added/.test(await flat(group))), 'four doses are one row: 4 doses, 3.6 g, 1 of 4 added');
+  ok((await p.locator('.staged-row', { hasText: 'Fermaid O' }).count()) === 1 && (await group.getAttribute('aria-expanded')) === 'true' && (await parts.count()) === 4, 'open to start with, while there are doses to give');
+  await group.click();
+  ok(await until(async () => (await group.getAttribute('aria-expanded')) === 'false' && (await parts.count()) === 0), 'tapped, it folds');
   ok((await p.locator('.staged-group').count()) === 1 && (await p.locator('.staged-row', { hasText: 'Orange blossom honey' }).count()) === 1, 'an ingredient added once is a row as before');
   ok((await p.locator('.timeline-title', { hasText: 'Fermaid O' }).count()) === 1, 'the timeline still has each entry');
   await group.click();

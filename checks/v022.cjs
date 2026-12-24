@@ -25,7 +25,7 @@ const day = (offset) => { const d = new Date(); d.setDate(d.getDate() + offset);
   const b = await chromium.launch(); const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'en-US' })).newPage();
   const errors = []; p.on('pageerror', e => errors.push(e.message));
   const d = p.getByRole('dialog').last();
-  const details = p.locator('section.card', { has: p.getByRole('heading', { name: 'Details' }) });
+  const details = p.locator('section.card', { has: p.getByRole('heading', { name: 'Stats' }) });
   const fact = async (label) => { const dt = details.locator('dt', { hasText: new RegExp('^' + label + '$') }); return (await dt.count()) ? (await dt.locator('xpath=following-sibling::dd[1]').textContent()).trim() : null; };
   const status = async () => (await p.getByRole('group', { name: 'Status' }).getByRole('button', { pressed: true }).textContent()).trim();
   // The batch saves just after the sheet closes: wait for the stage to settle before reading it.
@@ -37,7 +37,7 @@ const day = (offset) => { const d = new Date(); d.setDate(d.getDate() + offset);
   await p.getByRole('textbox', { name: 'Name' }).fill('Progress mead'); await p.getByLabel('Start date').fill(day(-10));
   await p.getByRole('textbox', { name: 'Original gravity' }).fill('1.100');
   await p.getByRole('button', { name: 'Start batch' }).click(); await p.waitForSelector('.hero');
-  ok(await until(async () => (await fact('Attenuation') === null && await fact('Fermentation rate') === null)), 'no attenuation or rate with only the OG');
+  ok(await until(async () => (await fact('Attenuation') === null && await fact('Rate now') === null)), 'no attenuation or rate with only the OG');
 
   // A reading 6 days in: 1.040
   await addEntry('Gravity reading');
@@ -45,7 +45,7 @@ const day = (offset) => { const d = new Date(); d.setDate(d.getDate() + offset);
   await d.getByRole('button', { name: 'Save entry' }).click(); await d.waitFor({ state: 'detached' });
   await details.locator('dt', { hasText: /^Attenuation$/ }).waitFor({ timeout: 4000 });
   ok(await until(async () => (await fact('Attenuation') === '60%')), 'attenuation 60%: ' + await fact('Attenuation'));
-  ok(await until(async () => (await fact('Fermentation rate') === '10 pts/day')), 'rate 10 pts/day over 6 days: ' + await fact('Fermentation rate'));
+  ok(await until(async () => (await fact('Rate now') === '10 pts/day')), 'rate 10 pts/day over 6 days: ' + await fact('Rate now'));
   // Counted from the reading 4 days ago, so the 4 days land on today.
   ok(await until(async () => (await fact('To 1.000') === `About 4 days (${short(day(0))})`)), 'about 4 days to 1.000, today: ' + await fact('To 1.000'));
   await details.scrollIntoViewIfNeeded(); await p.screenshot({ path: out + '/v022-details.png' });
@@ -97,7 +97,7 @@ const day = (offset) => { const d = new Date(); d.setDate(d.getDate() + offset);
   await d.getByRole('button', { name: 'Save entry' }).click(); await d.waitFor({ state: 'detached' });
   await p.locator('.final-chip').waitFor({ timeout: 5000 }).catch(() => {});
   ok(await until(async () => (await status() === 'Aging' && await p.locator('.final-chip').count() === 1)), 'Aging, with the final reading 0.998');
-  ok(await until(async () => (await fact('Fermentation rate') === null && await fact('To 1.000') === null && await fact('Attenuation') === '102%')), 'aging: no rate or days left; attenuation ' + await fact('Attenuation'));
+  ok(await until(async () => (await fact('Rate now') === null && await fact('To 1.000') === null && await fact('Attenuation') === '102%')), 'aging: no rate or days left; attenuation ' + await fact('Attenuation'));
   ok(errors.length === 0, 'no page errors ' + errors.join(' | '));
   await b.close();
 })().catch(e => { console.error(e.message); process.exit(1); });

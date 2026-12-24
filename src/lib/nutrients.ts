@@ -4,6 +4,7 @@
 
 import type { Batch, BatchEvent, IngredientLine, LibraryIngredient, NitrogenNeed } from '../db/types.ts';
 import { sgToBrix } from './calc.ts';
+import { fmtDateTime, fmtSG } from './format.ts';
 
 /** How much nitrogen (YAN, in ppm) a yeast wants per gram of sugar in a liter: low, medium or high. */
 export const NITROGEN_FACTOR: Record<NitrogenNeed, number> = { low: 0.75, medium: 0.9, high: 1.25 };
@@ -85,6 +86,25 @@ export function dosesOf(batch: Batch, timeline: BatchEvent[], now: string): Dose
     doses.push({ index, line, dueAt, atGravity: last ? breakSg : null, breakReading: last ? breakReading : null, logged, state });
   });
   return doses;
+}
+
+/** When a dose is due, or went in: "Due Dec 24, 5:08 PM", or "At 1.070 or below, or Dec 29, 5:08 PM" for the last. */
+export function doseWhen(d: Dose): string {
+  if (d.logged) return `Added ${fmtDateTime(d.logged.date)}`;
+  if (d.breakReading) return `Due: ${fmtSG(d.breakReading.value)} reached the 1/3 sugar break`;
+  const due = d.state === 'due';
+  if (d.index < 0) return `${due ? 'Due at pitching' : 'At pitching'}, ${fmtDateTime(d.dueAt)}`;
+  if (d.atGravity != null && !due) return `At ${fmtSG(d.atGravity)} or below, or ${fmtDateTime(d.dueAt)}`;
+  return `${due ? 'Due ' : ''}${fmtDateTime(d.dueAt)}`;
+}
+
+/**
+ * The next dose to give, due or not: one at a time, so a batch's Coming up stays short. None once
+ * they're all in, or when the batch is bottled or archived.
+ */
+export function nextDose(batch: Batch, doses: Dose[]): Dose | null {
+  if (batch.status === 'bottled' || batch.status === 'archived') return null;
+  return doses.filter((d) => !d.logged).sort((a, b) => a.dueAt.localeCompare(b.dueAt) || a.index - b.index)[0] ?? null;
 }
 
 /** How many doses are due now and not logged: the batch list shows "Nutrients due" for these. */

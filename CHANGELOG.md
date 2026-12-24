@@ -7,6 +7,28 @@ versions are releases within a milestone.
 
 ## Unreleased
 
+### Batch stats
+
+- **See how long a batch spent in each stage.** The new **Stats** card on a batch
+  has a bar with the days in Primary, Secondary and Aging, and the time from the
+  start to bottles and in bottles since. It's worked out from your timeline, so
+  older batches have it too. A split batch counts the time before the split.
+- **How fermentation went:** days to the final gravity, the average and fastest
+  rate, and when it was last racked. Attenuation, the rate now and the days to your
+  target moved here from Details.
+- **If a stage change is missing**, Stats says so instead of guessing, and **Add a
+  stage change** fills it in.
+
+### A calmer batch page
+
+- **Coming up** sits under a batch's numbers, with its reminders and only the next
+  nutrient dose, so what to do next is in one place. With nothing to do, it isn't there.
+- **Nutrient doses are in Ingredients now**, instead of a card of their own that listed
+  them a second time. **Fermaid O** opens to every dose, when it's due and **Add**, with
+  **Change** and **Remove** for the schedule under them. Once they're all in, it folds to
+  one row.
+- **Rating** moved down, right above the timeline.
+
 ### Sync and encrypted backups
 
 - **Keep the same brew log on your phone and computer.** Turn on **Sync and
@@ -26,13 +48,29 @@ versions are releases within a milestone.
 - **Photos sync too.** Each one is encrypted on your device like the rest. They
   go one at a time, after your batches and recipes, so a lot of them doesn't hold
   anything up. More shows how far they are, and how much space you've used.
+- **Go back to an earlier day.** **Earlier days** lists what was changed or deleted on
+  each of the last 30 days. Pick one to see what comes back and what goes back to how it
+  was, then bring back only what was deleted, or do all of it. What you've added since
+  stays. Deleted photos can come back too, unless their space was needed.
 - **On your own server** it works now: one program serves the app, short links and
   sync ([how](server/README.md#the-app-links-and-sync-together)). On BrewHive Cloud it's
   still being tried out, and needs a code. We'll say here when it opens.
 - [How sync works](docs/sync.md) has the details.
 
+### Tidier screens
+
+- **Fold the sections in Equipment.** Tap **Vessels**, **Bottles and supplies** or
+  **Other gear** to close it, and again to open it. Closed, each says how many it
+  has, and what's low or out. They stay the way you left them.
+- **Coming next in More starts closed.** Tap it to see what's planned.
+
 ### Fixes
 
+- **Going back keeps your filter.** Open a batch from **Bottled**, go back, and
+  you're still on Bottled instead of Active. The Cellar's filters do the same. They
+  start over when you reopen BrewHive.
+- **A batch you delete stays deleted on your other devices** when one of its photos is
+  a recipe's cover or a bottle's label. Sync used to bring it back.
 - **A paused BrewHive page no longer keeps the others from opening** in nearly every
   case. A phone can pause a page in the background halfway through a save, and every
   other BrewHive page then said it "couldn't open its data" until the browser was
@@ -41,6 +79,11 @@ versions are releases within a milestone.
 - **If storage is still locked, BrewHive keeps trying** and opens by itself once it
   can. It also says what to do if it stays that way, and not to clear the browser's
   data, which would erase your brew log.
+- **Batches and bottles no longer jump when you switch pages on a PC.** The shelf was
+  drawn with 3 columns for a moment before it had the window's width. Pages also line
+  up with each other now, with or without a scrollbar.
+- **Labels with a photo no longer show their icon first.** Coming back to a page, the
+  photo is there right away. The first time, the label is blank until it's read.
 
 ## v0.4.1 – 2026-12-23
 
