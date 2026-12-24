@@ -76,6 +76,7 @@ Most are named after the issue or release they were written for:
 | `firstsync` | How far the first sync is: turning it on, stopping partway and carrying on, and linking a device, never saying Up to date before it's over |
 | `sync` | Sync and backup with several devices: hidden until its address is opened, turning it on, the recovery key, linking by code and QR code, putting two brew logs together, changes both ways, waiting while it's in the background, another window that's stuck, offline, the same thing changed on two devices, removing a device, recovering, a new key, turning off, and erasing one device without emptying the others. Uses the real server with its database in memory |
 | `syncphotos` | Photos between two devices: one added in the app, a long line of them while the rest syncs, nothing saved in the background, a backup made before they've all come, no space left, deleting, and a device from before photos synced |
+| `earlierdays` | Going back to an earlier day on two devices: what each day says, bringing back a deleted batch with its photo, going back all the way, what was added since staying, an older server and no connection |
 | `ownserver` | Your own server, run as `server/README.md` says: the app, short links and sync, with a photo, from one program, with nothing sent anywhere else |
 | `preview` | The one-file preview (`npm run build:preview`): demo mode, sync and links with their stand-ins, no service worker, nothing loaded from elsewhere but fonts |
 

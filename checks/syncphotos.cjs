@@ -27,6 +27,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     remove: async (all) => { for (const at of all) kept.delete(at); },
   };
   const server = { store: sqliteSync(), ownCode: 'HIVE CODE 2345', photos: { files, bytes: 1e9, allBytes: 9e9 } };
+  /** Without deleted ones, whose files stay a while to go back to. */
+  const there = async () => (kept.size ? (await server.store.photoSpace([...kept.keys()][0].split('/')[0])).photos : 0);
   const b = await chromium.launch();
   const out = process.argv[2] || '/tmp';
   const errors = [];
@@ -145,11 +147,11 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await sure.getByRole('button', { name: 'Delete', exact: true }).click();
   await until(async () => (await pc.rows('photos')).some((x) => x.deletedAt));
   const gone = (await pc.rows('photos')).find((x) => x.deletedAt).id;
-  await pc.sync(); await until(() => kept.size === 20);
+  await pc.sync(); await until(async () => (await there()) === 20);
   await phone.sync();
   ok(await until(async () => !(await phone.rows('photoFiles')).some((f) => f.id === gone)), 'one deleted on a device goes from the server and the other device');
   server.photos.bytes = 1e9; await phone.sync();
-  ok(await until(async () => kept.size === 22 && /Up to date/.test(await status(phone)) && !/aren’t synced/.test(await flat(phone.card))), 'and with room again the others go');
+  ok(await until(async () => (await there()) === 22 && /Up to date/.test(await status(phone)) && !/aren’t synced/.test(await flat(phone.card))), 'and with room again the others go');
 
   // A device whose BrewHive skipped them, from before they synced
   await pc.evaluate(() => new Promise((done) => { const o = indexedDB.open('brewhive'); o.onsuccess = () => {

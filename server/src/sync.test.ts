@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { sha256 } from './links.ts';
 import { sqliteSync } from './node.ts';
 import { folderFiles } from './photoFiles.ts';
-import { LINK_MINUTES, MAX_CHANGES, MAX_DEVICES, MAX_PHOTO, MAX_RECORD, forgetSync, handleSync, plainCode, type PhotoFiles, type SyncServer } from './sync.ts';
+import { KEEP_DAYS, LINK_MINUTES, MAX_CHANGES, MAX_DEVICES, MAX_PHOTO, MAX_RECORD, forgetSync, handleSync, plainCode, type PhotoFiles, type SyncServer } from './sync.ts';
 import { newCodes } from './codes.ts';
 
 const BASE = 'https://cloud.example.com/sync';
@@ -219,8 +219,8 @@ test('photos are kept for the account that sent them, and deleted when it says',
   await photo(server, 'DELETE', 'b', 'x');
   assert.deepEqual(await space(server, 'a'), [1, 300]);
   assert.equal((await photo(server, 'DELETE', 'a', 'x')).status, 204);
-  assert.deepEqual([kept.size, (await photo(server, 'GET', 'a', 'x')).status, await space(server, 'a')], [0, 404, [0, 0]]);
-  assert.deepEqual([(await photo(server, 'PUT', 'a', '..%2Fx', 5)).status, (await photo(server, 'PUT', 'a', 'x')).status], [400, 400]);
+  assert.deepEqual([kept.size, (await photo(server, 'GET', 'a', 'x')).status, await space(server, 'a')], [1, 404, [0, 0]], 'its file stays a while, to go back to');
+  assert.deepEqual([(await photo(server, 'PUT', 'a', '..%2Fx', 5)).status, (await photo(server, 'PUT', 'a', 'y')).status], [400, 400]);
 });
 
 test('photos have a limit for each account, and one for everyone', async () => {
@@ -285,6 +285,90 @@ test('without a place for photos the rest still syncs, and one that ran out can 
   await photo(server, 'PUT', 'a', 'x', 100);
   now = '2027-03-01T00:00:00Z';
   assert.deepEqual([(await photo(server, 'PUT', 'a', 'y', 100)).status, (await photo(server, 'GET', 'a', 'x')).status], [402, 200]);
+});
+
+test('a deleted photo can come back for a while, unless its space is needed', async () => {
+  const { kept, files } = memoryFiles();
+  let now = '2026-12-01T10:00:00Z';
+  const server = withPhotos(files, { now: () => new Date(now) });
+  await turnOn(server);
+  await turnOn(server, 'b', 's');
+  const status = async (method: string, id: string, size = 0) => (await photo(server, method, 'a', id, size)).status;
+  const deleted = async (device = 'a') => (await ask(server, 'GET', '/earlier', token(device))).body.photos;
+  for (const id of 'xyz') await status('PUT', id, 300);
+  await status('DELETE', 'x');
+  assert.deepEqual([await deleted(), await deleted('b'), await space(server, 'a')], [[name('x')], [], [2, 600]]);
+  assert.equal((await photo(server, 'POST', 'b', 'x')).status, 404);
+  assert.deepEqual([await status('POST', 'x'), await status('GET', 'x'), await deleted()], [204, 200, []]);
+  assert.equal(await status('POST', 'x'), 204, 'twice is fine');
+  assert.equal(await status('POST', 'w'), 404);
+  // Room is made from the oldest, and only as much as it takes
+  await status('DELETE', 'y');
+  now = '2026-12-02T10:00:00Z';
+  await status('DELETE', 'x');
+  assert.equal(await status('PUT', 'v', 300), 204);
+  assert.deepEqual([await deleted(), kept.size, await status('POST', 'y'), await space(server, 'a')], [[name('x')], 3, 404, [2, 600]]);
+  assert.deepEqual([await status('PUT', 'u', 700), await deleted()], [507, [name('x')]], 'none go when it wouldn’t help');
+  // Then they go by themselves
+  await status('DELETE', 'v');
+  now = new Date(Date.parse('2026-12-02T10:00:00Z') + KEEP_DAYS * 86_400_000).toISOString();
+  await forgetSync(server);
+  assert.equal((await deleted()).length, 2);
+  now = new Date(Date.parse(now) + 86_400_000).toISOString();
+  await forgetSync(server);
+  assert.deepEqual([await deleted(), kept.size], [[], 1]);
+});
+
+const earlier = async (server: SyncServer, device: string, after = '') => {
+  const { changes, more, cut } = (await ask(server, 'GET', `/earlier${after}`, token(device))).body as { changes: { id: string; at: number; data: string }[]; more: boolean; cut: number };
+  return { copies: changes.map((c) => `${new Date(c.at).toISOString().slice(5, 16)} ${c.id[0]} ${c.data}`), changes, more, cut };
+};
+
+test('what a record was is kept once for each quarter hour, and for its account', async () => {
+  let now = '2026-12-01T10:05:00Z';
+  const server = setUp({ now: () => new Date(now) });
+  await turnOn(server);
+  await turnOn(server, 'b', 's');
+  await write(server, 'a', ['x', 0, 'x1'], ['y', 0, 'y1']);
+  assert.deepEqual((await earlier(server, 'a')).copies, [], 'a new record was nothing before');
+  await write(server, 'a', ['x', 1, 'x2']);
+  await write(server, 'a', ['x', 3, 'x3']);
+  now = '2026-12-01T10:15:00Z';
+  await write(server, 'a', ['x', 4, 'x4']);
+  // Refused, as another device changed it first
+  await write(server, 'a', ['y', 1, 'nope']);
+  assert.deepEqual((await earlier(server, 'a')).copies, ['12-01T10:00 x x1', '12-01T10:15 x x3']);
+  assert.deepEqual([(await earlier(server, 'b')).copies, (await ask(server, 'GET', '/earlier')).status, (await ask(server, 'GET', '/earlier?at=x', token('a'))).status], [[], 401, 400]);
+  now = new Date(Date.parse('2026-12-01T10:15:00Z') + KEEP_DAYS * 86_400_000).toISOString();
+  await forgetSync(server);
+  assert.deepEqual((await earlier(server, 'a')).copies, ['12-01T10:15 x x3']);
+  await ask(server, 'DELETE', '/account', token('a'));
+  await turnOn(server);
+  assert.deepEqual((await earlier(server, 'a')).copies, []);
+});
+
+test('earlier copies come in pages, and the oldest go when there are too many', async () => {
+  let now = Date.parse('2026-12-01T10:00:00Z');
+  const server = setUp({ now: () => new Date(now), maxEarlier: 2_600_000 });
+  await turnOn(server);
+  const big = (c: string) => c.repeat(510_000);
+  await write(server, 'a', ['x', 0, big('a')], ['y', 0, big('b')]);
+  let base = 0;
+  for (let i = 0; i < 2; i++) {
+    now += 15 * 60_000;
+    const saved = (await write(server, 'a', ['x', base + 1, big('c')], ['y', base + 2, big('d')])).body.saved as unknown[];
+    assert.equal(saved.length, 2);
+    base += 2;
+  }
+  const all = await earlier(server, 'a');
+  assert.deepEqual([all.changes.length, all.more, all.cut], [3, true, 0]);
+  const last = all.changes.at(-1)!;
+  const rest = await earlier(server, 'a', `?at=${last.at}&id=${last.id}`);
+  assert.deepEqual([rest.changes.length, rest.more], [1, false]);
+  now += 15 * 60_000;
+  await write(server, 'a', ['x', base + 1, big('e')], ['y', base + 2, big('f')]);
+  const cut = await earlier(server, 'a');
+  assert.deepEqual([cut.changes[0].at - cut.cut, cut.cut], [15 * 60_000, Date.parse('2026-12-01T10:15:00Z')], 'a whole quarter hour goes, and it says so');
 });
 
 test('your own server keeps them in a folder', async () => {

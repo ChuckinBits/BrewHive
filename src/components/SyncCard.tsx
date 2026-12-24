@@ -15,11 +15,12 @@ import { newRecoveryKey } from '../lib/syncKeys.ts';
 import type { Clash } from '../lib/syncMerge.ts';
 import { navigate } from '../lib/router.tsx';
 import { DeviceRows, JoinSheet, KeyStep, LinkCodeSheet, Problem, RemoveSheet, SyncProgress, TurnOnSheet, deviceKind, serverName, useTry } from './SyncSheets.tsx';
+import { EarlierSheet } from './SyncEarlier.tsx';
 import { Sheet, toast } from './ui.tsx';
 
 export const useSyncState = (): SyncState | null | undefined => useQuery(async () => (await readSyncState()) ?? null);
 
-type Open = 'on' | 'join' | 'link' | 'devices' | 'key' | 'clashes' | 'off' | null;
+type Open = 'on' | 'join' | 'link' | 'devices' | 'key' | 'clashes' | 'earlier' | 'off' | null;
 
 /** `scanned` is a link code from a QR code. `arrived` is whether the page was opened to get to this card. */
 export function SyncCard({ scanned, arrived, onSaveFirst }: { scanned?: string; arrived?: boolean; onSaveFirst: () => void }) {
@@ -74,6 +75,7 @@ export function SyncCard({ scanned, arrived, onSaveFirst }: { scanned?: string; 
       {state && open === 'devices' && <DevicesSheet state={state} onClose={close} />}
       {state && open === 'key' && <NewKeySheet state={state} onClose={close} />}
       {state && open === 'clashes' && <ClashSheet state={state} onClose={close} />}
+      {state && open === 'earlier' && <EarlierSheet state={state} onClose={close} />}
       {state && open === 'off' && <OffSheet state={state} onClose={close} />}
     </section>
   );
@@ -213,6 +215,17 @@ function Linked({ state, onOpen }: { state: SyncState; onOpen: (open: Open) => v
             Link a device
           </button>
         </li>
+        {state.syncedAt && (
+          <li>
+            <span>
+              Earlier days
+              <small>Go back up to 30 days</small>
+            </span>
+            <button type="button" className="btn btn-small" aria-label="Look at earlier days" onClick={() => onOpen('earlier')}>
+              Look
+            </button>
+          </li>
+        )}
         <li>
           <span>
             Recovery key

@@ -17,6 +17,7 @@ Everything from a brew log is encrypted on the device before it's sent. The serv
 - each device's name, encrypted, and the last day it was here
 - the last day the account can send changes, if its code had an end
 - hashes of the tokens and codes devices show it, never those themselves
+- the same about what records were before they changed, and photos you deleted, for about a month
 
 There's no email address, password or name. The server stores no IP addresses and logs no requests,
 though whoever hosts it (Cloudflare, for BrewHive Cloud) handles the connections.
@@ -69,7 +70,8 @@ A photo that arrives is saved by itself, and only while BrewHive is in front, fo
 then it shows as an empty frame, and a backup file made on that device says how many aren't in it. When the space for
 photos is full, new ones stay on their device and everything else keeps syncing.
 
-A deleted photo stays deleted, even if its caption was changed on another device meanwhile, since the file is gone.
+A deleted photo stays deleted, even if its caption was changed on another device meanwhile. Only going back to an
+earlier day brings it back.
 
 A BrewHive from before photos synced skips their records. Once it's updated, it reads everything once more to get them.
 
@@ -113,6 +115,27 @@ Each record is compared with how it was when they last agreed:
 
 "Newer" goes by each device's own clock.
 
+## Earlier days
+
+Before a change replaces a record, the server keeps the old copy, encrypted as it was, with the time to the quarter
+hour. That's one copy for each quarter hour, however often it changed in it, so a day can start at midnight wherever
+you are. A new record replaces nothing, so nothing is kept for it. Copies go after 32 days, and past 20 MB for one account
+the oldest go sooner. The device then only offers days it has all of.
+
+The device gets all of these, opens them, and works out what each day changed. Days go by when a change got to the server,
+so something changed offline counts for the day it synced. Going back to before a day:
+
+- brings back what was deleted since
+- puts back what was changed since
+- keeps what was added since, including new recipe versions, short links and ingredient categories
+
+Nothing is deleted by it. It's saved on the device as changes made now, and syncs like any others.
+
+A deleted photo's file stays for 32 days too. It doesn't count as space used, and when there's no room for a new photo, the
+ones deleted first go for good. Going back asks the server for the photo before its record says it's there again.
+
+Deleting the synced copy deletes all of this with it.
+
 ## Requests
 
 All answers are JSON except a photo, and errors are `{ error }`. After the first three, each needs
@@ -125,7 +148,9 @@ All answers are JSON except a photo, and errors are `{ error }`. After the first
 | `POST /sync/join` with `{ device }` and the link token as Bearer | Links a device with a link code: `{ wrapped }` |
 | `GET /sync/records?since=<number>` | What changed after that: `{ records: [{ id, seq, data }], more }` |
 | `POST /sync/records` with `{ changes: [{ id, base, data }] }` | Sends changes: `{ saved, refused }` |
+| `GET /sync/earlier?at=<ms>&id=<name>` | What records were before they changed, after that one: `{ changes: [{ id, at, data }], more, cut, photos }`. Some are missing up to `cut`, and `photos` are the deleted ones that can come back |
 | `PUT`, `GET` and `DELETE /sync/photos/<name>` | Keeps, gives back and deletes a photo's file, as it is |
+| `POST /sync/photos/<name>` | Brings a deleted one back |
 | `GET /sync/space` | What's kept: `{ records, bytes, photos, photoBytes, photoMost }` |
 | `POST /sync/links` with `{ code, wrapped }` | Makes a link code |
 | `PUT /sync/recovery` with `{ recovery, wrapped }` | Sets a new recovery key |
@@ -144,9 +169,10 @@ All answers are JSON except a photo, and errors are `{ error }`. After the first
 | `src/lib/syncMerge.ts` | Merging a record changed on two devices |
 | `src/lib/syncEngine.ts` | One round of syncing |
 | `src/lib/syncPhotos.ts` | The photos themselves |
+| `src/lib/syncEarlier.ts` | Going back to an earlier day |
 | `src/lib/sync.ts` | When it runs, and what's said when it can't |
 | `src/lib/syncJoin.ts`, `syncClash.ts` | What linking would do, and picking between two changes |
 | `src/db/syncDevice.ts` | What's kept on the device |
-| `src/components/SyncCard.tsx`, `SyncSheets.tsx` | The screens |
+| `src/components/SyncCard.tsx`, `SyncSheets.tsx`, `SyncEarlier.tsx` | The screens |
 | `src/lib/syncDemo.ts` | The stand-in for hosted previews. The app is built without it |
 | `server/src/sync.ts`, `syncStore.ts`, `photoFiles.ts` | The server, its tables, and photos in a folder |

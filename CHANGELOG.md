@@ -26,6 +26,10 @@ versions are releases within a milestone.
 - **Photos sync too.** Each one is encrypted on your device like the rest. They
   go one at a time, after your batches and recipes, so a lot of them doesn't hold
   anything up. More shows how far they are, and how much space you've used.
+- **Go back to an earlier day.** **Earlier days** lists what was changed or deleted on
+  each of the last 30 days. Pick one to see what comes back and what goes back to how it
+  was, then bring back only what was deleted, or do all of it. What you've added since
+  stays. Deleted photos can come back too, unless their space was needed.
 - **On your own server** it works now: one program serves the app, short links and
   sync ([how](server/README.md#the-app-links-and-sync-together)). On BrewHive Cloud it's
   still being tried out, and needs a code. We'll say here when it opens.
@@ -43,6 +47,8 @@ versions are releases within a milestone.
 - **Going back keeps your filter.** Open a batch from **Bottled**, go back, and
   you're still on Bottled instead of Active. The Cellar's filters do the same. They
   start over when you reopen BrewHive.
+- **A batch you delete stays deleted on your other devices** when one of its photos is
+  a recipe's cover or a bottle's label. Sync used to bring it back.
 - **A paused BrewHive page no longer keeps the others from opening** in nearly every
   case. A phone can pause a page in the background halfway through a save, and every
   other BrewHive page then said it "couldn't open its data" until the browser was

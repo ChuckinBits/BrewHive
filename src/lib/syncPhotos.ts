@@ -70,7 +70,8 @@ export function photoWork(read: Read, here: Set<string>, marks: PhotoMarks): Pho
     else if (there) marks.gone.delete(id);
     if (waits(key, record)) {
       if (!kept(record)) work.drop.push(id);
-      else if (marks.stopped || marks.stuck.has(id) || !here.has(id)) work.held.push(id);
+      // One that isn't here can only be brought back: it was deleted, and going back to an earlier day (syncEarlier.ts) undid that.
+      else if (marks.stuck.has(id) || (here.has(id) ? marks.stopped : !there?.deletedAt)) work.held.push(id);
       else work.send.push(id);
     } else if (kept(record) && kept(there) && !here.has(id) && !marks.missing.has(id)) work.get.push({ id, bytes: bytesOf(record) });
   }
@@ -105,7 +106,6 @@ export async function syncPhotos({ photos, api, keys, marks, look, records, read
     const now = work.send.slice(0, SEND_AT_ONCE);
     for (const [i, id] of now.entries()) {
       show(work.send.length + work.get.length - i);
-      if (marks.stopped) break;
       if (await send(id)) sent++;
     }
     await records();
@@ -131,16 +131,15 @@ export async function syncPhotos({ photos, api, keys, marks, look, records, read
   }
   async function send(id: string): Promise<boolean> {
     const jpeg = await photos.read(id);
-    // Deleted meanwhile, or lost.
-    if (!jpeg) {
-      marks.stuck.add(id);
-      return false;
-    }
+    if (jpeg && marks.stopped) return false;
     const name = await nameOf(keys, id);
     try {
-      await api.addPhoto(name, await keys.lockPhoto(name, jpeg));
+      if (jpeg) await api.addPhoto(name, await keys.lockPhoto(name, jpeg));
+      else await api.bringBackPhoto(name);
     } catch (e) {
-      if (isOff(e)) marks.stopped = 'off';
+      // Not on the server any more either: deleted meanwhile, or lost.
+      if (isOff(e) && !jpeg) marks.stuck.add(id);
+      else if (isOff(e)) marks.stopped = 'off';
       else if (e instanceof SyncError && e.why === 'space') marks.stopped = 'space';
       else if (e instanceof SyncError && e.why === 'big') marks.stuck.add(id);
       else throw e;

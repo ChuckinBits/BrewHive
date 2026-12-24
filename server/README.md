@@ -169,7 +169,11 @@ An account can have 20 devices, 50,000 records and 50 MB, and on Cloudflare 1 GB
 have 9 GB of photos, so storage alone stays inside R2's free 10 GB. Both are in `src/worker.ts`. On your own machine, photos
 can take as much as the disk has. One photo can be 25 MB.
 
-To see how much photos take, in the sync database's **Console** (the line with no account is everyone together):
+What records were before they changed is kept for 32 days, up to 20 MB for each account, and so are deleted photos while
+there's room. That's for **Earlier days** in the app. Old ones go in the server's daily tidying.
+
+To see how much photos take, in the sync database's **Console** (the line with no account is everyone together, and photos
+deleted in the last 32 days count):
 
 ```sql
 SELECT account, photos, bytes / 1000000.0 AS mb, bytes / photos / 1000 AS kb_each FROM sync_space WHERE photos > 0;
