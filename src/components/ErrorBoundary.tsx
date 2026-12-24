@@ -6,13 +6,14 @@ import { isDemo } from '../lib/demo.ts';
 import { deleteDatabase } from '../db/idb.ts';
 
 /** What the person sees when BrewHive can't go on: the reason, the error itself, and ways out. */
-export function ProblemScreen({ title, message, error }: { title: string; message: string; error?: unknown }) {
+export function ProblemScreen({ title, message, more, error }: { title: string; message: string; more?: string; error?: unknown }) {
   const detail = error instanceof Error ? error.message : error != null ? String(error) : '';
   return (
     <div className="app">
       <section className="card problem" role="alert">
         <h2>{title}</h2>
         <p>{message}</p>
+        {more && <p>{more}</p>}
         {detail && <p className="problem-detail">{detail}</p>}
         <button type="button" className="btn btn-primary btn-block" onClick={() => location.reload()}>
           Reload

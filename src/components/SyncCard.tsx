@@ -13,7 +13,7 @@ import { clashName, clashText, withOther } from '../lib/syncClash.ts';
 import { newRecoveryKey } from '../lib/syncKeys.ts';
 import type { Clash } from '../lib/syncMerge.ts';
 import { navigate } from '../lib/router.tsx';
-import { DeviceRows, JoinSheet, KeyStep, LinkCodeSheet, Problem, RemoveSheet, TurnOnSheet, deviceKind, serverName, useTry } from './SyncSheets.tsx';
+import { DeviceRows, JoinSheet, KeyStep, LinkCodeSheet, Problem, RemoveSheet, SyncProgress, TurnOnSheet, deviceKind, serverName, useTry } from './SyncSheets.tsx';
 import { Sheet, toast } from './ui.tsx';
 
 export const useSyncState = (): SyncState | null | undefined => useQuery(async () => (await readSyncState()) ?? null);
@@ -86,6 +86,31 @@ function sinceText(iso: string): string {
   return fmtDateTime(toLocalMinute(iso));
 }
 
+/** Until the first sync is over: how far it is, and why if it stopped. */
+function FirstStatus({ state, activity }: { state: SyncState; activity: SyncActivity }) {
+  const { working, problem, done } = activity;
+  const offline = navigator.onLine === false;
+  const carriesOn = 'It carries on from here by itself, and nothing is lost.';
+  const stopped =
+    problem === 'offline'
+      ? `${offline ? 'You’re offline.' : `${serverName.replace(/^y/, 'Y')} can’t be reached right now.`} ${carriesOn}`
+      : problem
+        ? whyText(problem)
+        : !working && done
+          ? carriesOn
+          : '';
+  return (
+    <>
+      <p className="sync-status" role="status">
+        <span className="sync-dot sync-dot-wait" aria-hidden="true" />
+        <strong>{stopped ? 'The first sync isn’t finished' : working && done !== null ? 'Syncing for the first time…' : 'Getting ready to sync…'}</strong>
+      </p>
+      {done !== null && <SyncProgress done={done} total={state.firstTotal ?? 0} />}
+      {stopped ? <p className="muted">{stopped}</p> : done !== null && <p className="muted">You can use BrewHive meanwhile. Keep it open until this is done.</p>}
+    </>
+  );
+}
+
 function Status({ state, activity }: { state: SyncState; activity: SyncActivity }) {
   const { working, waiting, problem, tooBig } = activity;
   const last = state.syncedAt ? `Last synced ${sinceText(state.syncedAt)}.` : '';
@@ -95,7 +120,7 @@ function Status({ state, activity }: { state: SyncState; activity: SyncActivity 
       ? ['wait', navigator.onLine === false ? 'Waiting for the internet' : `Waiting for ${serverName}`, `${kept ? `${kept}when ${navigator.onLine === false ? 'you’re back online' : 'it can be reached'}. ` : ''}${last}`]
       : problem
         ? ['wait', 'Not syncing', `${whyText(problem)} ${last}`]
-        : working && (waiting || !state.syncedAt)
+        : working && waiting
           ? ['wait', 'Syncing…', '']
           : waiting
             ? ['wait', plural(waiting, 'change') + ' to sync', '']
@@ -124,7 +149,7 @@ function Linked({ state, onOpen }: { state: SyncState; onOpen: (open: Open) => v
   const clashes = state.clashes.length;
   return (
     <>
-      <Status state={state} activity={activity} />
+      {state.syncedAt ? <Status state={state} activity={activity} /> : <FirstStatus state={state} activity={activity} />}
       {ownServer && (
         <p className="muted">
           On your own server, <strong>{ownServer}</strong>

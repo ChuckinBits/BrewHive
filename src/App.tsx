@@ -105,6 +105,22 @@ async function checkFirstVisit(settings: Settings): Promise<void> {
 }
 
 let startup: Promise<void> | null = null;
+/** How long after storage says no before it's asked again. */
+const RETRY_MS = 3000;
+
+/**
+ * Opens the database before any screen is drawn. The starter ingredients go in once per device (see
+ * ensureStarterIngredients), and batches from before the OG had a timeline entry get one.
+ */
+const openBrewHive = () => loadSettings().then(checkFirstVisit).then(ensureStarterIngredients).then(ensureOgEntries).then(renameJugsToJars);
+
+/** What to do when storage stays locked, and what not to: clearing it would erase the brew log. */
+function stuckHelp(): string {
+  const how = /Android/.test(navigator.userAgent)
+    ? 'close your other BrewHive tabs, then force stop your browser (in Android’s Settings, under Apps) and open BrewHive again'
+    : 'close your other BrewHive tabs and windows, or quit the browser completely and open BrewHive again';
+  return `If it doesn’t, ${how}. Private browsing windows often block storage too, so use a normal window. Don’t clear the browser’s data or uninstall BrewHive: that would erase your brew log.`;
+}
 
 export function App() {
   const { path, query } = useRoute();
@@ -113,24 +129,37 @@ export function App() {
   const [problem, setProblem] = useState<unknown>(null);
   const [welcoming, setWelcoming] = useState(false);
 
-  // Open the database once before drawing any screen.
+  // If storage doesn't answer, say so after a while rather than staying blank, and open as soon as it does.
   useEffect(() => {
-    // The starter ingredients go in once per device (see ensureStarterIngredients).
-    // Batches from before the OG had a timeline entry get one.
-    // If storage never answers, say so after a while rather than staying blank.
-    startup ??= withTimeout(loadSettings().then(checkFirstVisit).then(ensureStarterIngredients).then(ensureOgEntries).then(renameJugsToJars), 'opening BrewHive');
-    startup.then(
-      () => {
-        setWelcoming(firstVisit);
-        setState('ready');
-        startSync();
-      },
-      (error) => {
+    let gone = false;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const tryOpening = () => {
+      const opening = (startup ??= openBrewHive());
+      opening.then(
+        () => {
+          if (gone) return;
+          setWelcoming(firstVisit);
+          setState('ready');
+          startSync();
+        },
+        () => {
+          if (gone) return;
+          startup = null;
+          retry = setTimeout(tryOpening, RETRY_MS);
+        },
+      );
+      withTimeout(opening, 'opening BrewHive').catch((error) => {
+        if (gone) return;
         console.error(error);
         setProblem(error);
         setState('failed');
-      },
-    );
+      });
+    };
+    tryOpening();
+    return () => {
+      gone = true;
+      clearTimeout(retry);
+    };
   }, []);
 
   useEffect(() => {
@@ -149,7 +178,8 @@ export function App() {
     return (
       <ProblemScreen
         title="BrewHive couldn't open its data"
-        message="BrewHive keeps everything in this browser's storage, and the browser didn't let it in. Another BrewHive tab or window can hold on to it, even one paused in the background: close the others and reload, or quit the browser completely and open BrewHive again. Private browsing windows often block storage too, so use a normal window."
+        message="BrewHive keeps everything in this browser's storage, and the browser isn't letting it in right now. Another BrewHive tab or window can hold on to it, even one paused in the background. BrewHive keeps trying, and opens by itself once it can."
+        more={stuckHelp()}
         error={problem}
       />
     );

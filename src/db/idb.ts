@@ -71,6 +71,17 @@ function openDb(): Promise<IDBDatabase> {
   return dbPromise;
 }
 
+/**
+ * Resolves once everything asked of the transaction is saved. Nothing can be added to it after this: it
+ * tells the browser so, which then finishes the save without the page. Otherwise a page that a phone
+ * pauses right then keeps the stores locked, and no other BrewHive page can open.
+ */
+function finish(tx: IDBTransaction): Promise<void> {
+  const finished = done(tx);
+  tx.commit?.();
+  return finished;
+}
+
 function done(tx: IDBTransaction): Promise<void> {
   return new Promise((resolve, reject) => {
     tx.oncomplete = () => resolve();
@@ -102,7 +113,7 @@ export async function putMany<T>(store: StoreName, records: T[]): Promise<void> 
   const tx = db.transaction(store, 'readwrite');
   const os = tx.objectStore(store);
   for (const record of records) os.put(record);
-  await done(tx);
+  await finish(tx);
   notify();
 }
 
@@ -118,7 +129,7 @@ export async function writeTogether(writes: { store: StoreName; put?: unknown[];
     for (const record of w.put ?? []) os.put(record);
     for (const id of w.remove ?? []) os.delete(id);
   }
-  await done(tx);
+  await finish(tx);
   notify();
 }
 
@@ -133,17 +144,17 @@ export async function readTogether(stores: StoreName[]): Promise<Map<StoreName, 
 /**
  * Reads some records and saves others with nothing able to come between: `decide` gets the records asked
  * for (undefined when one isn't there), and gives what to save, or null for nothing. Whether it saved.
- * `also` are stores it can save to that nothing is read from.
+ * `also` are stores it can save to that nothing is read from. With `quiet`, screens aren't told: for many
+ * saves in a row, call notify after the last, or they read everything again after each.
  */
-export async function changeTogether(read: { store: StoreName; id: string }[], also: StoreName[], decide: (found: unknown[]) => { store: StoreName; put: unknown[] }[] | null): Promise<boolean> {
+export async function changeTogether(read: { store: StoreName; id: string }[], also: StoreName[], decide: (found: unknown[]) => { store: StoreName; put: unknown[] }[] | null, quiet = false): Promise<boolean> {
   const db = await openDb();
   const tx = db.transaction([...new Set([...read.map((r) => r.store), ...also])], 'readwrite');
-  const finished = done(tx);
   const found = await Promise.all(read.map((r) => result(tx.objectStore(r.store).get(r.id) as IDBRequest<unknown>)));
   const writes = decide(found);
   for (const w of writes ?? []) for (const record of w.put) tx.objectStore(w.store).put(record);
-  await finished;
-  if (writes) notify();
+  await finish(tx);
+  if (writes && !quiet) notify();
   return writes !== null;
 }
 
@@ -151,7 +162,7 @@ export async function clearAll(): Promise<void> {
   const db = await withTimeout(openDb(), 'opening the database');
   const tx = db.transaction([...STORES], 'readwrite');
   for (const name of STORES) tx.objectStore(name).clear();
-  await withTimeout(done(tx), 'erasing');
+  await withTimeout(finish(tx), 'erasing');
   notify();
 }
 
@@ -176,7 +187,7 @@ export function subscribe(listener: Listener): () => void {
   };
 }
 
-function notify(): void {
+export function notify(): void {
   for (const listener of listeners) listener();
   channel?.postMessage('changed');
 }

@@ -4,7 +4,7 @@
 
 import { cleanRecord } from '../db/validate.ts';
 import { canonical } from './restorePlan.ts';
-import { SyncError, type DeviceApi } from './syncApi.ts';
+import { SyncError, type DeviceApi, type SyncRow } from './syncApi.ts';
 import type { RecordKeys } from './syncKeys.ts';
 import { mergeRecords, type Clash, type SyncRecord } from './syncMerge.ts';
 import { SYNC_STORES, cleanShared, keyOf, placeOf, type SyncKey } from './syncScope.ts';
@@ -48,6 +48,11 @@ export interface SyncResult {
 const MAX_RECORD = 512 * 1024;
 const MAX_BATCH_BYTES = 1_000_000;
 const MAX_BATCH = 200;
+/**
+ * Records from other devices saved at once. While a save is going, nothing else can open those stores, so a
+ * page that's paused halfway holds up every other BrewHive page: small ones leave little time for that.
+ */
+const SAVE_AT_ONCE = 25;
 /** Each time round, someone else changed something meanwhile. */
 const MAX_ROUNDS = 20;
 
@@ -74,11 +79,19 @@ async function receive(device: SyncDeviceStore, api: DeviceApi, keys: RecordKeys
   let cursor = start;
   for (let more = true; more; ) {
     const page = await api.read(cursor);
-    more = page.more;
-    if (!page.records.length) break;
+    more = page.more && page.records.length > 0;
+    cursor = page.records.at(-1)?.seq ?? cursor;
+    for (let at = 0; at < page.records.length; at += SAVE_AT_ONCE) {
+      if (!(await take(page.records.slice(at, at + SAVE_AT_ONCE)))) return false;
+    }
+  }
+  return true;
+
+  /** Merges some of what came in and saves it. False when something here changed meanwhile. */
+  async function take(rows: SyncRow[]): Promise<boolean> {
     const incoming: { key: SyncKey; seq: number; theirs: SyncRecord }[] = [];
     let unreadable = 0;
-    for (const row of page.records) {
+    for (const row of rows) {
       const read = await readRow(keys, row);
       if (!read) unreadable++;
       // What this device sent itself comes back too.
@@ -140,7 +153,7 @@ async function receive(device: SyncDeviceStore, api: DeviceApi, keys: RecordKeys
       }
     }
 
-    cursor = page.records.at(-1)!.seq;
+    const cursor = rows.at(-1)!.seq;
     const write: SyncWrite = {
       records: [...next].filter(([key, record]) => !same(record, records.get(key))).map(([key, record]) => ({ key, was: records.get(key), now: record })),
       synced: incoming.map(({ key, seq, theirs }) => ({ key, synced: { seq, record: theirs } })),
@@ -152,8 +165,8 @@ async function receive(device: SyncDeviceStore, api: DeviceApi, keys: RecordKeys
     result.received += write.records.length;
     result.clashes.push(...clashes);
     result.unreadable += unreadable;
+    return true;
   }
-  return true;
 }
 
 /** Null when it can't be read. It's left alone, and comes again when it's next changed. */

@@ -18,6 +18,8 @@ versions are releases within a milestone.
 - **Nothing is lost when two devices change the same batch or recipe.** Edits to
   different things are both kept. If the same thing changed on both, BrewHive uses
   the newer one and lets you pick the other.
+- **See how far the first sync is**, in More and while a device is linking. If it stops
+  partway, it says why and carries on from there by itself.
 - **Joining two brew logs shows what happens first**, and offers a backup.
 - **Remove a device** you've lost, make a new recovery key, or delete the synced
   copy. Erasing everything on one device leaves the others alone.
@@ -27,6 +29,17 @@ versions are releases within a milestone.
   sync ([how](server/README.md#the-app-links-and-sync-together)). On BrewHive Cloud it's
   still being tried out, and needs a code. We'll say here when it opens.
 - [How sync works](docs/sync.md) has the details.
+
+### Fixes
+
+- **A paused BrewHive page no longer keeps the others from opening** in nearly every
+  case. A phone can pause a page in the background halfway through a save, and every
+  other BrewHive page then said it "couldn't open its data" until the browser was
+  force stopped. Saves now finish without the page, and sync saves a little at a
+  time, only while BrewHive is in front.
+- **If storage is still locked, BrewHive keeps trying** and opens by itself once it
+  can. It also says what to do if it stays that way, and not to clear the browser's
+  data, which would erase your brew log.
 
 ## v0.4.1 – 2026-12-23
 

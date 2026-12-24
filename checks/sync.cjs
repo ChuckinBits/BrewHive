@@ -161,6 +161,26 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => seen.slice(sent).some((r) => r.method === 'POST' && r.path === '/sync/records')), 'a change goes by itself a moment later');
   await phone.sync(); await pc.sync();
 
+  // In the background, where a phone can pause it at any moment
+  const show = (p, state) => p.evaluate((v) => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v }); document.dispatchEvent(new Event('visibilitychange')); }, state);
+  await phone.go('/more'); await show(phone, 'hidden');
+  await pc.edit('From the computer', () => pc.getByLabel('Notes').fill('While the phone was away')); await pc.sync();
+  const asked = seen.length;
+  await phone.tap('Sync now', phone.card);
+  await until(async () => seen.length > asked && (await phone.card.getByRole('button', { name: 'Sync now' }).isEnabled())); await phone.waitForTimeout(500);
+  ok((await phone.batch('From the computer')).notes !== 'While the phone was away' && !/Not syncing/.test(await flat(phone.card)), 'in the background, nothing from other devices is saved, and that’s not a problem');
+  await show(phone, 'visible');
+  ok(await until(async () => (await phone.batch('From the computer')).notes === 'While the phone was away'), 'it comes in once BrewHive is back in front');
+  // Another window that got paused while it was syncing
+  await phone.sync();
+  const other = await phone.ctx.newPage(); await other.goto(`${BASE}/manifest.webmanifest`);
+  await other.evaluate(() => new Promise((got) => { void navigator.locks.request('brewhive-sync', () => { got(); return new Promise(() => {}); }); }));
+  await phone.evaluate(() => { const wait = window.setTimeout; window.setTimeout = (f, ms, ...rest) => wait(f, ms === 30_000 ? 300 : ms, ...rest); });
+  await phone.tap('Sync now', phone.card);
+  ok(await until(async () => /Another BrewHive window on this device is still syncing, or paused/.test(await flat(phone.card))), 'a paused window that was syncing is named, instead of waiting for it for ever');
+  await other.close(); await phone.sync();
+  ok(await until(async () => /Up to date/.test(await flat(phone.card))), 'and closing it is enough');
+
   // Offline
   phone.ctx.down = true; await phone.ctx.setOffline(true);
   await phone.evaluate(() => { window.location.hash = '#/'; });

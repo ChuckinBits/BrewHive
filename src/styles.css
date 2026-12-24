@@ -6319,6 +6319,37 @@ button.cloud-row {
   background: #c9771c;
 }
 
+/* How far the first sync is */
+.sync-bar {
+  height: 10px;
+  border-radius: 10px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.sync-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.2s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sync-bar span {
+    transition: none;
+  }
+}
+
+.sync-progress p {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+  margin: 6px 0 0;
+  font-size: 14px;
+}
+
 .sync-card .cloud-list {
   margin: 0;
 }
