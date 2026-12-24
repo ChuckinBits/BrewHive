@@ -874,6 +874,11 @@ export interface Pour extends Base {
   date: string;
   count: number;
   type: PourType;
+  /** Who a gifted bottle went to. Missing: not said, or not a gift. */
+  givenTo?: string;
+  /** For a competition: which one, and how it did, in your words. */
+  competition?: string;
+  result?: string;
   note: string;
   rating: number | null;
 }

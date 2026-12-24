@@ -18,6 +18,16 @@ test('cleanRecord skips what it cannot use', () => {
   assert.equal(cleanRecord('ingredients', { id: 'i1', name: 42 }), null);
 });
 
+test('pours: who a gift went to, the competition and its result are text, or left out', () => {
+  const ok = { id: 'p1', cellarEntryId: 'c1', date: '2026-01-01', count: 1, type: 'gifted', givenTo: 'Sam', note: '', rating: null, ...stamp };
+  assert.deepEqual(cleanRecord('pours', { ...ok }), ok);
+  assert.equal('givenTo' in cleanRecord('pours', { ...ok, givenTo: 42 })!, false);
+  assert.equal('givenTo' in cleanRecord('pours', { ...ok, givenTo: '' })!, false);
+  const entered = { ...ok, type: 'competition', givenTo: undefined, competition: 'County fair', result: '2nd place' };
+  assert.deepEqual(cleanRecord('pours', { ...entered, result: 2 })!.competition, 'County fair');
+  assert.equal('result' in cleanRecord('pours', { ...entered, result: 2 })!, false);
+});
+
 test('cleanRecord tidies loose ends', () => {
   const batch = cleanRecord('batches', {
     id: 'b1',
