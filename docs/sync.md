@@ -3,8 +3,9 @@
 BrewHive can keep one brew log on several devices, with a server between them that can't read it. This
 page is for anyone checking that claim, running the server, or changing the code.
 
-**The app doesn't use any of this yet.** The engine and the server are here and tested. Turning sync on
-comes in a later version, and photos after that.
+It's under **More**, **Sync and backup**. Copies of the app built for their own server always show it. On
+brewhive.app it's still being tried out: it takes a code, and it's hidden until `brewhive.app/app/#/sync` has
+been opened once on that device. Photos don't sync yet.
 
 ## What the server can see
 
@@ -65,13 +66,20 @@ The server takes a change only if that number is still the record's. If another 
 device starts again from step 1, so nothing is overwritten unseen. Stopping halfway, or losing an answer, is
 fine: the next sync carries on.
 
+This happens a couple of seconds after a change, when BrewHive is opened or comes back online, and once a
+minute while it's open. It waits while a form is open, so it can't change what you're editing.
+
+The data key, the device token, the last number and each record as it last synced are kept in the
+device's own database, apart from the brew log. They're never in a backup file. Erasing everything on a device
+unlinks it first, so the others aren't emptied.
+
 ## When two devices changed the same record
 
 Each record is compared with how it was when they last agreed:
 
 - **Different things changed:** both are kept. Ingredients are merged one by one, and an amount always
   keeps its own unit.
-- **The same thing changed:** the newer record's is used, and the other is reported to the app.
+- **The same thing changed:** the newer record's is used. The card in More then lists it, to use the other one instead.
 - **Deleted on one, changed on the other:** the change wins, and it's back. A batch deleted on one device
   while something was logged on it on another also stays.
 - **A new recipe version on both:** both are kept. The one that synced second gets the next number, and
@@ -107,4 +115,9 @@ All answers are JSON, and errors are `{ error }`. After the first three, each ne
 | `src/lib/syncScope.ts` | What syncs and what stays |
 | `src/lib/syncMerge.ts` | Merging a record changed on two devices |
 | `src/lib/syncEngine.ts` | One round of syncing |
+| `src/lib/sync.ts` | When it runs, and what's said when it can't |
+| `src/lib/syncJoin.ts`, `syncClash.ts` | What linking would do, and picking between two changes |
+| `src/db/syncDevice.ts` | What's kept on the device |
+| `src/components/SyncCard.tsx`, `SyncSheets.tsx` | The screens |
+| `src/lib/syncDemo.ts` | The stand-in for hosted previews. The app is built without it |
 | `server/src/sync.ts`, `syncStore.ts` | The server, and its tables |

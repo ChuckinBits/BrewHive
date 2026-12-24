@@ -38,7 +38,7 @@ is logged, and no IP address is stored. Public Recipes takes 200 new recipes a d
 | `src/tell.ts` | Telling a Discord channel or Telegram chat about a report |
 | `src/sync.ts`, `src/syncStore.ts`, `src/codes.ts` | Sync: its requests, its tables, and making codes. Off unless set up |
 | `src/worker.ts`, `wrangler.jsonc` | Running it on Cloudflare Workers, with D1 |
-| `src/node.ts` | Running it on Node, with a SQLite file |
+| `src/node.ts`, `src/files.ts` | Running it on Node, with a SQLite file, and serving the app too |
 
 After changing an icon or the book, run `npm run build:covers` in the repository's root to draw
 `src/covers.ts` again. A test says when an icon is missing.
@@ -81,6 +81,27 @@ VITE_CLOUD_URL=https://links.example.com VITE_SHORT_LINK_START=https://brew.exam
 `VITE_SHORT_LINK_START` is where your encrypted links open: your copy of the app, then `#`. For the
 **Add to BrewHive** button on public pages to open your copy as well, give the server
 `ADD_START=https://brew.example.com/#/r/` (on Cloudflare, a variable of that name).
+
+### The app, links and sync together
+
+One program can serve everything from one address, such as `https://brew.example.com`. In the
+repository's root, build the app for that address, then start the server with the build's folder:
+
+```sh
+npm ci
+VITE_CLOUD_URL=https://brew.example.com VITE_SHORT_LINK_START=https://brew.example.com/# npm run build
+PORT=8787 DB_FILE=/var/lib/brewhive.db APP_DIR=dist ADDRESS=https://brew.example.com \
+  ADD_START=https://brew.example.com/#/r/ SYNC_CODE='a code that is hard to guess' node server/src/node.ts
+```
+
+Put HTTPS in front of it: browsers only allow the encryption, offline use and installing over HTTPS (or on
+`localhost`). With [Caddy](https://caddyserver.com) that's
+`caddy reverse-proxy --from brew.example.com --to 127.0.0.1:8787`.
+Then open the address, and turn on **Sync and backup** in More with your `SYNC_CODE`.
+
+To update, pull the new version, build again and restart. Back up `DB_FILE` as you would any database
+(stop the server first, or use SQLite's `.backup`). It holds the synced brew logs, encrypted, so you still need a
+linked device or the recovery key to open them.
 
 ## Reports, and taking a link down
 
@@ -128,15 +149,15 @@ node -e "import('./src/lib/shortLink.ts').then(async (m) => console.log(await m.
 UPDATE links SET data = '', delete_hash = '' WHERE id = '<the id>';
 ```
 
-## Sync (not in the app yet)
+## Sync
 
 The server can also keep encrypted brew logs in sync between devices. [docs/sync.md](../docs/sync.md) says
-how, and what the server can see. No version of the app uses it yet, so there's nothing to turn on for now.
-Without the settings below, every `/sync` request is answered with a 404.
+how, and what the server can see. Without the settings below, every `/sync` request is answered with a 404.
 
 - **On your own machine:** start the server with `SYNC_CODE` set to a code of your own. Whoever has the code
   can start a synced log on your server, so make it hard to guess. The logs go in the same `DB_FILE`.
-- **On Cloudflare:** bind a second, empty D1 database as `SYNC_DB`. Each account then needs a code. In
+- **On Cloudflare:** bind a second, empty D1 database as `SYNC_DB`, with its own Database ID in `wrangler.jsonc`, or take that line out
+  for no sync. Each account then needs a code. In
   the repository's root, `node server/src/codes.ts 5 365` makes five that last a year each, and prints the SQL to
   run in that database's **Console**. Keep the codes, since the database only has their hashes.
 

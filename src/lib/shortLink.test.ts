@@ -69,7 +69,7 @@ test('knows a link was made for the same recipe and choices', async () => {
 test('counts links, and takes another server’s address', () => {
   const link = { secret: '', deleteCode: '', madeAt: '', contents: '' };
   assert.equal(countLinks([{}, { shortLinks: [link] }, { shortLinks: [link, link] }]), 3);
-  assert.deepEqual(cloudConfig({ VITE_CLOUD_URL: 'https://links.example.com/', VITE_SHORT_LINK_START: 'https://brew.example.com/#' }), { address: 'https://links.example.com', publicAddress: 'https://links.example.com', linkStart: 'https://brew.example.com/#' });
+  assert.deepEqual(cloudConfig({ VITE_CLOUD_URL: 'https://links.example.com/', VITE_SHORT_LINK_START: 'https://brew.example.com/#' }), { address: 'https://links.example.com', publicAddress: 'https://links.example.com', linkStart: 'https://brew.example.com/#', own: true });
   assert.equal(cloudConfig().linkStart, 'https://brewhive.app/r/#');
 });
 

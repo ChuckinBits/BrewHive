@@ -7,17 +7,26 @@ versions are releases within a milestone.
 
 ## Unreleased
 
-### Sync and encrypted backups, the groundwork
+### Sync and encrypted backups
 
-- **Nothing changes in the app yet.** This is the first part of keeping one brew
-  log on several devices: the code that encrypts and merges, and the server
-  that passes it along. Turning it on comes in a later version.
-- **The server can't read your log.** Everything is encrypted on your device,
-  under a recovery key only you have. No email address or password.
-- **Changes made offline are merged.** Edits to different parts of a batch or
-  recipe are both kept, and new recipe versions from two devices both stay.
-- [How sync works](docs/sync.md) has the details. The server has sync off unless
-  it's set up.
+- **Keep the same brew log on your phone and computer.** Turn on **Sync and
+  backup** in More, save your recovery key, and link your other devices with a code
+  or a QR code. Changes go both ways by themselves, and it still works offline.
+- **Only you can read it.** Everything is encrypted on your device before it's
+  sent. There's no email address or password. The recovery key gets your brew log
+  back if you lose every device, and nobody can reset it for you.
+- **Nothing is lost when two devices change the same batch or recipe.** Edits to
+  different things are both kept. If the same thing changed on both, BrewHive uses
+  the newer one and lets you pick the other.
+- **Joining two brew logs shows what happens first**, and offers a backup.
+- **Remove a device** you've lost, make a new recovery key, or delete the synced
+  copy. Erasing everything on one device leaves the others alone.
+- **Photos don't sync yet.** They stay on the device that has them and in your
+  backup files.
+- **On your own server** it works now: one program serves the app, short links and
+  sync ([how](server/README.md#the-app-links-and-sync-together)). On BrewHive Cloud it's
+  still being tried out, and needs a code. We'll say here when it opens.
+- [How sync works](docs/sync.md) has the details.
 
 ## v0.4.1 – 2026-12-23
 

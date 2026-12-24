@@ -3,6 +3,7 @@
 
 import type { StoreName } from '../db/idb.ts';
 import type { Settings } from '../db/types.ts';
+import { cleanSettings } from '../db/validate.ts';
 import type { SyncRecord } from './syncMerge.ts';
 
 export const SYNC_STORES: StoreName[] = ['recipes', 'batches', 'events', 'cellar', 'pours', 'ingredients', 'equipment', 'stock', 'shopping', 'packaging', 'reminders', 'settings'];
@@ -20,6 +21,18 @@ const SHARED = ['units', 'tempUnit', 'currency', 'ingredientCategories', 'mode',
 
 export function sharedSettings(settings: Settings): SyncRecord {
   return { id: 'app', ...Object.fromEntries(SHARED.flatMap((f) => (settings[f] === undefined ? [] : [[f, settings[f]]]))) };
+}
+
+/** Shared settings as another device sent them, without any that make no sense here. */
+export function cleanShared(sent: unknown): SyncRecord {
+  const { shoppingLinks } = Object(sent) as Settings;
+  return sharedSettings({ ...cleanSettings(sent, {} as Settings), ...(typeof shoppingLinks === 'boolean' ? { shoppingLinks } : {}) });
+}
+
+/** This device's settings with the shared ones put in. One that's missing goes back to its default. */
+export function withShared(settings: Settings, shared: SyncRecord): Settings {
+  const own = Object.fromEntries(Object.entries(settings).filter(([f]) => !(SHARED as readonly string[]).includes(f)));
+  return { ...own, ...shared, id: 'app' } as unknown as Settings;
 }
 
 /** Which records stay on this device. `samples` is what loading the sample data added (Settings.sample). */

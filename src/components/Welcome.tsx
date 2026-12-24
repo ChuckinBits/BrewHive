@@ -1,14 +1,22 @@
 // The first visit to an empty BrewHive: Simple or Advanced, and whether to take the Get started
 // checklist with the sample batches. Shown once; both can be changed later in More.
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { loadSampleData } from '../db/sample.ts';
 import { saveSettings } from '../db/store.ts';
 import type { Mode } from '../lib/features.ts';
 import { LESSONS } from '../lib/lessons.ts';
+import { backupFile, downloadFile } from '../db/backup.ts';
+import { isDemo } from '../lib/demo.ts';
+import { isSyncOffered } from '../lib/sync.ts';
+import { JoinSheet } from './SyncSheets.tsx';
+import { Toaster } from './ui.tsx';
 import { Carboy } from './Vessels.tsx';
 
-export function Welcome({ onDone }: { onDone: () => void }) {
+/** `link` is when it was opened to link a device, with the code from a QR code if there was one. */
+export function Welcome({ link, onDone }: { link?: { code?: string }; onDone: () => void }) {
+  const [joining, setJoining] = useState(!!link?.code);
+  const linked = useRef(false);
   const [mode, setMode] = useState<Mode>('simple');
   const [tour, setTour] = useState(true);
   const [starting, setStarting] = useState(false);
@@ -48,6 +56,25 @@ export function Welcome({ onDone }: { onDone: () => void }) {
       <button type="button" className="btn btn-primary btn-block" disabled={starting} onClick={() => void start()}>
         {starting ? 'Getting ready…' : 'Start'}
       </button>
+      {isSyncOffered() && (
+        <button type="button" className="btn btn-block welcome-linked" disabled={starting} onClick={() => setJoining(true)}>
+          I already use BrewHive
+        </button>
+      )}
+      {joining && (
+        <JoinSheet
+          code={link?.code}
+          onLinked={async () => {
+            linked.current = true;
+          }}
+          onSaveFirst={() => void (isDemo() ? undefined : backupFile(true).then(downloadFile))}
+          onClose={() => {
+            setJoining(false);
+            if (linked.current) onDone();
+          }}
+        />
+      )}
+      <Toaster />
     </main>
   );
 }

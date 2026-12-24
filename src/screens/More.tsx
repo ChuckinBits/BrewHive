@@ -13,6 +13,8 @@ import { batches, currencyOf, ensureStarterIngredients, recipes, rememberTheme, 
 import { formatBytes } from '../lib/photos.ts';
 import { PHOTO_QUALITIES } from '../db/types.ts';
 import { CURRENCIES } from '../lib/cost.ts';
+import { SyncCard, useSyncState } from '../components/SyncCard.tsx';
+import { isSyncOffered, stopSync } from '../lib/sync.ts';
 import { linksStayText } from '../components/CloudLinks.tsx';
 import { countLinks } from '../lib/shortLink.ts';
 import { ConfirmSheet, Segmented, Switch, TopBar, toast } from '../components/ui.tsx';
@@ -34,7 +36,8 @@ const ROADMAP: { icon: IconName; title: string; text: string }[] = [
   { icon: 'print', title: 'Printable labels', text: 'Labels for your bottles. Planned for later.' },
 ];
 
-export function MoreScreen() {
+/** `sync` is when it was opened to get to Sync and backup, with the code from a QR code if there was one. */
+export function MoreScreen({ sync }: { sync?: { code?: string } }) {
   const settings = useSettings();
   const features = Object.fromEntries(FEATURES.map((f) => [f.id, hasFeature(settings, f.id)])) as Record<FeatureId, boolean>;
   const [customizing, setCustomizing] = useState(false);
@@ -42,6 +45,8 @@ export function MoreScreen() {
   const [lessonsOpen, setLessonsOpen] = useState(false);
   const lessons = lessonsFor(features);
   const lessonsDone = lessons.filter((l) => settings.lessons?.done.includes(l.id)).length;
+  const syncState = useSyncState();
+  const syncs = !!syncState && !syncState.removed;
   const fileInput = useRef<HTMLInputElement>(null);
   const [erasing, setErasing] = useState(false);
 
@@ -200,7 +205,7 @@ export function MoreScreen() {
           label="BrewHive Cloud Sharing (Free)"
           hint={
             settings.cloudSharing
-              ? 'On. Links you copy or share are short and encrypted, with a QR code. Only a recipe you copy or share a link for is sent. Everything else stays on this device.'
+              ? `On. Links you copy or share are short and encrypted, with a QR code. Only a recipe you copy or share a link for is sent.${syncs ? '' : ' Everything else stays on this device.'}`
               : links
                 ? `Off. Your ${plural(links, 'short link')} ${links === 1 ? 'keeps' : 'keep'} working. Turn this on to see or delete ${links === 1 ? 'it' : 'them'}.`.replace('Your 1 short', 'Your short')
                 : 'Off. Turn on to make free, encrypted short links and QR codes for your recipes. Without it, you can share with long links, pictures, captions and files, and look through Public Recipes.'
@@ -210,10 +215,12 @@ export function MoreScreen() {
         />
       </section>
 
+      {(syncState || isSyncOffered()) && <SyncCard scanned={sync?.code} arrived={!!sync} onSaveFirst={() => void exportBackup(true)} />}
+
       <section className="card">
         <h2>Backups</h2>
         <p className="muted">
-          {settings.cloudSharing || links
+          {syncs ? 'Your brew log syncs, but its photos don’t yet. A backup file is a copy you keep yourself, with your photos in it, and it works without sync.' : settings.cloudSharing || links
             ? 'Your brew log is stored on this device only, and short links don’t back it up. Save a backup now and then, especially before clearing your browser data.'
             : 'Your brew log is stored on this device only. None of it is sent anywhere. Save a backup now and then, especially before clearing your browser data.'}
         </p>
@@ -424,11 +431,13 @@ export function MoreScreen() {
       {erasing && (
         <ConfirmSheet
           title="Erase everything?"
-          message={`Every recipe, batch, bottle, ingredient, piece of equipment and setting on this device will be deleted, and the starter ingredients put back. This cannot be undone, so save a backup first if you might want it back.${linksStayText(links, 'Your')}`}
+          message={`${syncs ? 'This device stops syncing first, so your other devices and the synced copy keep everything. ' : ''}Every recipe, batch, bottle, ingredient, piece of equipment and setting on this device will be deleted, and the starter ingredients put back. This cannot be undone, so save a backup first if you might want it back.${linksStayText(links, 'Your')}`}
           confirmLabel="Erase everything"
           onClose={() => setErasing(false)}
           onConfirm={async () => {
             try {
+              // So that erasing here can't empty the others.
+              await stopSync();
               await clearAll();
               // Like a fresh install, which starts with the starter ingredients.
               await ensureStarterIngredients();

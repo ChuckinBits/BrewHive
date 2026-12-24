@@ -7,7 +7,7 @@ import { canonical } from './restorePlan.ts';
 import { SyncError, type DeviceApi } from './syncApi.ts';
 import type { RecordKeys } from './syncKeys.ts';
 import { mergeRecords, type Clash, type SyncRecord } from './syncMerge.ts';
-import { SYNC_STORES, keyOf, placeOf, type SyncKey } from './syncScope.ts';
+import { SYNC_STORES, cleanShared, keyOf, placeOf, type SyncKey } from './syncScope.ts';
 
 /** What a record is sent as. Goes up when an older BrewHive would misread records, which then waits for an update. */
 export const SYNC_FORMAT = 1;
@@ -61,6 +61,11 @@ export async function syncNow(device: SyncDeviceStore, api: DeviceApi, keys: Rec
     if (await send(device, api, keys, result)) return result;
   }
   throw new SyncError('busy');
+}
+
+/** What changed here since it last synced. */
+export function waitingToSend({ records, synced, staysHere }: Awaited<ReturnType<SyncDeviceStore['read']>>): [SyncKey, SyncRecord][] {
+  return [...records].filter(([key, record]) => !staysHere(key, record) && !same(record, synced.get(key)?.record));
 }
 
 /** True once there's nothing more to take. */
@@ -152,7 +157,7 @@ async function receive(device: SyncDeviceStore, api: DeviceApi, keys: RecordKeys
 }
 
 /** Null when it can't be read. It's left alone, and comes again when it's next changed. */
-async function readRow(keys: RecordKeys, row: { id: string; data: string }): Promise<{ key: SyncKey; theirs: SyncRecord } | null> {
+export async function readRow(keys: RecordKeys, row: { id: string; data: string }): Promise<{ key: SyncKey; theirs: SyncRecord } | null> {
   let sent: { v?: unknown; s?: unknown; r?: unknown };
   try {
     sent = Object(await keys.open(row.id, row.data));
@@ -162,14 +167,15 @@ async function readRow(keys: RecordKeys, row: { id: string; data: string }): Pro
   if (typeof sent.v === 'number' && sent.v > SYNC_FORMAT) throw new SyncError('update');
   const store = SYNC_STORES.find((s) => s === sent.s);
   if (!store) return null;
-  const theirs = store === 'settings' ? (sent.r as SyncRecord | null) : (cleanRecord(store, sent.r) as SyncRecord | null);
+  const theirs = store === 'settings' ? cleanShared(sent.r) : (cleanRecord(store, sent.r) as SyncRecord | null);
   return theirs && typeof theirs.id === 'string' ? { key: keyOf(store, theirs.id), theirs } : null;
 }
 
 /** True when everything changed here was taken. False when another device changed one of them first. */
 async function send(device: SyncDeviceStore, api: DeviceApi, keys: RecordKeys, result: SyncResult): Promise<boolean> {
-  const { records, synced, cursor, staysHere } = await device.read();
-  const changed = [...records].filter(([key, record]) => !staysHere(key, record) && !same(record, synced.get(key)?.record));
+  const read = await device.read();
+  const { synced, cursor } = read;
+  const changed = waitingToSend(read);
   result.tooBig = [];
   let all = true;
   let batch: { key: SyncKey; record: SyncRecord; id: string; base: number; data: string }[] = [];

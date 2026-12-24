@@ -154,7 +154,7 @@ test('offline changes to one batch are put together', async () => {
   b.entry('b1', 'Bramble');
   await a.sync();
   const { clashes } = await b.sync();
-  assert.deepEqual(clashes.map((c) => [c.field, c.used, c.other]), [['targetFG', 1.01, 1.005]]);
+  assert.deepEqual(clashes.map((c) => [c.field, c.used.targetFG, c.other.targetFG]), [['targetFG', 1.01, 1.005]]);
   await a.sync();
   agree([a, b]);
   const { notes, rating, targetFG } = a.get('batches', 'Bramble')!;
