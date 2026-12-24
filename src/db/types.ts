@@ -918,7 +918,7 @@ export interface Settings {
   /** The name for "Shared by", and whether shares carry it. Off until turned on. */
   shareName?: string;
   shareBy?: boolean;
-  /** BrewHive Cloud Sharing: short links and QR codes in Share. Off until turned on. */
+  /** BrewHive Cloud Sharing: short links and QR codes in Share, and listing in Public Recipes. Off until turned on. Looking through Public Recipes doesn't need it. */
   cloudSharing?: boolean;
   /** Simple or Advanced (see lib/features.ts). Missing means Advanced, for people who used BrewHive before. */
   mode?: 'simple' | 'advanced';

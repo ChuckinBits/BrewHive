@@ -1,11 +1,12 @@
 // Public Recipes: what people chose to list for everyone, searched on BrewHive Cloud. Opening one shows
-// the same preview as any shared recipe, and nothing is saved until you add it.
+// the same preview as any shared recipe, and nothing is saved until you add it. It works with BrewHive
+// Cloud Sharing off, as nothing of yours is sent but the search. Nothing is asked for until it's opened.
 
 import { useEffect, useRef, useState } from 'react';
 import { Collection, SortSelect, ViewToggle, type ShelfEntry } from '../components/Shelf.tsx';
 import { Book } from '../components/Vessels.tsx';
 import { EmptyState, TopBar } from '../components/ui.tsx';
-import { usePrefs } from '../db/store.ts';
+import { usePrefs, useSettings } from '../db/store.ts';
 import { BEVERAGE_TYPES, OFFERED_TYPES } from '../db/types.ts';
 import { DEFAULT_FLAVOR, getFlavor } from '../icons/FlavorIcon.tsx';
 import { CloudError, searchPublic, type PublicRecipe } from '../lib/cloud.ts';
@@ -25,6 +26,7 @@ const addressOf = (q: string, type: string) => {
 
 /** The search is in the address, so Back from a recipe returns to it. */
 export function PublicRecipesScreen({ q, type }: { q: string; type: string }) {
+  const { cloudSharing } = useSettings();
   const { view, sort, setView, setSort } = usePrefs('public', 'newest');
   const [typed, setTyped] = useState(q);
   const [found, setFound] = useState<{ recipes: PublicRecipe[]; more: boolean; page: number } | null>(null);
@@ -82,7 +84,7 @@ export function PublicRecipesScreen({ q, type }: { q: string; type: string }) {
       <TopBar title="Public recipes" back="/recipes">
         <ViewToggle value={view} onChange={setView} />
       </TopBar>
-      <p className="muted public-about">Shared by people who use BrewHive</p>
+      <p className="muted public-about">Shared by people who use BrewHive. They come from BrewHive Cloud, and nothing of yours is shared.</p>
       <input name="search" type="search" className="search" placeholder="Search a name or ingredient" aria-label="Search a name or ingredient" maxLength={60} value={typed} onChange={(e) => setTyped(e.target.value)} />
       <div className="chips chips-scroll" role="group" aria-label="Kind">
         {[{ id: '', label: 'All' }, ...OFFERED_TYPES].map((t) => (
@@ -107,7 +109,7 @@ export function PublicRecipesScreen({ q, type }: { q: string; type: string }) {
       )}
       {!error && found && !items.length && (
         <EmptyState art={<Book icon="traditional" color="#E8A33A" size={132} />} title={q || type ? 'No recipes match' : 'Nothing is listed yet'}>
-          <p>{q || type ? 'Try fewer words, or another kind.' : 'To list one, make a public link for a recipe in Share, with List in Public Recipes on.'}</p>
+          <p>{q || type ? 'Try fewer words, or another kind.' : `To list one, ${cloudSharing ? '' : 'turn on BrewHive Cloud Sharing in More, then '}make a public link for a recipe in Share, with List in Public Recipes on.`}</p>
         </EmptyState>
       )}
       {items.length > 0 && <Collection view={view} items={items} />}

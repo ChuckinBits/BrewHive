@@ -70,7 +70,16 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const card = p.getByRole('region', { name: 'BrewHive Cloud Sharing' });
   const toggle = p.getByRole('switch', { name: 'BrewHive Cloud Sharing (Free)' });
 
-  // Off to start: nothing of it shows
+  // Public Recipes is open to everyone, and loads when it's opened
+  await p.goto(BASE + '/#/recipes'); await p.getByRole('link', { name: 'Public recipes' }).waitFor(); await p.waitForTimeout(300);
+  ok(seen.length === 0, 'with it off, Recipes has Public recipes, and asks the server for nothing');
+  await p.getByRole('link', { name: 'Public recipes' }).click();
+  ok(await until(async () => (await p.getByText('Nothing is listed yet').count()) === 1) && (await p.getByText(/They come from BrewHive Cloud, and nothing of yours is shared/).count()) === 1 && (await p.getByText(/turn on BrewHive Cloud Sharing in More, then make a public link/).count()) === 1, 'opened, it says where they come from and how to list one');
+  ok(seen.length > 0 && seen.every((r) => r.method === 'GET' && new URL(r.url).pathname === '/recipes.json'), 'and only asks for the list');
+  await p.screenshot({ path: `${out}/cloudlinks-public-off.png` });
+  seen.length = 0;
+
+  // Off to start: Share has nothing of it
   await openBramble(); await share();
   ok((await sheet.getByRole('button', { name: 'Copy link', exact: true }).count()) === 1 && (await copyShort.count()) + (await sheet.getByRole('switch', { name: 'Make public' }).count()) === 0, 'off until turned on: Share copies the long link');
   await sheet.getByRole('button', { name: 'BrewHive Cloud Sharing' }).click();
@@ -374,6 +383,10 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
 
   // Three reports, each from its own connection
   const say = async (address) => { from = address; await w.goto(`${publicAddress}/r/${listedId}/report`); await w.getByLabel('It’s spam, or not a recipe').check(); await w.getByLabel(/Anything that helps/).fill('An ad'); await w.getByRole('button', { name: 'Send report' }).click(); return flat(w.locator('h1')); };
+  const off = await visitor();
+  await off.goto(BASE + '/#/recipes'); await off.getByRole('link', { name: 'Public recipes' }).click();
+  await off.locator('.shelf a.shelf-item', { hasText: 'Orchard Cyser' }).click(); await off.getByRole('button', { name: 'Add to my recipes' }).click();
+  ok(await until(async () => (await off.getByRole('button', { name: 'Make it mine' }).count()) === 1), 'someone new, with no recipes and the switch off, finds one and adds it');
   await say('203.0.113.1');
   ok((await say('203.0.113.1')) === 'We already have a report from here', 'the same connection reports a recipe once');
   await say('203.0.113.2');
