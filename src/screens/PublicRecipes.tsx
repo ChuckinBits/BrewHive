@@ -6,7 +6,7 @@ import { Collection, SortSelect, ViewToggle, type ShelfEntry } from '../componen
 import { Book } from '../components/Vessels.tsx';
 import { EmptyState, TopBar } from '../components/ui.tsx';
 import { usePrefs } from '../db/store.ts';
-import { BEVERAGE_TYPES } from '../db/types.ts';
+import { BEVERAGE_TYPES, OFFERED_TYPES } from '../db/types.ts';
 import { DEFAULT_FLAVOR, getFlavor } from '../icons/FlavorIcon.tsx';
 import { CloudError, searchPublic, type PublicRecipe } from '../lib/cloud.ts';
 import { fmtPercent } from '../lib/format.ts';
@@ -85,7 +85,7 @@ export function PublicRecipesScreen({ q, type }: { q: string; type: string }) {
       <p className="muted public-about">Shared by people who use BrewHive</p>
       <input name="search" type="search" className="search" placeholder="Search a name or ingredient" aria-label="Search a name or ingredient" maxLength={60} value={typed} onChange={(e) => setTyped(e.target.value)} />
       <div className="chips chips-scroll" role="group" aria-label="Kind">
-        {[{ id: '', label: 'All' }, ...BEVERAGE_TYPES].map((t) => (
+        {[{ id: '', label: 'All' }, ...OFFERED_TYPES].map((t) => (
           <button key={t.id} type="button" className={t.id === type ? 'chip chip-on' : 'chip'} aria-pressed={t.id === type} onClick={() => navigate(addressOf(typed.trim(), t.id), { replace: true })}>
             {t.label}
           </button>

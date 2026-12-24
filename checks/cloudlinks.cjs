@@ -343,6 +343,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await w.screenshot({ path: `${out}/cloudlinks-public-recipes-list.png`, fullPage: true });
   await w.getByRole('searchbox').fill('lemon'); await w.getByRole('searchbox').press('Enter');
   ok(await until(async () => (await w.locator('.books.list li').count()) === 1), 'searching keeps the view');
+  ok((await w.getByRole('navigation', { name: 'Kind' }).getByRole('link').allTextContents()).join() === 'All,Mead,Cider,Wine,Other', 'the kinds are the ones a batch can be');
   await w.goto(publicAddress + '/recipes'); await w.getByRole('link', { name: 'Cider', exact: true }).click();
   ok(await until(async () => (await w.locator('.books li').count()) === 1), 'a kind shows only those');
   await w.setViewportSize({ width: 1100, height: 800 }); await w.goto(publicAddress + '/recipes'); await w.screenshot({ path: `${out}/cloudlinks-public-recipes-wide.png` }); await w.setViewportSize({ width: 390, height: 844 });
@@ -350,6 +351,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   // In the app
   await p.goto(BASE + '/#/recipes'); await p.getByRole('link', { name: 'Public recipes' }).click();
   ok(await until(async () => (await p.locator('.shelf a.shelf-item').count()) === 5), 'the app shows them on a shelf');
+  ok((await p.getByRole('group', { name: 'Kind' }).getByRole('button').allTextContents()).join() === 'All,Mead,Cider,Wine,Other', 'with the same kinds');
   await p.screenshot({ path: `${out}/cloudlinks-app-public.png` });
   await p.getByRole('button', { name: 'List view' }).click();
   ok(await until(async () => (await p.locator('.item-list li').count()) === 5 && /Lemon Pyment ?[^·]+ · by Ash ?13/.test(await flat(p.locator('.item-list li', { hasText: 'Lemon' })))), 'or as a list, with who shared it and the ABV');
@@ -358,6 +360,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => (await p.locator('.item-list li').count()) === 1), 'searching looks at names and ingredients');
   await p.locator('.item-list a').click();
   await p.getByRole('button', { name: 'Add to my recipes' }).waitFor();
+  ok(await p.locator('.shared-steps ol').isVisible(), 'its steps are showing');
+  await p.screenshot({ path: `${out}/cloudlinks-app-opened.png`, fullPage: true });
   ok((await p.getByRole('link', { name: 'Report this recipe' }).getAttribute('href')) === `${publicAddress}/r/abcdefgA/report`, 'opening one shows the recipe before it’s added, with a way to report it');
   await p.getByRole('link', { name: 'Back' }).click();
   ok(await until(async () => (await p.getByRole('searchbox').inputValue().catch(() => '')) === 'blackberr cyser' && (await p.locator('.item-list li').count()) === 1), 'Back returns to the search');

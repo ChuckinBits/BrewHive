@@ -11,6 +11,11 @@ versions are releases within a milestone.
   until you copied the link or showed its QR code. Share says when the recipe
   is on the list, or why it can't be. Turning it off takes the recipe off right
   away, and its link keeps working.
+- **A shared recipe opens with its steps showing.** They used to start
+  collapsed.
+- **Beer and kombucha aren't offered for now** when you add a batch, a recipe or
+  an import, or as kinds in Public Recipes. Batches and recipes that already are
+  beer or kombucha keep working, and keep their type and styles when you edit them.
 
 ## v0.4.0 – 2026-12-23
 

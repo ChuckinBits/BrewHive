@@ -7,10 +7,11 @@ import { ChangesBanner, SaveFirstSheet, VersionTag } from '../components/Version
 import { currentOf, hasUnsavedChanges, markShared, pinVersion } from '../lib/versions.ts';
 import { coverChoices, coverPhoto } from '../lib/photoLinks.ts';
 import { CoverSheet } from '../components/CoverSheet.tsx';
-import { BEVERAGE_TYPES, type AgeUnit, type BeverageType, type IngredientLine, type Recipe, type Settings, type TargetMode, type VolumeUnit } from '../db/types.ts';
+import { type AgeUnit, type BeverageType, type IngredientLine, type Recipe, type Settings, type TargetMode, type VolumeUnit } from '../db/types.ts';
 import { IconPicker } from '../components/IconPicker.tsx';
 import { TargetField, ogSuggestion, suggestedOg, targetError, targetValues } from '../components/TargetField.tsx';
 import { StyleField, useNameAndStyle } from '../components/StyleField.tsx';
+import { TypeField } from '../components/TypeField.tsx';
 import { EditableIngredients, IngredientSheet, IngredientsByStage } from '../components/StagedIngredients.tsx';
 import { CostCard } from '../components/CostCard.tsx';
 import { CloudLinksRow, linksStayText } from '../components/CloudLinks.tsx';
@@ -567,15 +568,7 @@ function RecipeForm({ loaded, settings, back, title, focus }: { loaded: Loaded; 
         <IconPicker icon={draft.icon} extraIcons={draft.extraIcons} color={draft.color} onChange={naming.onIcon} />
 
         <div className="form-pair">
-          <Field label="Type">
-            <select value={draft.beverageType} onChange={(e) => naming.onType(e.target.value as BeverageType)}>
-              {BEVERAGE_TYPES.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.label}
-                </option>
-              ))}
-            </select>
-          </Field>
+          <TypeField value={draft.beverageType} onChange={naming.onType} />
           <StyleField value={draft.style} type={draft.beverageType} onChange={naming.onStyle} />
         </div>
 

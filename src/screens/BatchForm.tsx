@@ -8,11 +8,12 @@ import { withStartDate } from '../lib/nutrients.ts';
 import { parentOf, sharedOg, timelineOf } from '../lib/split.ts';
 import { pinVersion, recipeAt, versionOf } from '../lib/versions.ts';
 import { batches, events, ingredients, loadSettings, recipes, syncOgEntry, useQuery, useSettings } from '../db/store.ts';
-import { BATCH_STATUSES, BEVERAGE_TYPES, type Batch, type BatchEvent, type BatchStatus, type BeverageType, type IngredientLine, type Settings, type TargetMode, type VesselFill, type VolumeUnit } from '../db/types.ts';
+import { BATCH_STATUSES, type Batch, type BatchEvent, type BatchStatus, type BeverageType, type IngredientLine, type Settings, type TargetMode, type VesselFill, type VolumeUnit } from '../db/types.ts';
 import { IconPicker } from '../components/IconPicker.tsx';
 import { EditableIngredients, IngredientSheet } from '../components/StagedIngredients.tsx';
 import { Icon } from '../icons/Icon.tsx';
 import { StyleField, useNameAndStyle } from '../components/StyleField.tsx';
+import { TypeField } from '../components/TypeField.tsx';
 import { Field, TopBar, UnitField, VOLUME_UNITS, toast } from '../components/ui.tsx';
 import { DEFAULT_FLAVOR, getFlavor } from '../icons/FlavorIcon.tsx';
 import { cleanIngredients, entryFromLine } from '../lib/stages.ts';
@@ -357,15 +358,7 @@ function BatchForm({ loaded, settings, back, title, section }: { loaded: Loaded;
         <IconPicker icon={draft.icon} extraIcons={draft.extraIcons} color={draft.color} onChange={naming.onIcon} />
 
         <div className="form-pair">
-          <Field label="Type">
-            <select value={draft.beverageType} onChange={(e) => naming.onType(e.target.value as BeverageType)}>
-              {BEVERAGE_TYPES.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.label}
-                </option>
-              ))}
-            </select>
-          </Field>
+          <TypeField value={draft.beverageType} onChange={naming.onType} />
           <StyleField value={draft.style} type={draft.beverageType} onChange={naming.onStyle} />
         </div>
 
