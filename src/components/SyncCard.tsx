@@ -1,0 +1,326 @@
+// The Sync and backup card in More: turning it on, how it's doing, and the linked devices.
+
+import { useEffect, useRef, useState } from 'react';
+import { getOne } from '../db/idb.ts';
+import { saveSettled, useQuery } from '../db/store.ts';
+import { changeSyncState, readSyncState, unlinkDevice, type SyncState } from '../db/syncDevice.ts';
+import type { Base } from '../db/types.ts';
+import { fmtDateShort, fmtDateTime, plural, toLocalMinute, today } from '../lib/format.ts';
+import { deviceApi, ownServer, stopSync, syncThisDevice, useSyncActivity, whyText, type SyncActivity } from '../lib/sync.ts';
+import { changeRecoveryKey, linkedDevices } from '../lib/syncAccount.ts';
+import type { SyncDevice } from '../lib/syncApi.ts';
+import { clashName, clashText, withOther } from '../lib/syncClash.ts';
+import { newRecoveryKey } from '../lib/syncKeys.ts';
+import type { Clash } from '../lib/syncMerge.ts';
+import { navigate } from '../lib/router.tsx';
+import { DeviceRows, JoinSheet, KeyStep, LinkCodeSheet, Problem, RemoveSheet, TurnOnSheet, deviceKind, serverName, useTry } from './SyncSheets.tsx';
+import { Sheet, toast } from './ui.tsx';
+
+export const useSyncState = (): SyncState | null | undefined => useQuery(async () => (await readSyncState()) ?? null);
+
+type Open = 'on' | 'join' | 'link' | 'devices' | 'key' | 'clashes' | 'off' | null;
+
+/** `scanned` is a link code from a QR code. `arrived` is whether the page was opened to get to this card. */
+export function SyncCard({ scanned, arrived, onSaveFirst }: { scanned?: string; arrived?: boolean; onSaveFirst: () => void }) {
+  const state = useSyncState();
+  const [open, setOpen] = useState<Open>(null);
+  const [code, setCode] = useState('');
+  const card = useRef<HTMLElement>(null);
+  const loaded = state !== undefined;
+  useEffect(() => {
+    if (!loaded || !arrived) return;
+    if (scanned && state && !state.removed) toast('This device is linked already');
+    else if (scanned) {
+      setCode(scanned);
+      setOpen('join');
+    }
+    // So that a used code isn't tried again on a reload.
+    navigate('/more', { replace: true });
+    // After the page has gone to its top.
+    setTimeout(() => card.current?.scrollIntoView({ block: 'center' }), 50);
+  }, [loaded, arrived, scanned]);
+  if (!loaded) return null;
+  const close = () => setOpen(null);
+  return (
+    <section className="card sync-card" aria-label="Sync and backup" ref={card}>
+      <h2>Sync and backup</h2>
+      {!state || state.removed ? (
+        <>
+          <p className="muted">
+            {state?.removed
+              ? 'This device isn’t linked any more: it was removed, or the synced copy was deleted. Your brew log is still here, and changes stay on this device.'
+              : `Off. Keep the same brew log on your phone and computer, with a copy ${ownServer ? 'on your server' : 'in BrewHive Cloud'} that only you can read.`}
+          </p>
+          <button type="button" className="btn btn-primary btn-block" onClick={() => setOpen('on')}>
+            Turn on
+          </button>
+          <button type="button" className="btn btn-block" onClick={() => setOpen('join')}>
+            I already use it on another device
+          </button>
+          {state?.removed && (
+            <button type="button" className="btn btn-quiet btn-block" onClick={() => void unlinkDevice()}>
+              OK, leave it off
+            </button>
+          )}
+        </>
+      ) : (
+        <Linked state={state} onOpen={setOpen} />
+      )}
+      {ownServer && !state && <p className="field-hint">On your own server, {ownServer}.</p>}
+      {open === 'on' && <TurnOnSheet onClose={close} />}
+      {open === 'join' && <JoinSheet code={code} onSaveFirst={onSaveFirst} onClose={close} />}
+      {state && open === 'link' && <LinkCodeSheet state={state} onClose={close} />}
+      {state && open === 'devices' && <DevicesSheet state={state} onClose={close} />}
+      {state && open === 'key' && <NewKeySheet state={state} onClose={close} />}
+      {state && open === 'clashes' && <ClashSheet state={state} onClose={close} />}
+      {state && open === 'off' && <OffSheet state={state} onClose={close} />}
+    </section>
+  );
+}
+
+function sinceText(iso: string): string {
+  const minutes = Math.floor((Date.now() - Date.parse(iso)) / 60_000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${plural(minutes, 'minute')} ago`;
+  if (minutes < 24 * 60) return `${plural(Math.floor(minutes / 60), 'hour')} ago`;
+  return fmtDateTime(toLocalMinute(iso));
+}
+
+function Status({ state, activity }: { state: SyncState; activity: SyncActivity }) {
+  const { working, waiting, problem, tooBig } = activity;
+  const last = state.syncedAt ? `Last synced ${sinceText(state.syncedAt)}.` : '';
+  const kept = waiting ? `${plural(waiting, 'change')} ${waiting === 1 ? 'is' : 'are'} saved on this ${deviceKind()} and will sync ` : '';
+  const [tone, title, detail] =
+    problem === 'offline'
+      ? ['wait', navigator.onLine === false ? 'Waiting for the internet' : `Waiting for ${serverName}`, `${kept ? `${kept}when ${navigator.onLine === false ? 'you’re back online' : 'it can be reached'}. ` : ''}${last}`]
+      : problem
+        ? ['wait', 'Not syncing', `${whyText(problem)} ${last}`]
+        : working && (waiting || !state.syncedAt)
+          ? ['wait', 'Syncing…', '']
+          : waiting
+            ? ['wait', plural(waiting, 'change') + ' to sync', '']
+            : ['ok', 'Up to date', ''];
+  return (
+    <>
+      <p className="sync-status" role="status">
+        <span className={`sync-dot sync-dot-${tone}`} aria-hidden="true" />
+        <strong>{title}</strong>
+        {tone === 'ok' && state.syncedAt && <span className="muted"> · synced {sinceText(state.syncedAt)}</span>}
+      </p>
+      {detail && <p className="muted">{detail}</p>}
+      {tooBig > 0 && <p className="muted">{plural(tooBig, 'thing')} {tooBig === 1 ? 'is' : 'are'} too big to sync and {tooBig === 1 ? 'stays' : 'stay'} on this {deviceKind()}.</p>}
+    </>
+  );
+}
+
+function Linked({ state, onOpen }: { state: SyncState; onOpen: (open: Open) => void }) {
+  const activity = useSyncActivity();
+  // "Just now" gets old while the page is open.
+  const [, again] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => again((n) => n + 1), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+  const clashes = state.clashes.length;
+  return (
+    <>
+      <Status state={state} activity={activity} />
+      {ownServer && (
+        <p className="muted">
+          On your own server, <strong>{ownServer}</strong>
+        </p>
+      )}
+      {clashes > 0 && (
+        <button type="button" className="btn btn-block" onClick={() => onOpen('clashes')}>
+          {plural(clashes, 'thing')} changed on two devices
+        </button>
+      )}
+      <ul className="cloud-list">
+        <li>
+          <span>
+            Devices
+            <small>This one is “{state.name}”</small>
+          </span>
+          <button type="button" className="btn btn-small" onClick={() => onOpen('devices')}>
+            See all
+          </button>
+          <button type="button" className="btn btn-small" onClick={() => onOpen('link')}>
+            Link a device
+          </button>
+        </li>
+        <li>
+          <span>
+            Recovery key
+            <small>{state.keySavedOn ? `Saved ${fmtDateShort(state.keySavedOn)}` : 'The way back if you lose every device'}</small>
+          </span>
+          <button type="button" className="btn btn-small" onClick={() => onOpen('key')}>
+            Make a new one
+          </button>
+        </li>
+      </ul>
+      <div className="button-row">
+        <button type="button" className="btn btn-small" disabled={activity.working} onClick={() => void syncThisDevice()}>
+          Sync now
+        </button>
+        <button type="button" className="btn btn-small btn-quiet" onClick={() => onOpen('off')}>
+          Turn off
+        </button>
+      </div>
+    </>
+  );
+}
+
+function DevicesSheet({ state, onClose }: { state: SyncState; onClose: () => void }) {
+  const [about, setAbout] = useState<{ devices: SyncDevice[]; until: string } | null>(null);
+  const [removing, setRemoving] = useState<SyncDevice | null>(null);
+  const { problem, run } = useTry();
+  const load = () => run(async () => setAbout(await linkedDevices(deviceApi(state), state)));
+  useEffect(() => {
+    void load();
+  }, []);
+  return (
+    <Sheet title="Linked devices" onClose={onClose}>
+      <div className="cloud-sheet">
+        {!about && !problem && <p>Looking…</p>}
+        <Problem text={problem?.text} />
+        {about && <DeviceRows devices={about.devices} onRemove={setRemoving} />}
+        {about?.until && <p className="field-hint">Your code is good until {fmtDateShort(about.until)}.</p>}
+      </div>
+      {removing && <RemoveSheet account={state} device={removing} onRemoved={() => void load()} onClose={() => setRemoving(null)} />}
+    </Sheet>
+  );
+}
+
+function NewKeySheet({ state, onClose }: { state: SyncState; onClose: () => void }) {
+  const [key, setKey] = useState<string | null>(null);
+  const { busy, problem, run } = useTry();
+  const save = () =>
+    run(async () => {
+      await changeRecoveryKey(deviceApi(state), state, key!);
+      await changeSyncState(state.token, () => ({ keySavedOn: today() }));
+      toast('Your new recovery key works from now on');
+      onClose();
+    });
+  if (key)
+    return (
+      <Sheet title="Save your new key" onClose={() => !busy && onClose()}>
+        <KeyStep recoveryKey={key} label="I saved it, use this one" busy={busy} problem={problem?.text} onSaved={() => void save()} />
+      </Sheet>
+    );
+  return (
+    <Sheet title="Make a new recovery key?" onClose={onClose}>
+      <div className="cloud-sheet">
+        <p>For when you’ve lost your key, or someone else may have seen it. The old one stops working. Your devices stay linked.</p>
+        <Problem text={problem?.text} />
+        <button type="button" className="btn btn-primary btn-block" onClick={() => void run(async () => setKey(await newRecoveryKey()))}>
+          Make a new one
+        </button>
+        <button type="button" className="btn btn-block" onClick={onClose}>
+          Cancel
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
+const sameClash = (a: Clash, b: Clash) => JSON.stringify(a) === JSON.stringify(b);
+
+function ClashSheet({ state, onClose }: { state: SyncState; onClose: () => void }) {
+  const [clash] = state.clashes;
+  const record = useQuery(async () => (clash ? ((await getOne<Record<string, unknown> & Base>(clash.store, clash.id)) ?? null) : null), [clash]);
+  if (!clash || record === undefined) return null;
+  const settle = async (other: boolean) => {
+    if (other) {
+      const next = record && !record.deletedAt ? withOther(clash, record) : null;
+      if (next) await saveSettled(clash.store, next);
+      else toast('It was changed again since, so it stays as it is.');
+    }
+    if (state.clashes.length === 1) onClose();
+    await changeSyncState(state.token, (now) => ({ clashes: now.clashes.filter((c) => !sameClash(c, clash)) }));
+  };
+  const { label, used, other } = clashText(clash);
+  const here = `This ${deviceKind()}`;
+  const when = (at?: string) => (at ? `, ${fmtDateTime(toLocalMinute(at))}` : '');
+  return (
+    <Sheet title="Changed on two devices" onClose={onClose}>
+      <div className="cloud-sheet">
+        <p>
+          <strong>{clashName(clash, record ?? undefined)}</strong> was edited on two devices before they could sync. Changes to different things were both kept. This was changed on both:
+        </p>
+        <h3 className="cloud-head">{label}</h3>
+        <ul className="cloud-list sync-sides">
+          <li>
+            <span>
+              {used}
+              <small>
+                {clash.mine ? here : 'Another device'}
+                {when(clash.usedAt)}. Used now
+              </small>
+            </span>
+          </li>
+          <li>
+            <span>
+              {other}
+              <small>
+                {clash.mine ? 'Another device' : here}
+                {when(clash.otherAt)}
+              </small>
+            </span>
+            <button type="button" className="btn btn-small" onClick={() => void settle(true)}>
+              Use this
+            </button>
+          </li>
+        </ul>
+        <button type="button" className="btn btn-primary btn-block" onClick={() => void settle(false)}>
+          Keep it as it is
+        </button>
+        {state.clashes.length > 1 && <p className="field-hint sync-center">{state.clashes.length - 1} more after this</p>}
+      </div>
+    </Sheet>
+  );
+}
+
+function OffSheet({ onClose }: { state: SyncState; onClose: () => void }) {
+  const [deleting, setDeleting] = useState(false);
+  const { busy, problem, run } = useTry();
+  const stop = (everywhere: boolean) =>
+    run(async () => {
+      await stopSync(everywhere);
+      toast(everywhere ? 'The synced copy is deleted' : 'Sync is off on this device');
+      onClose();
+    });
+  if (deleting)
+    return (
+      <Sheet title="Delete the synced copy?" onClose={onClose}>
+        <div className="cloud-sheet">
+          <p>
+            The copy {ownServer ? 'on your server' : 'in BrewHive Cloud'} is deleted for good, and all your devices stop syncing. Each one keeps the brew log it has.{!ownServer && <strong> Your code can’t be used again.</strong>}
+          </p>
+          <Problem text={problem?.text} />
+          <button type="button" className="btn btn-danger btn-block" disabled={busy} onClick={() => void stop(true)}>
+            Delete the synced copy
+          </button>
+          <button type="button" className="btn btn-block" onClick={onClose}>
+            Cancel
+          </button>
+        </div>
+      </Sheet>
+    );
+  return (
+    <Sheet title="Turn off sync?" onClose={onClose}>
+      <div className="cloud-sheet">
+        <p>This {deviceKind()} stops syncing and keeps its brew log. Your other devices and the synced copy stay as they are, and you can link it again with a code or your recovery key.</p>
+        <Problem text={problem?.text} />
+        <button type="button" className="btn btn-primary btn-block" disabled={busy} onClick={() => void stop(false)}>
+          Turn off on this {deviceKind()}
+        </button>
+        <button type="button" className="btn btn-block btn-danger-quiet" disabled={busy} onClick={() => setDeleting(true)}>
+          Delete the synced copy
+        </button>
+        <button type="button" className="btn btn-block" onClick={onClose}>
+          Cancel
+        </button>
+      </div>
+    </Sheet>
+  );
+}

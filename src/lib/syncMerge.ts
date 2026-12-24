@@ -9,13 +9,22 @@ import { snapshotOf } from './versions.ts';
 
 export type SyncRecord = Record<string, unknown> & { id: string; updatedAt?: string; deletedAt?: string | null };
 
-/** Something changed on both devices. `used` is what the record has now. */
+/** Something changed on both devices, for asking which to keep. */
 export interface Clash {
   store: StoreName;
   id: string;
+  /** The field, or the first of several that go together. */
   field: string;
-  used: unknown;
-  other: unknown;
+  /** What the record has now: the fields and their values, or with `item`, that item of the list. */
+  used: Record<string, unknown>;
+  other: Record<string, unknown>;
+  /** For an item of a list, such as an ingredient: its id. */
+  item?: unknown;
+  /** Whether `used` is this device's. */
+  mine: boolean;
+  /** When the record was last saved on the device each came from. */
+  usedAt?: string;
+  otherAt?: string;
 }
 
 export interface Merged {
@@ -71,6 +80,9 @@ export function mergeRecords(store: StoreName, base: SyncRecord | undefined, min
   }
 
   const clashes: Clash[] = [];
+  const [newer, older] = mineNewer ? [mine, theirs] : [theirs, mine];
+  const clash = (field: string, used: Record<string, unknown>, other: Record<string, unknown>, item?: unknown) =>
+    clashes.push({ store, id: mine.id, field, used, other, ...(item === undefined ? {} : { item }), mine: mineNewer, usedAt: newer.updatedAt, otherAt: older.updatedAt });
   const out: SyncRecord = { ...theirs };
   const set = (field: string, value: unknown) => {
     if (value === undefined) delete out[field];
@@ -97,13 +109,12 @@ export function mergeRecords(store: StoreName, base: SyncRecord | undefined, min
     const by = LISTS[field];
     const lists = [base[field] ?? [], mineNow[field] ?? [], theirs[field] ?? []];
     if (by && lists.every((l) => isItems(l, by))) {
-      set(field, mergeItems(lists as Item[][], by, mineNewer, (used, other) => clashes.push({ store, id: mine.id, field, used, other })));
+      set(field, mergeItems(lists as Item[][], by, mineNewer, field === 'versions' ? mergeVersion : (used, other) => (clash(field, used, other, used[by]), used)));
       continue;
     }
-    for (const f of group) {
-      if (!same(mineNow[f], theirs[f])) clashes.push({ store, id: mine.id, field: f, used: (mineNewer ? mineNow : theirs)[f], other: (mineNewer ? theirs : mineNow)[f] });
-      if (mineNewer) set(f, mineNow[f]);
-    }
+    const values = (r: SyncRecord) => Object.fromEntries(group.filter((f) => !same(mineNow[f], theirs[f])).map((f) => [f, r[f]]));
+    clash(field, values(mineNewer ? mineNow : theirs), values(mineNewer ? theirs : mineNow));
+    if (mineNewer) for (const f of group) set(f, mineNow[f]);
   }
   if (Array.isArray(out.versions) && out.versions.length) {
     const list = (out.versions as RecipeVersion[]).slice().sort((a, b) => a.number - b.number);
@@ -118,8 +129,18 @@ export function mergeRecords(store: StoreName, base: SyncRecord | undefined, min
   return { record: out, clashes, renumbered: versions?.renumbered ?? new Map() };
 }
 
+/**
+ * A version saved over on both devices. Its recipe's fields are merged one by one, so the version's have
+ * to be too, or the recipe would look changed since. What clashed is reported for the recipe.
+ */
+function mergeVersion(used: Item, other: Item, base: Item | undefined, mine: Item, theirs: Item): Item {
+  const [b, m, t] = [base, mine, theirs].map((v) => (v ? { ...(v.snapshot as Item), id: '', updatedAt: v === used ? '1' : '0' } : undefined));
+  const { id: _id, updatedAt: _at, deletedAt: _gone, ...snapshot } = mergeRecords('recipes', b, m!, t!).record;
+  return { ...other, ...used, snapshot };
+}
+
 /** Items added on either device are kept, and one removed on one goes unless the other changed it. */
-function mergeItems([base, mine, theirs]: Item[][], by: string, mineNewer: boolean, clash: (used: Item, other: Item) => void): Item[] {
+function mergeItems([base, mine, theirs]: Item[][], by: string, mineNewer: boolean, both: (used: Item, other: Item, base: Item | undefined, mine: Item, theirs: Item) => Item): Item[] {
   const find = (list: Item[], key: unknown) => list.find((x) => x[by] === key);
   const [first, second] = mineNewer ? [mine, theirs] : [theirs, mine];
   const out: Item[] = [];
@@ -130,8 +151,7 @@ function mergeItems([base, mine, theirs]: Item[][], by: string, mineNewer: boole
       else if (b && same(t, b)) out.push(m);
       else {
         const [used, other] = mineNewer ? [m, t] : [t, m];
-        clash(used, other);
-        out.push(used);
+        out.push(both(used, other, b, m, t));
       }
     } else {
       const only = (m ?? t)!;

@@ -299,7 +299,7 @@ export async function syncOgEntry(batch: Batch, previousStartDate?: string): Pro
     return;
   }
   if (!entry) {
-    await events.save({ batchId: batch.id, type: 'gravity', date: ogDate(batch.startDate), value: batch.og, note: '', og: true });
+    await events.save({ id: ogEntryId(batch.id), batchId: batch.id, type: 'gravity', date: ogDate(batch.startDate), value: batch.og, note: '', og: true });
     return;
   }
   const date = previousStartDate && previousStartDate !== batch.startDate && entry.date.startsWith(previousStartDate) ? batch.startDate + entry.date.slice(previousStartDate.length) : entry.date;
@@ -321,6 +321,18 @@ async function alignSplits(): Promise<void> {
   if (extra.length) await putMany('events', extra.map((e) => ({ ...e, deletedAt: now, updatedAt: now })));
 }
 
+/** An OG entry's id, the same on every device: two that each make it, before they sync, make one. */
+const ogEntryId = (batchId: string) => `og-${batchId}`;
+
+/** A batch has one OG entry. Two can meet when devices sync: the one BrewHive made goes. */
+async function oneOgEntry(): Promise<void> {
+  const byBatch = new Map<string, BatchEvent[]>();
+  for (const e of await events.list()) if (e.og) byBatch.set(e.batchId, [...(byBatch.get(e.batchId) ?? []), e]);
+  const extra = [...byBatch.values()].flatMap((list) => list.sort((a, b) => Number(a.id.startsWith('og-')) - Number(b.id.startsWith('og-')) || (a.id < b.id ? -1 : 1)).slice(1));
+  const now = new Date().toISOString();
+  await putMany('events', extra.map((e) => ({ ...e, deletedAt: now, updatedAt: now })));
+}
+
 /** Batches with an OG but no OG entry (from before there were any) get one on their start date. */
 /** v0.3.2 renamed the Jug vessel type to Jar: vessels saved as jugs become jars. Names stay as typed. */
 export async function renameJugsToJars(): Promise<void> {
@@ -330,13 +342,14 @@ export async function renameJugsToJars(): Promise<void> {
 
 export async function ensureOgEntries(): Promise<void> {
   await alignSplits();
+  await oneOgEntry();
   const all = await getAll<BatchEvent>('events');
   const has = new Set(all.filter((e) => e.og && !e.deletedAt).map((e) => e.batchId));
   // A sub-batch reads its OG from the batch it was split from, so it never gets its own.
   const missing = (await getAll<Batch>('batches')).filter((b) => !b.deletedAt && b.og != null && !has.has(b.id) && !b.parentId);
   await putMany(
     'events',
-    missing.map((b) => fresh({ id: newId(), batchId: b.id, type: 'gravity' as const, date: ogDate(b.startDate), value: b.og, note: '', og: true })),
+    missing.map((b) => fresh({ id: ogEntryId(b.id), batchId: b.id, type: 'gravity' as const, date: ogDate(b.startDate), value: b.og, note: '', og: true })),
   );
 }
 
@@ -413,6 +426,13 @@ export async function removeUnusedIngredients(): Promise<number> {
   const now = new Date().toISOString();
   await putMany('ingredients', unused.map((i) => ({ ...i, deletedAt: now, updatedAt: now })));
   return unused.length;
+}
+
+/** Saves a record a clash was settled for, with what goes along with it. */
+export async function saveSettled(store: StoreName, record: Base): Promise<void> {
+  if (store === 'settings') return saveSettings(record as unknown as Settings);
+  if (store === 'batches') return syncOgEntry(await batches.save(record as Batch));
+  await putMany(store, [{ ...record, updatedAt: new Date().toISOString() }]);
 }
 
 // --- Settings ---------------------------------------------------------------

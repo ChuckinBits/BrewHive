@@ -1,0 +1,180 @@
+// Keeps this device in sync while BrewHive is open: soon after something changes, when it's opened or
+// comes back online, and once a minute. Does nothing until sync is turned on (components/SyncCard.tsx).
+
+import { useSyncExternalStore } from 'react';
+import { subscribe } from '../db/idb.ts';
+import { ensureOgEntries, ensureStarterIngredients } from '../db/store.ts';
+import { changeSyncState, deviceStore, readSyncState, unlinkDevice, type SyncState } from '../db/syncDevice.ts';
+import { cloudConfig } from './cloudAddress.ts';
+import { isDemo } from './demo.ts';
+import { fromBase64Url } from './shortLink.ts';
+import { SyncError, syncApi, type DeviceApi } from './syncApi.ts';
+import { syncNow, waitingToSend, type SyncResult } from './syncEngine.ts';
+import { recordKeys } from './syncKeys.ts';
+
+const { address, own } = cloudConfig({ VITE_CLOUD_URL: import.meta.env.VITE_CLOUD_URL });
+/** Your own server's name, or null on BrewHive Cloud. */
+export const ownServer: string | null = own ? new URL(address).host : null;
+
+// The preview can't reach the internet, so it has a stand-in on the device. The app is built without it.
+export const api = !import.meta.env.PROD && isDemo() ? syncApi(address, async (url, options) => (await import('./syncDemo.ts')).demoSync(url, options)) : syncApi(address);
+
+const EARLY = 'brewhive-sync-early';
+/**
+ * Whether sync is offered. On brewhive.app it's still being tried out, so it takes having opened #/sync
+ * once on this device (and a code to turn it on). Your own copy and the preview always offer it.
+ */
+export function isSyncOffered(): boolean {
+  if (own || isDemo()) return true;
+  try {
+    return localStorage.getItem(EARLY) === '1';
+  } catch {
+    return false;
+  }
+}
+export function offerSync(): void {
+  try {
+    localStorage.setItem(EARLY, '1');
+  } catch {
+    // Storage is off here, so BrewHive itself won't open either.
+  }
+}
+/** Where another device goes to link, when it wouldn't find the button by itself. */
+export const syncPage = (): string => `${window.location.href.split('#')[0]}#/sync`;
+export const isSyncHidden = !own && !isDemo();
+
+export interface SyncActivity {
+  working: boolean;
+  /** Changes here that haven't been sent. */
+  waiting: number;
+  /** Records here that are too big to send. */
+  tooBig: number;
+  /** Why the last try stopped (see SyncError), or null. */
+  problem: string | null;
+}
+let activity: SyncActivity = { working: false, waiting: 0, tooBig: 0, problem: null };
+/** Which those are, so they aren't tried again and again. */
+let tooBig = new Set<string>();
+const watchers = new Set<() => void>();
+function show(change: Partial<SyncActivity>): void {
+  activity = { ...activity, ...change };
+  for (const w of watchers) w();
+}
+export const useSyncActivity = (): SyncActivity =>
+  useSyncExternalStore(
+    (w) => {
+      watchers.add(w);
+      return () => watchers.delete(w);
+    },
+    () => activity,
+  );
+
+const SETTLE_MS = 2000;
+const EVERY_MS = 60_000;
+let timer: ReturnType<typeof setTimeout> | undefined;
+let running: Promise<SyncResult | null> | null = null;
+
+/** Someone's in the middle of something: a form would save over what arrived meanwhile. */
+function isEditing(): boolean {
+  const on = document.activeElement;
+  return /\/(new|edit)(\?|$)/.test(window.location.hash) || document.body.classList.contains('sheet-open') || on instanceof HTMLInputElement || on instanceof HTMLTextAreaElement;
+}
+
+/** One tab at a time, where the browser can say so. */
+const alone = <T>(run: () => Promise<T>): Promise<T> => (navigator.locks ? (navigator.locks.request('brewhive-sync', run) as Promise<T>) : run());
+
+/** Syncs now. Null when sync is off, or it didn't work, which useSyncActivity says. */
+export function syncThisDevice(): Promise<SyncResult | null> {
+  running ??= alone(round).finally(() => {
+    running = null;
+  });
+  return running;
+}
+
+async function round(): Promise<SyncResult | null> {
+  const state = await readSyncState();
+  if (!state || state.removed) return null;
+  show({ working: true });
+  const device = deviceStore(state.token);
+  try {
+    const result = await syncNow(device, deviceApi(state), await recordKeys(fromBase64Url(state.dataKey)));
+    tooBig = new Set(result.tooBig);
+    if (result.received) {
+      // Units decide what untouched starters are measured in, and OG entries follow their batches.
+      await ensureStarterIngredients();
+      await ensureOgEntries();
+    }
+    await changeSyncState(state.token, (now) => ({ syncedAt: new Date().toISOString(), clashes: [...now.clashes, ...result.clashes].slice(-MAX_CLASHES) }));
+    show({ working: false, problem: null, tooBig: tooBig.size, waiting: await countWaiting(state) });
+    return result;
+  } catch (e) {
+    const why = e instanceof SyncError ? e.why : 'failed';
+    if (!(e instanceof SyncError)) console.error(e);
+    if (why === 'removed') await changeSyncState(state.token, () => ({ removed: true }));
+    show({ working: false, problem: why, waiting: await countWaiting(state).catch(() => activity.waiting) });
+    return null;
+  }
+}
+const MAX_CLASHES = 50;
+
+const countWaiting = async (state: SyncState): Promise<number> => waitingToSend(await deviceStore(state.token).read()).filter(([key]) => !tooBig.has(key)).length;
+export const deviceApi = (state: Pick<SyncState, 'token'>): DeviceApi => api.as(state.token);
+
+async function afterChange(): Promise<void> {
+  const state = await readSyncState();
+  if (!state || state.removed) return;
+  if (isEditing()) return soon();
+  const waiting = await countWaiting(state);
+  if (waiting !== activity.waiting) show({ waiting });
+  if (waiting) await syncThisDevice();
+}
+function soon(): void {
+  clearTimeout(timer);
+  timer = setTimeout(() => void afterChange().catch((e) => console.error(e)), SETTLE_MS);
+}
+
+let started = false;
+/** Called once BrewHive is open. */
+export function startSync(): void {
+  if (started) return;
+  started = true;
+  const now = () => {
+    if (document.visibilityState === 'visible' && !isEditing()) void syncThisDevice();
+  };
+  subscribe(soon);
+  window.addEventListener('online', now);
+  document.addEventListener('visibilitychange', now);
+  setInterval(now, EVERY_MS);
+  now();
+}
+
+/** Stops syncing on this device, and tells the server if it can. The brew log stays here. */
+export async function stopSync(everywhere = false): Promise<void> {
+  const state = await readSyncState();
+  if (!state) return;
+  if (everywhere) await deviceApi(state).removeAccount();
+  else if (!state.removed) await deviceApi(state).removeDevice('me').catch(() => {});
+  await unlinkDevice();
+  show({ working: false, waiting: 0, tooBig: 0, problem: null });
+}
+
+/** What to say about each reason sync can stop. */
+export function whyText(why: string, server = ownServer ? 'Your server' : 'BrewHive Cloud'): string {
+  const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  const reasons: Record<string, string> = {
+    offline: offline ? 'You’re offline. Try again once you’re back online.' : `${server} can’t be reached right now. Check your internet and try again.`,
+    busy: `${server} is having trouble right now. Try again in a little while.`,
+    fast: 'That’s a lot of tries at once. Wait a minute, then try again.',
+    off: `Sync isn’t set up on ${ownServer ? 'your server' : 'BrewHive Cloud'} yet.`,
+    code: 'That code doesn’t work. Check it for a mistake. Each one can only be used once.',
+    devices: '20 devices are linked already. Remove one on another device first.',
+    link: 'That code doesn’t work. It may have been used, or run out after 10 minutes. Get a new one on your other device.',
+    recovery: 'No synced brew log has this key. If you made a new one later, only that one works.',
+    space: 'Your synced brew log is full, so new changes stay on this device.',
+    ended: 'Your code has run out, so changes stay on this device. Everything here is still yours.',
+    update: 'Another device has a newer BrewHive. Close this one and open it again to update it.',
+    removed: 'This device isn’t linked any more.',
+    insecure: 'Sync needs a secure (https) address, and this copy of BrewHive isn’t on one.',
+  };
+  return reasons[why] ?? 'Something went wrong. Try again.';
+}

@@ -1,6 +1,7 @@
 // The server on your own machine: Node 22.18 or newer and nothing else, with its database in one file.
 //
 //   node server/src/node.ts        PORT=8787  DB_FILE=brewhive-links.db  HOST=127.0.0.1
+//                                  APP_DIR=dist to serve the app too
 //                                  ADDRESS, REPORT_WEBHOOK, ADD_START and SYNC_CODE: see README.md
 //
 // Put it behind something that does HTTPS and limits how fast one visitor can make links.
@@ -8,6 +9,7 @@
 import { createServer } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
+import { appFile } from './files.ts';
 import { forget, handle } from './links.ts';
 import { sqlStore, type LinkStore } from './store.ts';
 import { forgetSync, handleSync, isSync, type SyncServer } from './sync.ts';
@@ -33,6 +35,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const store = sqliteStore(file);
   const sync: SyncServer | null = process.env.SYNC_CODE ? { store: sqliteSync(file), ownCode: process.env.SYNC_CODE } : null;
   const address = process.env.ADDRESS ?? `http://${host}:${port}`;
+  const appDir = process.env.APP_DIR;
   const tell = process.env.REPORT_WEBHOOK ? teller(process.env.REPORT_WEBHOOK) : undefined;
   const tidy = () => void Promise.all([forget({ store }), sync && forgetSync(sync)]).catch((e) => console.error(e));
   tidy();
@@ -41,12 +44,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     void (async () => {
       const body = req.method === 'POST' || req.method === 'PUT' ? { body: req as unknown as BodyInit, duplex: 'half' } : {};
       const request = new Request(new URL(req.url ?? '/', address), { method: req.method, headers: req.headers as Record<string, string>, ...body });
-      const response = isSync(request) ? await handleSync(request, sync) : await handle(request, { store, tell, secret: process.env.REPORT_WEBHOOK, addStart: process.env.ADD_START });
+      const file = appDir ? await appFile(request, appDir) : null;
+      const response = file ?? (isSync(request) ? await handleSync(request, sync) : await handle(request, { store, tell, secret: process.env.REPORT_WEBHOOK, addStart: process.env.ADD_START }));
       res.writeHead(response.status, Object.fromEntries(response.headers));
       res.end(Buffer.from(await response.arrayBuffer()));
     })().catch(() => {
       if (!res.headersSent) res.writeHead(400);
       res.end();
     });
-  }).listen(port, host, () => console.log(`BrewHive Cloud short links on http://${host}:${port}`));
+  }).listen(port, host, () => console.log(`${appDir ? 'BrewHive' : 'BrewHive Cloud short links'} on http://${host}:${port}${sync ? ', with sync' : ''}`));
 }

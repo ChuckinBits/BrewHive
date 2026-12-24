@@ -23,6 +23,7 @@ import { BatchFormScreen } from './screens/BatchForm.tsx';
 import { BatchesScreen } from './screens/Batches.tsx';
 import { CellarDetailScreen, CellarFormScreen, CellarScreen } from './screens/Cellar.tsx';
 import { CellarStatsScreen, CompetitionsScreen, DrankScreen, GiftedScreen, GiftedToScreen } from './screens/CellarStats.tsx';
+import { offerSync, startSync } from './lib/sync.ts';
 import { MoreScreen } from './screens/More.tsx';
 import { ImportScreen } from './screens/Import.tsx';
 import { EquipmentScreen } from './screens/Equipment.tsx';
@@ -38,13 +39,17 @@ const TABS: { to: string; label: string; icon: IconName }[] = [
   { to: '/more', label: 'More', icon: 'more' },
 ];
 
+/** Sync and backup, in More. A QR code that links a device adds its code. */
+const isSyncPage = (path: string) => /^\/sync(\/|$)/.test(path);
+const syncCode = (path: string) => path.split('/')[2] || undefined;
+
 /** A recipe opened from someone's link: the recipe itself in the address (/r/), or a short link's secret (/s/). */
 const isShared = (path: string) => /^\/[rs](\/|$)/.test(path);
 
 function activeTab(path: string): string {
   if (path.startsWith('/recipes') || isShared(path)) return '/recipes';
   if (path.startsWith('/cellar')) return '/cellar';
-  if (path.startsWith('/more') || path.startsWith('/ingredients') || path.startsWith('/equipment') || path.startsWith('/shopping') || path.startsWith('/calculators') || path.startsWith('/reminders')) return '/more';
+  if (path.startsWith('/more') || isSyncPage(path) || path.startsWith('/ingredients') || path.startsWith('/equipment') || path.startsWith('/shopping') || path.startsWith('/calculators') || path.startsWith('/reminders')) return '/more';
   return '/';
 }
 
@@ -73,6 +78,7 @@ function pickScreen(path: string, query: URLSearchParams, isNew: boolean): React
   if ((m = matchPath('/cellar/:id/edit', path))) return <CellarFormScreen id={m.id} />;
   if ((m = matchPath('/cellar/:id', path))) return <CellarDetailScreen id={m.id} />;
   if (path === '/more') return <MoreScreen />;
+  if (isSyncPage(path)) return <MoreScreen sync={{ code: syncCode(path) }} />;
   if (path === '/import') return <ImportScreen />;
   if (path === '/equipment') return <EquipmentScreen />;
   if ((m = matchPath('/equipment/:id', path))) return <PackagingScreen id={m.id} />;
@@ -117,6 +123,7 @@ export function App() {
       () => {
         setWelcoming(firstVisit);
         setState('ready');
+        startSync();
       },
       (error) => {
         console.error(error);
@@ -130,6 +137,8 @@ export function App() {
     if (state !== 'ready') return;
     applyTheme(settings.theme);
   }, [settings.theme, state]);
+
+  if (isSyncPage(path)) offerSync();
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -150,6 +159,7 @@ export function App() {
   if (welcoming && !isShared(path))
     return (
       <Welcome
+        link={isSyncPage(path) ? { code: syncCode(path) } : undefined}
         onDone={() => {
           firstVisit = false;
           setWelcoming(false);

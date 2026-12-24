@@ -8,10 +8,10 @@ export const SHORT_LINK_START = 'https://brewhive.app/r/#';
 export const PUBLIC_ADDRESS = 'https://cloud.brewhive.app';
 
 /**
- * What the build uses. Your own copy can have its own server (server/README.md): VITE_CLOUD_URL is its
+ * What the build uses. Sync uses `address` too. Your own copy can have its own server (server/README.md): VITE_CLOUD_URL is its
  * address, public links included, and VITE_SHORT_LINK_START where its links open, such as https://brew.example.com/#.
  */
-export function cloudConfig(env: { VITE_CLOUD_URL?: string; VITE_SHORT_LINK_START?: string } = {}): { address: string; publicAddress: string; linkStart: string } {
+export function cloudConfig(env: { VITE_CLOUD_URL?: string; VITE_SHORT_LINK_START?: string } = {}): { address: string; publicAddress: string; linkStart: string; own: boolean } {
   const own = env.VITE_CLOUD_URL?.replace(/\/+$/, '');
-  return { address: own || CLOUD_ADDRESS, publicAddress: own || PUBLIC_ADDRESS, linkStart: env.VITE_SHORT_LINK_START || SHORT_LINK_START };
+  return { address: own || CLOUD_ADDRESS, publicAddress: own || PUBLIC_ADDRESS, linkStart: env.VITE_SHORT_LINK_START || SHORT_LINK_START, own: !!own };
 }

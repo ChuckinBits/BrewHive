@@ -13,7 +13,11 @@
   "observability": { "enabled": false },
   // The database. Its id is no secret; use your own, or leave it out and deploying makes one. Its
   // tables are made the first time they're needed.
-  "d1_databases": [{ "binding": "DB", "database_name": "brewhive-links", "database_id": "d975cea7-062f-49b3-aa89-f16f9bae466b" }],
+  // The second is for sync, which is off without it.
+  "d1_databases": [
+    { "binding": "DB", "database_name": "brewhive-links", "database_id": "d975cea7-062f-49b3-aa89-f16f9bae466b" },
+    { "binding": "SYNC_DB", "database_name": "brewhive-sync", "database_id": "36a4427c-a5fa-469d-9a1f-6b0dff73d29d" },
+  ],
   // New links from one visitor: 5 a minute, about.
   "ratelimits": [{ "name": "NEW_LINKS", "namespace_id": "1", "simple": { "limit": 5, "period": 60 } }],
   // Once a day, deletes the codes that keep one connection to one report of a recipe, after 30 days.

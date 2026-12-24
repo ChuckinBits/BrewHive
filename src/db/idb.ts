@@ -4,12 +4,12 @@
 
 const DB_NAME = 'brewhive';
 // 2: adds the ingredient library (v0.2). 3: adds equipment (v0.3). 7: reminders. 8: photos. 9: photos'
-// bytes, in a store of their own. Opening creates any store that's missing.
-const DB_VERSION = 9;
+// bytes, in a store of their own. 10: sync, the account and each record as it last synced. Opening creates any store that's missing.
+const DB_VERSION = 10;
 
 export const STORES = ['recipes', 'batches', 'events', 'cellar', 'pours', 'ingredients', 'equipment', 'stock',
   'shopping',
-  'packaging', 'reminders', 'photos', 'photoFiles', 'settings'] as const;
+  'packaging', 'reminders', 'photos', 'photoFiles', 'settings', 'sync', 'synced'] as const;
 export type StoreName = (typeof STORES)[number];
 
 let dbPromise: Promise<IDBDatabase> | null = null;
@@ -120,6 +120,31 @@ export async function writeTogether(writes: { store: StoreName; put?: unknown[];
   }
   await done(tx);
   notify();
+}
+
+/** Several stores as they are at one moment. */
+export async function readTogether(stores: StoreName[]): Promise<Map<StoreName, unknown[]>> {
+  const db = await openDb();
+  const tx = db.transaction(stores, 'readonly');
+  const lists = await Promise.all(stores.map((s) => result(tx.objectStore(s).getAll() as IDBRequest<unknown[]>)));
+  return new Map(stores.map((s, i) => [s, lists[i]]));
+}
+
+/**
+ * Reads some records and saves others with nothing able to come between: `decide` gets the records asked
+ * for (undefined when one isn't there), and gives what to save, or null for nothing. Whether it saved.
+ * `also` are stores it can save to that nothing is read from.
+ */
+export async function changeTogether(read: { store: StoreName; id: string }[], also: StoreName[], decide: (found: unknown[]) => { store: StoreName; put: unknown[] }[] | null): Promise<boolean> {
+  const db = await openDb();
+  const tx = db.transaction([...new Set([...read.map((r) => r.store), ...also])], 'readwrite');
+  const finished = done(tx);
+  const found = await Promise.all(read.map((r) => result(tx.objectStore(r.store).get(r.id) as IDBRequest<unknown>)));
+  const writes = decide(found);
+  for (const w of writes ?? []) for (const record of w.put) tx.objectStore(w.store).put(record);
+  await finished;
+  if (writes) notify();
+  return writes !== null;
 }
 
 export async function clearAll(): Promise<void> {

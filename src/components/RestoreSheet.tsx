@@ -16,7 +16,7 @@ export interface PickedBackup {
 }
 
 /** The rest of what's in a backup, after its batches, recipes and photos. */
-const ALSO: [StoreName, string, string][] = [
+export const ALSO: [StoreName, string, string][] = [
   ['events', 'timeline entry', 'timeline entries'],
   ['cellar', 'cellar entry', 'cellar entries'],
   ['pours', 'pour', 'pours'],
@@ -163,7 +163,7 @@ export function RestoreSheet({ picked, onSaveFirst, onClose }: { picked: PickedB
 
 type Tone = 'add' | 'change' | 'remove' | 'same';
 
-function Change({ tone, mark, title, rest, detail }: { tone: Tone; mark: string; title?: string; rest?: string; detail: string }) {
+export function Change({ tone, mark, title, rest, detail }: { tone: Tone; mark: string; title?: string; rest?: string; detail: string }) {
   return (
     <li className={`restore-${tone}`}>
       <b aria-hidden="true">{mark}</b>

@@ -36,6 +36,25 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await p.locator('.demo-note').evaluateAll((ns) => ns.every((n) => getComputedStyle(n).display === 'none')), 'with no demo note showing');
   await p.goto(url + '#/more'); await p.waitForSelector('footer.about');
   ok(await p.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length === 0), 'it registers no service worker');
+  // So does sync: a pretend computer to link, and a brew log to link to
+  const card = p.getByRole('region', { name: 'Sync and backup' });
+  await card.getByRole('button', { name: 'Turn on' }).click();
+  await p.getByLabel('Cloud code').fill('anything'); await p.getByRole('button', { name: 'Continue' }).click();
+  await p.getByLabel('Type its last 4 characters').fill((await p.locator('.sheet .sync-key').textContent()).trim().slice(-4));
+  await p.getByRole('button', { name: 'I saved it, turn on' }).click();
+  await card.getByText('Up to date').waitFor();
+  await card.getByRole('button', { name: 'Link a device' }).click();
+  await p.getByRole('dialog', { name: 'Link a device' }).waitFor({ state: 'detached', timeout: 20000 });
+  await p.goto(url + '#/'); await p.locator('.shelf-item', { hasText: 'Made on the computer' }).waitFor();
+  ok(true, 'sync can be turned on in the preview, and a pretend computer links and sends a batch');
+  await p.goto(url + '#/more'); await card.getByRole('button', { name: 'Turn off' }).click(); await p.getByRole('button', { name: /^Turn off on this/ }).click();
+  await card.getByRole('button', { name: 'I already use it on another device' }).click();
+  await p.getByLabel('Code from your other device').fill('brew brew brew'); await p.getByRole('button', { name: 'Link', exact: true }).click();
+  await p.getByRole('button', { name: 'Put them together' }).click();
+  await card.getByText('Up to date').waitFor();
+  await p.goto(url + '#/'); await p.locator('.shelf-item', { hasText: 'Harvest Cyser' }).first().waitFor();
+  ok(true, 'and BREW BREW BREW links to a pretend brew log');
+  await p.goto(url + '#/more');
   // Short links have a stand-in here, as the preview can't reach BrewHive Cloud
   await p.getByRole('switch', { name: /BrewHive Cloud Sharing/ }).click();
   await p.goto(url + '#/recipes'); await p.locator('.shelf-item').first().click();

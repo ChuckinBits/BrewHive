@@ -6294,3 +6294,97 @@ button.cloud-row {
   padding: 24px 0;
   text-align: center;
 }
+
+/* --- Sync and backup ------------------------------------------------------ */
+
+.sync-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 6px;
+  margin: 0;
+}
+
+.sync-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.sync-dot-ok {
+  background: #3f8f35;
+}
+
+.sync-dot-wait {
+  background: #c9771c;
+}
+
+.sync-card .cloud-list {
+  margin: 0;
+}
+
+.sync-card > .button-row {
+  margin: 0;
+}
+
+.welcome-linked {
+  margin-top: 10px;
+}
+
+.sync-card > .btn-block {
+  justify-content: center;
+}
+
+.sync-key {
+  padding: 12px 8px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  font: 700 19px/1.6 ui-monospace, Menlo, monospace;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
+.sync-key > span {
+  display: inline-block;
+}
+
+.sync-code-input {
+  font: 600 16px/1.6 ui-monospace, Menlo, monospace !important;
+  letter-spacing: 0.04em;
+}
+
+.sync-address {
+  overflow-wrap: anywhere;
+}
+
+.sync-center {
+  text-align: center;
+}
+
+.sync-sides {
+  overflow-wrap: anywhere;
+}
+
+/* The recovery key on paper: only that, whatever page is behind it. */
+.key-print {
+  display: none;
+}
+
+@media print {
+  body:has(> .key-print) > :not(.key-print) {
+    display: none !important;
+  }
+
+  .key-print {
+    display: block;
+  }
+
+  .key-print .sync-key {
+    background: none;
+    border: 1px solid #000;
+  }
+}
+
+.restore > p + .stats {
+  margin-top: 12px;
+}
