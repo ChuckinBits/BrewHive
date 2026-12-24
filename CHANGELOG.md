@@ -5,7 +5,9 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 BrewHive Cloud and self-hosting, 0.5 phone apps, 0.6 community) and patch
 versions are releases within a milestone.
 
-## Unreleased
+## v0.4.1 – 2026-12-23
+
+### Gifted bottles and cellar stats
 
 - **Say who you gifted a bottle to.** Pick **Gifted** in **Log a pour** and type a
   name in **Given to**, or tap someone you've gifted before. The bottle's pours
@@ -18,6 +20,9 @@ versions are releases within a milestone.
   them, and tap a pour to edit it.
 - **Competition and Result** when you log a bottle entered in a competition. A
   result like "2nd place" or "gold" counts as an award in the stats.
+
+### Public Recipes
+
 - **List in Public Recipes works as soon as you turn it on.** It used to wait
   until you copied the link or showed its QR code. Share says when the recipe
   is on the list, or why it can't be. Turning it off takes the recipe off right
@@ -28,9 +33,17 @@ versions are releases within a milestone.
   still needs the switch.
 - **A shared recipe opens with its steps showing.** They used to start
   collapsed.
+
+### Types of brew
+
 - **Beer and kombucha aren't offered for now** when you add a batch, a recipe or
   an import, or as kinds in Public Recipes. Batches and recipes that already are
   beer or kombucha keep working, and keep their type and styles when you edit them.
+
+**Updating from v0.4.0:** nothing to do. Your brew log, recipes and photos
+carry over as they are, and the stats count the pours you've already logged.
+To add a name to a bottle you've already gifted, or a result to a competition
+entry, edit the pour. BrewHive Cloud Sharing stays the way you set it.
 
 ## v0.4.0 – 2026-12-23
 
