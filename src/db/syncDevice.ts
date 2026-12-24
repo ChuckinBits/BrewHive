@@ -19,6 +19,8 @@ export interface SyncState extends SyncAccount {
   cursor: number;
   /** When it last synced, or null before it has. */
   syncedAt: string | null;
+  /** How many records the first sync takes and sends together, for showing how far it is. */
+  firstTotal?: number;
   /** The day the recovery key was saved on this device, if it was here. */
   keySavedOn?: string;
   /** Changed on two devices, and not looked at yet. */
@@ -39,7 +41,7 @@ export const readPending = (): Promise<PendingAccount | undefined> => getOne<Pen
 export const keepPending = (code: string, made: NewAccount): Promise<void> => putMany<PendingAccount>('sync', [{ id: 'pending', code, made }]);
 
 /** Links this device. Nothing counts as synced yet, so the first sync takes and sends everything. */
-export async function linkDevice(account: SyncAccount, about: { name: string; keySavedOn?: string }): Promise<void> {
+export async function linkDevice(account: SyncAccount, about: { name: string; firstTotal: number; keySavedOn?: string }): Promise<void> {
   await unlinkDevice();
   await putMany<SyncState>('sync', [{ id: 'account', token: account.token, dataKey: account.dataKey, cursor: 0, syncedAt: null, clashes: [], ...about }]);
 }

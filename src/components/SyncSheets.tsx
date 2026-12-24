@@ -11,10 +11,10 @@ import { fmtDate, fmtDateShort, plural, today } from '../lib/format.ts';
 import { QR_QUIET, qrCode, qrPath } from '../lib/qr.ts';
 import { countOf, summarize } from '../lib/restorePlan.ts';
 import { fromBase64Url } from '../lib/shortLink.ts';
-import { api, deviceApi, isSyncHidden, ownServer, syncPage, syncThisDevice, whyText } from '../lib/sync.ts';
+import { api, countFirst, deviceApi, isSyncHidden, ownServer, syncPage, syncThisDevice, useSyncActivity, whyText } from '../lib/sync.ts';
 import { join, linkedDevices, makeLinkCode, nameThisDevice, newAccount, recover, turnOn, type NewAccount, type SyncAccount } from '../lib/syncAccount.ts';
 import { SyncError, type SyncDevice } from '../lib/syncApi.ts';
-import { syncNow } from '../lib/syncEngine.ts';
+import { syncNow, type SyncWrite } from '../lib/syncEngine.ts';
 import { planJoin, type JoinPlan } from '../lib/syncJoin.ts';
 import { readRecoveryKey, recordKeys } from '../lib/syncKeys.ts';
 import { memoryDevice } from '../lib/syncMemory.ts';
@@ -37,6 +37,26 @@ export const problemText = (e: unknown): string => {
   if (!(e instanceof SyncError)) console.error(e);
   return whyText(e instanceof SyncError ? e.why : 'failed');
 };
+
+/** How far the first sync is. Nothing until there's something to count. */
+export function SyncProgress({ done, total }: { done: number; total: number }) {
+  // What's added meanwhile counts too.
+  const of = Math.max(done, total);
+  if (!of) return null;
+  return (
+    <div className="sync-progress">
+      <div className="sync-bar" role="progressbar" aria-label="First sync" aria-valuemin={0} aria-valuemax={of} aria-valuenow={done}>
+        <span style={{ width: `${(done / of) * 100}%` }} />
+      </div>
+      <p>
+        <strong>
+          {done} of {of}
+        </strong>
+        <span className="muted">batches, entries and the rest</span>
+      </p>
+    </div>
+  );
+}
 
 /** Runs something that can fail, keeping what to say about it. */
 export function useTry() {
@@ -155,7 +175,7 @@ export function TurnOnSheet({ onClose }: { onClose: () => void }) {
       try {
         const { account } = await turnOn(api, code, made!);
         const name = deviceName();
-        await linkDevice(account, { name, keySavedOn: today() });
+        await linkDevice(account, { name, firstTotal: await countFirst(), keySavedOn: today() });
         void nameThisDevice(api.as(account.token), account, name).catch(() => {});
       } catch (e) {
         if (e instanceof SyncError && e.why === 'code') setStep('about');
@@ -293,6 +313,8 @@ interface Joining {
   account: SyncAccount;
   name: string;
   recovered: boolean;
+  /** The records in the synced brew log. */
+  there: string[];
   plan: JoinPlan;
   devices: SyncDevice[];
 }
@@ -305,16 +327,24 @@ export function JoinSheet({ code: scanned = '', onLinked, onSaveFirst, onClose }
   const [name, setName] = useState(deviceName);
   const [joining, setJoining] = useState<Joining | null>(null);
   const [linked, setLinked] = useState(false);
+  /** Records looked at so far, then how many the first sync has. Null until the code or key has worked. */
+  const [getting, setGetting] = useState<{ seen: number } | { total: number } | null>(null);
+  const { done } = useSyncActivity();
+  // It's null again once the sync is over, a moment before this closes.
+  const lastDone = useRef(0);
+  lastDone.current = done ?? lastDone.current;
   const file = useRef<HTMLInputElement>(null);
   const { busy, problem, setProblem, run } = useTry();
 
   const finish = async (j: Joining) => {
-    await linkDevice(j.account, { name: j.name });
     // Its mode comes along with the rest, so there's nothing to choose.
     await saveSettings({ welcomed: true });
+    const total = await countFirst(j.there);
+    setGetting({ total });
+    await linkDevice(j.account, { name: j.name, firstTotal: total });
     const result = await syncThisDevice();
     await onLinked?.();
-    if (!result) toast('Linked. The rest comes once the server can be reached.');
+    if (!result) toast('Linked. The rest comes in by itself.');
   };
   const go = () =>
     run(async () => {
@@ -327,9 +357,18 @@ export function JoinSheet({ code: scanned = '', onLinked, onSaveFirst, onClose }
         const { devices } = await linkedDevices(mine, account);
         // Everything is looked at before any of it is saved here.
         const there = memoryDevice();
-        await syncNow(there, mine, await recordKeys(fromBase64Url(account.dataKey)));
+        setGetting({ seen: 0 });
+        const looking = {
+          ...there,
+          async save(write: SyncWrite) {
+            const saved = await there.save(write);
+            setGetting({ seen: there.records.size });
+            return saved;
+          },
+        };
+        await syncNow(looking, mine, await recordKeys(fromBase64Url(account.dataKey)));
         const here = await deviceStore(account.token).read();
-        const next: Joining = { account, name: called, recovered, devices: devices.filter((d) => !d.me), plan: planJoin(here.records, there.records, here.staysHere) };
+        const next: Joining = { account, name: called, recovered, there: [...there.records.keys()], devices: devices.filter((d) => !d.me), plan: planJoin(here.records, there.records, here.staysHere) };
         if (next.plan.empty) {
           await finish(next);
           setLinked(true);
@@ -338,8 +377,10 @@ export function JoinSheet({ code: scanned = '', onLinked, onSaveFirst, onClose }
             return onClose();
           }
         }
+        setGetting(null);
         setJoining(next);
       } catch (e) {
+        setGetting(null);
         // The code is used up, so what was half linked goes too.
         void mine.removeDevice('me').catch(() => {});
         throw e;
@@ -368,6 +409,18 @@ export function JoinSheet({ code: scanned = '', onLinked, onSaveFirst, onClose }
     setProblem({ why: 'file', text: 'There’s no recovery key in that file.' });
   };
 
+  if (getting && busy)
+    return (
+      <Sheet title={way === 'key' ? 'Use your recovery key' : 'Link this device'} onClose={cancel}>
+        <div className="cloud-sheet">
+          <p role="status">
+            <strong>Getting your brew log…</strong>
+          </p>
+          {'total' in getting ? <SyncProgress done={lastDone.current} total={getting.total} /> : getting.seen > 0 && <p className="muted">{getting.seen} found so far</p>}
+          <p className="muted">Keep BrewHive open until this is done.</p>
+        </div>
+      </Sheet>
+    );
   if (joining && linked) return <WelcomeBackSheet joining={joining} onClose={onClose} />;
   if (joining) {
     const { plan } = joining;

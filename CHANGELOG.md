@@ -18,6 +18,8 @@ versions are releases within a milestone.
 - **Nothing is lost when two devices change the same batch or recipe.** Edits to
   different things are both kept. If the same thing changed on both, BrewHive uses
   the newer one and lets you pick the other.
+- **See how far the first sync is**, in More and while a device is linking. If it stops
+  partway, it says why and carries on from there by itself.
 - **Joining two brew logs shows what happens first**, and offers a backup.
 - **Remove a device** you've lost, make a new recovery key, or delete the synced
   copy. Erasing everything on one device leaves the others alone.

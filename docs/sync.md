@@ -67,7 +67,8 @@ device starts again from step 1, so nothing is overwritten unseen. Stopping half
 fine: the next sync carries on.
 
 This happens a couple of seconds after a change, when BrewHive is opened or comes back online, and once a
-minute while it's open. It waits while a form is open, so it can't change what you're editing.
+minute while it's open. During a device's first sync, the count is the records that have synced, out of those in the
+synced brew log and those the device had to send. It waits while a form is open, so it can't change what you're editing.
 
 What comes in is saved 25 records at a time, and only while BrewHive is in front. A phone can pause a page in
 the background at any moment, and one that's paused halfway through a save keeps the database locked for

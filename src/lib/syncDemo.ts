@@ -113,6 +113,8 @@ const direct = syncApi(PLACE, ask);
 
 export async function demoSync(url: string, options: RequestInit): Promise<Response> {
   if (url.endsWith('/join')) await haveExample();
+  // As long as a slow connection takes, so there's time to see how syncing looks.
+  if (/\/records\b/.test(url)) await new Promise((r) => setTimeout(r, 700));
   return ask(url, options);
 }
 

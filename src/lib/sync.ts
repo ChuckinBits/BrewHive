@@ -51,8 +51,10 @@ export interface SyncActivity {
   tooBig: number;
   /** Why the last try stopped (see SyncError), or null. */
   problem: string | null;
+  /** How many records have synced, during the first sync. Null before it starts and once it's over. */
+  done: number | null;
 }
-let activity: SyncActivity = { working: false, waiting: 0, tooBig: 0, problem: null };
+let activity: SyncActivity = { working: false, waiting: 0, tooBig: 0, problem: null, done: null };
 /** Which those are, so they aren't tried again and again. */
 let tooBig = new Set<string>();
 const watchers = new Set<() => void>();
@@ -108,16 +110,26 @@ async function alone<T>(run: () => Promise<T>): Promise<T | null> {
  * background: a phone can pause it there at any moment, and halfway through a save it would keep the
  * database locked. What's here is still sent, so a change made just before leaving gets there.
  */
-function deviceInFront(token: string): SyncDeviceStore & { saved: boolean } {
+function deviceInFront({ token, syncedAt }: SyncState): SyncDeviceStore & { saved: boolean } {
   const device = deviceStore(token);
+  let synced = new Set<string>();
   return {
     /** Whether anything came in that screens should show. */
     saved: false,
-    read: () => device.read(),
+    async read() {
+      const all = await device.read();
+      synced = new Set(all.synced.keys());
+      if (!syncedAt) show({ done: synced.size });
+      return all;
+    },
     async save(write) {
       if (write.records.length && document.visibilityState === 'hidden') throw new SyncError('background');
       const done = await device.save(write);
       if (done && write.records.length) this.saved = true;
+      if (done && !syncedAt) {
+        for (const { key } of write.synced) synced.add(key);
+        show({ done: synced.size, problem: null });
+      }
       return done;
     },
   };
@@ -135,7 +147,7 @@ async function round(): Promise<SyncResult | null> {
   const state = await readSyncState();
   if (!state || state.removed) return null;
   show({ working: true });
-  const device = deviceInFront(state.token);
+  const device = deviceInFront(state);
   try {
     const result = await syncNow(device, deviceApi(state), await recordKeys(fromBase64Url(state.dataKey)));
     tooBig = new Set(result.tooBig);
@@ -145,7 +157,7 @@ async function round(): Promise<SyncResult | null> {
       await ensureOgEntries();
     }
     await changeSyncState(state.token, (now) => ({ syncedAt: new Date().toISOString(), clashes: [...now.clashes, ...result.clashes].slice(-MAX_CLASHES) }));
-    show({ working: false, problem: null, tooBig: tooBig.size, waiting: await countWaiting(state) });
+    show({ working: false, problem: null, done: null, tooBig: tooBig.size, waiting: await countWaiting(state) });
     return result;
   } catch (e) {
     const why = e instanceof SyncError ? e.why : 'failed';
@@ -165,6 +177,11 @@ async function round(): Promise<SyncResult | null> {
 const MAX_CLASHES = 50;
 
 const countWaiting = async (state: SyncState): Promise<number> => waitingToSend(await deviceStore(state.token).read()).filter(([key]) => !tooBig.has(key)).length;
+/** How many records the first sync has: what's in the synced brew log, and what this device will send. */
+export async function countFirst(there: Iterable<string> = []): Promise<number> {
+  const here = await deviceStore('').read();
+  return new Set([...there, ...waitingToSend({ ...here, synced: new Map() }).map(([key]) => key)]).size;
+}
 export const deviceApi = (state: Pick<SyncState, 'token'>): DeviceApi => api.as(state.token);
 
 async function afterChange(): Promise<void> {
@@ -202,7 +219,7 @@ export async function stopSync(everywhere = false): Promise<void> {
   if (everywhere) await deviceApi(state).removeAccount();
   else if (!state.removed) await deviceApi(state).removeDevice('me').catch(() => {});
   await unlinkDevice();
-  show({ working: false, waiting: 0, tooBig: 0, problem: null });
+  show({ working: false, waiting: 0, tooBig: 0, problem: null, done: null });
 }
 
 /** What to say about each reason sync can stop. */
