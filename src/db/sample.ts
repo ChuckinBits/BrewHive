@@ -547,7 +547,7 @@ async function writeSampleData(): Promise<void> {
       vessels: [{ vesselId: 'sample-carboy', volumeL: 5 * L_PER_GAL }, { vesselId: 'sample-jug-b', volumeL: L_PER_GAL }],
     },
     stage(ciderA.id, at(14), 'secondary', 'aging'),
-    { ...event(ciderA.id, 'tasting', at(6), null, 'Bone dry and crisp, like a farmhouse cider.'), rating: 7 },
+    { ...event(ciderA.id, 'tasting', at(6), null, 'Bone dry and crisp, like a farmhouse cider.'), rating: 7, taster: 'Jo' },
     ...logged(ciderB, at(28), ['Oak cubes']),
     event(ciderB.id, 'gravity', at(14), 0.998),
     event(ciderB.id, 'note', at(14, 19), null, 'The oak is coming through. Two more weeks, then taste against A.'),

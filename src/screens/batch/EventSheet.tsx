@@ -1,7 +1,7 @@
 // Adding or editing a timeline entry: the Add entry grid and every kind of entry's fields.
 
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { batches, cellar, events, ingredients, photos as photoStore, reminders, syncOgEntry, useFeature, useQuery } from '../../db/store.ts';
+import { batches, cellar, events, ingredients, photos as photoStore, pours, reminders, syncOgEntry, useFeature, useQuery } from '../../db/store.ts';
 import { AddPhotoButton, savePhotos, type ReadyPhoto } from '../../components/PhotoSheet.tsx';
 import { PhotoImg, useBlobUrl } from '../../components/PhotoImg.tsx';
 import { BATCH_STATUSES, CARB_LEVELS, CARB_METHODS, EVENT_TYPES, PRIMING_SUGARS, type CarbLevel, type CarbMethod, eventLabel, INGREDIENT_STAGES, STABILIZE_METHODS, statusLabel, type Batch, type BatchEvent, type BatchStatus, type EventType, type IngredientLine, type IngredientStage, type Photo, type Settings, type StabilizerPlan, type TempUnit, type VesselFill } from '../../db/types.ts';
@@ -14,6 +14,7 @@ import { batchAbv, currentGravity, finalReading, markedFinals, pendingStabilizeS
 import { USUAL_UNIT, stabilizerOf, usualHint, usualQuantity, type Stabilizer } from '../../lib/stabilizers.ts';
 import { fermentableOf, gravityAfterAddingAll, poundsOf } from '../../lib/sugar.ts';
 import { parentOf, splitDateProblem, timelineOf } from '../../lib/split.ts';
+import { knownPeople } from '../../lib/people.ts';
 import { rackStages, type RackStage } from '../../lib/stages.ts';
 import { unitsCompatible } from '../../lib/cost.ts';
 import { addHours } from '../../lib/nutrients.ts';
@@ -178,7 +179,9 @@ export function EventSheet({ batch, settings, existing, startType, startStage, o
   // they can go with it (ticked to start), off the batch's ingredients too, so they're back in stock.
   const parts = existing ? (allEntries ?? []).filter((e) => e.partOf === existing.id && e.type === 'ingredient' && !e.deletedAt) : [];
   const [removeParts, setRemoveParts] = useState(true);
-  const knownTasters = [...new Set((allEntries ?? []).map((e) => e.taster?.trim()).filter((t): t is string => !!t))].sort();
+  // People who tasted before, and those gifted bottles: the same spelling keeps them one person in Statistics.
+  const allPours = useQuery(() => pours.list());
+  const knownTasters = knownPeople(allPours ?? [], allEntries ?? [], 'tasters');
 
   // How sweet the backsweetened gravity is, as it's typed.
   const typedSg = parseNum(value);

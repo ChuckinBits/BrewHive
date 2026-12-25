@@ -2390,6 +2390,86 @@ button.staged-row:hover {
   margin-bottom: 14px;
 }
 
+.facts-sub {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* Statistics: how many of each style, and yeasts side by side. One bar color, as each bar has its number. */
+.style-bars {
+  display: grid;
+  grid-template-columns: fit-content(45%) 1fr auto;
+  gap: 8px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.style-bars li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.style-bars li > :first-child {
+  overflow-wrap: anywhere;
+}
+
+.style-bars strong {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.style-bar span,
+.yeast-bar span {
+  display: block;
+  min-width: 4px;
+  height: 8px;
+  border-radius: 0 4px 4px 0;
+  background: var(--accent);
+}
+
+.yeast-bar {
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--line);
+}
+
+.library-row.yeast-row {
+  padding-block: 12px;
+}
+
+.yeast-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.yeast-text > .muted {
+  font-size: 14px;
+}
+
+.yeast-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.yeast-head strong {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.library-row.yeast-beside {
+  border-top: 1px solid var(--line);
+  border-bottom: 0;
+}
+
 .stats-count {
   font-family: var(--font-display);
   font-size: 24px;

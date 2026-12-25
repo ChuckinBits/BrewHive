@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { LastBottleSheet, PourSheet } from '../components/PourSheet.tsx';
 import { Field, RatingBadge, Sheet, Stat, TopBar, toast } from '../components/ui.tsx';
-import { cellar, pours, useQuery } from '../db/store.ts';
+import { batches, cellar, events, pours, useQuery } from '../db/store.ts';
 import type { Batch } from '../db/types.ts';
 import { Icon, type IconName } from '../icons/Icon.tsx';
 import {
@@ -23,22 +23,22 @@ import {
   type PourOf,
 } from '../lib/cellarStats.ts';
 import { fmtDate, fmtDateShort, fmtRating, plural } from '../lib/format.ts';
+import { averageTasting, tastingsBy, tastingsByOthers } from '../lib/people.ts';
 import { Link, navigate } from '../lib/router.tsx';
 
 const HOME = '/cellar-stats';
 const LATEST = 10;
 
-const withYear = (to: string, year: string | null) => (year ? `${to}?year=${year}` : to);
+export const withYear = (to: string, year: string | null) => (year ? `${to}?year=${year}` : to);
 const personPage = (name: string) => `${HOME}/gifted/person?who=${encodeURIComponent(name)}`;
-const average = (rating: number) => fmtRating(Math.round(rating * 10) / 10);
+export const average = (rating: number) => fmtRating(Math.round(rating * 10) / 10);
 
-function usePours(): PourOf[] | undefined {
+export function usePours(): PourOf[] | undefined {
   return useQuery(async () => livePours(await pours.list(), await cellar.list()));
 }
 
 /** All time, or one year: kept in the address, so it carries from page to page. */
-function YearChips({ all, year, to }: { all: PourOf[]; year: string | null; to: string }) {
-  const years = pourYears(all);
+export function YearChips({ years, year, to }: { years: string[]; year: string | null; to: string }) {
   if (years.length < 2 && !year) return null;
   return (
     <div className="chips stats-years" role="group" aria-label="Year">
@@ -98,7 +98,7 @@ function PourList({ list, icon, title }: { list: PourOf[]; icon: IconName; title
   );
 }
 
-function MenuRow({ to, icon, title, about, count }: { to: string; icon: IconName; title: string; about: string; count: number }) {
+export function MenuRow({ to, icon, title, about, count }: { to: string; icon: IconName; title: string; about: string; count?: number }) {
   return (
     <Link to={to} className="card more-link">
       <span className="timeline-icon">
@@ -108,7 +108,7 @@ function MenuRow({ to, icon, title, about, count }: { to: string; icon: IconName
         <strong>{title}</strong>
         <span className="muted">{about}</span>
       </span>
-      <strong className="stats-count">{count}</strong>
+      {count != null && <strong className="stats-count">{count}</strong>}
       <Icon name="chevron" size={18} />
     </Link>
   );
@@ -129,7 +129,7 @@ export function CellarStatsScreen({ year }: { year: string | null }) {
   return (
     <>
       <TopBar title="Stats" back="/cellar" />
-      <YearChips all={all} year={year} to={HOME} />
+      <YearChips years={pourYears(all)} year={year} to={HOME} />
       <MenuRow to={withYear(`${HOME}/drank`, year)} icon="glass" title="Drank" count={count.drank} about={say(drank.length > 0 && plural(brewCount(drank), 'brew'), rating != null && `${average(rating)} average rating`)} />
       <MenuRow
         to={withYear(`${HOME}/gifted`, year)}
@@ -160,7 +160,7 @@ export function DrankScreen({ year }: { year: string | null }) {
   return (
     <>
       <TopBar title="Drank" back={withYear(HOME, year)} />
-      <YearChips all={all} year={year} to={`${HOME}/drank`} />
+      <YearChips years={pourYears(all)} year={year} to={`${HOME}/drank`} />
       <div className="stats stats-3">
         <Stat label={bottles(list) === 1 ? 'Bottle' : 'Bottles'} value={bottles(list)} />
         <Stat label={brewCount(list) === 1 ? 'Brew' : 'Brews'} value={brewCount(list)} />
@@ -215,7 +215,7 @@ export function GiftedScreen({ year }: { year: string | null }) {
   return (
     <>
       <TopBar title="Gifted" back={withYear(HOME, year)} />
-      <YearChips all={all} year={year} to={`${HOME}/gifted`} />
+      <YearChips years={pourYears(all)} year={year} to={`${HOME}/gifted`} />
       <div className="stats stats-3">
         <Stat label={bottles(list) === 1 ? 'Bottle' : 'Bottles'} value={bottles(list)} />
         <Stat label={named === 1 ? 'Person' : 'People'} value={named} />
@@ -246,28 +246,69 @@ export function GiftedScreen({ year }: { year: string | null }) {
   );
 }
 
-export function GiftedToScreen({ who }: { who: string }) {
+/** One person: the bottles they were gifted, and what they thought of your brews. Opened from Gifted, and from People in Statistics. */
+export function PersonScreen({ who, back, page }: { who: string; back: string; page: (name: string) => string }) {
   const all = usePours();
+  const feedback = useQuery(async () => tastingsByOthers(await events.list(), await batches.list()));
   const [renaming, setRenaming] = useState(false);
   const title = who || 'No name';
-  if (!all) return <TopBar title={title} back={`${HOME}/gifted`} />;
+  if (!all || !feedback) return <TopBar title={title} back={back} />;
   const list = giftsTo(all, who);
+  const tastings = who ? tastingsBy(feedback, who) : [];
+  const rating = averageTasting(tastings);
   return (
     <>
-      <TopBar title={title} back={`${HOME}/gifted`} />
-      {list.length === 0 ? (
-        <p className="muted list-empty">{who ? `No bottles for ${who}.` : 'Every gift says who got it.'}</p>
+      <TopBar title={title} back={back} />
+      {list.length + tastings.length === 0 ? (
+        <p className="muted list-empty">{who ? `Nothing for ${who}.` : 'Every gift says who got it.'}</p>
       ) : (
         <>
           <div className="stats stats-3">
             <Stat label={bottles(list) === 1 ? 'Bottle' : 'Bottles'} value={bottles(list)} />
-            <Stat label={brewCount(list) === 1 ? 'Brew' : 'Brews'} value={brewCount(list)} />
-            <Stat label="Last gift" value={fmtDateShort(list[0].pour.date)} />
+            {tastings.length > 0 ? (
+              <>
+                <Stat label={tastings.length === 1 ? 'Tasting' : 'Tastings'} value={tastings.length} />
+                <Stat label="Average rating" value={rating == null ? '–' : average(rating)} />
+              </>
+            ) : (
+              <>
+                <Stat label={brewCount(list) === 1 ? 'Brew' : 'Brews'} value={brewCount(list)} />
+                <Stat label="Last gift" value={fmtDateShort(list[0].pour.date)} />
+              </>
+            )}
           </div>
-          <section className="card">
-            <h2>{who ? `Bottles for ${who}` : 'Tap one to say who got it'}</h2>
-            <PourList list={list} icon="gift" title={({ pour, entry }) => `${plural(pour.count, 'bottle')} of ${entry.name}`} />
-          </section>
+          {tastings.length > 0 && (
+            <section className="card">
+              <h2>What {who} thought</h2>
+              <ol className="timeline">
+                {tastings.map(({ event, batch }) => (
+                  <li key={event.id} className="timeline-row">
+                    <Link to={`/batches/${batch.id}?entry=${event.id}`} className="timeline-entry" aria-label={`${batch.name}, ${fmtDate(event.date)}`}>
+                      <span className="timeline-icon">
+                        <Icon name="glass" size={20} />
+                      </span>
+                      <span className="timeline-body">
+                        <span className="timeline-head">
+                          <strong className="timeline-title">
+                            <span>{batch.name}</span>
+                            <RatingBadge rating={event.rating} small />
+                          </strong>
+                          <time dateTime={event.date}>{fmtDateShort(event.date)}</time>
+                        </span>
+                        {event.note && <span className="timeline-note">{event.note}</span>}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+          {list.length > 0 && (
+            <section className="card">
+              <h2>{who ? `Bottles for ${who}` : 'Tap one to say who got it'}</h2>
+              <PourList list={list} icon="gift" title={({ pour, entry }) => `${plural(pour.count, 'bottle')} of ${entry.name}`} />
+            </section>
+          )}
           {who && (
             <div className="button-row">
               <button type="button" className="btn" onClick={() => setRenaming(true)}>
@@ -277,22 +318,33 @@ export function GiftedToScreen({ who }: { who: string }) {
           )}
         </>
       )}
-      {renaming && <RenameSheet who={who} onClose={() => setRenaming(false)} />}
+      {renaming && <RenameSheet who={who} page={page} onClose={() => setRenaming(false)} />}
     </>
   );
 }
 
-/** Changes a person's name on every bottle they were given. Another person's name puts the two together. */
-function RenameSheet({ who, onClose }: { who: string; onClose: () => void }) {
+export const GiftedToScreen = ({ who }: { who: string }) => <PersonScreen who={who} back={`${HOME}/gifted`} page={personPage} />;
+
+/** Changes a person's name on every bottle they were given and every tasting. Another person's name puts the two together. */
+function RenameSheet({ who, page, onClose }: { who: string; page: (name: string) => string; onClose: () => void }) {
   const [name, setName] = useState(who);
   const all = usePours() ?? [];
+  const feedback = useQuery(async () => tastingsByOthers(await events.list(), await batches.list())) ?? [];
   const next = name.trim();
-  const other = next !== '' && next.toLocaleLowerCase() !== who.trim().toLocaleLowerCase() && giftsTo(all, next).length > 0;
+  const changed = next !== '' && next.toLocaleLowerCase() !== who.trim().toLocaleLowerCase();
+  const hint = !changed
+    ? undefined
+    : giftsTo(all, next).length > 0
+      ? `You've gifted ${next} bottles too. They'll all be listed together.`
+      : tastingsBy(feedback, next).length > 0
+        ? `${next} has given you feedback too. It'll all be listed together.`
+        : undefined;
   const save = async () => {
     if (!next) return;
     for (const { pour } of giftsTo(all, who)) await pours.save({ ...pour, givenTo: next });
+    for (const { event } of tastingsBy(feedback, who)) await events.save({ ...event, taster: next });
     onClose();
-    navigate(personPage(next), { replace: true });
+    navigate(page(next), { replace: true });
     toast('Name changed');
   };
   return (
@@ -304,7 +356,7 @@ function RenameSheet({ who, onClose }: { who: string; onClose: () => void }) {
           void save();
         }}
       >
-        <Field label="Name" hint={other ? `You've gifted ${next} bottles too. They'll all be listed together.` : undefined}>
+        <Field label="Name" hint={hint}>
           <input type="text" value={name} maxLength={60} autoComplete="off" onChange={(e) => setName(e.target.value)} />
         </Field>
         <button type="submit" className="btn btn-primary btn-block" disabled={!next}>
@@ -323,7 +375,7 @@ export function CompetitionsScreen({ year }: { year: string | null }) {
   return (
     <>
       <TopBar title="Competitions" back={withYear(HOME, year)} />
-      <YearChips all={all} year={year} to={`${HOME}/competitions`} />
+      <YearChips years={pourYears(all)} year={year} to={`${HOME}/competitions`} />
       <div className="stats stats-3">
         <Stat label={bottles(list) === 1 ? 'Bottle' : 'Bottles'} value={bottles(list)} />
         <Stat label={competitionCount(list) === 1 ? 'Competition' : 'Competitions'} value={competitionCount(list)} />

@@ -7,6 +7,24 @@ versions are releases within a milestone.
 
 ## Unreleased
 
+### Statistics
+
+- **Statistics in More: your brewing in numbers**, for all time or one year. How many
+  batches, how much you've brewed and how many bottles you've filled; averages, with
+  photos per batch; which styles you brew most; and records, such as your strongest and
+  fastest batch. A batch you split counts once.
+- **Your yeasts, side by side:** by your ratings, speed, ABV or attenuation. One with a
+  single batch to go by is kept apart. Each yeast has a page with its averages and
+  batches, and a batch with two yeasts isn't counted, as there's no telling which did the
+  work. A yeast's page in Ingredients links to it, and a batch's Stats says how it did next
+  to your others with the same yeast.
+- **People:** who you've gifted the most bottles, and who's given you the most tasting
+  feedback. Tap someone for what they thought of each brew and the bottles they got.
+  Renaming someone now changes their tastings too.
+- **Most used to ferment:** honey, juice, grapes or whatever brings the most sugar to
+  your batches, with how much you've used.
+- **Given to and Taster suggest the same names,** so one person isn't listed twice.
+
 ### For contributors
 
 - **The browser checks finish sooner on pull requests:** four machines share them, and
