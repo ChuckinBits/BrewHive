@@ -63,6 +63,17 @@ test('a tip when another size would leave clearly less behind', () => {
   assert.equal(betterSize([line('5', '750')], 3785.41, null, [375]), null);
 });
 
+test('a count typed in that fills the batch to a hair over leaves the other sizes at 0, never below', () => {
+  const gal = 3785.411784; // 4 quarts are 3785.412 mL
+  const quarts = line('4', '1', 'quart');
+  const [b, c] = [line('1', '375'), line('2', '500')];
+  const one = autoCalc([quarts, b], gal, quarts.id);
+  assert.equal(one.over, false);
+  assert.equal(one.leftover, 0);
+  assert.deepEqual(one.lines.map((l) => l.count), ['4', '0']);
+  assert.deepEqual(autoCalc([quarts, b, c], gal, quarts.id).lines.map((l) => l.count), ['4', '0', '0']);
+});
+
 test('what a tip compares with is in whole mL, also when the only size has its count typed in', () => {
   const half = 1892.704; // half a gallon: 2 × 750 leaves 392.704 mL
   const only = line('2', '750');

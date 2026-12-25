@@ -165,8 +165,10 @@ export function autoCalc(lines: BottleLine[], volumeMl: number, anchorId: string
   const counts = lines.map((l) => Math.max(0, Math.floor(parseNum(l.count) ?? 0)));
   const free = lines.map((l, i) => l.id !== anchorId && ml[i] != null).map((f, i) => (f ? i : -1)).filter((i) => i >= 0);
   const fixed = lines.reduce((sum, l, i) => (free.includes(i) ? sum : sum + (ml[i] ?? 0) * (parseNum(l.count) ?? 0)), 0);
-  const room = volumeMl - fixed;
-  if (room < -0.5) return { lines, leftover: room, over: true };
+  const spare = volumeMl - fixed;
+  if (spare < -0.5) return { lines, leftover: spare, over: true };
+  // A hair over is rounding (4 quarts in 1 gal): the batch is full, and the other sizes get 0, not -1.
+  const room = Math.max(0, spare);
   // Whole mL, as when counts are worked out below: a tip shows it.
   if (free.length === 0) return { lines, leftover: Math.round(room), over: false };
 

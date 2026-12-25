@@ -79,6 +79,11 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => (await size(3).inputValue() === '12')), 'fluid ounce starts at 12');
   await line(3).getByRole('button', { name: 'Remove this size' }).click();
   ok(await until(async () => (await count(1).inputValue() === '3') && (await count(2).inputValue() === '4')), 'back to 3 × 750 mL and 4 × 375 mL');
+  // 4 quarts are a hair over 1 gal, by rounding.
+  await unit(1).selectOption('quart'); await count(1).fill('4');
+  ok(await until(async () => (await count(1).inputValue() === '4') && (await count(2).inputValue() === '0')), '4 quarts fill the 1 gal batch: no 375s, not -1');
+  await unit(1).selectOption('ml'); await count(1).fill('3'); await count(2).fill('4');
+  ok(await until(async () => (await count(1).inputValue() === '3') && (await count(2).inputValue() === '4') && (await size(1).inputValue() === '750')), 'and back to 3 × 750 mL and 4 × 375 mL');
   await p.screenshot({ path: process.argv[2] + '/20-sheet.png', fullPage: false });
   await d.getByRole('button', { name: 'Add to cellar' }).click();
   ok(await until(async () => p.url().endsWith('#/cellar')), 'several sizes go to the cellar list');

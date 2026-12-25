@@ -71,6 +71,8 @@ versions are releases within a milestone.
   not today.
 - **The tip for a closer bottle size says what's left in whole mL,** also after you change a
   count. It could say 392.70399999999995 mL.
+- **Auto-calculate no longer sets a size to -1 bottles** when the count you type fills the
+  batch exactly, such as 4 quarts in a 1 gallon batch.
 
 ### Lessons
 
