@@ -114,15 +114,17 @@ export function ViewToggle({ value, onChange }: { value: ViewMode; onChange: (va
 }
 
 interface SortSelectProps {
+  /** Keeps "Sort" for screen readers only, where there's no room for it. */
+  hideLabel?: boolean;
   value: string;
   options: { id: string; label: string }[];
   onChange: (value: string) => void;
 }
 
-export function SortSelect({ value, options, onChange }: SortSelectProps) {
+export function SortSelect({ value, options, onChange, hideLabel }: SortSelectProps) {
   return (
     <label className="sort-select">
-      <span>Sort</span>
+      <span className={hideLabel ? 'visually-hidden' : undefined}>Sort</span>
       <select name="sort" value={value} onChange={(e) => onChange(e.target.value)}>
         {options.map((option) => (
           <option key={option.id} value={option.id}>

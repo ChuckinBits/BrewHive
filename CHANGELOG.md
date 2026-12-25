@@ -74,6 +74,11 @@ versions are releases within a milestone.
 - **Auto-calculate no longer sets a size to -1 bottles** when the count you type fills the
   batch exactly, such as 4 quarts in a 1 gallon batch.
 
+### Public Recipes
+
+- **More room for the recipes.** Sort is beside the search box, and the text above it is
+  gone, so two full shelves fit on most phones.
+
 ### Lessons
 
 - **No more Get started card on Batches.** If you say no to Show me around, or stop a lesson,

@@ -84,8 +84,10 @@ export function PublicRecipesScreen({ q, type }: { q: string; type: string }) {
       <TopBar title="Public recipes" back="/recipes">
         <ViewToggle value={view} onChange={setView} />
       </TopBar>
-      <p className="muted public-about">Shared by people who use BrewHive. They come from BrewHive Cloud, and nothing of yours is shared.</p>
-      <input name="search" type="search" className="search" placeholder="Search a name or ingredient" aria-label="Search a name or ingredient" maxLength={60} value={typed} onChange={(e) => setTyped(e.target.value)} />
+      <div className="search-sort">
+        <input name="search" type="search" className="search" placeholder="Name or ingredient" aria-label="Search a name or ingredient" maxLength={60} value={typed} onChange={(e) => setTyped(e.target.value)} />
+        <SortSelect value={sort} options={SORTS} onChange={setSort} hideLabel />
+      </div>
       <div className="chips chips-scroll" role="group" aria-label="Kind">
         {[{ id: '', label: 'All' }, ...OFFERED_TYPES].map((t) => (
           <button key={t.id} type="button" className={t.id === type ? 'chip chip-on' : 'chip'} aria-pressed={t.id === type} onClick={() => navigate(addressOf(typed.trim(), t.id), { replace: true })}>
@@ -93,12 +95,9 @@ export function PublicRecipesScreen({ q, type }: { q: string; type: string }) {
           </button>
         ))}
       </div>
-      <div className="toolbar">
-        <span className="muted" role="status">
-          {busy && !found ? 'Fetching recipes…' : ''}
-        </span>
-        <SortSelect value={sort} options={SORTS} onChange={setSort} />
-      </div>
+      <p className="muted public-status" role="status">
+        {busy && !found ? 'Fetching recipes…' : ''}
+      </p>
       {error && (
         <div className="form-error" role="alert">
           <p>{error}</p>

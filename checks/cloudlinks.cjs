@@ -79,7 +79,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.goto(BASE + '/#/recipes'); await p.getByRole('link', { name: 'Public recipes' }).waitFor(); await p.waitForTimeout(300);
   ok(seen.length === 0, 'with it off, Recipes has Public recipes, and asks the server for nothing');
   await p.getByRole('link', { name: 'Public recipes' }).click();
-  ok(await until(async () => (await p.getByText('Nothing is listed yet').count()) === 1) && (await p.getByText(/They come from BrewHive Cloud, and nothing of yours is shared/).count()) === 1 && (await p.getByText(/turn on BrewHive Cloud Sharing in More, then share a recipe and pick Public recipe/).count()) === 1, 'opened, it says where they come from and how to list one');
+  ok(await until(async () => (await p.getByText('Nothing is listed yet').count()) === 1) && (await p.getByText(/turn on BrewHive Cloud Sharing in More, then share a recipe and pick Public recipe/).count()) === 1, 'opened, it says how to list one');
   ok(seen.length > 0 && seen.every((r) => r.method === 'GET' && new URL(r.url).pathname === '/recipes.json'), 'and only asks for the list');
   await p.screenshot({ path: `${out}/cloudlinks-public-off.png` });
   seen.length = 0;
@@ -431,6 +431,22 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => (await p.locator('.shelf a.shelf-item').count()) === 5), 'the app shows them on a shelf');
   ok((await p.getByRole('group', { name: 'Kind' }).getByRole('button').allTextContents()).join() === 'All,Mead,Cider,Wine,Other', 'with the same kinds');
   await p.screenshot({ path: `${out}/cloudlinks-app-public.png` });
+  const sort = p.getByLabel('Sort');
+  const [find, order, first] = await Promise.all([p.getByRole('searchbox'), sort, p.locator('.shelf a.shelf-item').first()].map((l) => l.boundingBox()));
+  ok(find.y === order.y && find.height === order.height && find.x + find.width < order.x && first.y < 200, 'sort is beside the search box, and the recipes start near the top');
+  await p.setViewportSize({ width: 360, height: 640 });
+  ok(await p.evaluate(() => {
+    const box = document.querySelector('input.search');
+    const pen = document.createElement('canvas').getContext('2d'); pen.font = getComputedStyle(box).font;
+    const { paddingLeft, paddingRight } = getComputedStyle(box);
+    return document.documentElement.scrollWidth <= innerWidth && pen.measureText(box.placeholder).width <= box.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
+  }), 'on a small phone they still fit, with the whole hint showing');
+  await p.setViewportSize({ width: 320, height: 640 });
+  ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'and on the smallest nothing runs off the side');
+  await p.setViewportSize({ width: 390, height: 844 });
+  await sort.selectOption('name');
+  ok(await until(async () => { const names = await p.locator('.shelf a.shelf-item strong').allTextContents(); return names.length === 5 && names.join() === [...names].sort().join(); }), 'and it still sorts by name');
+  await sort.selectOption('newest');
   await p.getByRole('button', { name: 'List view' }).click();
   ok(await until(async () => (await p.locator('.item-list li').count()) === 5 && /Lemon Pyment ?[^·]+ · by Ash ?13/.test(await flat(p.locator('.item-list li', { hasText: 'Lemon' })))), 'or as a list, with who shared it and the ABV');
   await p.screenshot({ path: `${out}/cloudlinks-app-public-list.png` });
