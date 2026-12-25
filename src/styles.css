@@ -5516,6 +5516,22 @@ body.coaching .app {
   padding: 6px 8px;
 }
 
+/* Bottlings have no delete button, and their notes can be long. */
+.import-bottlings .import-line {
+  grid-template-columns: minmax(0, 1fr) 118px;
+}
+
+.import-bottlings .field-hint {
+  margin: 0 0 6px;
+}
+
+.import-bottling-note {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
 .import-delete {
   display: flex;
   align-items: center;

@@ -30,6 +30,18 @@ versions are releases within a milestone.
   [privacy page](https://brewhive.app/privacy.html) says how it works.
 - **Given to and Taster suggest the same names,** so one person isn't listed twice.
 
+### Importing from MeadCorner
+
+- **Smart hydrometer readings come in** from a batch's CSV. They were all skipped. The
+  first reading is the OG, unless you typed one in within a day of it, and after that the
+  last reading of each day is kept, with its temperature.
+- **Step feeds keep their gravities and what was fed,** so the ABV counts them. They came in
+  as a note, or not at all.
+- **Jugs and carboys no longer land in your Cellar.** A bottling into anything over 2 liters
+  starts as Racked. A new Bottlings list in the preview lets you change any of them.
+- Notes on a bottling go on its bottles too, ingredients counted in pieces have a plain
+  count, and files with a year of hydrometer readings fit.
+
 ### Your own server
 
 - **Run BrewHive with Docker:** put your address and a sync code in one file, and one

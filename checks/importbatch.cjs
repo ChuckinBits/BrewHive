@@ -55,7 +55,7 @@ const FILE = path.join(__dirname, '..', 'src', 'lib', 'fixtures', 'meadcorner-jo
 
   // Ingredients: delete one, delete all, put them back.
   await p.getByText('Ingredients (8)').click();
-  ok(/Fermaid O · 6.75 g/.test(await text('.import-lines')), 'repeat additions are added up into one line');
+  ok(/Fermaid O · 6.75 g/.test(await text('.import-section .import-lines')), 'repeat additions are added up into one line');
   ok((await p.locator('select[aria-label="Stage for Oak cubes"]').inputValue()) === 'aging', 'an addition after the final reading is Aging');
   await p.getByRole('button', { name: 'Delete Water' }).click();
   ok(await until(async () => /Ingredient list: 7 ingredients/.test(await tally())), 'deleting a line updates the count');
@@ -116,6 +116,40 @@ const FILE = path.join(__dirname, '..', 'src', 'lib', 'fixtures', 'meadcorner-jo
   await p.waitForSelector('input[name=import-file]', { state: 'attached' });
   await p.locator('input[name=import-file]').setInputFiles({ name: 'Blueberry melomel journal 2026-12-17.csv', mimeType: 'text/csv', buffer: require('fs').readFileSync(FILE) });
   ok(await until(async () => /Importing makes a second one/.test(await text('.import-form'))), 'importing it again warns about a second copy');
+
+  // Hydrometer rows, a step feed, and a jug logged as a bottling.
+  const head = require('fs').readFileSync(FILE, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/)[0].split(',');
+  const line = (r) => head.map((h) => r[h] ?? '').join(',');
+  const at = (day, time) => ({ local_time: `2026-03-${day} ${time}:00` });
+  const tilt = (day, time, gravity) => ({ ...at(day, time), type: 'hydrometer', gravity, temperature: 20, temperature_unit: 'C', device: 'Tilt' });
+  const rows = [
+    { ...at('10', '10:00'), type: 'step_feed', gravity_before: 1.01, gravity_after: 1.04, ingredient: '1 lb honey' },
+    { ...at('20', '10:00'), type: 'gravity', gravity: 1, final_reading: 'yes' },
+    { ...at('21', '10:00'), type: 'bottling', bottle_count: 1, bottle_size: 1, bottle_size_unit: 'gal', notes: 'Onto fruit' },
+    { ...at('28', '10:00'), type: 'bottling', bottle_count: 4, bottle_size: 750, bottle_size_unit: 'ml' },
+    tilt('01', '10:00', 1.1), tilt('01', '15:00', 1.099), tilt('01', '22:00', 1.098), tilt('05', '22:00', 1.05),
+  ];
+  await p.goto(BASE + '/#/import');
+  await p.waitForSelector('input[name=import-file]', { state: 'attached' });
+  await p.locator('input[name=import-file]').setInputFiles({ name: 'Tilted journal 2026-04-01.csv', mimeType: 'text/csv', buffer: Buffer.from([head.join(','), ...rows.map(line)].join('\r\n')) });
+  await p.waitForSelector('.import-form');
+  ok(/5 gravity readings/.test(await tally()) && /1 step feeding/.test(await tally()), 'hydrometer readings and the step feed come in: ' + (await tally()));
+  ok(/OG 1\.100/.test(await text('.import-summary')) && /1 in between is left out/.test(await text('.import-thinned')), 'the first hydrometer reading is the OG, and the rest of the day is left out');
+  const jug = p.locator('.import-bottlings select').first();
+  ok((await jug.inputValue()) === 'racked' && /1 racking/.test(await tally()) && /4 bottles to the Cellar/.test(await tally()), 'a 1 gal jug starts as Racked, off the Cellar');
+  await jug.selectOption('bottles');
+  ok(await until(async () => /5 bottles to the Cellar/.test(await tally()) && !/racking/.test(await tally())), 'and can be changed to bottles');
+  await p.locator('.import-bottlings select').nth(1).selectOption('racked');
+  await jug.selectOption('racked');
+  ok(await until(async () => /Aging, because/.test(await text('.import-form'))), 'with nothing bottled, the stage follows');
+  await p.locator('.import-bottlings select').nth(1).selectOption('bottles');
+  await p.screenshot({ path: out + '/importbatch-bottlings.png', fullPage: true });
+  await p.getByRole('button', { name: /^Import \d+ entries$/ }).click();
+  await p.waitForSelector('.hero');
+  const sections = () => text('.timeline-sections');
+  ok(await until(async () => /Step feeding/.test(await sections()) && /Racked/.test(await sections()) && /Into 1 × 1 gal/.test(await sections())), 'the timeline has the step feeding and the racking');
+  // 90 points, then the 40 fed: 17.1%.
+  ok(/17\.1/.test(await page()), 'the ABV counts the step feed');
 
   ok(errors.length === 0, 'no page errors ' + errors.join(' | '));
   await b.close();

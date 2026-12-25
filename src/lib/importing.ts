@@ -11,8 +11,8 @@ export interface ImportEntry {
   key: string;
   /** Local yyyy-mm-ddThh:mm. */
   date: string;
-  kind: 'gravity' | 'ingredient' | 'tasting' | 'note' | 'temperature' | 'ph' | 'bottled';
-  /** SG for gravity, °C for temperature, pH for ph. */
+  kind: 'gravity' | 'feeding' | 'ingredient' | 'tasting' | 'note' | 'temperature' | 'ph' | 'bottled';
+  /** SG for gravity, and after the sugar for feeding; °C for temperature, pH for ph. */
   value: number | null;
   note: string;
   /** The batch's original gravity: the first reading in the file. */
@@ -23,16 +23,43 @@ export interface ImportEntry {
   rating?: number | null;
   tempUnit?: TempUnit;
   ingredient?: { name: string; quantity: string; unit: string };
-  /** For bottling: the bottles filled, one per size. */
+  /** For bottling: what was filled, one per size. Any of them can turn out to be a racking (see ImportChoices.racked). */
   bottles?: ImportBottles[];
   /** The other app had a photo here that isn't brought over. */
   photoMissing?: boolean;
 }
 
 export interface ImportBottles {
+  /** Stable within the file, for choosing between bottles and a racking. */
+  key: string;
   count: number;
   sizeMl: number;
+  /** The size as the other app wrote it, such as "1 gal". */
+  size: string;
   carbonation: CarbLevel | null;
+  /** What was noted about them. */
+  note: string;
+}
+
+/** Bigger than a magnum: a jug or a carboy, so what the other app calls bottling was a racking. */
+const VESSEL_OVER_ML = 2000;
+export const looksRacked = (b: ImportBottles): boolean => b.sizeMl > VESSEL_OVER_ML;
+
+/** Every bottling's sizes, in time order, with the entry they belong to. */
+export function bottlingsOf(entries: ImportEntry[]): { entry: ImportEntry; bottles: ImportBottles }[] {
+  return entries.flatMap((entry) => (entry.bottles ?? []).map((bottles) => ({ entry, bottles })));
+}
+
+/** The first bottling that filled bottles, rather than being a racking. */
+export function firstBottled(entries: ImportEntry[], racked: Set<string>): ImportEntry | undefined {
+  return entries.find((e) => e.bottles?.some((b) => !racked.has(b.key)));
+}
+
+/** The stage the entries say it's in, and why in a few words. */
+export function stageFor(entries: ImportEntry[], racked: Set<string>): { status: BatchStatus; statusReason: string } {
+  if (firstBottled(entries, racked)) return { status: 'bottled', statusReason: 'the file has bottling' };
+  if (entries.some((e) => e.final)) return { status: 'aging', statusReason: 'the file has a final reading but no bottling' };
+  return { status: 'primary', statusReason: 'the file has no final reading or bottling' };
 }
 
 /** A line for the batch's ingredient list: the additions of one ingredient, in one unit and stage, added up. */
@@ -70,8 +97,12 @@ export interface ImportPlan {
   /** Rows read, and rows that couldn't be used. */
   rows: number;
   skipped: number;
+  /** Smart hydrometer readings left out, to keep the first and the last of each day. */
+  thinned: number;
   entries: ImportEntry[];
   lines: ImportLine[];
+  /** The bottlings (ImportBottles keys) that look like rackings: see looksRacked. */
+  racked: string[];
 }
 
 /** What the person chose in the preview. */
@@ -89,12 +120,16 @@ export interface ImportChoices {
   entryKeys: Set<string>;
   /** The ingredient lines kept, with any stage changed. */
   lines: ImportLine[];
+  /** The bottlings to log as Racked, off the Cellar. */
+  racked: Set<string>;
 }
 
 export interface ImportRecords {
   batch: Batch;
   events: BatchEvent[];
   cellar: CellarEntry[];
+  /** The timeline entries each file entry became: two for a bottling that was partly a racking. */
+  byKey: Map<string, BatchEvent[]>;
 }
 
 /** A name compared loosely: lowercase, single spaces, and a plural last word made singular ("Blueberries" and "blueberry"). */
@@ -140,6 +175,11 @@ const amountText = (quantity: string, unit: string) => [quantity, unit].filter(B
 /** "4 × 750 mL, 2 × 500 mL", as the Bottled entry's note. */
 export function bottlesNote(bottles: ImportBottles[]): string {
   return bottles.map((b) => `${b.count} × ${fmtBottle(b.sizeMl)}`).join(', ');
+}
+
+/** The sizes on the first line, then what was noted about them. */
+function filledNote(sizes: string, bottles: ImportBottles[]): string {
+  return [sizes, ...new Set(bottles.map((b) => b.note).filter(Boolean))].join('\n');
 }
 
 /**
@@ -195,14 +235,17 @@ export function buildImport(plan: ImportPlan, choices: ImportChoices, library: L
     color: choices.color,
     rating: null,
     notes: '',
-    ...(choices.status === 'archived' ? { statusBeforeArchive: kept.some((e) => e.kind === 'bottled') ? ('bottled' as const) : ('primary' as const) } : {}),
+    ...(choices.status === 'archived' ? { statusBeforeArchive: firstBottled(kept, choices.racked) ? ('bottled' as const) : ('primary' as const) } : {}),
   };
 
   const events: BatchEvent[] = [];
   const bottlings: { event: BatchEvent; bottles: ImportBottles[] }[] = [];
+  const byKey = new Map<string, BatchEvent[]>();
   for (const e of kept) {
+    const from = events.length;
     const common = { ...stamp(), batchId, date: e.date, note: e.note, value: e.value };
     if (e.kind === 'gravity') events.push({ ...common, type: 'gravity', ...(e.og ? { og: true } : {}), ...(e.final ? { final: true } : {}) });
+    else if (e.kind === 'feeding') events.push({ ...common, type: 'feeding' });
     else if (e.kind === 'temperature') events.push({ ...common, type: 'temperature', tempUnit: e.tempUnit });
     else if (e.kind === 'ph') events.push({ ...common, type: 'ph' });
     else if (e.kind === 'tasting') events.push({ ...common, type: 'tasting', rating: e.rating ?? null });
@@ -222,10 +265,16 @@ export function buildImport(plan: ImportPlan, choices: ImportChoices, library: L
         ...(lineId ? { ingredientLineId: lineId } : {}),
       });
     } else if (e.kind === 'bottled') {
-      const event: BatchEvent = { ...common, type: 'status', toStatus: 'bottled', fromStatus: 'primary', auto: false, note: bottlesNote(e.bottles ?? []) + (e.note ? `\n${e.note}` : '') };
-      events.push(event);
-      bottlings.push({ event, bottles: e.bottles ?? [] });
+      const vessels = (e.bottles ?? []).filter((b) => choices.racked.has(b.key));
+      const bottles = (e.bottles ?? []).filter((b) => !choices.racked.has(b.key));
+      if (vessels.length) events.push({ ...common, type: 'rack', note: filledNote(`Into ${vessels.map((b) => `${b.count} × ${b.size}`).join(', ')}`, vessels) });
+      if (bottles.length) {
+        const event: BatchEvent = { ...common, ...(vessels.length ? stamp() : {}), type: 'status', toStatus: 'bottled', fromStatus: bottlings.length ? 'bottled' : 'primary', auto: false, note: filledNote(bottlesNote(bottles), bottles) };
+        events.push(event);
+        bottlings.push({ event, bottles });
+      }
     }
+    byKey.set(e.key, events.slice(from));
   }
 
   const abv = batchAbv(batch, events);
@@ -249,12 +298,12 @@ export function buildImport(plan: ImportPlan, choices: ImportChoices, library: L
         extraIcons: batch.extraIcons ?? [],
         color: batch.color,
         rating: null,
-        notes: '',
+        notes: b.note,
       };
       cellar.push(entry);
       ids.push(entry.id);
     }
     event.cellarEntryIds = ids;
   }
-  return { batch, events, cellar };
+  return { batch, events, cellar, byKey };
 }

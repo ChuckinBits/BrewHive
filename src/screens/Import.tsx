@@ -11,16 +11,17 @@ import { TypeField } from '../components/TypeField.tsx';
 import { Field, TopBar, UnitField, VOLUME_UNITS, toast } from '../components/ui.tsx';
 import { Icon } from '../icons/Icon.tsx';
 import { eventValue } from './batch/entries.ts';
-import { buildImport, matchIngredient, type ImportEntry, type ImportLine, type ImportPlan } from '../lib/importing.ts';
+import { bottlingsOf, buildImport, firstBottled, matchIngredient, stageFor, type ImportEntry, type ImportLine, type ImportPlan } from '../lib/importing.ts';
 import { readMeadCorner } from '../lib/meadcorner.ts';
 import { fmtDate, fmtSG, newId, plural, volumeFromInput } from '../lib/format.ts';
 import { volumeUnitOf } from '../lib/units.ts';
 import { goBack, navigate } from '../lib/router.tsx';
 
-/** Bigger than any journal: a file this size is something else. */
-const MAX_BYTES = 5 * 1024 * 1024;
+/** Bigger than any journal, even one with a year of hydrometer readings: a file this size is something else. */
+const MAX_BYTES = 50 * 1024 * 1024;
 
 export function ImportScreen() {
+  const { tempUnit } = useSettings();
   const [plan, setPlan] = useState<ImportPlan | null>(null);
   const [error, setError] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
@@ -31,7 +32,7 @@ export function ImportScreen() {
     setError('');
     try {
       if (file.size > MAX_BYTES) throw new Error('This file is too big to be a batch journal.');
-      setPlan(readMeadCorner(await file.text(), file.name));
+      setPlan(readMeadCorner(await file.text(), file.name, tempUnit));
     } catch (e) {
       setPlan(null);
       setError(e instanceof Error ? e.message : 'The file could not be read.');
@@ -82,7 +83,11 @@ function ImportPreview({ plan, onOtherFile }: { plan: ImportPlan; onOtherFile: (
   const [draft, setDraft] = useState<Draft>({ name: plan.name, beverageType: plan.beverageType, style: plan.style, icon: plan.icon, extraIcons: [], color: plan.color });
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
   const naming = useNameAndStyle(draft, set);
-  const [status, setStatus] = useState<BatchStatus>(plan.status);
+  const [racked, setRacked] = useState(() => new Set(plan.racked));
+  // The stage follows the bottlings until it's picked by hand.
+  const [picked, setPicked] = useState<BatchStatus | null>(null);
+  const guess = stageFor(plan.entries, racked);
+  const status = picked ?? guess.status;
   const [volume, setVolume] = useState('');
   const [volumeUnit, setVolumeUnit] = useState<VolumeUnit>(volumeUnitOf(settings));
   const [ticked, setTicked] = useState(() => new Set(plan.entries.map((e) => e.key)));
@@ -92,38 +97,41 @@ function ImportPreview({ plan, onOtherFile }: { plan: ImportPlan; onOtherFile: (
 
   // Every entry as it would be saved, to show it with the timeline's own titles and values.
   const shown = useMemo(() => {
-    const all = buildImport(plan, { ...draft, status: plan.status, volumeL: null, volumeUnit: 'gal', entryKeys: new Set(plan.entries.map((e) => e.key)), lines: plan.lines }, library, new Date().toISOString(), newId);
-    return new Map(plan.entries.map((e, i) => [e.key, all.events[i]]));
-  }, [plan, library, draft]);
+    const all = buildImport(plan, { ...draft, status: plan.status, volumeL: null, volumeUnit: 'gal', entryKeys: new Set(plan.entries.map((e) => e.key)), lines: plan.lines, racked }, library, new Date().toISOString(), newId);
+    return all.byKey;
+  }, [plan, library, draft, racked]);
   const categoryOf = (name: string) => matchIngredient(name, library)?.category;
   const titleOf = (e: ImportEntry) => {
-    const event = shown.get(e.key)!;
     if (e.photoMissing) return 'Photo';
-    return eventTitle(event, e.ingredient ? categoryOf(e.ingredient.name) : undefined);
+    return shown.get(e.key)!.map((event) => eventTitle(event, e.ingredient ? categoryOf(e.ingredient.name) : undefined)).join(', ');
   };
   const detailOf = (e: ImportEntry) => {
-    const event = shown.get(e.key)!;
-    const value = e.kind === 'tasting' ? (e.rating != null ? `${e.rating}/10` : '') : eventValue(event, settings);
-    const note = e.kind === 'bottled' ? event.note : e.note;
+    const events = shown.get(e.key)!;
+    const value = e.kind === 'tasting' ? (e.rating != null ? `${e.rating}/10` : '') : eventValue(events[0], settings);
+    const note = e.kind === 'bottled' ? events.map((event) => event.note).join('\n') : e.note;
     return [value, note.replace(/\s*\n\s*/g, ' · ')].filter(Boolean).join(' · ');
   };
 
   const kept = plan.entries.filter((e) => ticked.has(e.key));
   const count = (kind: ImportEntry['kind'], also?: (e: ImportEntry) => boolean) => kept.filter((e) => e.kind === kind && (!also || also(e))).length;
   const photos = kept.filter((e) => e.photoMissing).length;
-  const bottles = kept.filter((e) => e.kind === 'bottled').reduce((sum, e) => sum + (e.bottles ?? []).reduce((s, b) => s + b.count, 0), 0);
+  const bottles = kept.filter((e) => e.kind === 'bottled').reduce((sum, e) => sum + (e.bottles ?? []).reduce((s, b) => s + (racked.has(b.key) ? 0 : b.count), 0), 0);
+  const rackings = kept.filter((e) => e.bottles?.some((b) => racked.has(b.key))).length;
   const tally = [
     [count('ingredient'), plural(count('ingredient'), 'ingredient entry', 'ingredient entries')],
     [count('gravity'), plural(count('gravity'), 'gravity reading')],
+    [count('feeding'), plural(count('feeding'), 'step feeding')],
     [count('tasting'), plural(count('tasting'), 'tasting')],
     [count('note'), plural(count('note'), 'note')],
     [count('temperature'), plural(count('temperature'), 'temperature')],
     [count('ph'), plural(count('ph'), 'pH reading')],
+    [rackings, plural(rackings, 'racking')],
     [bottles, `${plural(bottles, 'bottle')} to the Cellar`],
   ].filter(([n]) => n) as [number, string][];
   const og = plan.entries.find((e) => e.og);
-  const bottled = plan.entries.find((e) => e.kind === 'bottled');
-  const facts = [`Started ${fmtDate(plan.startDate)}`, og && ticked.has(og.key) ? `OG ${fmtSG(og.value!)}` : '', bottled && ticked.has(bottled.key) ? `Bottled ${fmtDate(bottled.date)}` : ''].filter(Boolean).join(' · ');
+  const bottled = firstBottled(kept, racked);
+  const bottlings = bottlingsOf(kept);
+  const facts = [`Started ${fmtDate(plan.startDate)}`, og && ticked.has(og.key) ? `OG ${fmtSG(og.value!)}` : '', bottled ? `Bottled ${fmtDate(bottled.date)}` : ''].filter(Boolean).join(' · ');
   const duplicate = existing.some((b) => b.name.trim().toLowerCase() === draft.name.trim().toLowerCase() && b.startDate === plan.startDate);
 
   const toggle = (key: string) =>
@@ -141,7 +149,7 @@ function ImportPreview({ plan, onOtherFile }: { plan: ImportPlan; onOtherFile: (
     if (volume.trim() && (volumeL == null || volumeL <= 0)) return setError('Volume should be a number, such as 1 or 5.');
     setSaving(true);
     try {
-      const records = buildImport(plan, { ...draft, status, volumeL, volumeUnit, entryKeys: ticked, lines }, await ingredients.list(), new Date().toISOString(), newId);
+      const records = buildImport(plan, { ...draft, status, volumeL, volumeUnit, entryKeys: ticked, lines, racked }, await ingredients.list(), new Date().toISOString(), newId);
       await saveImport(records);
       navigate(`/batches/${records.batch.id}`, { replace: true });
       toast(`Imported ${records.batch.name}`, {
@@ -188,8 +196,8 @@ function ImportPreview({ plan, onOtherFile }: { plan: ImportPlan; onOtherFile: (
         <StyleField value={draft.style} type={draft.beverageType} onChange={naming.onStyle} />
       </div>
       <div className="form-pair">
-        <Field label="Stage" hint={status === plan.status ? `${statusName(plan.status)}, because ${plan.statusReason}.` : undefined}>
-          <select value={status} onChange={(e) => setStatus(e.target.value as BatchStatus)}>
+        <Field label="Stage" hint={status === guess.status ? `${statusName(guess.status)}, because ${guess.statusReason}.` : undefined}>
+          <select value={status} onChange={(e) => setPicked(e.target.value as BatchStatus)}>
             {BATCH_STATUSES.filter((s) => s.id !== 'split' && s.id !== 'planned').map((s) => (
               <option key={s.id} value={s.id}>
                 {s.label}
@@ -219,6 +227,45 @@ function ImportPreview({ plan, onOtherFile }: { plan: ImportPlan; onOtherFile: (
         <p className="warning import-photos" role="note">
           <strong>{plural(photos, 'photo')} can't be imported.</strong> {plan.source} keeps photos online, and BrewHive doesn't download from other apps. Their captions come in as notes, and you can add
           the photos to those entries afterwards.
+        </p>
+      )}
+      {bottlings.length > 0 && (
+        <section className="card import-bottlings">
+          <h2>Bottlings</h2>
+          <p className="field-hint">Anything over 2 liters starts as Racked. It goes on the timeline, not in the Cellar.</p>
+          <ul className="import-lines">
+            {bottlings.map(({ entry, bottles: b }) => (
+              <li key={b.key} className="import-line">
+                <span className="import-line-text">
+                  <strong>
+                    {b.count} × {b.size}
+                  </strong>
+                  <span className="muted import-bottling-note">{[fmtDate(entry.date), b.note.replace(/\s*\n\s*/g, ' · ')].filter(Boolean).join(' · ')}</span>
+                </span>
+                <select
+                  name={`filled-${b.key}`}
+                  aria-label={`${b.count} × ${b.size}, ${fmtDate(entry.date)}`}
+                  value={racked.has(b.key) ? 'racked' : 'bottles'}
+                  onChange={(e) =>
+                    setRacked((now) => {
+                      const next = new Set(now);
+                      if (e.target.value === 'racked') next.add(b.key);
+                      else next.delete(b.key);
+                      return next;
+                    })
+                  }
+                >
+                  <option value="bottles">Bottles</option>
+                  <option value="racked">Racked</option>
+                </select>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {plan.thinned > 0 && (
+        <p className="field-hint import-thinned">
+          The hydrometer's first reading comes in, then its last one each day. {plan.thinned.toLocaleString()} in between {plan.thinned === 1 ? 'is' : 'are'} left out.
         </p>
       )}
       {plan.skipped > 0 && (

@@ -1,17 +1,19 @@
-// Reading a batch journal exported from MeadCorner as CSV: one batch per file, one row per entry.
+// Reading a batch journal exported from MeadCorner as CSV: one batch per file, one row per entry. Row types are
+// gravity, temperature, ph, step_feed, addition, tasting, note, bottling and photo, then hydrometer for the
+// readings of a smart one.
 // Columns: local_time, utc_time, type, gravity, final_reading, temperature, temperature_unit, ph,
 // gravity_before, gravity_after, volume_change, volume_change_unit, ingredient, amount, amount_unit,
 // rating, bottle_count, bottle_size, bottle_size_unit, carbonation, device, battery, title, notes, url.
 // Photos (url) are links to MeadCorner's own storage: they're never fetched or kept.
 
-import { MEAD_STYLES, type BeverageType, type BatchStatus, type CarbLevel, type IngredientStage } from '../db/types.ts';
+import { MEAD_STYLES, type BeverageType, type CarbLevel, type IngredientStage, type TempUnit } from '../db/types.ts';
 import { FLAVORS } from '../icons/flavors.ts';
 import { DEFAULT_FLAVOR, getFlavor } from '../icons/flavorColors.ts';
 import { fToC } from './calc.ts';
 import { csvRecords } from './csv.ts';
-import { linesFor, looseName, type ImportBottles, type ImportEntry, type ImportPlan } from './importing.ts';
+import { bottlingsOf, firstBottled, linesFor, looksRacked, looseName, stageFor, type ImportBottles, type ImportEntry, type ImportPlan } from './importing.ts';
 import { meadStyleFor } from './suggest.ts';
-import { toLocalMinute } from './format.ts';
+import { fmtTemp, toLocalMinute } from './format.ts';
 
 /** Whether a CSV's header is a MeadCorner journal's. */
 export function isMeadCorner(header: string[]): boolean {
@@ -62,7 +64,7 @@ const UNIT_IDS: Record<string, string> = {
   cup: 'cup', cups: 'cup',
   'fl oz': 'fl oz', floz: 'fl oz', 'fl. oz': 'fl oz', 'fluid ounce': 'fl oz', 'fluid ounces': 'fl oz',
   packet: 'packet', packets: 'packet', pkt: 'packet', sachet: 'packet', sachets: 'packet',
-  count: '', each: '', ea: '', pcs: '', piece: '', pieces: '',
+  count: '', each: '', ea: '', pc: '', pcs: '', piece: '', pieces: '', other: '',
 };
 export function unitFor(unit: string): string {
   const u = unit.trim();
@@ -100,21 +102,37 @@ const num = (text: string | undefined): number | null => {
   const n = Number(t);
   return Number.isFinite(n) ? n : null;
 };
-const noteOf = (r: Record<string, string>) => [r.title?.trim(), r.notes?.trim()].filter(Boolean).join('\n');
 const isGravity = (n: number | null): n is number => n != null && n >= 0.98 && n <= 1.2;
 
+/** A row of the journal: the CSV's columns by name. */
+type Row = Record<string, string>;
+/** MeadCorner writes a ' before text that a spreadsheet would run as a formula. */
+const plain = (text: string | undefined): string => (text ?? '').replace(/^'(?=[=+\-@\t\r])/, '').trim();
+
+/** Ends the key of the reading before a step feeding. */
+const BEFORE = '-before';
+
+/** What's known besides the journal's rows. */
+interface About {
+  fileName: string;
+  name: string;
+}
+
 /**
- * What a MeadCorner journal becomes: entries in file order, and the ingredient lines they add up to.
- * The first gravity reading is the OG. Bottling rows at the same moment are one bottling. Hydrometer
- * readings (rows with a device) are kept to the last one each day. Rows that can't be used are counted.
+ * What a MeadCorner journal becomes: entries in time order, and the ingredient lines they add up to.
+ * The first gravity reading is the OG. Bottling rows at the same moment are one bottling, and those too
+ * big for bottles start as rackings. Rows that can't be used are counted.
  */
-export function readMeadCorner(text: string, fileName: string): ImportPlan {
+export function readMeadCorner(text: string, fileName: string, tempUnit: TempUnit = 'C'): ImportPlan {
   const { header, records } = csvRecords(text);
   if (!isMeadCorner(header)) throw new Error("This file isn't a MeadCorner journal. Export the batch's journal from MeadCorner as CSV and choose that file.");
+  return planFromRows(records, { fileName, name: nameFromFile(fileName) }, tempUnit);
+}
+
+function planFromRows(records: Row[], about: About, tempUnit: TempUnit): ImportPlan {
   const entries: ImportEntry[] = [];
+  const device: DeviceReading[] = [];
   let skipped = 0;
-  let ogFound = false;
-  const deviceDays = new Map<string, number>();
   const bottlingAt = new Map<string, ImportEntry>();
 
   records.forEach((r, i) => {
@@ -122,29 +140,29 @@ export function readMeadCorner(text: string, fileName: string): ImportPlan {
     const type = (r.type ?? '').trim().toLowerCase();
     if (!date) return skipped++;
     const key = `row-${i + 2}`;
-    const note = noteOf(r);
-    if (type === 'gravity' || (type === '' && r.gravity?.trim())) {
+    const note = [plain(r.title), plain(r.notes)].filter(Boolean).join('\n');
+    if (type === 'hydrometer' || (type === 'gravity' && r.device?.trim())) {
       const value = num(r.gravity);
       if (!isGravity(value)) return skipped++;
-      const device = r.device?.trim();
-      if (device) {
-        // A hydrometer logs often: keep the day's last reading.
-        const dayKey = `${device}|${date.slice(0, 10)}`;
-        const at = deviceDays.get(dayKey);
-        const entry: ImportEntry = { key, date, kind: 'gravity', value, note: note || `From ${device}` };
-        if (at != null) entries[at] = entry;
-        else {
-          deviceDays.set(dayKey, entries.length);
-          entries.push(entry);
-        }
-        return;
-      }
-      const og = !ogFound;
-      ogFound = true;
+      const t = num(r.temperature);
+      const celsius = t == null ? null : /^f/i.test(r.temperature_unit?.trim() ?? '') ? fToC(t) : t;
+      device.push({ key, date, value, celsius, name: plain(r.device) || 'the hydrometer' });
+    } else if (type === 'gravity' || (type === '' && r.gravity?.trim())) {
+      const value = num(r.gravity);
+      if (!isGravity(value)) return skipped++;
       const final = /^(yes|true|1|y)$/i.test(r.final_reading?.trim() ?? '');
-      entries.push({ key, date, kind: 'gravity', value, note, ...(og ? { og: true } : {}), ...(final && !og ? { final: true } : {}) });
+      entries.push({ key, date, kind: 'gravity', value, note, ...(final ? { final: true } : {}) });
+    } else if (type === 'step_feed') {
+      // The reading before the sugar, then the feeding with the one after, so the ABV counts both.
+      const before = num(r.gravity_before);
+      const after = num(r.gravity_after);
+      const change = [r.volume_change?.trim(), unitFor(r.volume_change_unit ?? '')].filter(Boolean).join(' ');
+      const what = [plain(r.ingredient), r.volume_change?.trim() ? `Volume up ${change}` : '', note].filter(Boolean).join('\n');
+      if (!isGravity(before) && !isGravity(after) && !what) return skipped++;
+      if (isGravity(before)) entries.push({ key: key + BEFORE, date, kind: 'gravity', value: before, note: 'Before step feeding' });
+      entries.push({ key, date, kind: 'feeding', value: isGravity(after) ? after : null, note: what });
     } else if (type === 'addition') {
-      const name = r.ingredient?.trim();
+      const name = plain(r.ingredient);
       if (!name) return skipped++;
       entries.push({ key, date, kind: 'ingredient', value: null, note, ingredient: { name, quantity: (r.amount ?? '').trim(), unit: unitFor(r.amount_unit ?? '') } });
     } else if (type === 'tasting') {
@@ -154,17 +172,17 @@ export function readMeadCorner(text: string, fileName: string): ImportPlan {
       const count = num(r.bottle_count);
       const ml = bottleMl(r.bottle_size ?? '', r.bottle_size_unit ?? '');
       if (count == null || count < 1 || ml == null) return skipped++;
-      const bottles: ImportBottles = { count: Math.round(count), sizeMl: ml, carbonation: carbFor(r.carbonation ?? '') };
+      const size = `${r.bottle_size.trim()} ${unitFor(r.bottle_size_unit?.trim() || 'mL')}`;
+      const bottles: ImportBottles = { key, count: Math.round(count), sizeMl: ml, size, carbonation: carbFor(r.carbonation ?? ''), note };
       // Rows saved together are one bottling, in several sizes.
       const moment = (r.utc_time?.trim() || date).slice(0, 19);
       const open = bottlingAt.get(moment);
       if (open) {
-        const same = open.bottles!.find((b) => Math.round(b.sizeMl) === Math.round(ml) && b.carbonation === bottles.carbonation);
+        const same = open.bottles!.find((b) => Math.round(b.sizeMl) === Math.round(ml) && b.carbonation === bottles.carbonation && b.note === note);
         if (same) same.count += bottles.count;
         else open.bottles!.push(bottles);
-        if (note && !open.note.includes(note)) open.note = [open.note, note].filter(Boolean).join('\n');
       } else {
-        const entry: ImportEntry = { key, date, kind: 'bottled', value: null, note, bottles: [bottles] };
+        const entry: ImportEntry = { key, date, kind: 'bottled', value: null, note: '', bottles: [bottles] };
         bottlingAt.set(moment, entry);
         entries.push(entry);
       }
@@ -187,45 +205,91 @@ export function readMeadCorner(text: string, fileName: string): ImportPlan {
     } else skipped++;
   });
 
+  const fromDevice = thinned(device, tempUnit);
+  entries.push(...fromDevice);
   if (entries.length === 0) throw new Error('No entries could be read from this file.');
-  // The file is in time order, but sort anyway, keeping the file's order within a minute.
+  // Hydrometer rows come after the journal's, so put them all in time order, keeping the file's order within a minute.
   const order = new Map(entries.map((e, i) => [e.key, i]));
   entries.sort((a, b) => a.date.localeCompare(b.date) || order.get(a.key)! - order.get(b.key)!);
 
+  const og = ogOf(entries, new Set(fromDevice.map((e) => e.key)));
+  if (og) {
+    og.og = true;
+    delete og.final;
+  }
   const finalEntry = [...entries].reverse().find((e) => e.final);
   for (const e of entries) if (e.final && e !== finalEntry) delete e.final;
-  const bottled = entries.find((e) => e.kind === 'bottled');
+  const racked = bottlingsOf(entries).flatMap(({ bottles }) => (looksRacked(bottles) ? [bottles.key] : []));
+  const bottled = firstBottled(entries, new Set(racked));
   const stageOf = (e: ImportEntry): IngredientStage => {
     if (bottled && e.date.slice(0, 10) === bottled.date.slice(0, 10)) return 'bottling';
     if (finalEntry && e.date > finalEntry.date) return 'aging';
     return 'primary';
   };
 
-  const name = nameFromFile(fileName);
+  const { name } = about;
   const beverageType = typeFor(name);
   const ingredientNames = entries.flatMap((e) => (e.ingredient ? [e.ingredient.name] : []));
   const icon = flavorFor([name]) ?? flavorFor(ingredientNames) ?? DEFAULT_FLAVOR;
   const namedStyle = MEAD_STYLES.find((s) => new RegExp(`\\b${s.name}\\b`, 'i').test(name))?.name;
   const style = beverageType === 'mead' ? (namedStyle ?? meadStyleFor(icon)) : '';
-  const status: BatchStatus = bottled ? 'bottled' : finalEntry ? 'aging' : 'primary';
-  const statusReason = bottled ? 'the file has bottling' : finalEntry ? 'the file has a final reading but no bottling' : 'the file has no final reading or bottling';
 
   return {
     source: 'MeadCorner',
-    fileName,
+    fileName: about.fileName,
     name,
     beverageType,
     style,
     icon,
     color: getFlavor(icon).color,
-    status,
-    statusReason,
+    ...stageFor(entries, new Set(racked)),
     startDate: entries[0].date.slice(0, 10),
     firstDate: entries[0].date,
     lastDate: entries[entries.length - 1].date,
     rows: records.length,
     skipped,
+    thinned: device.length - fromDevice.length,
     entries,
     lines: linesFor(entries, stageOf),
+    racked,
   };
+}
+
+/** A reading a smart hydrometer sent. */
+interface DeviceReading {
+  key: string;
+  date: string;
+  value: number;
+  celsius: number | null;
+  name: string;
+}
+
+/** Hydrometers send a reading every few minutes: keep each one's first, then its last of each day. */
+function thinned(readings: DeviceReading[], tempUnit: TempUnit): ImportEntry[] {
+  const kept = new Map<string, DeviceReading>();
+  const lastOf = new Map<string, DeviceReading>();
+  for (const r of [...readings].sort((a, b) => a.date.localeCompare(b.date))) {
+    if (!kept.has(r.name)) kept.set(r.name, r);
+    lastOf.set(`${r.name}|${r.date.slice(0, 10)}`, r);
+  }
+  return [...new Set([...kept.values(), ...lastOf.values()])].map((r) => ({
+    key: r.key,
+    date: r.date,
+    kind: 'gravity' as const,
+    value: r.value,
+    note: [r.celsius == null ? '' : fmtTemp(r.celsius, tempUnit), `From ${r.name}`].filter(Boolean).join(' · '),
+  }));
+}
+
+/**
+ * The OG: the first gravity reading, unless a step feeding came before it. One typed in within a day of a
+ * hydrometer's first reading wins, as hydrometers take a while to settle.
+ */
+function ogOf(entries: ImportEntry[], fromDevice: Set<string>): ImportEntry | undefined {
+  const start = entries.findIndex((e) => e.kind === 'feeding');
+  const readings = entries.slice(0, start < 0 ? undefined : start).filter((e) => e.kind === 'gravity' && !e.key.endsWith(BEFORE));
+  const first = readings[0];
+  if (!first || !fromDevice.has(first.key)) return first;
+  const dayLater = Date.parse(first.date) + 24 * 60 * 60 * 1000;
+  return readings.find((e) => !fromDevice.has(e.key) && Date.parse(e.date) <= dayLater) ?? first;
 }
