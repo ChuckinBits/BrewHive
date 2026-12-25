@@ -20,7 +20,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const sheet = () => p.getByRole('dialog');
   const kind = (name) => sheet().getByRole('button', { name, exact: true }).click();
   const field = () => sheet().getByLabel('Given to (optional)');
-  const chips = async () => (await sheet().getByRole('group', { name: "People you've gifted before" }).getByRole('button').allTextContents()).join('|');
+  const chips = async () => (await sheet().getByRole('group', { name: "Names you've used before" }).getByRole('button').allTextContents()).join('|');
   const chip = (name) => sheet().getByRole('button', { name, exact: true });
   const save = async (button) => { await sheet().getByRole('button', { name: button }).click(); await sheet().waitFor({ state: 'detached' }); };
   const row = (text) => p.locator('.timeline-row', { hasText: text });
@@ -36,7 +36,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await kind('Competition');
   ok((await field().count()) === 0, 'nor has Competition');
   await kind('Gifted');
-  ok(await until(async () => (await field().count()) === 1 && (await chips()) === 'The neighbors'), 'Gifted has it, with the names used before');
+  ok(await until(async () => (await field().count()) === 1 && (await chips()) === 'The neighbors|Jo'), 'Gifted has it, with the names used before, tasters too');
 
   // A new name
   await field().fill('Sam');
@@ -46,7 +46,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
 
   // Tapping a name, and tapping it again
   await p.getByRole('button', { name: 'Log a pour' }).click(); await kind('Gifted');
-  ok(await until(async () => (await chips()) === 'Sam|The neighbors'), 'the latest name comes first');
+  ok(await until(async () => (await chips()) === 'Sam|The neighbors|Jo'), 'the latest name comes first');
   await chip('Sam').click();
   ok((await field().inputValue()) === 'Sam' && (await chip('Sam').getAttribute('aria-pressed')) === 'true', 'tapping a name fills it in');
   await p.screenshot({ path: out + '/giftnames.png' });

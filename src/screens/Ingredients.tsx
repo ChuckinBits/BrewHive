@@ -15,6 +15,7 @@ import { newId, plural } from '../lib/format.ts';
 import { Link, goBack } from '../lib/router.tsx';
 import { useStock } from '../lib/useStock.ts';
 import { averageCost, fmtAmount, type Ledger, type StockStatus } from '../lib/stock.ts';
+import { YeastStatsLink } from './Statistics.tsx';
 import { StockCard } from '../components/StockCard.tsx';
 
 /**
@@ -523,6 +524,7 @@ export function IngredientForm({ item, all, categories, startCategory, startName
   return (
     <>
       {!onDone && <TopBar title={item ? item.name : 'New ingredient'} back="/ingredients" />}
+      {item?.category === 'yeast' && !onDone && <YeastStatsLink item={item} />}
       {item && !onDone && <StockCard item={item} />}
       <form
         className="form"

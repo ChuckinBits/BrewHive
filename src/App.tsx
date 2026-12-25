@@ -22,6 +22,7 @@ import { BatchDetailScreen } from './screens/BatchDetail.tsx';
 import { BatchFormScreen } from './screens/BatchForm.tsx';
 import { BatchesScreen } from './screens/Batches.tsx';
 import { CellarDetailScreen, CellarFormScreen, CellarScreen } from './screens/Cellar.tsx';
+import { PeopleScreen, StatisticsPersonScreen, StatisticsScreen, YeastScreen, YeastsScreen } from './screens/Statistics.tsx';
 import { CellarStatsScreen, CompetitionsScreen, DrankScreen, GiftedScreen, GiftedToScreen } from './screens/CellarStats.tsx';
 import { startSync } from './lib/sync.ts';
 import { MoreScreen } from './screens/More.tsx';
@@ -49,7 +50,7 @@ const isShared = (path: string) => /^\/[rs](\/|$)/.test(path);
 function activeTab(path: string): string {
   if (path.startsWith('/recipes') || isShared(path)) return '/recipes';
   if (path.startsWith('/cellar')) return '/cellar';
-  if (path.startsWith('/more') || isSyncPage(path) || path.startsWith('/ingredients') || path.startsWith('/equipment') || path.startsWith('/shopping') || path.startsWith('/calculators') || path.startsWith('/reminders')) return '/more';
+  if (path.startsWith('/more') || isSyncPage(path) || path.startsWith('/ingredients') || path.startsWith('/equipment') || path.startsWith('/shopping') || path.startsWith('/calculators') || path.startsWith('/reminders') || path.startsWith('/statistics')) return '/more';
   return '/';
 }
 
@@ -74,6 +75,11 @@ function pickScreen(path: string, query: URLSearchParams, isNew: boolean): React
   if (path === '/cellar-stats/gifted') return <GiftedScreen year={query.get('year')} />;
   if (path === '/cellar-stats/gifted/person') return <GiftedToScreen who={query.get('who') ?? ''} />;
   if (path === '/cellar-stats/competitions') return <CompetitionsScreen year={query.get('year')} />;
+  if (path === '/statistics') return <StatisticsScreen year={query.get('year')} />;
+  if (path === '/statistics/yeasts') return <YeastsScreen by={query.get('by')} />;
+  if (path === '/statistics/yeast') return <YeastScreen of={query.get('of') ?? ''} />;
+  if (path === '/statistics/people') return <PeopleScreen year={query.get('year')} />;
+  if (path === '/statistics/person') return <StatisticsPersonScreen who={query.get('who') ?? ''} />;
   if (path === '/cellar/new') return <CellarFormScreen />;
   if ((m = matchPath('/cellar/:id/edit', path))) return <CellarFormScreen id={m.id} />;
   if ((m = matchPath('/cellar/:id', path))) return <CellarDetailScreen id={m.id} />;
