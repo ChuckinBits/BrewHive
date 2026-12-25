@@ -929,8 +929,8 @@ export interface Settings {
   mode?: 'simple' | 'advanced';
   /** Set once the welcome has been seen, so it shows only on a first visit. */
   welcomed?: boolean;
-  /** Lessons: those done, the one going on and its step, and whether Get started was closed on Batches. */
-  lessons?: { done: string[]; active: { id: string; step: number } | null; closed?: boolean } | null;
+  /** Lessons: those done, and the one going on and its step. */
+  lessons?: { done: string[]; active: { id: string; step: number } | null } | null;
   /** The sample data loaded, by store, so Clear the sample data takes away just that. */
   sample?: { loadedAt: string; ids: Record<string, string[]> } | null;
   /** In Advanced, features switched off under Customize. Missing means on. */

@@ -53,6 +53,11 @@ versions are releases within a milestone.
 - Taster names suggested for a new tasting always start with the latest, also when two were
   logged in the same minute.
 
+### Lessons
+
+- **No more Get started card on Batches.** If you say no to Show me around, or stop a lesson,
+  BrewHive doesn't ask again. Lessons are in More whenever you want one.
+
 ### Your own server
 
 - **Run BrewHive with Docker:** put your address and a sync code in one file, and one

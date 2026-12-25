@@ -3,7 +3,7 @@ const BASE = process.env.BREWHIVE_URL || 'http://localhost:4173';
 // A first visit: the welcome asks Simple or Advanced and offers to show you around, which loads the
 // sample batches and starts Lesson 1, Getting around. A lesson rings what to tap, keeps its tip
 // above the tab bar as the page scrolls, shows an arrow when what to tap is off screen, and moves on
-// when a step's done (or with Next). Get started on Batches and Lessons in More list the lessons;
+// when a step's done (or with Next). Lessons in More lists the lessons, and Batches never does;
 // clearing the samples keeps your own batches. Someone with batches already gets no welcome.
 const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok  ' + m); };
 const until = async (read, ms = Number(process.env.CHECK_WAIT || 6000)) => {
@@ -152,10 +152,13 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 6000)) => {
   await next(); await atStep('Save a backup'); await next();
   ok(await until(async () => (await tip.count()) === 0), 'Finish ends the lesson');
 
-  // Get started: the lessons, done ticked
-  await p.goto(BASE + '/');
-  const gs = p.getByRole('region', { name: 'Get started' });
-  ok(await until(async () => /You're all set · 1 of 1 lessons/.test(await text(gs))), "Get started: 1 of 1 lessons, you're all set");
+  // Batches says nothing of lessons: they're in More, done ticked
+  /** Batches, with its shelf up, has no card about lessons. */
+  const noCard = async (page) => {
+    await page.goto(BASE + '/'); await page.locator('.shelf-item').first().waitFor(); await page.waitForTimeout(300);
+    return (await page.getByRole('main').getByText(/Get started|You're all set|Lesson/i).count()) === 0;
+  };
+  ok(await noCard(p), 'a lesson done: no card about lessons on Batches');
   await p.goto(BASE + '/#/more');
   const lessons = p.locator('section[aria-label="Lessons"]');
   const lessonsToggle = lessons.getByRole('button', { name: /^Lessons/ });
@@ -166,6 +169,7 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 6000)) => {
   ok(await atStep('Batches'), 'Again starts it over, on Batches');
   await tip.getByRole('button', { name: 'Stop the lesson' }).click();
   ok(await until(async () => (await tip.count()) === 0), '× stops it');
+  ok(await noCard(p), 'a lesson stopped: no card on Batches either');
 
   // Advanced: a currency step
   await p.goto(BASE + '/#/more'); await p.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Advanced' }).click();
@@ -182,23 +186,17 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 6000)) => {
     await new Promise((r) => { const tx = db.transaction('batches', 'readwrite'); tx.objectStore('batches').put({ id: 'mine', name: 'My First Mead', status: 'planned', startDate: now.slice(0, 10), createdAt: now, updatedAt: now, deletedAt: null, ingredients: [], og: null, fg: null, volumeL: null, targetOG: null, targetFG: null, notes: '', icon: 'honey', extraIcons: [], color: '#e8a33a', rating: null, beverageType: 'mead', style: '' }); tx.oncomplete = r; });
     db.close();
   });
-  await p.goto(BASE + '/'); await gs.waitFor();
-  await gs.getByRole('button', { name: 'Clear the sample data' }).click();
+  await p.goto(BASE + '/#/more');
+  await p.getByRole('button', { name: 'Clear the sample data' }).click();
   await p.getByRole('dialog', { name: 'Clear the sample data?' }).getByRole('button', { name: 'Clear the sample data' }).click();
+  await p.getByText('Sample data cleared').waitFor();
+  await p.goto(BASE + '/');
   ok(await until(async () => (await p.locator('.shelf-item').evaluateAll((l) => l.map((x) => x.textContent.trim()).filter(Boolean))).join('|') === 'My First MeadPlanned', 10000), 'the samples go, and your own batch stays');
-  await gs.getByRole('button', { name: 'Done' }).click();
-  ok(await until(async () => (await gs.count()) === 0), 'Done closes Get started for good');
   await p.goto(BASE + '/#/recipes');
   ok(await until(async () => (await p.locator('.shelf-item').count()) === 0), 'sample recipes go too');
   await p.goto(BASE + '/#/more'); await lessonsToggle.click();
-  await p.getByRole('button', { name: 'Show Get started on Batches' }).click();
-  await until(async () => (await p.getByRole('button', { name: 'Show Get started on Batches' }).count()) === 0);
-  await p.goto(BASE + '/'); ok(await until(async () => (await gs.count()) === 1), 'More can show it again');
-  await gs.getByRole('button', { name: 'Close Get started' }).click();
-  ok(await until(async () => (await gs.count()) === 0), '× closes it');
 
   // A lesson brings the samples back if they've gone
-  await p.goto(BASE + '/#/more'); await lessonsToggle.click();
   await lessons.getByRole('button', { name: 'Take again: Getting around' }).click();
   ok(await until(async () => (await p.locator('.shelf-item').evaluateAll((l) => l.filter((x) => x.textContent.trim()).length)) > 5, 10000), 'taking a lesson loads the samples again: ' + errors.join(' | ') + ' ' + p.url() + ' ' + (await p.locator('.shelf-item').count()));
   await tip.getByRole('button', { name: 'Stop the lesson' }).click();
@@ -215,6 +213,9 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 6000)) => {
   await p3.getByRole('button', { name: 'Start' }).click();
   ok(await until(async () => (await p3.getByRole('button', { name: 'Load sample data' }).count()) === 1), 'not shown around: an empty shelf');
   ok((await p3.getByRole('region', { name: /^Lesson: / }).count()) === 0, 'and no lesson');
+  await p3.getByRole('button', { name: 'Load sample data' }).click();
+  await p3.getByText('Sample data added').waitFor();
+  ok(await noCard(p3), 'with batches on the shelf, still no card about lessons');
   await p3.goto(BASE + '/#/more');
   ok((await p3.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Advanced' }).getAttribute('aria-pressed')) === 'true', 'in the mode picked');
 

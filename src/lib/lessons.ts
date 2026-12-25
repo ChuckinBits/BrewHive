@@ -151,7 +151,7 @@ export const LESSONS: Lesson[] = [
         at: '/more',
         target: 'backup',
         title: 'Save a backup',
-        text: "That's BrewHive set up. Last thing: save a backup file now and then, so you never lose your brew log.",
+        text: "That's BrewHive set up. Last thing: save a backup file now and then, so you never lose your brew log. When you're done with the sample batches, clear them near the bottom of More.",
       },
     ],
   },

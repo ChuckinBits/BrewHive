@@ -357,13 +357,6 @@ export function MoreScreen({ sync, toSharing }: { sync?: { code?: string }; toSh
           <div id="lessons-list">
             <p className="field-hint">Short guided lessons, using sample batches. Take them in any order, as often as you like.</p>
             <LessonList />
-            {settings.lessons?.closed && (
-              <div className="button-row">
-                <button type="button" className="btn" onClick={() => void saveSettings({ lessons: { ...settings.lessons!, closed: false } })}>
-                  Show Get started on Batches
-                </button>
-              </div>
-            )}
           </div>
         )}
       </section>

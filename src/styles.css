@@ -5085,19 +5085,7 @@ input[readonly] {
   margin: 0;
 }
 
-/* Get started, at the top of Batches, and the lessons (also in More). */
-.get-started {
-  padding-top: 10px;
-}
-.checklist-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.checklist-done {
-  margin: 4px 0 12px;
-}
+/* The list of lessons, in More. */
 .lesson-list {
   list-style: none;
   margin: 6px 0 4px;
