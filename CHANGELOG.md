@@ -9,8 +9,8 @@ versions are releases within a milestone.
 
 ### Statistics
 
-- **Statistics in More: your brewing in numbers**, for all time or one year. How many
-  batches, how much you've brewed and how many bottles you've filled; averages, with
+- **Statistics in More, below Calculators: your brewing in numbers**, for all time or one
+  year. How many batches, how much you've brewed and how many bottles you've filled; averages, with
   photos per batch; which styles you brew most; and records, such as your strongest and
   fastest batch. A batch you split counts once.
 - **Your yeasts, side by side:** by your ratings, speed, ABV or attenuation. One with a

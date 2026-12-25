@@ -31,7 +31,10 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await go('/statistics', 'Statistics');
   ok(await until(async () => (await p.getByText('Nothing to count yet.').count()) === 1), 'with no batches, Statistics says so');
   await p.goto(BASE + '/'); await p.getByRole('button', { name: 'Load sample data' }).click(); await p.waitForSelector('.shelf-item');
-  await p.goto(BASE + '/#/more'); await row('Statistics').click(); await title('Statistics');
+  await p.goto(BASE + '/#/more'); await row('Statistics').waitFor();
+  ok((await p.locator('a.more-link[href^="#/"] strong').allTextContents()).join() === 'Shopping list,Ingredients,Equipment,Reminders,Calculators,Statistics', 'in More, Statistics comes last, after what you brew with');
+  await p.screenshot({ path: out + '/statistics-more.png', fullPage: true });
+  await row('Statistics').click(); await title('Statistics');
   ok(await until(async () => (await stats()) === '8|14.5 gal|13'), 'the totals: a planned batch is left out, and a split one counts once');
   ok(await says(row('Yeasts'), 'Yeasts3 used, Lalvin D47 is rated highest'), 'Yeasts says which is rated highest');
   ok((await says(row('Bottles'), 'Bottles1 drank, 1 gifted, 2 in competitions')) && (await says(row('People'), 'People2 people, The neighbors got the most bottles')), 'Bottles and People have a line each');
