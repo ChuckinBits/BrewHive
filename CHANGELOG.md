@@ -69,6 +69,8 @@ versions are releases within a milestone.
 - **To fix a bottling already on the wrong day,** tap it in the timeline and save.
 - **Adding bottles to a batch marked as bottled earlier** starts at the day it was marked,
   not today.
+- **The tip for a closer bottle size says what's left in whole mL,** also after you change a
+  count. It could say 392.70399999999995 mL.
 
 ### Lessons
 

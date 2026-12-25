@@ -30,6 +30,10 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await size(1).fill('375');
   ok(await until(async () => (await count(1).inputValue() === '10')), 'changing the size recalculates the count');
   await size(1).fill('750');
+  // A count typed in for the only size: the tip still says what's left in whole mL.
+  await count(1).fill('3'); await count(1).fill('4');
+  ok(await until(async () => /instead of 785 mL\./.test(await text(d.locator('.bottle-tip')).catch(() => ''))), 'a count typed in: the tip says 785 mL is left, with no decimals');
+  await count(1).fill('5');
   const autoBox = d.getByRole('checkbox', { name: /Auto-calculate bottles/ });
   ok(await autoBox.isChecked(), 'Auto-calculate bottles starts ticked');
   await d.getByRole('button', { name: 'Add another size' }).click();

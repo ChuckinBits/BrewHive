@@ -63,6 +63,15 @@ test('a tip when another size would leave clearly less behind', () => {
   assert.equal(betterSize([line('5', '750')], 3785.41, null, [375]), null);
 });
 
+test('what a tip compares with is in whole mL, also when the only size has its count typed in', () => {
+  const half = 1892.704; // half a gallon: 2 × 750 leaves 392.704 mL
+  const only = line('2', '750');
+  assert.equal(betterSize([only], half, null, [])?.was, 393);
+  const typed = betterSize([only], half, only.id, []);
+  assert.equal(typed?.was, 393);
+  assert.equal(typed!.lines[0].count, '2', 'the count typed in stays');
+});
+
 test('a bottling goes on the timeline on the day bottled, after what else is on that day', () => {
   const now = '2026-12-25T10:30';
   const others = [{ date: '2026-12-10T20:15' }, { date: '2026-12-10T22:00', deletedAt: 'x' }, { date: '2026-12-12T23:00' }];

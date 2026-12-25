@@ -167,7 +167,8 @@ export function autoCalc(lines: BottleLine[], volumeMl: number, anchorId: string
   const fixed = lines.reduce((sum, l, i) => (free.includes(i) ? sum : sum + (ml[i] ?? 0) * (parseNum(l.count) ?? 0)), 0);
   const room = volumeMl - fixed;
   if (room < -0.5) return { lines, leftover: room, over: true };
-  if (free.length === 0) return { lines, leftover: room, over: false };
+  // Whole mL, as when counts are worked out below: a tip shows it.
+  if (free.length === 0) return { lines, leftover: Math.round(room), over: false };
 
   // Every count for the free sizes but the last; the last takes all that's left of what fits.
   // With slack, leftovers that close count as a tie, so the least change among them wins.
