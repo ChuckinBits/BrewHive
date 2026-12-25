@@ -1,6 +1,6 @@
 {
   "name": "brewhive",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "BrewHive: an open source, private-by-default mead and brew log. From first pitch to final pour.",
   "license": "MIT",
   "private": true,

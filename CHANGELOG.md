@@ -5,7 +5,7 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 BrewHive Cloud and self-hosting, 0.5 phone apps, 0.6 community) and patch
 versions are releases within a milestone.
 
-## Unreleased
+## v0.4.3 – 2026-12-25
 
 ### Sync and backup, for testers
 
@@ -44,6 +44,9 @@ versions are releases within a milestone.
 - **BrewHive Cloud Sharing and Sync and backup fold in More.** Folded, one line says how
   each is doing, and whether sync needs a look.
 - **Listing needs BrewHive Cloud Sharing on,** and Share and More now say so.
+
+**Updating from v0.4.2:** nothing to do. Your brew log, recipes and photos carry over as
+they are, and links you've already made keep working. Sync stays off unless you turn it on.
 
 ## v0.4.2 – 2026-12-24
 
