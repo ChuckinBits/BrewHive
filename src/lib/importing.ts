@@ -1,7 +1,7 @@
 // Importing a batch from another brewing app: what a reader (such as meadcorner.ts) makes of a
 // file, and the records it becomes once the person has chosen what to keep.
 
-import type { Base, Batch, BatchEvent, BatchStatus, BeverageType, CarbLevel, CellarEntry, IngredientLine, IngredientStage, LibraryIngredient, Reminder, TempUnit, VolumeUnit } from '../db/types.ts';
+import type { Base, Batch, BatchEvent, BatchStatus, BeverageType, CarbLevel, CellarEntry, IngredientLine, IngredientStage, LibraryIngredient, Pour, PourType, Reminder, TempUnit, VolumeUnit } from '../db/types.ts';
 import { batchAbv } from './batch.ts';
 import { fmtBottle, volumeFromInput, volumeToInput } from './format.ts';
 import type { ImportSplit, SplitPicks } from './importSplit.ts';
@@ -60,6 +60,27 @@ export function firstBottled(entries: ImportEntry[], racked: Set<string>): Impor
 
 /** How many of these bottles are left. */
 export const bottlesLeft = (b: ImportBottles, left?: Map<string, number>): number => Math.min(b.count, Math.max(0, left?.get(b.key) ?? b.count));
+
+/** Where the bottles that are gone went, as far as anyone said. */
+export interface BottlesWent {
+  drank: number;
+  gifted: number;
+  competition: number;
+}
+
+/** Where the bottles that aren't left went, never adding up to more than are gone. The rest are unsaid. */
+export function bottlesWent(b: ImportBottles, left?: Map<string, number>, went?: Map<string, BottlesWent>): BottlesWent & { gone: number; unsaid: number } {
+  const gone = b.count - bottlesLeft(b, left);
+  let unsaid = gone;
+  const take = (n = 0) => {
+    const taken = Math.min(unsaid, Math.max(0, n));
+    unsaid -= taken;
+    return taken;
+  };
+  const said = went?.get(b.key);
+  const [drank, gifted, competition] = [take(said?.drank), take(said?.gifted), take(said?.competition)];
+  return { gone, drank, gifted, competition, unsaid };
+}
 
 /** The bottles filled in the entries kept, and how many of them are left. Rackings aren't bottles. */
 export function bottleTotals(plan: ImportPlan, picks: Pick<ImportPicks, 'entryKeys' | 'racked' | 'left'>): { filled: number; left: number } {
@@ -150,7 +171,9 @@ export interface ImportChoices {
   racked: Set<string>;
   /** How many are left of a bottling's bottles, by its key. One that isn't here has them all. */
   left?: Map<string, number>;
-  /** False when the bottles are gone: the bottling stays on the timeline, and nothing goes in the Cellar. */
+  /** Where those that aren't left went, by the bottling's key. */
+  went?: Map<string, BottlesWent>;
+  /** False when the bottles are all gone: they go in the Cellar as empty, so they still count as filled. */
   toCellar?: boolean;
   /** Whether it's split, and how. */
   split?: SplitPicks;
@@ -159,6 +182,7 @@ export interface ImportChoices {
 /** The choices as they are in the preview's fields. */
 export interface ImportPicks extends Pick<ImportChoices, 'name' | 'beverageType' | 'style' | 'icon' | 'extraIcons' | 'color' | 'volumeUnit' | 'entryKeys' | 'lines' | 'racked'> {
   left: Map<string, number>;
+  went: Map<string, BottlesWent>;
   split: SplitPicks;
   /** The stage picked by hand. Null follows the bottlings. */
   status: BatchStatus | null;
@@ -183,6 +207,7 @@ export function startPicks(plan: ImportPlan, volumeUnit: VolumeUnit, splitting =
     lines: plan.lines,
     racked: new Set(plan.racked),
     left: new Map(),
+    went: new Map(),
     split: { on: splitting && !!plan.split?.named, names: new Map(), moved: new Map() },
   };
 }
@@ -209,6 +234,8 @@ export interface ImportRecords {
   batch: Batch;
   events: BatchEvent[];
   cellar: CellarEntry[];
+  /** The bottles that were gone already, with no date. */
+  pours: Pour[];
   reminders: Reminder[];
   /** The timeline entries each file entry became: two for a bottling that was partly a racking. */
   byKey: Map<string, BatchEvent[]>;
@@ -363,18 +390,18 @@ export function buildImport(plan: ImportPlan, choices: ImportChoices, library: L
 
   const abv = batchAbv(batch, [...(from?.events ?? []), ...events]);
   const cellar: CellarEntry[] = [];
-  for (const { event, bottles } of choices.toCellar === false ? [] : bottlings) {
+  const pours: Pour[] = [];
+  for (const { event, bottles } of bottlings) {
     const ids: string[] = [];
     for (const b of bottles) {
-      const count = bottlesLeft(b, choices.left);
-      if (!count) continue;
+      const left = choices.toCellar === false ? new Map([[b.key, 0]]) : choices.left;
       const entry: CellarEntry = {
         ...stamp(),
         batchId,
         name: batch.name,
         style: batch.style,
         bottleSizeMl: Math.round(b.sizeMl),
-        count,
+        count: bottlesLeft(b, left),
         bottledDate: event.date.slice(0, 10),
         bestAfter: null,
         location: '',
@@ -388,9 +415,18 @@ export function buildImport(plan: ImportPlan, choices: ImportChoices, library: L
       };
       cellar.push(entry);
       ids.push(entry.id);
+      const went = bottlesWent(b, left, choices.went);
+      const gone = (type: PourType, count: number) => {
+        if (count) pours.push({ ...stamp(), cellarEntryId: entry.id, date: '', count, type, note: '', rating: null });
+      };
+      gone('drank', went.drank);
+      // One each, as they may have gone to different people.
+      for (let i = 0; i < went.gifted; i++) gone('gifted', 1);
+      gone('competition', went.competition);
+      gone('unsaid', went.unsaid);
     }
     event.cellarEntryIds = ids;
   }
   const reminders: Reminder[] = plan.reminders.map((r) => ({ ...stamp(), batchId, kind: 'other', text: r.text, dueAt: r.dueAt, repeat: 'none', note: '', doneAt: null }));
-  return { batch, events, cellar, reminders, byKey };
+  return { batch, events, cellar, pours, reminders, byKey };
 }

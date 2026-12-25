@@ -5656,6 +5656,35 @@ body.coaching .app {
   text-align: center;
 }
 
+.import-went {
+  grid-column: 1 / -1;
+  padding: 4px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.import-went p {
+  margin: 0;
+  padding: 8px 0;
+  font-weight: 600;
+}
+
+.import-went .import-left {
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+}
+
+.import-went .import-left > span:first-child {
+  flex: 1;
+}
+
+.import-went small {
+  display: block;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+
 .import-bottles-total {
   padding-top: 12px;
   border-top: 1px solid var(--line);

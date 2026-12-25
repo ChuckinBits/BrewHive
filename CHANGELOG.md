@@ -36,9 +36,13 @@ versions are releases within a milestone.
   export makes: every batch with its volume, timeline, bottles, notes and reminders. Tick
   the batches you want, and tap one to check or change it. One you already have starts
   unticked, and Undo takes it all back out.
-- **Say how many bottles you still have,** for each size in a batch. Only those go in your
-  Cellar, and the timeline keeps the full bottling. If they're all gone, one switch on the
-  list leaves every bottle out.
+- **Say how many bottles you still have,** for each size in a batch, and where the
+  others went if you remember: drank, gifted or entered in a competition. If they're all
+  gone, one switch on the list says so.
+- **Bottles that are gone still count as filled** in Statistics, and are in the Cellar under
+  Empty. They have no date, so where they went counts under All time and not in a year. Tap
+  one to add who got it, the competition, or a date. Editing the bottling later keeps the
+  full count.
 - **Split batches come in as splits.** When a batch was racked into several vessels and your
   notes name them (A2, B2, Jar 3), each becomes a batch of its own, with the entries that
   name it. The ones that don't are listed for you to check. Without names it's only offered.

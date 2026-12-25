@@ -8,6 +8,7 @@ const stores = (imports: ImportRecords[], ingredients: LibraryIngredient[]) => [
   { store: 'batches' as const, put: imports.map((r) => r.batch) },
   { store: 'events' as const, put: imports.flatMap((r) => r.events) },
   { store: 'cellar' as const, put: imports.flatMap((r) => r.cellar) },
+  { store: 'pours' as const, put: imports.flatMap((r) => r.pours) },
   { store: 'reminders' as const, put: imports.flatMap((r) => r.reminders) },
   { store: 'ingredients' as const, put: ingredients },
 ];

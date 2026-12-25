@@ -18,9 +18,9 @@ test('pours of bottles taken off the cellar are left out; the latest come first'
 
 test('counts are in bottles, by kind and by year', () => {
   const list = livePours([pour('a', '2025-12-31', { count: 3 }), pour('a', '2026-01-01', { type: 'gifted', count: 2 }), pour('c', '2026-01-02', { type: 'competition' })], entries);
-  assert.deepEqual(countByType(list), { drank: 3, gifted: 2, competition: 1 });
+  assert.deepEqual(countByType(list), { drank: 3, gifted: 2, competition: 1, unsaid: 0 });
   assert.deepEqual(pourYears(list), ['2026', '2025']);
-  assert.deepEqual(countByType(inYear(list, '2025')), { drank: 3, gifted: 0, competition: 0 });
+  assert.deepEqual(countByType(inYear(list, '2025')), { drank: 3, gifted: 0, competition: 0, unsaid: 0 });
   assert.equal(inYear(list, null).length, 3);
 });
 
@@ -50,4 +50,15 @@ test('competitions: each year is another one; awards come from the result', () =
 test('results that read as an award', () => {
   for (const yes of ['2nd place, melomel', 'First', 'Bronze medal', 'Best of show', 'Honorable mention', '1st round, then gold']) assert.equal(isAward(yes), true, yes);
   for (const no of ['', undefined, '38 points', 'No medal', "Didn't place", 'Out in the first round', '2nd round', '4th place', 'Golden color']) assert.equal(isAward(no), false, String(no));
+});
+
+test('bottles gone before an import have no date: in every year together, and in none alone', () => {
+  const at = '2026-01-01T00:00:00.000Z';
+  const base = { createdAt: at, updatedAt: at, deletedAt: null, note: '', rating: null };
+  const of = (id: string, type: Pour['type'], date: string, batchId: string) => ({ pour: { ...base, id, cellarEntryId: id, type, date, count: 1 } as Pour, entry: { ...base, id, batchId } as unknown as CellarEntry });
+  const list = [of('a', 'gifted', '', 'x'), of('b', 'unsaid', '', 'x'), of('c', 'competition', '', 'x'), of('d', 'competition', '', 'y'), of('e', 'drank', '2026-02-01', 'x')];
+  assert.deepEqual(pourYears(list), ['2026']);
+  assert.deepEqual(countByType(inYear(list, null)), { drank: 1, gifted: 1, competition: 2, unsaid: 1 });
+  assert.deepEqual(countByType(inYear(list, '2026')), { drank: 1, gifted: 0, competition: 0, unsaid: 0 });
+  assert.equal(competitionCount(list), 2, 'without a name or a date, each brew is one');
 });

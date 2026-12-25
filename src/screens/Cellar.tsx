@@ -7,7 +7,7 @@ import { LabelSheet } from '../components/LabelSheet.tsx';
 import { LastBottleSheet, PourSheet } from '../components/PourSheet.tsx';
 import { CARB_LEVELS, type Batch, type CarbLevel, type CellarEntry, type Pour } from '../db/types.ts';
 import { carbLevelLabel } from '../lib/carbonation.ts';
-import { CELLAR_FILTERS, inCellarFilter, pourTitle, type CellarFilter } from '../lib/cellar.ts';
+import { CELLAR_FILTERS, inCellarFilter, pourDay, pourTitle, type CellarFilter } from '../lib/cellar.ts';
 import { countByType, livePours } from '../lib/cellarStats.ts';
 import { IconPicker } from '../components/IconPicker.tsx';
 import { StyleField } from '../components/StyleField.tsx';
@@ -242,7 +242,7 @@ export function CellarDetailScreen({ id }: { id: string }) {
               const title = pourTitle(pour);
               return (
                 <li key={pour.id} className="timeline-row">
-                  <button type="button" className="timeline-entry" onClick={() => setEditingPour(pour)} aria-label={`Edit ${title}, ${fmtDate(pour.date)}`}>
+                  <button type="button" className="timeline-entry" onClick={() => setEditingPour(pour)} aria-label={`Edit ${title}, ${fmtDate(pour.date) || 'no date'}`}>
                     <span className="timeline-icon">
                       <Icon name="glass" size={20} />
                     </span>
@@ -252,7 +252,7 @@ export function CellarDetailScreen({ id }: { id: string }) {
                           <span>{title}</span>
                           <RatingBadge rating={pour.rating} small />
                         </strong>
-                        <time dateTime={pour.date}>{fmtDateShort(pour.date)}</time>
+                        <time dateTime={pour.date || undefined}>{pourDay(pour)}</time>
                       </span>
                       {pour.result && <span className="timeline-note pour-result">{pour.result}</span>}
                       {pour.note && <span className="timeline-note">{pour.note}</span>}

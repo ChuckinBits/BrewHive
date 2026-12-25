@@ -1,7 +1,7 @@
 // Cellar rules that don't depend on the screen.
 
 import { POUR_TYPES, type Batch, type CellarEntry, type Pour } from '../db/types.ts';
-import { plural } from './format.ts';
+import { fmtDateShort, plural } from './format.ts';
 
 export type CellarFilter = 'in' | 'empty' | 'all';
 
@@ -54,6 +54,9 @@ export function usedNames(pours: Pour[], field: 'givenTo' | 'competition'): stri
 /** Pours by date, then in the order they were logged, the latest first. */
 export const latestFirst = (a: Pour, b: Pour) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt);
 
+/** When a pour was, as shown in a list. */
+export const pourDay = (pour: Pick<Pour, 'date'>): string => fmtDateShort(pour.date) || 'No date';
+
 /** Names to offer under the field: the latest few, or those matching what's typed so far. */
 export function suggestNames(names: string[], typed: string, max = 6): string[] {
   const query = typed.trim().toLocaleLowerCase();
@@ -66,6 +69,7 @@ export function suggestNames(names: string[], typed: string, max = 6): string[] 
 export function pourTitle(pour: Pick<Pour, 'type' | 'count' | 'givenTo' | 'competition'>): string {
   const bottles = plural(pour.count, 'bottle');
   if (pour.type === 'competition' && pour.competition) return `Entered ${bottles} in ${pour.competition}`;
+  if (pour.type === 'unsaid') return `${bottles} gone`;
   const title = `${POUR_TYPES.find((t) => t.id === pour.type)?.label} ${bottles}`;
   return pour.type === 'gifted' && pour.givenTo ? `${title} to ${pour.givenTo}` : title;
 }

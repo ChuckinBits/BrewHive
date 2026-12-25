@@ -165,7 +165,7 @@ export function ImportAccount({ account, picks, chosen, onChosen, toCellar, onTo
 
       {(bottles > 0 || own.length > 0) && (
         <section className="card">
-          {bottles > 0 && <Switch label="Add bottles to the Cellar" hint="Turn off if they're all gone, or tap a batch to say how many are left. Their bottling stays on the timeline." on={toCellar} onChange={onToCellar} />}
+          {bottles > 0 && <Switch label="Add bottles to the Cellar" hint="Turn off if they're all gone. They still count as filled in Statistics. Tap a batch to say how many are left, and where the others went." on={toCellar} onChange={onToCellar} />}
           {own.length > 0 && (
             <Switch label={`Add ${plural(own.length, 'custom ingredient')}`} hint="To your ingredients, with their category. Any you already have are left alone." on={addIngredients} onChange={onAddIngredients} />
           )}

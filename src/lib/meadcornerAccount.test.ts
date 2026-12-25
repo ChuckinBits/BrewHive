@@ -4,7 +4,9 @@ import { readFileSync } from 'node:fs';
 import type { Batch, LibraryIngredient } from '../db/types.ts';
 import { batchAbv } from './batch.ts';
 import { toLocalMinute } from './format.ts';
-import { alreadyHave, bottleTotals, bottlingsOf, buildImport, choicesFrom, picksError, startPicks, type ImportPlan } from './importing.ts';
+import { cleanRecord } from '../db/validate.ts';
+import { bottlesFilled } from './brewStats.ts';
+import { alreadyHave, bottlesWent, bottleTotals, bottlingsOf, buildImport, choicesFrom, picksError, startPicks, type ImportPlan } from './importing.ts';
 import { looksLikeJson, newIngredients, readMeadCornerAccount } from './meadcornerAccount.ts';
 
 const json = readFileSync(new URL('./fixtures/meadcorner-account.json', import.meta.url), 'utf8');
@@ -64,9 +66,12 @@ test('hydrometer readings attached to a batch, and a batch with nothing logged',
   assert.equal(idea.batch.startDate, toLocalMinute('2026-04-01T18:00:00.000Z').slice(0, 10));
 });
 
-test('with the bottles gone, the bottling stays on the timeline', () => {
-  const { events, cellar } = build(named('Heather Traditional'), { toCellar: false });
-  assert.equal(cellar.length, 0);
+test('with the bottles gone, the bottling stays on the timeline, and they still count as filled', () => {
+  const { events, cellar, pours } = build(named('Heather Traditional'), { toCellar: false });
+  assert.deepEqual(cellar.map((c) => c.count), [0]);
+  assert.deepEqual(pours.map((p) => [p.cellarEntryId, p.type, p.count, p.date]), [[cellar[0].id, 'unsaid', 4, '']]);
+  assert.equal(bottlesFilled(cellar, pours, null), 4);
+  assert.equal(bottlesFilled(cellar, pours, cellar[0].bottledDate.slice(0, 4)), 4, 'in the year they were bottled');
   assert.equal(events.filter((e) => e.toStatus === 'bottled').length, 1);
 });
 
@@ -77,7 +82,7 @@ test('only the bottles left go in the Cellar, and the timeline keeps them all', 
   assert.deepEqual(some.cellar.map((c) => c.count), [1]);
   assert.match(some.events.find((e) => e.toStatus === 'bottled')!.note, /^4 × 750 mL/);
   const none = build(plan, { left: new Map([[key, 0]]) });
-  assert.equal(none.cellar.length, 0);
+  assert.deepEqual(none.cellar.map((c) => c.count), [0], 'none left is an empty one');
   assert.equal(none.batch.status, 'bottled');
 
   const picks = startPicks(plan, 'gal');
@@ -85,6 +90,21 @@ test('only the bottles left go in the Cellar, and the timeline keeps them all', 
   assert.deepEqual(bottleTotals(plan, { ...picks, left: new Map([[key, 9]]) }), { filled: 4, left: 4 }, 'never more than were filled');
   assert.deepEqual(bottleTotals(plan, { ...picks, racked: new Set() }), { filled: 5, left: 5 }, 'a jug counts once it is Bottles');
   assert.deepEqual(bottleTotals(plan, { ...picks, entryKeys: new Set() }), { filled: 0, left: 0 });
+});
+
+test('where the bottles that are gone went', () => {
+  const plan = named('Heather Traditional');
+  const b = bottlingsOf(plan.entries).find(({ bottles }) => bottles.count === 4)!.bottles;
+  const left = new Map([[b.key, 1]]);
+  const went = new Map([[b.key, { drank: 0, gifted: 2, competition: 0 }]]);
+  const { cellar, pours } = build(plan, { left, went });
+  assert.deepEqual(pours.map((p) => [p.type, p.count]), [['gifted', 1], ['gifted', 1], ['unsaid', 1]], 'gifts one by one, to name who got each');
+  assert.equal(bottlesFilled(cellar, pours, null), 4);
+  assert.ok(pours.every((p) => cleanRecord('pours', { ...p })), 'a backup keeps them');
+
+  assert.deepEqual(bottlesWent(b), { gone: 0, drank: 0, gifted: 0, competition: 0, unsaid: 0 });
+  assert.deepEqual(bottlesWent(b, new Map([[b.key, 3]]), went), { gone: 1, drank: 0, gifted: 1, competition: 0, unsaid: 0 }, 'never more than are gone');
+  assert.deepEqual(build(plan, { went }).pours, [], 'nothing for bottles still there');
 });
 
 test('your own ingredients, with a category and the unit used most', () => {

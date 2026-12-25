@@ -31,7 +31,7 @@ const STATUS_IDS = BATCH_STATUSES.map((s) => s.id);
 const EVENT_IDS: string[] = [...EVENT_TYPES.map((t) => t.id), 'status'];
 const BEVERAGE_IDS = BEVERAGE_TYPES.map((t) => t.id);
 const STAGE_IDS = INGREDIENT_STAGES.map((s) => s.id);
-const POUR_IDS = POUR_TYPES.map((t) => t.id);
+const POUR_IDS = [...POUR_TYPES.map((t) => t.id), 'unsaid'];
 const VESSEL_IDS = VESSEL_TYPES.map((t) => t.id);
 const GEAR_ICON_IDS = GEAR_ICONS.map((t) => t.id);
 const CARB_METHOD_IDS = CARB_METHODS.map((t) => t.id);
@@ -235,7 +235,7 @@ const CHECKS: Record<string, (r: Rec) => boolean> = {
     return true;
   },
   pours: (r) => {
-    if (!hasText(r, 'cellarEntryId') || !hasText(r, 'date') || !isNumber(r.count)) return false;
+    if (!hasText(r, 'cellarEntryId') || !isText(r.date) || !isNumber(r.count)) return false;
     if (!oneOf(r.type, POUR_IDS)) r.type = 'drank';
     for (const key of ['givenTo', 'competition', 'result']) if (key in r && !(isText(r[key]) && r[key])) delete r[key];
     text(r, 'note');

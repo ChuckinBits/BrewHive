@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { batches, categoriesOf, ingredients, useFeature, useQuery, useSettings } from '../db/store.ts';
 import { saveImport, undoImport } from '../db/importBatch.ts';
-import { BATCH_STATUSES, INGREDIENT_STAGES, eventTitle, type BatchStatus, type IngredientStage } from '../db/types.ts';
+import { BATCH_STATUSES, INGREDIENT_STAGES, POUR_TYPES, eventTitle, type BatchStatus, type IngredientStage } from '../db/types.ts';
 import { IconPicker } from '../components/IconPicker.tsx';
 import { StyleField, useNameAndStyle } from '../components/StyleField.tsx';
 import { TypeField } from '../components/TypeField.tsx';
@@ -13,7 +13,7 @@ import { ImportAccount, ImportFile } from './ImportAccount.tsx';
 import { Field, TopBar, UnitField, VOLUME_UNITS, toast } from '../components/ui.tsx';
 import { Icon } from '../icons/Icon.tsx';
 import { eventValue } from './batch/entries.ts';
-import { alreadyHave, bottlesLeft, bottleTotals, bottlingsOf, buildImport, choicesFrom, firstBottled, matchIngredient, picksError, stageFor, startPicks, type ImportEntry, type ImportLine, type ImportPicks, type ImportPlan } from '../lib/importing.ts';
+import { alreadyHave, bottlesLeft, bottlesWent, bottleTotals, bottlingsOf, buildImport, choicesFrom, firstBottled, matchIngredient, picksError, stageFor, startPicks, type BottlesWent, type ImportEntry, type ImportLine, type ImportPicks, type ImportPlan } from '../lib/importing.ts';
 import { SplitCards } from './ImportSplit.tsx';
 import { buildImports, splitOf } from '../lib/importSplit.ts';
 import { readMeadCorner } from '../lib/meadcorner.ts';
@@ -161,19 +161,38 @@ export function ImportScreen({ batch }: { batch?: string }) {
   );
 }
 
-/** How many of a bottling's bottles are left, up to the number filled. */
-function BottlesLeft({ name, count, left, onChange }: { name: string; count: number; left: number; onChange: (left: number) => void }) {
+/** A number of a bottling's bottles, from none up to `max`. */
+function BottleCount({ label, name, value, max, of, onChange }: { label: string; name: string; value: number; max: number; of?: number; onChange: (value: number) => void }) {
   return (
-    <div className="import-left" role="group" aria-label={`Still have, of ${name}`}>
-      <span>Still have</span>
-      <button type="button" aria-label="One fewer" disabled={left === 0} onClick={() => onChange(left - 1)}>
+    <div className="import-left" role="group" aria-label={`${label}, of ${name}`}>
+      <span>{label}</span>
+      <button type="button" aria-label="One fewer" disabled={value === 0} onClick={() => onChange(value - 1)}>
         <Icon name="minus" size={18} />
       </button>
-      <output aria-live="polite">{left}</output>
-      <button type="button" aria-label="One more" disabled={left === count} onClick={() => onChange(left + 1)}>
+      <output aria-live="polite">{value}</output>
+      <button type="button" aria-label="One more" disabled={value >= max} onClick={() => onChange(value + 1)}>
         <Icon name="plus" size={18} />
       </button>
-      <span className="muted">of {count}</span>
+      {of != null && <span className="muted">of {of}</span>}
+    </div>
+  );
+}
+
+/** Where the bottles that aren't left went, for those you remember. */
+function WhereTheyWent({ name, went, onChange }: { name: string; went: ReturnType<typeof bottlesWent>; onChange: (went: BottlesWent) => void }) {
+  const { gone, unsaid, ...said } = went;
+  return (
+    <div className="import-went" role="group" aria-label={`Where they went, of ${name}`}>
+      <p>Where did {gone === 1 ? 'it' : `the ${gone}`} go?</p>
+      {POUR_TYPES.map(({ id, label }) => {
+        const type = id as keyof BottlesWent;
+        return <BottleCount key={id} label={label} name={name} value={said[type]} max={said[type] + unsaid} onChange={(n) => onChange({ ...said, [type]: n })} />;
+      })}
+      {unsaid > 0 && (
+        <small className="muted" aria-live="polite">
+          {unsaid} not said. {unsaid === 1 ? 'It counts' : 'They count'} as filled only.
+        </small>
+      )}
     </div>
   );
 }
@@ -199,7 +218,7 @@ function ImportPreview({ plan, start, toCellar = true, submit, onSubmit, onCance
   const existing = useQuery(() => batches.list()) ?? [];
   const [draft, setDraft] = useState<ImportPicks>(start);
   const set = (patch: Partial<ImportPicks>) => setDraft((d) => ({ ...d, ...patch }));
-  const { volume, volumeUnit, entryKeys: ticked, lines, racked, left } = draft;
+  const { volume, volumeUnit, entryKeys: ticked, lines, racked, left, went } = draft;
   const setLines = (next: ImportLine[]) => set({ lines: next });
   const setTicked = (next: Set<string>) => set({ entryKeys: next });
   const naming = useNameAndStyle(draft, set);
@@ -345,7 +364,7 @@ function ImportPreview({ plan, start, toCellar = true, submit, onSubmit, onCance
             )}
           </div>
           <p className="field-hint">
-            {toCellar && 'Set how many of each you still have. Only those go in the Cellar, and the timeline keeps the full bottling. '}
+            {toCellar && 'Set how many of each you still have, and where the others went if you remember. '}
             Anything over 1.5 liters starts as Racked.
           </p>
           <ul className="import-lines">
@@ -367,14 +386,17 @@ function ImportPreview({ plan, start, toCellar = true, submit, onSubmit, onCance
                   <option value="racked">Racked</option>
                 </select>
                 {toCellar && !racked.has(b.key) && (
-                  <BottlesLeft name={`${b.count} × ${b.size}, ${fmtDate(entry.date)}`} count={b.count} left={bottlesLeft(b, left)} onChange={(n) => set({ left: new Map(left).set(b.key, n) })} />
+                  <BottleCount label="Still have" name={`${b.count} × ${b.size}, ${fmtDate(entry.date)}`} value={bottlesLeft(b, left)} max={b.count} of={b.count} onChange={(n) => set({ left: new Map(left).set(b.key, n) })} />
+                )}
+                {toCellar && !racked.has(b.key) && bottlesLeft(b, left) < b.count && (
+                  <WhereTheyWent name={`${b.count} × ${b.size}, ${fmtDate(entry.date)}`} went={bottlesWent(b, left, went)} onChange={(next) => set({ went: new Map(went).set(b.key, next) })} />
                 )}
               </li>
             ))}
           </ul>
           {inBottles.filled > 0 && (
             <p className="import-bottles-total" aria-live="polite">
-              {toCellar ? `${inBottles.left} of ${plural(inBottles.filled, 'bottle')} ${inBottles.filled === 1 ? 'goes' : 'go'} in the Cellar` : 'Bottles are left out of the Cellar, by the switch on the list.'}
+              {toCellar ? `${inBottles.left} of ${plural(inBottles.filled, 'bottle')} ${inBottles.filled === 1 ? 'goes' : 'go'} in the Cellar` : 'None are left in the Cellar, by the switch on the list. They count as filled.'}
             </p>
           )}
         </section>
