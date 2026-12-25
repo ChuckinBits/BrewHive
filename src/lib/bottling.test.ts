@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { autoCalc, betterSize, bottlingError, bottlingNote, lineBottleMl, newLine, suggestCount, totalMl, type BottleLine } from './bottling.ts';
+import { autoCalc, betterSize, bottlingError, bottlingMoment, bottlingNote, lineBottleMl, loggedWithBottling, newLine, suggestCount, totalMl, type BottleLine } from './bottling.ts';
 
 const GAL = 3785.41;
 const line = (count: string, size: string, unit: BottleLine['unit'] = 'ml', container = ''): BottleLine => ({ id: count + size, count, size, unit, container, countTyped: true });
@@ -61,4 +61,27 @@ test('a tip when another size would leave clearly less behind', () => {
   assert.equal(tip!.lines.map((l) => l.count).join(','), '5,2'); // 10 × 16 oz leaves 2 mL, but 5 × 750 and 2 × 16 oz (36 mL) changes less
   assert.ok(tip!.leftover < 100);
   assert.equal(betterSize([line('5', '750')], 3785.41, null, [375]), null);
+});
+
+test('a bottling goes on the timeline on the day bottled, after what else is on that day', () => {
+  const now = '2026-12-25T10:30';
+  const others = [{ date: '2026-12-10T20:15' }, { date: '2026-12-10T22:00', deletedAt: 'x' }, { date: '2026-12-12T23:00' }];
+  assert.equal(bottlingMoment('2026-12-25', now, others), now, 'today: now');
+  assert.equal(bottlingMoment('', now, others), now, 'no date: now');
+  assert.equal(bottlingMoment('2026-12-11', now, others), '2026-12-11T10:30', 'an earlier day');
+  assert.equal(bottlingMoment('2026-12-10', now, others), '2026-12-10T20:15', 'after the racking that evening, not a deleted entry');
+});
+
+test('the carbonation and final reading saved with a bottling belong to it', () => {
+  const at = (id: string, type: string, date: string, createdAt: string) => ({ id, type, date, createdAt });
+  const bottled = at('b', 'status', '2026-12-25T10:30', '2026-12-25T10:30:05Z');
+  const timeline = [
+    at('fg', 'gravity', '2026-12-25T10:30', '2026-12-25T10:30:04Z'),
+    at('fizz', 'carbonate', '2026-12-25T10:30', '2026-12-25T10:30:05Z'),
+    bottled,
+    at('note', 'note', '2026-12-25T10:30', '2026-12-25T10:30:05Z'),
+    at('own time', 'gravity', '2026-12-24T09:00', '2026-12-25T10:30:04Z'),
+    at('later', 'gravity', '2026-12-25T10:30', '2026-12-25T15:00:00Z'),
+  ];
+  assert.deepEqual(loggedWithBottling(bottled, timeline).map((e) => e.id), ['fg', 'fizz']);
 });

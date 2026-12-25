@@ -58,14 +58,16 @@ interface Props {
   latest?: number | null;
   /** The ABV so far, filled in as the starting estimate. */
   abvSoFar?: number | null;
+  /** When it's dated unless changed here, such as the day bottled. Now if not given. */
+  at?: string;
 }
 
-export function FinalReadingFields({ value, onChange, latest, abvSoFar }: Props) {
-  // When it was taken, since it goes on the timeline. Starts at now.
+export function FinalReadingFields({ value, onChange, latest, abvSoFar, at }: Props) {
+  // When it was taken, since it goes on the timeline. Starts at now, or at the time given.
   const [now] = useState(nowLocal);
   const when = (
     <Field label="When">
-      <input type="datetime-local" value={value.date || now} onChange={(e) => onChange({ ...value, date: e.target.value })} />
+      <input type="datetime-local" value={value.date || at || now} onChange={(e) => onChange({ ...value, date: e.target.value })} />
     </Field>
   );
   if (value.mode === 'estimate') {

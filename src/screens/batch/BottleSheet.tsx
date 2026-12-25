@@ -8,7 +8,7 @@ import { carbonationOf, carbonationSummary } from '../../lib/carbonation.ts';
 import { Icon } from '../../icons/Icon.tsx';
 import { abvEstimate, batchAbv, finalReading, finalGravity, isFermentationComplete } from '../../lib/batch.ts';
 import { fmtBottle, nowLocal, parseNum, today } from '../../lib/format.ts';
-import { bottlingCellarEntries, bottlingError, bottlingNote, lineBottleMl, lineFromCellar, newBottleName, type BottleLine } from '../../lib/bottling.ts';
+import { bottlingCellarEntries, bottlingError, bottlingMoment, bottlingNote, lineBottleMl, lineFromCellar, loggedWithBottling, newBottleName, type BottleLine } from '../../lib/bottling.ts';
 import { navigate } from '../../lib/router.tsx';
 import { FinalReadingFields, NO_FINAL_READING, finalReadingError, saveFinalReading, type FinalReading } from '../../components/FinalReading.tsx';
 import { isBottledEntry } from './entries.ts';
@@ -62,7 +62,9 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
   const [error, setError] = useState('');
   const sizes = useBottleLines({ volumeMl, packs, noDefaultPick: archived, startAuto: !editing, onChange: () => setError('') });
   const { lines, pickFor } = sizes;
-  const [bottledDate, setBottledDate] = useState(today());
+  // Filling in an entry already on the timeline starts at its day.
+  const filling = entry ?? (alreadyBottled || archived ? emptyEntry : null);
+  const [bottledDate, setBottledDate] = useState(() => filling?.date.slice(0, 10) ?? today());
   const [bestAfter, setBestAfter] = useState('');
   const [location, setLocation] = useState('');
   // Carbonation: a batch already carbonated keeps it. Otherwise the bottles are still, primed to carbonate
@@ -117,8 +119,15 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
     await packaging.save({ equipmentId: item.id, kind: 'added', date, quantity: parseNum(line.count) ?? 0, note: '', cellarEntryId: null, pourId: null });
     return { ...pick, bottleId: item.id };
   };
-  /** When it all goes on the timeline: now, or for an archived batch, the day it was bottled. */
-  const when = () => (archived ? `${bottledDate || today()}T${nowLocal().slice(11, 16)}` : nowLocal());
+  /** When it all goes on the timeline: the day bottled. An entry already on that day keeps its time. */
+  const when = (existing: BatchEvent | null = null) => {
+    const day = bottledDate || today();
+    if (existing?.date.slice(0, 10) === day) return existing.date;
+    const along = existing ? [existing, ...loggedWithBottling(existing, timeline)] : [];
+    const others = timeline.filter((e) => !along.includes(e));
+    // A final reading given a time of its own that day comes before the bottles too.
+    return bottlingMoment(day, nowLocal(), asksFinal && final.date ? [...others, { date: final.date }] : others);
+  };
   /** The stage the bottling moved from: the batch's own, or for an archived batch, its last stage before archiving. */
   const fromStage = (): BatchStatus => (archived ? (batch.statusBeforeArchive && batch.statusBeforeArchive !== 'bottled' ? batch.statusBeforeArchive : 'aging') : batch.status);
   /** An archived batch stays archived; it comes back out as bottled. */
@@ -151,7 +160,7 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
     if (!editing) return;
     const problem = sizes.autoError ?? bottlingError(lines);
     if (problem) return setError(problem);
-    const date = archived ? `${bottledDate || today()}T${editing.date.slice(11, 16) || '12:00'}` : editing.date;
+    const date = when(editing);
     const ids: string[] = [];
     for (const line of lines) {
       const was = linked.find((c) => c.id === line.id);
@@ -159,7 +168,7 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
       const { used, cellarPackaging } = packagingFor(line, await pickToSave(line, date));
       const fields = {
         bottleSizeMl: Math.round(lineBottleMl(line)!),
-        bottledDate,
+        bottledDate: bottledDate || today(),
         bestAfter: bestAfter || null,
         location: location.trim(),
         notes: line.unit === 'other' ? line.container.trim() : '',
@@ -189,6 +198,8 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
     }
     // A size taken out of the bottling comes out of the cellar.
     for (const gone of linked.filter((c) => !lines.some((l) => l.id === c.id))) await cellar.remove(gone.id);
+    // The carbonation and final reading logged with it stay with it.
+    if (date !== editing.date) for (const e of loggedWithBottling(editing, timeline)) await events.save({ ...e, date });
     await events.save({ ...editing, date, note: bottlingNote(lines), cellarEntryIds: ids });
     toast('Bottling updated');
     onClose();
@@ -198,7 +209,9 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
     if (editing && linked.length > 0) return saveEdit();
     const problem = sizes.autoError ?? bottlingError(lines) ?? (asksFinal ? finalReadingError(final) : null);
     if (problem) return setError(problem);
-    const now = when();
+    // Filling in a Bottled entry with no bottles (or whose bottles are gone) updates that entry.
+    const into = emptyEntry ?? editing;
+    const now = when(into);
     // The final reading goes on the timeline first, so the bottles get the ABV it gives.
     if (asksFinal) await saveFinalReading(batch.id, final, now);
     // The whole timeline: a sub-batch's OG and readings from before the split count too.
@@ -213,7 +226,7 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
           style: batch.style,
           bottleSizeMl: Math.round(lineBottleMl(line)!),
           count: parseNum(line.count)!,
-          bottledDate,
+          bottledDate: bottledDate || today(),
           bestAfter: bestAfter || null,
           location: location.trim(),
           abv: abv != null ? Number(abv.toFixed(1)) : null,
@@ -235,9 +248,7 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
     await saveCarbonation(now);
     // A bottling entry records real bottles, so it is never replaced by a later stage tap.
     const cellarEntryIds = saved.map((c) => c.id);
-    // Filling in a Bottled entry with no bottles (or whose bottles are gone) updates that entry.
-    const into = emptyEntry ?? editing;
-    if (into) await events.save({ ...into, note: bottlingNote(lines), auto: false, cellarEntryIds });
+    if (into) await events.save({ ...into, date: now, note: bottlingNote(lines), auto: false, cellarEntryIds });
     else
       await events.save({
         batchId: batch.id,
@@ -288,7 +299,7 @@ export function BottleSheet({ batch, timeline, entry, onEditEntry, onClose }: Bo
         {asksFinal && (
           <>
             <h3 className="stage-divider">Final reading</h3>
-            <FinalReadingFields value={final} onChange={(next) => { setError(''); setFinal(next); }} latest={finalGravity(timeline)} abvSoFar={batchAbv(batch, timeline)} />
+            <FinalReadingFields value={final} onChange={(next) => { setError(''); setFinal(next); }} latest={finalGravity(timeline)} abvSoFar={batchAbv(batch, timeline)} at={when(emptyEntry)} />
             <h3 className="stage-divider">Bottles</h3>
           </>
         )}

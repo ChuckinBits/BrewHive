@@ -57,6 +57,15 @@ versions are releases within a milestone.
 - Taster names suggested for a new tasting always start with the latest, also when two were
   logged in the same minute.
 
+### Bottling
+
+- **A bottling goes on the timeline on its Bottled on date.** It was always put on today,
+  even with an earlier date picked. The final reading and carbonation logged with it go on
+  that day too, and changing the date later moves them all.
+- **To fix a bottling already on the wrong day,** tap it in the timeline and save.
+- **Adding bottles to a batch marked as bottled earlier** starts at the day it was marked,
+  not today.
+
 ### Lessons
 
 - **No more Get started card on Batches.** If you say no to Show me around, or stop a lesson,

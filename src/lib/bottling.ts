@@ -109,6 +109,33 @@ export function bottlingNote(lines: BottleLine[]): string {
   return lines.map((line) => `${parseNum(line.count)} × ${lineSizeLabel(line)}`).join(', ');
 }
 
+/**
+ * When a bottling goes on the timeline: now if it was bottled today, or on the day it was bottled, after
+ * what else is on that day, so a racking or reading from the same day still comes before it.
+ */
+export function bottlingMoment(day: string, now: string, others: { date: string; deletedAt?: string | null }[]): string {
+  if (!day || day === now.slice(0, 10)) return now;
+  return others
+    .filter((e) => !e.deletedAt && e.date.slice(0, 10) === day)
+    .map((e) => e.date.slice(0, 16))
+    .reduce((latest, date) => (date > latest ? date : latest), `${day}T${now.slice(11, 16)}`);
+}
+
+/**
+ * What was logged along with a bottling, from its sheet: the carbonation and the final reading. They're at
+ * the bottling's minute and were saved with it, so they move when its day does.
+ */
+export function loggedWithBottling<T extends { id: string; type: string; date: string; createdAt: string; deletedAt?: string | null }>(entry: T, timeline: T[]): T[] {
+  return timeline.filter(
+    (e) =>
+      e.id !== entry.id &&
+      !e.deletedAt &&
+      ['carbonate', 'gravity', 'estimate'].includes(e.type) &&
+      e.date === entry.date &&
+      Math.abs(Date.parse(e.createdAt) - Date.parse(entry.createdAt)) < 120_000,
+  );
+}
+
 /** The first problem with the lines, or null when they can be saved. */
 export function bottlingError(lines: BottleLine[]): string | null {
   for (const line of lines) {
