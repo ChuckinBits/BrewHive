@@ -41,6 +41,8 @@ versions are releases within a milestone.
   starts as Racked. A new Bottlings list in the preview lets you change any of them.
 - Notes on a bottling go on its bottles too, ingredients counted in pieces have a plain
   count, and files with a year of hydrometer readings fit.
+- Taster names suggested for a new tasting always start with the latest, also when two were
+  logged in the same minute.
 
 ### Your own server
 

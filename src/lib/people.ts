@@ -64,7 +64,8 @@ export function knownPeople(pours: Pour[], events: BatchEvent[], first: 'gifts' 
   const gifted = usedNames(pours, 'givenTo');
   const tasted = events
     .filter((e) => e.type === 'tasting' && !e.deletedAt && e.taster?.trim())
-    .sort((a, b) => b.date.localeCompare(a.date))
+    // Dates go to the minute, so two in the same one go by when they were saved.
+    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
     .map((e) => e.taster!.trim());
   const names = first === 'gifts' ? [...gifted, ...tasted] : [...tasted, ...gifted];
   return names.filter((n, i) => names.findIndex((x) => sameName(x, n)) === i);
