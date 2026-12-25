@@ -17,7 +17,7 @@ export const DEMO_LINK = 'BREW BREW BREW';
 const KEY = 'brewhive-demo-sync';
 
 interface Kept {
-  accounts: (Account & { recovery: string; wrapped: string })[];
+  accounts: (Account & { recovery: string; wrapped: string; pausedFrom?: number })[];
   devices: { id: string; account: string; token: string; name: string; seen: string }[];
   links: { account: string; code: string; wrapped: string; expires: number }[];
   records: (Row & { account: string })[];
@@ -80,11 +80,13 @@ const store: SyncStore = {
   },
   async addDevice(d) {
     all().devices.push({ id: d.id, account: d.account, token: d.token, name: '', seen: d.day });
-    return true;
+    return 'added';
   },
   async device(token): Promise<LinkedDevice | null> {
     const d = all().devices.find((x) => x.token === token);
-    return d ? { id: d.id, seen: d.seen, account: all().accounts.find((a) => a.id === d.account)! } : null;
+    if (!d) return null;
+    const { id, until, pausedFrom = Infinity } = all().accounts.find((a) => a.id === d.account)!;
+    return { id: d.id, seen: d.seen, account: { id, until, paused: Date.now() > pausedFrom ? '9999-12-31' : '', held: false } };
   },
   async sawDevice(id, day) {
     all().devices.find((d) => d.id === id)!.seen = day;
@@ -106,6 +108,12 @@ const store: SyncStore = {
     return { account: link.account, wrapped: link.wrapped };
   },
   async forgetLinks() {},
+  standing: async () => ({ paused: '', held: false }),
+  async hideAccount() {},
+  goneAccounts: async () => [],
+  countLink: async () => true,
+  countDownload: async () => true,
+  async forgetUsage() {},
   size: async (account) => ({ records: recordsOf(account).length, bytes: recordsOf(account).reduce((n, r) => n + r.data.length, 0) }),
   async write(account, changes: Change[]) {
     let seq = Math.max(0, ...recordsOf(account).map((r) => r.seq));
@@ -129,7 +137,7 @@ const store: SyncStore = {
   },
   earlier: async (account) => ({ changes: (all().earlier ?? []).filter((e) => e.account === account).sort((a, b) => a.at - b.at).map(({ id, at, data }) => ({ id, at, data })), more: false, cut: 0 }),
   async forgetEarlier() {},
-  hasPhoto: async (account, id) => photosOf(account).some((p) => p.id === id && p.ready && !p.deleted && files.has(`${account}/${id}`)),
+  photoSize: async (account, id) => photosOf(account).find((p) => p.id === id && p.ready && !p.deleted && files.has(`${account}/${id}`))?.size ?? null,
   async expectPhoto({ account, id, size }) {
     await store.forgetPhotos([{ account, id }], '');
     all().photos!.push({ account, id, size, ready: false });
@@ -155,7 +163,7 @@ const store: SyncStore = {
   },
   async photoSpace(account) {
     const here = photosOf(account).filter((p) => !p.deleted);
-    return { photos: here.length, bytes: here.reduce((n, p) => n + p.size, 0) };
+    return { photos: here.length, bytes: here.reduce((n, p) => n + p.size, 0), gone: { photos: 0, bytes: 0 } };
   },
 };
 
@@ -177,7 +185,13 @@ export async function demoSync(url: string, options: RequestInit): Promise<Respo
   if (url.endsWith('/join')) await haveExample();
   // As long as a slow connection takes, so there's time to see how syncing looks.
   if (/\/(records|photos)\b/.test(url)) await new Promise((r) => setTimeout(r, 700));
-  return ask(url, options);
+  const response = await ask(url, options);
+  // For seeing what a pause looks like: the code PAUSED turns sync on, and soon after it's paused.
+  if (url.endsWith('/accounts') && response.ok && /"code":"\s*paused/i.test(String(options.body))) {
+    all().accounts.at(-1)!.pausedFrom ??= Date.now() + 8000;
+    save();
+  }
+  return response;
 }
 
 /** Something to see arrive: a glass of mead. */

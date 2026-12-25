@@ -29,6 +29,7 @@ let server;
   const errors = []; const elsewhere = new Set();
   const device = async () => {
     const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-US' })).newPage(); p.setDefaultTimeout(10000);
+    await p.addInitScript(() => { if (window.origin === 'null' || sessionStorage.opened) return; sessionStorage.opened = '1'; for (const id of ['sync', 'cloud-sharing']) localStorage.setItem(`brewhive.card-folded.${id}`, '0'); }); // They start folded
     p.on('pageerror', (e) => errors.push(e.message));
     p.on('request', (r) => { if (/^http/.test(r.url()) && !r.url().startsWith(url)) elsewhere.add(r.url()); });
     p.card = p.getByRole('region', { name: 'Sync and backup' });

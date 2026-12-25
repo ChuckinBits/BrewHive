@@ -5,6 +5,46 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 BrewHive Cloud and self-hosting, 0.5 phone apps, 0.6 community) and patch
 versions are releases within a milestone.
 
+## Unreleased
+
+### Sync and backup, for testers
+
+- **Sync and backup is in More for everyone**, marked **Being tested**. On brewhive.app
+  it takes a code for now. **I already use it on another device** is there too, so the
+  app on an iPhone's Home Screen can be linked.
+- **The [privacy page](https://brewhive.app/privacy.html) and
+  [terms](https://brewhive.app/terms.html) cover sync:** what's stored and for how long,
+  what we could and couldn't hand over if authorities ask, and what sync is for.
+- **An account number** in the card, for when you write to us. It's random and says
+  nothing about you.
+- **Limits on BrewHive Cloud:** 6 linked devices, 10 newly linked in 30 days, 12 MB for
+  one photo, and 3 GB of photo downloads a day. Past that, the rest of the photos come
+  the next day, and everything else keeps syncing. Your own server keeps its old limits.
+- **An account with unusual activity can be paused.** Your brew log stays on your devices
+  and works as before, and the card says so and how to reach us. A report alone never
+  pauses anyone.
+- **For help or to report abuse,** write to support@brewhive.app. Encrypted short links
+  are reported there now too, instead of in a public issue.
+
+### Sharing
+
+- **One choice for who can see a recipe you share by link:** **Private link**, **Link
+  with a preview** or **Public recipe**, in place of the **Make public** and **List in
+  Public Recipes** switches. Anyone with either kind of link can open it, and only a
+  public recipe can be found without one. Links you've already made work as before.
+- **Picking Public recipe lists nothing by itself:** **List it and copy the link** does.
+  Picking another option takes it off the list.
+- **A batch no longer offers to be listed in Public Recipes,** which failed when the
+  batch had no steps. List its recipe instead. One you listed before can still come off.
+- **Sharing a batch says whose steps go along:** **Steps from its recipe**, since a batch
+  has none of its own.
+- **All your short links are in More,** under **BrewHive Cloud Sharing**: every recipe and
+  batch that has some, with a way to open it, its QR codes and **Delete**. They're there
+  with sharing turned off too, so you can still delete one.
+- **BrewHive Cloud Sharing and Sync and backup fold in More.** Folded, one line says how
+  each is doing, and whether sync needs a look.
+- **Listing needs BrewHive Cloud Sharing on,** and Share and More now say so.
+
 ## v0.4.2 – 2026-12-24
 
 ### Batch stats

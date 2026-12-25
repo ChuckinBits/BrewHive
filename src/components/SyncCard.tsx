@@ -1,12 +1,12 @@
 // The Sync and backup card in More: turning it on, how it's doing, and the linked devices.
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { getOne } from '../db/idb.ts';
 import { saveSettled, useQuery } from '../db/store.ts';
 import { changeSyncState, readSyncState, unlinkDevice, type SyncState } from '../db/syncDevice.ts';
 import type { Base } from '../db/types.ts';
 import { fmtDateShort, fmtDateTime, plural, toLocalMinute, today } from '../lib/format.ts';
-import { deviceApi, ownServer, stopSync, syncAgain, useSyncActivity, whyText, type SyncActivity } from '../lib/sync.ts';
+import { SUPPORT, deviceApi, ownServer, stopSync, syncAgain, useSyncActivity, whyText, type SyncActivity } from '../lib/sync.ts';
 import { changeRecoveryKey, linkedDevices } from '../lib/syncAccount.ts';
 import { formatBytes } from '../lib/photos.ts';
 import type { SyncDevice, SyncSpace } from '../lib/syncApi.ts';
@@ -16,6 +16,7 @@ import type { Clash } from '../lib/syncMerge.ts';
 import { navigate } from '../lib/router.tsx';
 import { DeviceRows, JoinSheet, KeyStep, LinkCodeSheet, Problem, RemoveSheet, SyncProgress, TurnOnSheet, deviceKind, serverName, useTry } from './SyncSheets.tsx';
 import { EarlierSheet } from './SyncEarlier.tsx';
+import { CollapsibleCard } from './CollapsibleCard.tsx';
 import { Sheet, toast } from './ui.tsx';
 
 export const useSyncState = (): SyncState | null | undefined => useQuery(async () => (await readSyncState()) ?? null);
@@ -27,9 +28,10 @@ export function SyncCard({ scanned, arrived, onSaveFirst }: { scanned?: string; 
   const state = useSyncState();
   const [open, setOpen] = useState<Open>(null);
   const [code, setCode] = useState('');
-  const card = useRef<HTMLElement>(null);
+  const [here, setHere] = useState(false);
   const loaded = state !== undefined;
   useEffect(() => {
+    if (!arrived) setHere(false);
     if (!loaded || !arrived) return;
     if (scanned && state && !state.removed) toast('This device is linked already');
     else if (scanned) {
@@ -38,23 +40,21 @@ export function SyncCard({ scanned, arrived, onSaveFirst }: { scanned?: string; 
     }
     // So that a used code isn't tried again on a reload.
     navigate('/more', { replace: true });
-    // After the page has gone to its top.
-    setTimeout(() => card.current?.scrollIntoView({ block: 'center' }), 50);
+    setHere(true);
   }, [loaded, arrived, scanned]);
   if (!loaded) return null;
   const close = () => setOpen(null);
   return (
-    <section className="card sync-card" aria-label="Sync and backup" ref={card}>
-      <h2>Sync and backup</h2>
+    <CollapsibleCard id="sync" title="Sync and backup" badge={!ownServer && <span className="sync-tag">Being tested</span>} summary={<Summary state={state} />} startsFolded goTo={here} className="sync-card">
       {!state || state.removed ? (
         <>
           <p className="muted">
             {state?.removed
               ? 'This device isn’t linked any more: it was removed, or the synced copy was deleted. Your brew log is still here, and changes stay on this device.'
-              : `Off. Keep the same brew log on your phone and computer, with a copy ${ownServer ? 'on your server' : 'in BrewHive Cloud'} that only you can read.`}
+              : `${ownServer ? 'Off. ' : ''}Keep the same brew log on your phone and computer, with a copy ${ownServer ? 'on your server' : 'in BrewHive Cloud'} that only you can read.${ownServer ? '' : ' For now it takes a code from us.'}`}
           </p>
-          <button type="button" className="btn btn-primary btn-block" onClick={() => setOpen('on')}>
-            Turn on
+          <button type="button" className={ownServer ? 'btn btn-primary btn-block' : 'btn btn-block'} onClick={() => setOpen('on')}>
+            {ownServer ? 'Turn on' : 'I have a code'}
           </button>
           <button type="button" className="btn btn-block" onClick={() => setOpen('join')}>
             I already use it on another device
@@ -77,8 +77,17 @@ export function SyncCard({ scanned, arrived, onSaveFirst }: { scanned?: string; 
       {state && open === 'clashes' && <ClashSheet state={state} onClose={close} />}
       {state && open === 'earlier' && <EarlierSheet state={state} onClose={close} />}
       {state && open === 'off' && <OffSheet state={state} onClose={close} />}
-    </section>
+    </CollapsibleCard>
   );
+}
+
+async function copy(text: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('Copied');
+  } catch {
+    toast('Couldn’t copy it here');
+  }
 }
 
 function sinceText(iso: string): string {
@@ -117,10 +126,10 @@ function FirstStatus({ state, activity }: { state: SyncState; activity: SyncActi
 /** Fewer than this are over too soon for a bar. */
 const MANY_PHOTOS = 4;
 
-/** What the server keeps for this account. Asked for when the card opens, and again after photos. */
-function SpaceUsed({ state, photos }: { state: SyncState; photos: boolean }) {
+/** What the server keeps for this account. Asked for when the card opens, and again after photos or when it's paused. */
+function useSpace(state: SyncState, photos: boolean, paused: boolean): SyncSpace | null {
   const [space, setSpace] = useState<SyncSpace | null>(null);
-  const first = !state.syncedAt;
+  const first = !state.syncedAt && !paused;
   useEffect(() => {
     let live = true;
     // An older server doesn't say, and offline it can't.
@@ -128,8 +137,11 @@ function SpaceUsed({ state, photos }: { state: SyncState; photos: boolean }) {
     return () => {
       live = false;
     };
-  }, [state.token, first, photos]);
-  if (!space) return null;
+  }, [state.token, first, photos, paused]);
+  return space;
+}
+
+function SpaceUsed({ space }: { space: SyncSpace }) {
   const { bytes, photoBytes, photoMost } = space;
   return (
     <li>
@@ -144,13 +156,14 @@ function SpaceUsed({ state, photos }: { state: SyncState; photos: boolean }) {
   );
 }
 
-function Status({ state, activity }: { state: SyncState; activity: SyncActivity }) {
-  const { working, waiting, problem, tooBig, photos, photosHeld, photosWhy } = activity;
+/** How sync is doing after the first one: a tone for the dot, a title, and more about it. */
+function statusOf(state: SyncState, { working, waiting, problem, photos }: SyncActivity): [tone: 'ok' | 'wait', title: string, detail: string] {
   const last = state.syncedAt ? `Last synced ${sinceText(state.syncedAt)}.` : '';
   const kept = waiting ? `${plural(waiting, 'change')} ${waiting === 1 ? 'is' : 'are'} saved on this ${deviceKind()} and will sync ` : '';
-  const [tone, title, detail] =
-    problem === 'offline'
+  return problem === 'offline'
       ? ['wait', navigator.onLine === false ? 'Waiting for the internet' : `Waiting for ${serverName}`, `${kept ? `${kept}when ${navigator.onLine === false ? 'you’re back online' : 'it can be reached'}. ` : ''}${last}`]
+      : problem === 'paused'
+        ? ['wait', 'Sync is paused', `There was unusual activity on this account. Your brew log is safe on this ${deviceKind()} and works as before. Changes stay here, and sync when the pause ends. Please contact us.`]
       : problem
         ? ['wait', 'Not syncing', `${whyText(problem)} ${last}`]
         : photos
@@ -160,6 +173,46 @@ function Status({ state, activity }: { state: SyncState; activity: SyncActivity 
           : waiting
             ? ['wait', plural(waiting, 'change') + ' to sync', '']
             : ['ok', 'Up to date', ''];
+}
+
+/** What the folded card says: how sync is doing, and whether something needs a look. */
+function Summary({ state }: { state: SyncState | null }) {
+  const activity = useSyncActivity();
+  useEveryHalfMinute();
+  if (!state) return 'Off';
+  const [tone, title] = statusOf(state, activity);
+  const { problem, photosHeld, working, done } = activity;
+  const look = state.removed
+    ? 'This device isn’t linked any more'
+    : problem && problem !== 'offline'
+      ? title
+      : state.clashes.length
+        ? `${plural(state.clashes.length, 'thing')} changed on two devices`
+        : !state.syncedAt
+          ? !working && done !== null ? 'The first sync isn’t finished' : ''
+          : photosHeld
+            ? `${plural(photosHeld, 'photo')} not synced`
+            : '';
+  const text = look ? `${look}. Open to see more.` : !state.syncedAt ? 'Syncing for the first time…' : tone === 'ok' ? `${title} · synced ${sinceText(state.syncedAt)}` : title;
+  return (
+    <>
+      <span className={`sync-dot sync-dot-${!look && state.syncedAt ? tone : 'wait'}`} aria-hidden="true" /> {text}
+    </>
+  );
+}
+
+/** "Just now" gets old while the page is open. */
+function useEveryHalfMinute(): void {
+  const [, again] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => again((n) => n + 1), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+}
+
+function Status({ state, activity }: { state: SyncState; activity: SyncActivity }) {
+  const { problem, tooBig, photos, photosHeld, photosWhy, photosLater } = activity;
+  const [tone, title, detail] = statusOf(state, activity);
   return (
     <>
       <p className="sync-status" role="status">
@@ -170,6 +223,7 @@ function Status({ state, activity }: { state: SyncState; activity: SyncActivity 
       {!problem && photos && photos.total >= MANY_PHOTOS && <SyncProgress done={photos.done} total={photos.total} photos />}
       {detail && <p className="muted">{detail}</p>}
       {tooBig > 0 && <p className="muted">{plural(tooBig, 'thing')} {tooBig === 1 ? 'is' : 'are'} too big to sync and {tooBig === 1 ? 'stays' : 'stay'} on this {deviceKind()}.</p>}
+      {photosLater && !problem && <p className="muted">A lot of photos were downloaded today. The rest come tomorrow.</p>}
       {photosHeld > 0 && (
         <p className="muted">
           {photosWhy === 'space' ? 'Your space for photos is full. ' : photosWhy === 'off' ? `${serverName.replace(/^y/, 'Y')} doesn’t keep photos yet. ` : ''}
@@ -182,16 +236,14 @@ function Status({ state, activity }: { state: SyncState; activity: SyncActivity 
 
 function Linked({ state, onOpen }: { state: SyncState; onOpen: (open: Open) => void }) {
   const activity = useSyncActivity();
-  // "Just now" gets old while the page is open.
-  const [, again] = useState(0);
-  useEffect(() => {
-    const timer = setInterval(() => again((n) => n + 1), 30_000);
-    return () => clearInterval(timer);
-  }, []);
+  useEveryHalfMinute();
   const clashes = state.clashes.length;
+  const paused = activity.problem === 'paused';
+  const space = useSpace(state, !!activity.photos, paused);
+  const number = ownServer ? undefined : space?.account;
   return (
     <>
-      {state.syncedAt ? <Status state={state} activity={activity} /> : <FirstStatus state={state} activity={activity} />}
+      {state.syncedAt || paused ? <Status state={state} activity={activity} /> : <FirstStatus state={state} activity={activity} />}
       {ownServer && (
         <p className="muted">
           On your own server, <strong>{ownServer}</strong>
@@ -211,11 +263,13 @@ function Linked({ state, onOpen }: { state: SyncState; onOpen: (open: Open) => v
           <button type="button" className="btn btn-small" onClick={() => onOpen('devices')}>
             See all
           </button>
-          <button type="button" className="btn btn-small" onClick={() => onOpen('link')}>
-            Link a device
-          </button>
+          {!paused && (
+            <button type="button" className="btn btn-small" onClick={() => onOpen('link')}>
+              Link a device
+            </button>
+          )}
         </li>
-        {state.syncedAt && (
+        {state.syncedAt && !paused && (
           <li>
             <span>
               Earlier days
@@ -235,11 +289,27 @@ function Linked({ state, onOpen }: { state: SyncState; onOpen: (open: Open) => v
             Make a new one
           </button>
         </li>
-        <SpaceUsed state={state} photos={!!activity.photos} />
+        {space && !paused && <SpaceUsed space={space} />}
+        {number && (
+          <li>
+            <span>
+              Account number
+              <small>{number}. For when you write to us</small>
+            </span>
+            <button type="button" className="btn btn-small" aria-label="Copy the account number" onClick={() => void copy(number)}>
+              Copy
+            </button>
+          </li>
+        )}
       </ul>
+      {paused && !ownServer && (
+        <a className="btn btn-primary btn-block" href={`mailto:${SUPPORT}?subject=${encodeURIComponent(`Paused account${number ? ` ${number}` : ''}`)}`}>
+          Write to us
+        </a>
+      )}
       <div className="button-row">
         <button type="button" className="btn btn-small" disabled={activity.working} onClick={() => void syncAgain()}>
-          Sync now
+          {paused ? 'Check again' : 'Sync now'}
         </button>
         <button type="button" className="btn btn-small btn-quiet" onClick={() => onOpen('off')}>
           Turn off

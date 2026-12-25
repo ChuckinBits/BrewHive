@@ -109,7 +109,7 @@ Unlocked, it's the code from a long link: its first character as one byte, then
 the packed JSON as bytes rather than base64url. A link that was deleted answers
 404.
 
-### Public links
+### Links with a preview
 
 `https://cloud.brewhive.app/r/<id>` isn't encrypted. The id is 8 letters and
 digits, and the address is a web page with the recipe on it.

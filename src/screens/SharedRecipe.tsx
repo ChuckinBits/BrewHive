@@ -118,7 +118,7 @@ export function ImportRecipeScreen() {
           </button>
         </form>
       </section>
-      <p className="field-hint recipe-import-note">Everything is read on this device. A long link has the recipe inside it. A short link fetches it from BrewHive Cloud, which can’t read it unless it was made public.</p>
+      <p className="field-hint recipe-import-note">Everything is read on this device. A long link has the recipe inside it. A short link fetches it from BrewHive Cloud, which can’t read it if the link is encrypted.</p>
     </>
   );
 }

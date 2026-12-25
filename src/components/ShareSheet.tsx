@@ -21,7 +21,7 @@ import { makeAndKeep, problemOf, type LinkOwner } from './CloudLinks.tsx';
 import { Making } from './PhotoSheet.tsx';
 import { PhotoImg } from './PhotoImg.tsx';
 import { PositionSheet } from './PositionSheet.tsx';
-import { ShareLink } from './ShareLink.tsx';
+import { ShareLink, type Reach } from './ShareLink.tsx';
 import { Field, Segmented, Sheet, Switch, toast } from './ui.tsx';
 
 interface Props {
@@ -128,9 +128,9 @@ export function ShareSheet({ facts, art, photos, color, recipe, shareId, author,
   const cloudOn = settings.cloudSharing === true;
   const [contentsMade, setContents] = useState({ key: '', contents: '' });
   const contents = contentsMade.key === sharedKey ? contentsMade.contents : '';
-  // Encrypted to start, unless the newest link for these choices is a public one.
-  const [pickedPublic, setPickedPublic] = useState<boolean | null>(null);
-  const isPublic = pickedPublic ?? !!owner.links.find((l) => l.contents === contents)?.public;
+  // Encrypted to start, unless the newest link for these choices isn't.
+  const [reach, setReach] = useState<Reach | null>(null);
+  const isPublic = reach ? reach !== 'private' : !!owner.links.find((l) => l.contents === contents)?.public;
   const short = cloudOn && contents ? owner.links.find((l) => l.contents === contents && !!l.public === isPublic) : undefined;
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
@@ -409,7 +409,9 @@ export function ShareSheet({ facts, art, photos, color, recipe, shareId, author,
 
   const inPost = tab === 'post';
   const nameOn = author === undefined ? !!by : undefined;
-  const goesAlong = { steps: facts.steps.length ? steps : undefined, notes: facts.notes ? notes : undefined };
+  // A batch has no steps of its own: they're the ones in the recipe it was brewed from.
+  const isBatch = owner.kind === 'batch';
+  const goesAlong = { [isBatch ? 'its recipe’s steps' : 'steps']: facts.steps.length ? steps : undefined, notes: facts.notes ? notes : undefined };
   const picked = asHtml ? '' : photo ? (only ? 'Your photo. ' : 'Your photo on the card. ') : 'Drawing. ';
   const summary = inPost
     ? `${picked}${includedText({ ...goesAlong, 'recipe link': withLink, rating: facts.rating != null ? rating : undefined, 'your name': nameOn })}`
@@ -455,8 +457,9 @@ export function ShareSheet({ facts, art, photos, color, recipe, shareId, author,
           cloudOn={cloudOn}
           link={short}
           longLink={longLink}
-          isPublic={isPublic}
-          onPublic={setPickedPublic}
+          picked={reach}
+          onPick={setReach}
+          canList={owner.kind === 'recipe'}
           busy={busy}
           ready={!!code && (!cloudOn || !!contents)}
           problem={problem}
@@ -585,7 +588,7 @@ export function ShareSheet({ facts, art, photos, color, recipe, shareId, author,
               Save image
             </button>
           )}
-          {toMake && <p className="field-hint share-pending">{busy ? 'Making the short link…' : `Its ${isPublic ? 'public' : 'encrypted'} short link is made when you copy or share. ${isPublic ? '' : 'To make it public, use Link.'}`}</p>}
+          {toMake && <p className="field-hint share-pending">{busy ? 'Making the short link…' : isPublic ? 'Its short link, with a preview in chats, is made when you copy or share.' : 'Its encrypted short link is made when you copy or share. For one with a preview in chats, use Link.'}</p>}
           {dest.send !== 'text' && !asHtml && !canShareFile && picture && <p className="field-hint share-no-menu">This browser can’t share pictures to other apps, so save the image and post it from there.</p>}
         </>
       )}
@@ -624,7 +627,7 @@ export function ShareSheet({ facts, art, photos, color, recipe, shareId, author,
               {only && <p className="field-hint share-photo-hint">The recipe goes in the {dest.text === 'caption' ? 'caption' : 'text'} below the photo.</p>}
             </div>
           )}
-          {facts.steps.length > 0 && !(inPost && only) && <Switch label="Steps" on={steps} onChange={setSteps} />}
+          {facts.steps.length > 0 && !(inPost && only) && <Switch label={isBatch ? 'Steps from its recipe' : 'Steps'} on={steps} onChange={setSteps} />}
           {facts.notes && <Switch label="Notes" on={notes} onChange={setNotes} />}
           {inPost && facts.rating != null && <Switch label="Your rating" on={rating} onChange={setRating} />}
           {inPost && (

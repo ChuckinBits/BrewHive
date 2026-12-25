@@ -23,29 +23,10 @@ export const ownServer: string | null = own ? new URL(address).host : null;
 // The preview can't reach the internet, so it has a stand-in on the device. The app is built without it.
 export const api = !import.meta.env.PROD && isDemo() ? syncApi(address, async (url, options) => (await import('./syncDemo.ts')).demoSync(url, options)) : syncApi(address);
 
-const EARLY = 'brewhive-sync-early';
-/**
- * Whether sync is offered. On brewhive.app it's still being tried out, so it takes having opened #/sync
- * once on this device (and a code to turn it on). Your own copy and the preview always offer it.
- */
-export function isSyncOffered(): boolean {
-  if (own || isDemo()) return true;
-  try {
-    return localStorage.getItem(EARLY) === '1';
-  } catch {
-    return false;
-  }
-}
-export function offerSync(): void {
-  try {
-    localStorage.setItem(EARLY, '1');
-  } catch {
-    // Storage is off here, so BrewHive itself won't open either.
-  }
-}
-/** Where another device goes to link, when it wouldn't find the button by itself. */
+/** Where a link code's QR code goes. */
 export const syncPage = (): string => `${window.location.href.split('#')[0]}#/sync`;
-export const isSyncHidden = !own && !isDemo();
+/** For reporting abuse, and for help with an account on BrewHive Cloud. */
+export const SUPPORT = 'support@brewhive.app';
 
 export interface SyncActivity {
   working: boolean;
@@ -62,8 +43,10 @@ export interface SyncActivity {
   /** Photos that stay on this device for now, and why. */
   photosHeld: number;
   photosWhy: 'space' | 'off' | 'big' | null;
+  /** The rest of the photos come tomorrow. */
+  photosLater: boolean;
 }
-const QUIET: SyncActivity = { working: false, waiting: 0, tooBig: 0, problem: null, done: null, photos: null, photosHeld: 0, photosWhy: null };
+const QUIET: SyncActivity = { working: false, waiting: 0, tooBig: 0, problem: null, done: null, photos: null, photosHeld: 0, photosWhy: null, photosLater: false };
 let activity = QUIET;
 /** Which those are, so they aren't tried again and again. */
 let tooBig = new Set<string>();
@@ -167,6 +150,7 @@ export function syncThisDevice(): Promise<SyncResult | null> {
 /** For the button: tries again what couldn't be done before. */
 export function syncAgain(): Promise<SyncResult | null> {
   marks.stopped = null;
+  marks.later = false;
   marks.stuck.clear();
   marks.missing.clear();
   return syncThisDevice();
@@ -215,6 +199,7 @@ async function photoRound(): Promise<void> {
   let untold = false;
   try {
     const wasStopped = marks.stopped;
+    const wasLater = marks.later;
     await syncPhotos({
       api: deviceApi(state),
       keys: await recordKeys(fromBase64Url(state.dataKey)),
@@ -248,6 +233,7 @@ async function photoRound(): Promise<void> {
       progress: (done, total) => show({ photos: { done, total } }),
     });
     if (marks.stopped && !wasStopped) setTimeout(() => (marks.stopped = null), PHOTOS_AGAIN_MS);
+    if (marks.later && !wasLater) setTimeout(() => (marks.later = false), PHOTOS_AGAIN_MS);
   } catch (e) {
     const why = e instanceof SyncError ? e.why : (e as Error | null)?.name === 'QuotaExceededError' ? 'storage' : 'failed';
     if (!(e instanceof SyncError)) console.error(e);
@@ -255,7 +241,7 @@ async function photoRound(): Promise<void> {
     photosAgainAt = Date.now() + EVERY_MS;
     if (why !== 'background' && (await readSyncState())?.token === state.token) show({ problem: why });
   } finally {
-    show({ photos: null });
+    show({ photos: null, photosLater: marks.later });
     if (untold) notify();
   }
   if (looks > 1 && (await readSyncState())?.token === state.token) show({ waiting: (await countWaiting(state)).waiting });
@@ -380,7 +366,9 @@ export function whyText(why: string, server = ownServer ? 'Your server' : 'BrewH
     fast: 'That’s a lot of tries at once. Wait a minute, then try again.',
     off: `Sync isn’t set up on ${ownServer ? 'your server' : 'BrewHive Cloud'} yet.`,
     code: 'That code doesn’t work. Check it for a mistake. Each one can only be used once.',
-    devices: '20 devices are linked already. Remove one on another device first.',
+    devices: 'The most devices are linked already. Remove one on another device first.',
+    links: `Too many devices were linked to this account lately. Try again in a few weeks, or write to ${SUPPORT}.`,
+    paused: `Sync is paused because of unusual activity on this account. Please write to ${SUPPORT}.`,
     link: 'That code doesn’t work. It may have been used, or run out after 10 minutes. Get a new one on your other device.',
     recovery: 'No synced brew log has this key. If you made a new one later, only that one works.',
     space: 'Your synced brew log is full, so new changes stay on this device.',

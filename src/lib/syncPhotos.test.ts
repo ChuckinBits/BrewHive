@@ -251,3 +251,22 @@ test('one that isn’t on the server after all is left, and sample photos stay h
   await pc.sync();
   assert.deepEqual([pc.photo('one')!.bytes, net.asked], [8, ['GET /records']]);
 });
+
+test('past a day’s downloads, photos wait, the rest syncs, and they come later', async () => {
+  const { net, phone, pc } = await two();
+  net.server.limits = { devices: 6, links: 10, photo: 10_000, downloads: 1 };
+  for (const id of ['one', 'two', 'three']) phone.add(id);
+  await phone.sync();
+  // The one that goes past it still comes.
+  assert.deepEqual(await pc.sync(), { sent: 0, got: 1 });
+  assert.ok(pc.marks.later && pc.jpegs.size === 1 && pc.photo('three'));
+  net.asked = [];
+  phone.memory.records.set('batches/b2', batch('b2'));
+  await phone.sync();
+  pc.add('mine');
+  assert.deepEqual(await pc.sync(), { sent: 1, got: 0 });
+  assert.ok(pc.memory.records.has('batches/b2') && !net.asked.includes('GET /photos'));
+  net.server.limits.downloads = 1_000_000;
+  pc.marks.later = false;
+  assert.equal((await pc.sync()).got, 2);
+});

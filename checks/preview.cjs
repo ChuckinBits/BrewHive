@@ -22,6 +22,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const url = `http://127.0.0.1:${server.address().port}/`;
   const b = await chromium.launch();
   const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-US' })).newPage();
+  await p.addInitScript(() => { if (window.origin === 'null' || sessionStorage.opened) return; sessionStorage.opened = '1'; for (const id of ['sync', 'cloud-sharing']) localStorage.setItem(`brewhive.card-folded.${id}`, '0'); }); // They start folded
   const errors = []; p.on('pageerror', (e) => errors.push(e.message));
   const elsewhere = [];
   await p.route('**/*', (route) => {
@@ -38,7 +39,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await p.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length === 0), 'it registers no service worker');
   // So does sync: a pretend computer to link, and a brew log to link to
   const card = p.getByRole('region', { name: 'Sync and backup' });
-  await card.getByRole('button', { name: 'Turn on' }).click();
+  await card.getByRole('button', { name: 'I have a code' }).click();
   await p.getByLabel('Cloud code').fill('anything'); await p.getByRole('button', { name: 'Continue' }).click();
   await p.getByLabel('Type its last 4 characters').fill((await p.locator('.sheet .sync-key').textContent()).trim().slice(-4));
   await p.getByRole('button', { name: 'I saved it, turn on' }).click();
@@ -77,7 +78,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(true, 'and pasted into Import, it opens');
   await p.goto(url + '#/recipes'); await p.locator('.shelf-item').first().click();
   await p.getByRole('button', { name: 'Share recipe' }).click();
-  await p.getByRole('switch', { name: 'Make public' }).click(); await p.getByRole('button', { name: 'QR code' }).click();
+  await p.getByRole('radio', { name: 'Link with a preview' }).click(); await p.getByRole('button', { name: 'QR code' }).click();
   const open = await p.locator('.cloud-link').textContent();
   await p.goto(url + '#/recipes/import');
   await p.getByLabel('Or paste a link').fill(`https://${open}`); await p.getByRole('button', { name: 'Open the recipe' }).click();
@@ -87,8 +88,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const shown = await p.locator('.shelf a.shelf-item').count();
   await p.goto(url + '#/recipes'); await p.locator('.shelf-item').first().click();
   await p.getByRole('button', { name: 'Share recipe' }).click();
-  await p.getByRole('switch', { name: 'List in Public Recipes' }).click();
-  await p.locator('.switch-on[aria-label="List in Public Recipes"]').waitFor(); await p.waitForTimeout(300);
+  await p.getByRole('radio', { name: 'Public recipe' }).click(); await p.getByRole('button', { name: 'List it and copy the link' }).click();
+  await p.getByText('It’s in Public Recipes, where anyone can find it').waitFor(); await p.waitForTimeout(300);
   await p.goto(url + '#/recipes/public'); await p.locator('.shelf a.shelf-item').nth(shown).waitFor();
   ok(shown === 4, 'Public Recipes has examples there, and lists yours');
   ok(elsewhere.every((u) => u.startsWith('https://fonts.googleapis.com/') || u.startsWith('https://fonts.gstatic.com/')), `it loads nothing from elsewhere but Google Fonts (${elsewhere.length} requests)`);

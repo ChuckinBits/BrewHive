@@ -36,6 +36,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   let gate = async () => {};
   const device = async () => {
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-US', serviceWorkers: 'block', acceptDownloads: true });
+    await ctx.addInitScript(() => { if (window.origin === 'null' || sessionStorage.opened) return; sessionStorage.opened = '1'; for (const id of ['sync', 'cloud-sharing']) localStorage.setItem(`brewhive.card-folded.${id}`, '0'); }); // They start folded
     await ctx.route(cloud + '/**', async (route) => {
       const r = route.request(); const body = r.postDataBuffer();
       if (/\/sync\/photos/.test(r.url()) && r.method() !== 'OPTIONS') await gate(r.method());
@@ -79,7 +80,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await phone.getByRole('dialog').last().getByRole('button', { name: /^Add/ }).last().click();
   await phone.locator('.photo-strip img').first().waitFor();
 
-  await phone.go('/sync'); await phone.card.getByRole('button', { name: 'Turn on' }).click();
+  await phone.go('/sync'); await phone.card.getByRole('button', { name: 'I have a code' }).click();
   ok(/cellar, photos and the rest/.test(await flat(phone.getByRole('dialog', { name: 'Turn on sync and backup' }))), 'turning it on says photos sync');
   await phone.getByLabel('Cloud code').fill('hive code 2345'); await phone.getByRole('button', { name: 'Continue' }).click();
   await phone.getByLabel('Type its last 4 characters').fill((await flat(phone.locator('.sheet .sync-key'))).slice(-4)); await phone.getByRole('button', { name: 'I saved it, turn on' }).click();

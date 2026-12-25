@@ -70,7 +70,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const code = codeOf(await text());
   await s.row.scrollIntoViewIfNeeded(); await p.screenshot({ path: `${out}/sharerecipe-share.png` });
   await s.tab('Link').click();
-  ok((await p.getByRole('switch', { name: 'Make public' }).count()) === 0 && (await p.getByRole('button', { name: 'QR code' }).count()) === 0 && (await p.getByText(/The whole recipe is inside this link, so it’s long/).count()) === 1, 'Link says why it’s long, with nothing of BrewHive Cloud but how to turn it on');
+  ok((await p.getByRole('radiogroup', { name: 'Who can see it' }).count()) === 0 && (await p.getByRole('button', { name: 'QR code' }).count()) === 0 && (await p.getByText(/The whole recipe is inside this link, so it’s long/).count()) === 1, 'Link says why it’s long, with nothing of BrewHive Cloud but how to turn it on');
   await p.screenshot({ path: `${out}/sharerecipe-link.png` });
   await p.getByRole('button', { name: 'Copy link' }).click();
   ok(await until(async () => codeOf(await p.evaluate(() => navigator.clipboard.readText())) === code), 'Copy link copies the same link as the text has');
