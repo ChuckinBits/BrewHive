@@ -5,6 +5,17 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 BrewHive Cloud and self-hosting, 0.5 phone apps, 0.6 community) and patch
 versions are releases within a milestone.
 
+## Unreleased
+
+### For contributors
+
+- **The browser checks finish sooner on pull requests:** four machines share them, and
+  the site checks run beside them. Every check still runs, and `npm run checks` on your
+  own computer is as before, with `--shard=1/4` to run a share.
+- **Screenshots from a failed check are kept** on GitHub, as they were meant to be.
+- **The bottling check waits for all of the sample data,** so it no longer fails now and
+  then on a busy computer.
+
 ## v0.4.3 – 2026-12-25
 
 ### Sync and backup, for testers

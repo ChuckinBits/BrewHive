@@ -29,9 +29,16 @@ jobs:
       # The built page must carry the Content-Security-Policy (added by vite.config.ts).
       - run: grep -q 'http-equiv="Content-Security-Policy"' dist/index.html
 
-  # The browser checks (checks/): the built app in headless Chromium, every screen and flow.
-  browser:
+  # The browser checks (checks/): the built app in headless Chromium, every screen and flow. Split
+  # evenly between machines running side by side: for more machines, add a number to the list.
+  browser-checks:
+    name: browser checks (${{ matrix.share }})
     runs-on: ubuntu-latest
+    strategy:
+      # One failing doesn't stop the others, so a run shows everything that's wrong.
+      fail-fast: false
+      matrix:
+        share: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -43,9 +50,27 @@ jobs:
       - run: npm run build
         env:
           VITE_AMAZON_HOST: '*'
-      - run: npm run checks
-      # brewhive.app as published: the landing page at the root, the app at /app/, and the move
-      # between them, from a browser that had the old root service worker too.
+      - run: npm run checks -- --shard=${{ matrix.share }}/${{ strategy.job-total }}
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: check-screenshots-${{ matrix.share }}
+          path: checks/.shots
+          include-hidden-files: true
+          retention-days: 7
+
+  # brewhive.app as published: the landing page at the root, the app at /app/, and the move
+  # between them, from a browser that had the old root service worker too.
+  site-checks:
+    name: site checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      - run: npx playwright install --with-deps chromium
       - run: npm run build:site
         env:
           VITE_AMAZON_HOST: '*'
@@ -55,6 +80,19 @@ jobs:
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: check-screenshots
+          name: check-screenshots-site
           path: checks/.shots
+          include-hidden-files: true
           retention-days: 7
+
+  # One result for all of the above: green only when every share and the site checks passed. It runs
+  # even when one failed, since a skipped job counts as passed.
+  browser:
+    needs: [browser-checks, site-checks]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "$CHECKS" = success && test "$SITE" = success
+        env:
+          CHECKS: ${{ needs.browser-checks.result }}
+          SITE: ${{ needs.site-checks.result }}

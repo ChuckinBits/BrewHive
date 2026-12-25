@@ -18,6 +18,9 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const d = p.getByRole('dialog');
   try {
     await p.goto(BASE + '/'); await p.getByRole('button', { name: 'Load sample data' }).click(); await p.waitForSelector('.chips');
+    // The shelf shows before the last of the sample is saved, and the bottles, corks and capsules are
+    // nearly last: wait for the toast that says it's all in.
+    await p.getByText('Sample data added').waitFor();
     await p.getByRole('link', { name: /Winter Spice/ }).click(); await p.waitForSelector('.hero');
     const batchUrl = p.url();
     for (const sheet of ['Bottle this batch', 'Plan bottling']) {

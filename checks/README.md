@@ -15,7 +15,11 @@ npm run build:checks               # the build with Amazon links on any host, as
 npm run checks                     # all of them, against `vite preview` on port 4173
 npm run checks -- stagefwd v024grid   # just these
 npm run checks -- --jobs=4         # more at once (default 2)
+npm run checks -- --shard=2/4      # the second of four even shares, as CI runs them
 ```
+
+On a pull request, four machines each run one share at the same time. A new check falls into a
+share by itself. To add a machine, add a number to the list in `.github/workflows/ci.yml`.
 
 To check a server you already run, such as `npm run dev`, set `BREWHIVE_URL`:
 
@@ -27,6 +31,8 @@ Assertions that read the page wait for their condition (up to 5 seconds, or `CHE
 milliseconds), since the page can lag a moment behind a click or a save on a slow machine.
 A failing check runs once more. If it passes then, it's reported as **flaky**: usually the
 check read the page a moment too early, and it should wait for what it expects instead.
+Sample data is still being saved when the shelf appears, its bottles and supplies nearly last: a
+check that uses those waits for the **Sample data added** toast.
 Screenshots land in `checks/.shots/` (not committed); CI keeps them when a run fails.
 
 If Playwright can't download its browser, see
