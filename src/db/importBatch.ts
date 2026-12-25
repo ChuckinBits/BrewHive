@@ -1,24 +1,24 @@
-// Saving a batch imported from another app, and taking it back out (Undo).
+// Saving batches imported from another app, and taking them back out (Undo).
 
 import { writeTogether } from './idb.ts';
+import type { LibraryIngredient } from './types.ts';
 import type { ImportRecords } from '../lib/importing.ts';
 
-/** Saves the batch, its timeline and its bottles together: all of it, or (if space runs out) none. */
-export async function saveImport(records: ImportRecords): Promise<void> {
-  await writeTogether([
-    { store: 'batches', put: [records.batch] },
-    { store: 'events', put: records.events },
-    { store: 'cellar', put: records.cellar },
-  ]);
+const stores = (imports: ImportRecords[], ingredients: LibraryIngredient[]) => [
+  { store: 'batches' as const, put: imports.map((r) => r.batch) },
+  { store: 'events' as const, put: imports.flatMap((r) => r.events) },
+  { store: 'cellar' as const, put: imports.flatMap((r) => r.cellar) },
+  { store: 'reminders' as const, put: imports.flatMap((r) => r.reminders) },
+  { store: 'ingredients' as const, put: ingredients },
+];
+
+/** Saves the batches, with their timelines, bottles and reminders, and any new ingredients: all of it, or (if space runs out) none. */
+export async function saveImport(imports: ImportRecords[], ingredients: LibraryIngredient[] = []): Promise<void> {
+  await writeTogether(stores(imports, ingredients));
 }
 
-/** Undoes an import: the batch, its entries and its bottles are deleted, as deleting them by hand would. */
-export async function undoImport(records: ImportRecords): Promise<void> {
+/** Undoes an import: everything it saved is deleted, as deleting it by hand would. */
+export async function undoImport(imports: ImportRecords[], ingredients: LibraryIngredient[] = []): Promise<void> {
   const now = new Date().toISOString();
-  const gone = <T extends object>(r: T) => ({ ...r, deletedAt: now, updatedAt: now });
-  await writeTogether([
-    { store: 'batches', put: [gone(records.batch)] },
-    { store: 'events', put: records.events.map(gone) },
-    { store: 'cellar', put: records.cellar.map(gone) },
-  ]);
+  await writeTogether(stores(imports, ingredients).map((w) => ({ ...w, put: w.put.map((r) => ({ ...r, deletedAt: now, updatedAt: now })) })));
 }

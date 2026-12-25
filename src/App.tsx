@@ -87,7 +87,8 @@ function pickScreen(path: string, query: URLSearchParams, isNew: boolean): React
   if ((m = matchPath('/cellar/:id', path))) return <CellarDetailScreen id={m.id} />;
   if (path === '/more') return <MoreScreen toSharing={query.get('open') === 'sharing'} />;
   if (isSyncPage(path)) return <MoreScreen sync={{ code: syncCode(path) }} />;
-  if (path === '/import') return <ImportScreen />;
+  // One screen for both, so an account's choices stay while you look at a batch.
+  if (path === '/import' || path.startsWith('/import/')) return <ImportScreen batch={path.split('/')[2]} />;
   if (path === '/equipment') return <EquipmentScreen />;
   if ((m = matchPath('/equipment/:id', path))) return <PackagingScreen id={m.id} />;
   if (path === '/shopping') return <ShoppingScreen />;

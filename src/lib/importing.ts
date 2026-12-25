@@ -1,9 +1,9 @@
 // Importing a batch from another brewing app: what a reader (such as meadcorner.ts) makes of a
 // file, and the records it becomes once the person has chosen what to keep.
 
-import type { Base, Batch, BatchEvent, BatchStatus, BeverageType, CarbLevel, CellarEntry, IngredientLine, IngredientStage, LibraryIngredient, TempUnit, VolumeUnit } from '../db/types.ts';
+import type { Base, Batch, BatchEvent, BatchStatus, BeverageType, CarbLevel, CellarEntry, IngredientLine, IngredientStage, LibraryIngredient, Reminder, TempUnit, VolumeUnit } from '../db/types.ts';
 import { batchAbv } from './batch.ts';
-import { fmtBottle } from './format.ts';
+import { fmtBottle, volumeFromInput, volumeToInput } from './format.ts';
 
 /** One timeline entry found in the file. */
 export interface ImportEntry {
@@ -21,6 +21,8 @@ export interface ImportEntry {
   final?: boolean;
   /** For tastings: 0 to 10. */
   rating?: number | null;
+  /** For tastings: who tasted it, if someone else did. */
+  taster?: string;
   tempUnit?: TempUnit;
   ingredient?: { name: string; quantity: string; unit: string };
   /** For bottling: what was filled, one per size. Any of them can turn out to be a racking (see ImportChoices.racked). */
@@ -56,9 +58,10 @@ export function firstBottled(entries: ImportEntry[], racked: Set<string>): Impor
 }
 
 /** The stage the entries say it's in, and why in a few words. */
-export function stageFor(entries: ImportEntry[], racked: Set<string>): { status: BatchStatus; statusReason: string } {
+export function stageFor(entries: ImportEntry[], racked: Set<string>, done = false): { status: BatchStatus; statusReason: string } {
   if (firstBottled(entries, racked)) return { status: 'bottled', statusReason: 'the file has bottling' };
   if (entries.some((e) => e.final)) return { status: 'aging', statusReason: 'the file has a final reading but no bottling' };
+  if (done) return { status: 'aging', statusReason: 'fermentation is marked as finished' };
   return { status: 'primary', statusReason: 'the file has no final reading or bottling' };
 }
 
@@ -103,6 +106,17 @@ export interface ImportPlan {
   lines: ImportLine[];
   /** The bottlings (ImportBottles keys) that look like rackings: see looksRacked. */
   racked: string[];
+  /** Tells a file's batches apart. */
+  id: string;
+  /** The other app has its fermentation down as finished. */
+  done: boolean;
+  /** Null when the file doesn't say. */
+  volumeL: number | null;
+  volumeUnit: VolumeUnit | null;
+  /** For the batch's notes. */
+  notes: string;
+  /** Reminders still to do. Local yyyy-mm-ddThh:mm. */
+  reminders: { dueAt: string; text: string }[];
 }
 
 /** What the person chose in the preview. */
@@ -122,12 +136,59 @@ export interface ImportChoices {
   lines: ImportLine[];
   /** The bottlings to log as Racked, off the Cellar. */
   racked: Set<string>;
+  /** False when the bottles are gone: the bottling stays on the timeline, and nothing goes in the Cellar. */
+  toCellar?: boolean;
+}
+
+/** The choices as they are in the preview's fields. */
+export interface ImportPicks extends Pick<ImportChoices, 'name' | 'beverageType' | 'style' | 'icon' | 'extraIcons' | 'color' | 'volumeUnit' | 'entryKeys' | 'lines' | 'racked'> {
+  /** The stage picked by hand. Null follows the bottlings. */
+  status: BatchStatus | null;
+  /** As typed. */
+  volume: string;
+}
+
+/** Everything in the file, as it's suggested. */
+export function startPicks(plan: ImportPlan, volumeUnit: VolumeUnit): ImportPicks {
+  const unit = plan.volumeUnit ?? volumeUnit;
+  return {
+    name: plan.name,
+    beverageType: plan.beverageType,
+    style: plan.style,
+    icon: plan.icon,
+    extraIcons: [],
+    color: plan.color,
+    status: null,
+    volume: volumeToInput(plan.volumeL, unit),
+    volumeUnit: unit,
+    entryKeys: new Set(plan.entries.map((e) => e.key)),
+    lines: plan.lines,
+    racked: new Set(plan.racked),
+  };
+}
+
+/** What's wrong with the picks, or null. */
+export function picksError(picks: ImportPicks): string | null {
+  if (!picks.name.trim()) return 'Give the batch a name.';
+  const volumeL = volumeFromInput(picks.volume, picks.volumeUnit);
+  if (picks.volume.trim() && (volumeL == null || volumeL <= 0)) return 'Volume should be a number, such as 1 or 5.';
+  return null;
+}
+
+export function choicesFrom(plan: ImportPlan, picks: ImportPicks): ImportChoices {
+  return { ...picks, status: picks.status ?? stageFor(plan.entries, picks.racked, plan.done).status, volumeL: volumeFromInput(picks.volume, picks.volumeUnit) };
+}
+
+/** Whether a batch is one you have: the same name, started within a day (another zone, or an entry just before the start). */
+export function alreadyHave(existing: Batch[], name: string, startDate: string): boolean {
+  return existing.some((b) => !b.deletedAt && b.name.trim().toLowerCase() === name.trim().toLowerCase() && Math.abs(Date.parse(b.startDate) - Date.parse(startDate)) <= 24 * 60 * 60 * 1000);
 }
 
 export interface ImportRecords {
   batch: Batch;
   events: BatchEvent[];
   cellar: CellarEntry[];
+  reminders: Reminder[];
   /** The timeline entries each file entry became: two for a bottling that was partly a racking. */
   byKey: Map<string, BatchEvent[]>;
 }
@@ -234,7 +295,7 @@ export function buildImport(plan: ImportPlan, choices: ImportChoices, library: L
     extraIcons: choices.extraIcons,
     color: choices.color,
     rating: null,
-    notes: '',
+    notes: plan.notes,
     ...(choices.status === 'archived' ? { statusBeforeArchive: firstBottled(kept, choices.racked) ? ('bottled' as const) : ('primary' as const) } : {}),
   };
 
@@ -248,7 +309,7 @@ export function buildImport(plan: ImportPlan, choices: ImportChoices, library: L
     else if (e.kind === 'feeding') events.push({ ...common, type: 'feeding' });
     else if (e.kind === 'temperature') events.push({ ...common, type: 'temperature', tempUnit: e.tempUnit });
     else if (e.kind === 'ph') events.push({ ...common, type: 'ph' });
-    else if (e.kind === 'tasting') events.push({ ...common, type: 'tasting', rating: e.rating ?? null });
+    else if (e.kind === 'tasting') events.push({ ...common, type: 'tasting', rating: e.rating ?? null, ...(e.taster ? { taster: e.taster } : {}) });
     else if (e.kind === 'note') events.push({ ...common, type: 'note', ...(e.photoMissing ? { photoMissing: true } : {}) });
     else if (e.kind === 'ingredient' && e.ingredient) {
       const item = matchIngredient(e.ingredient.name, library);
@@ -279,7 +340,7 @@ export function buildImport(plan: ImportPlan, choices: ImportChoices, library: L
 
   const abv = batchAbv(batch, events);
   const cellar: CellarEntry[] = [];
-  for (const { event, bottles } of bottlings) {
+  for (const { event, bottles } of choices.toCellar === false ? [] : bottlings) {
     const ids: string[] = [];
     for (const b of bottles) {
       const entry: CellarEntry = {
@@ -305,5 +366,6 @@ export function buildImport(plan: ImportPlan, choices: ImportChoices, library: L
     }
     event.cellarEntryIds = ids;
   }
-  return { batch, events, cellar, byKey };
+  const reminders: Reminder[] = plan.reminders.map((r) => ({ ...stamp(), batchId, kind: 'other', text: r.text, dueAt: r.dueAt, repeat: 'none', note: '', doneAt: null }));
+  return { batch, events, cellar, reminders, byKey };
 }

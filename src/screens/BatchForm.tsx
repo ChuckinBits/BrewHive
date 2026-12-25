@@ -480,7 +480,7 @@ function BatchForm({ loaded, settings, back, title, section }: { loaded: Loaded;
         {isNew && !draft.recipeId && (
           <Link to="/import" className="btn btn-block import-link">
             <Icon name="upload" size={20} />
-            Import batch from CSV
+            Import from MeadCorner
           </Link>
         )}
       </form>

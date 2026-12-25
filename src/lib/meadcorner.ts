@@ -6,7 +6,7 @@
 // rating, bottle_count, bottle_size, bottle_size_unit, carbonation, device, battery, title, notes, url.
 // Photos (url) are links to MeadCorner's own storage: they're never fetched or kept.
 
-import { MEAD_STYLES, type BeverageType, type CarbLevel, type IngredientStage, type TempUnit } from '../db/types.ts';
+import { MEAD_STYLES, type BeverageType, type CarbLevel, type IngredientStage, type TempUnit, type VolumeUnit } from '../db/types.ts';
 import { FLAVORS } from '../icons/flavors.ts';
 import { DEFAULT_FLAVOR, getFlavor } from '../icons/flavorColors.ts';
 import { fToC } from './calc.ts';
@@ -105,7 +105,7 @@ const num = (text: string | undefined): number | null => {
 const isGravity = (n: number | null): n is number => n != null && n >= 0.98 && n <= 1.2;
 
 /** A row of the journal: the CSV's columns by name. */
-type Row = Record<string, string>;
+export type JournalRow = Record<string, string>;
 /** MeadCorner writes a ' before text that a spreadsheet would run as a formula. */
 const plain = (text: string | undefined): string => (text ?? '').replace(/^'(?=[=+\-@\t\r])/, '').trim();
 
@@ -116,6 +116,15 @@ const BEFORE = '-before';
 interface About {
   fileName: string;
   name: string;
+  /** When it was started, in UTC. Missing: the day of the first row. With it, a batch can have no rows. */
+  startedAt?: string;
+  /** MeadCorner has its fermentation down as finished. */
+  done?: boolean;
+  volumeL?: number | null;
+  volumeUnit?: VolumeUnit;
+  notes?: string;
+  /** Reminders still to do, in UTC. */
+  reminders?: { at: string; text: string }[];
 }
 
 /**
@@ -129,7 +138,7 @@ export function readMeadCorner(text: string, fileName: string, tempUnit: TempUni
   return planFromRows(records, { fileName, name: nameFromFile(fileName) }, tempUnit);
 }
 
-function planFromRows(records: Row[], about: About, tempUnit: TempUnit): ImportPlan {
+export function planFromRows(records: JournalRow[], about: About, tempUnit: TempUnit): ImportPlan {
   const entries: ImportEntry[] = [];
   const device: DeviceReading[] = [];
   let skipped = 0;
@@ -167,7 +176,7 @@ function planFromRows(records: Row[], about: About, tempUnit: TempUnit): ImportP
       entries.push({ key, date, kind: 'ingredient', value: null, note, ingredient: { name, quantity: (r.amount ?? '').trim(), unit: unitFor(r.amount_unit ?? '') } });
     } else if (type === 'tasting') {
       const rating = num(r.rating);
-      entries.push({ key, date, kind: 'tasting', value: null, note, rating: rating == null ? null : Math.max(0, Math.min(10, Math.round(rating * 2))) });
+      entries.push({ key, date, kind: 'tasting', value: null, note, rating: rating == null ? null : Math.max(0, Math.min(10, Math.round(rating * 2))), ...(r.taster ? { taster: r.taster } : {}) });
     } else if (type === 'bottling') {
       const count = num(r.bottle_count);
       const ml = bottleMl(r.bottle_size ?? '', r.bottle_size_unit ?? '');
@@ -207,7 +216,8 @@ function planFromRows(records: Row[], about: About, tempUnit: TempUnit): ImportP
 
   const fromDevice = thinned(device, tempUnit);
   entries.push(...fromDevice);
-  if (entries.length === 0) throw new Error('No entries could be read from this file.');
+  const started = localDate({ utc_time: about.startedAt ?? '' });
+  if (entries.length === 0 && !started) throw new Error('No entries could be read from this file.');
   // Hydrometer rows come after the journal's, so put them all in time order, keeping the file's order within a minute.
   const order = new Map(entries.map((e, i) => [e.key, i]));
   entries.sort((a, b) => a.date.localeCompare(b.date) || order.get(a.key)! - order.get(b.key)!);
@@ -233,6 +243,7 @@ function planFromRows(records: Row[], about: About, tempUnit: TempUnit): ImportP
   const icon = flavorFor([name]) ?? flavorFor(ingredientNames) ?? DEFAULT_FLAVOR;
   const namedStyle = MEAD_STYLES.find((s) => new RegExp(`\\b${s.name}\\b`, 'i').test(name))?.name;
   const style = beverageType === 'mead' ? (namedStyle ?? meadStyleFor(icon)) : '';
+  const firstDate = entries[0]?.date ?? started!;
 
   return {
     source: 'MeadCorner',
@@ -242,16 +253,25 @@ function planFromRows(records: Row[], about: About, tempUnit: TempUnit): ImportP
     style,
     icon,
     color: getFlavor(icon).color,
-    ...stageFor(entries, new Set(racked)),
-    startDate: entries[0].date.slice(0, 10),
-    firstDate: entries[0].date,
-    lastDate: entries[entries.length - 1].date,
+    ...stageFor(entries, new Set(racked), about.done),
+    startDate: (started ?? firstDate).slice(0, 10),
+    firstDate,
+    lastDate: entries[entries.length - 1]?.date ?? firstDate,
     rows: records.length,
     skipped,
     thinned: device.length - fromDevice.length,
     entries,
     lines: linesFor(entries, stageOf),
     racked,
+    id: 'batch',
+    done: about.done ?? false,
+    volumeL: about.volumeL ?? null,
+    volumeUnit: about.volumeUnit ?? null,
+    notes: about.notes ?? '',
+    reminders: (about.reminders ?? []).flatMap((r) => {
+      const dueAt = localDate({ utc_time: r.at });
+      return dueAt ? [{ dueAt, text: r.text }] : [];
+    }),
   };
 }
 

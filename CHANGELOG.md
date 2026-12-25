@@ -32,6 +32,13 @@ versions are releases within a milestone.
 
 ### Importing from MeadCorner
 
+- **Bring in your whole MeadCorner account at once,** from the one JSON file its account
+  export makes: every batch with its volume, timeline, bottles, notes and reminders. Tick
+  the batches you want, and tap one to check or change it. One you already have starts
+  unticked, and Undo takes it all back out.
+- Your own MeadCorner ingredients can join your list, and one switch leaves bottles out of
+  the Cellar if they're gone. The button at the bottom of a new batch is now called Import
+  from MeadCorner.
 - **Smart hydrometer readings come in** from a batch's CSV. They were all skipped. The
   first reading is the OG, unless you typed one in within a day of it, and after that the
   last reading of each day is kept, with its temperature.
