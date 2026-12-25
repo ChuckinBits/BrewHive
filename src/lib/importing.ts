@@ -44,7 +44,7 @@ export interface ImportBottles {
 }
 
 /** Bigger than a magnum: a jug or a carboy, so what the other app calls bottling was a racking. */
-const VESSEL_OVER_ML = 2000;
+const VESSEL_OVER_ML = 1500;
 export const looksRacked = (b: ImportBottles): boolean => b.sizeMl > VESSEL_OVER_ML;
 
 /** Every bottling's sizes, in time order, with the entry they belong to. */

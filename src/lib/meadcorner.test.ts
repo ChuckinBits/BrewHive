@@ -262,7 +262,12 @@ test('step feeds: a reading before and a step feeding after, so the ABV counts a
   assert.ok(!first.entries.some((e) => e.og), 'a batch first measured at a step feed has no OG');
 });
 
-test('bottlings over 2 liters start as rackings, and can be changed', () => {
+test('a magnum is a bottle, and a half gallon jar a racking', () => {
+  const sized = (size: number, unit: string) => readMeadCorner(journal([{ ...at('10'), type: 'bottling', bottle_count: 1, bottle_size: size, bottle_size_unit: unit }]), 'x.csv').racked.length;
+  assert.deepEqual([sized(1500, 'ml'), sized(1.5, 'l'), sized(57, 'oz'), sized(64, 'oz')], [0, 0, 1, 1]);
+});
+
+test('bottlings over 1.5 liters start as rackings, and can be changed', () => {
   const jug = { ...at('10'), type: 'bottling', bottle_count: 2, bottle_size: 1, bottle_size_unit: 'gal', carbonation: 'Still', notes: 'Onto fruit' };
   const plan = readMeadCorner(journal([{ ...at('01'), type: 'gravity', gravity: 1.1 }, { ...at('09'), type: 'gravity', gravity: 1.0, final_reading: 'yes' }, jug]), 'x.csv');
   assert.equal(plan.status, 'aging', 'no bottles yet');
