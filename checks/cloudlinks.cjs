@@ -353,7 +353,9 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok((await list.locator('li').count()) === 1 && /Shows a preview/.test(await flat(list)) && (await list.getByRole('button', { name: 'List it' }).count()) === 0, 'nor List it in its list of links');
   await list.getByRole('button', { name: 'Close' }).click();
   // One listed before this was so can still come off
-  await batch('Bramble Melomel #2'); await share('Share batch'); await reach('Link with a preview').click(); await copyShort.click(); await qr.waitFor();
+  await batch('Bramble Melomel #2'); await share('Share batch');
+  ok(/Ingredients and its recipe’s steps, without/.test(await flat(s.row)) && (await s.offers('Steps from its recipe')), 'a batch from a recipe says its steps are the recipe’s');
+  await reach('Link with a preview').click(); await copyShort.click(); await qr.waitFor();
   const batchId = (await flat(p.locator('.cloud-link'))).slice(-8);
   const deleteCode = await p.evaluate((id) => new Promise((done, fail) => {
     const open = indexedDB.open('brewhive');

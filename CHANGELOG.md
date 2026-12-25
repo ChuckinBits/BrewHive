@@ -36,6 +36,8 @@ versions are releases within a milestone.
   Picking another option takes it off the list.
 - **A batch no longer offers to be listed in Public Recipes,** which failed when the
   batch had no steps. List its recipe instead. One you listed before can still come off.
+- **Sharing a batch says whose steps go along:** **Steps from its recipe**, since a batch
+  has none of its own.
 - **Listing needs BrewHive Cloud Sharing on,** and Share and More now say so.
 
 ## v0.4.2 – 2026-12-24
