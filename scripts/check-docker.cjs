@@ -1,7 +1,7 @@
 // Checks the Docker setup (Dockerfile, compose.yaml) as server/README.md says to use it: builds it, opens
 // it over HTTPS, then makes sure links, sync and photos still work after taking it down and up again.
-// Needs Docker, and ports 80, 443 and 8788 free. It has its own settings, data and names, so it leaves a
-// BrewHive you run with Docker alone.   node scripts/check-docker.cjs
+// Needs Docker. It has its own settings, data, names and ports (8780, 8743 and 8788), so it leaves a
+// BrewHive you run with Docker alone, and whatever else is on 80 and 443.   node scripts/check-docker.cjs
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const https = require('node:https');
@@ -15,16 +15,22 @@ const settings = path.join(dir, 'settings');
 const CODE = 'a long code for this check';
 const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok  ' + m); };
 
+// Everything but the ports is as in compose.yaml.
+const HTTP = 8780, HTTPS = 8743, APP = 8788;
+const ownPorts = path.join(dir, 'ports.yaml');
+fs.writeFileSync(ownPorts, `services:\n  https:\n    ports: !override ['127.0.0.1:${HTTP}:80', '127.0.0.1:${HTTPS}:443']\n`);
+const files = process.env.COMPOSE_FILE || 'compose.yaml';
+
 // COMPOSE_FILE can add a file of your own, such as one with a proxy for the build.
-const compose = (args, { file = settings, show = false } = {}) => {
-  const env = { ...process.env };
+const compose = (args, { file = settings, show = false, ports = true } = {}) => {
+  const env = { ...process.env, COMPOSE_FILE: ports ? files + path.delimiter + ownPorts : files };
   for (const name of ['ADDRESS', 'SYNC_CODE', 'REPORT_WEBHOOK', 'DATA_DIR', 'APP_PORT']) delete env[name];
   const r = spawnSync('docker', ['compose', '-p', 'brewhive-check', '--env-file', file, ...args], { cwd: root, env, encoding: 'utf8', stdio: show ? ['ignore', 'inherit', 'inherit'] : 'pipe' });
   if (r.error) throw r.error;
   return { ok: r.status === 0, said: `${r.stdout ?? ''}${r.stderr ?? ''}` };
 };
 const writeSettings = (address, file = settings) => {
-  fs.writeFileSync(file, `ADDRESS=${address}\nSYNC_CODE=${CODE}\nDATA_DIR=${data}\nAPP_PORT=127.0.0.1:8788\n`);
+  fs.writeFileSync(file, `ADDRESS=${address}\nSYNC_CODE=${CODE}\nDATA_DIR=${data}\nAPP_PORT=127.0.0.1:${APP}\n`);
   return file;
 };
 // The container's files aren't ours to read, so ask in there.
@@ -33,7 +39,7 @@ const inside = (...command) => compose(['exec', '-T', 'brewhive', ...command]).s
 let ca;
 const ask = (url, { method = 'GET', body, headers = {} } = {}) => new Promise((resolve, reject) => {
   const sent = body && !Buffer.isBuffer(body) ? JSON.stringify(body) : body;
-  const req = https.request(new URL(url, 'https://localhost'), { method, headers, ca, agent: false, timeout: 10000 }, (res) => {
+  const req = https.request(new URL(url, `https://localhost:${HTTPS}`), { method, headers: { Host: 'localhost', ...headers }, ca, agent: false, timeout: 10000 }, (res) => {
     const parts = [];
     res.on('data', (d) => parts.push(d)).on('end', () => resolve({ status: res.statusCode, type: res.headers['content-type'] ?? '', text: Buffer.concat(parts).toString() }));
   });
@@ -59,14 +65,16 @@ const start = async (what) => {
   ok(!wrong.ok && /ADDRESS in \.env must start with https/.test(wrong.said), 'an address without https:// stops the build, and it says why');
 
   writeSettings('https://localhost');
+  const usual = JSON.parse(compose(['config', '--format', 'json'], { ports: false }).said).services.https.ports.map((p) => `${p.published}:${p.target}/${p.protocol}`);
+  ok(['80:80/tcp', '443:443/tcp', '443:443/udp'].every((p) => usual.includes(p)), 'it’s set up to answer on ports 80 and 443');
   await start('docker compose up builds and starts it');
   const page = await ask('/');
   ok(page.text.replaceAll('&#39;', "'").includes("connect-src 'self' https://localhost;"), 'the app opens over HTTPS, built to talk to its own address only');
   const script = await ask(page.text.match(/src="\.(\/assets\/[^"]+\.js)"/)[1]);
   ok(script.status === 200 && /javascript/.test(script.type), 'with its files');
-  const plain = await fetch('http://localhost/', { redirect: 'manual' });
+  const plain = await fetch(`http://localhost:${HTTP}/`, { redirect: 'manual' });
   ok(plain.status === 308 && plain.headers.get('location') === 'https://localhost/', 'plain http goes to https');
-  ok((await fetch('http://127.0.0.1:8788/')).ok, 'a web server of your own can reach it at APP_PORT');
+  ok((await fetch(`http://127.0.0.1:${APP}/`)).ok, 'a web server of your own can reach it at APP_PORT');
   ok(inside('stat', '-c', '%U', '/data/brewhive.db') === 'node', 'the server doesn’t run as root');
   ok(!/settings|\.env|data/.test(inside('ls', '-A', '/brewhive')), 'your settings and data aren’t in the image');
 
