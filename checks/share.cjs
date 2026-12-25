@@ -158,7 +158,8 @@ const pngSize = (file) => { const b = fs.readFileSync(file); return [b.readUInt3
   const picture = p.getByRole('radiogroup', { name: 'Picture' });
   ok((await s.included(() => picture.getByRole('radio').count())) === 2, 'a batch with a photo offers it in a Picture row, after the drawing');
   ok((await s.included(() => picture.getByRole('radio', { name: 'Drawing' }).getAttribute('aria-checked'))) === 'true', 'the drawing is picked at first');
-  const pixel = (x, y) => preview.evaluate((img, [x, y]) => { const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; const g = c.getContext('2d'); g.drawImage(img, 0, 0); return [...g.getImageData(x, y, 1, 1).data].slice(0, 3); }, [x, y]);
+  // Read once the picture is loaded: for a moment after the card changes, there's nothing to read yet.
+  const pixel = (x, y) => until(() => preview.evaluate((img, [x, y]) => { if (!img.complete || !img.naturalWidth) return null; const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; const g = c.getContext('2d'); g.drawImage(img, 0, 0); return [...g.getImageData(x, y, 1, 1).data].slice(0, 3); }, [x, y]));
   const isGreen = (c) => c[1] > c[0] + 40 && c[1] > c[2] + 20;
   let before = await preview.getAttribute('src');
   await s.included(() => picture.getByRole('radio').nth(1).click());

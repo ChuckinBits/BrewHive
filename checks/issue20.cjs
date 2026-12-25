@@ -18,6 +18,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.getByRole('link', { name: /Winter Spice/ }).click(); await p.waitForSelector('.hero');
   await p.getByRole('button', { name: 'Bottle this batch' }).click();
   const d = p.getByRole('dialog');
+  // The sizes are drawn again once your bottles are listed, and one typed in that very moment is lost.
+  await d.getByLabel('From your bottles').waitFor();
   const text = async (l) => (await l.textContent()) ?? '';
   const line = (i) => d.getByRole('group', { name: `Bottle size ${i}` });
   const count = (i) => line(i).getByRole('textbox', { name: 'Bottles filled' });

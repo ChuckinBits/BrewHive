@@ -165,6 +165,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     ok(await until(async () => { const s2 = await storedNow(); return s2.status === 'planned' && s2.start === plannedStart; }), `removing Moved to Primary: Planned, ${plannedDay} again`);
     await p.getByRole('group', { name: 'Status' }).getByRole('button', { name: 'Primary' }).click();
     await until(async () => (await storedNow()).start === today);
+    // Pitched just now, again: the minute may have changed since the first time.
+    const pitchedAgain = (await storedNow()).pitched;
 
     // Changing the start date moves the schedule with it, keeping the time of day
     await p.getByRole('link', { name: 'Edit batch' }).click(); await p.waitForSelector('form');
@@ -173,7 +175,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     await p.getByRole('button', { name: 'Save changes' }).click();
     await until(async () => p.url() === plannedUrl);
     const moved = await p.evaluate(() => new Promise((res) => { const r = indexedDB.open('brewhive'); r.onsuccess = () => { const q = r.result.transaction('batches').objectStore('batches').getAll(); q.onsuccess = () => { const bt = q.result.find((x) => x.name === 'Strawberry Sunrise'); res(bt.nutrientPlan.pitchedAt); r.result.close(); }; }; }));
-    ok(moved === local(back2).slice(0, 10) + stored.pitched.slice(10), `a start date 2 days back moves the pitch time 2 days back (${moved})`);
+    ok(moved === local(back2).slice(0, 10) + pitchedAgain.slice(10), `a start date 2 days back moves the pitch time 2 days back (${moved})`);
     ok(await until(async () => /doses due/.test(await text(up.locator('.card-head')))), 'so doses come due');
 
     // Every dose in: one folded row, and nothing coming up. Opened, it can still be changed or removed.
