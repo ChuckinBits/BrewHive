@@ -114,7 +114,9 @@ the packed JSON as bytes rather than base64url. A link that was deleted answers
 `https://cloud.brewhive.app/r/<id>` isn't encrypted. The id is 8 letters and
 digits, and the address is a web page with the recipe on it.
 `GET https://cloud.brewhive.app/links/<id>` answers `{ "data": "…" }` with the
-same code a long link has after `#/r/`. A deleted one answers 404.
+same code a long link has after `#/r/`. A deleted one answers 404. The page's
+**Add to BrewHive** button opens a long link that ends with `?public=<id>`, so
+BrewHive can say the recipe was added.
 
 The server is in [server/](../server/README.md), and you can run your own.
 

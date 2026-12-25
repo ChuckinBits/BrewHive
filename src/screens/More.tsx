@@ -10,13 +10,13 @@ import { hasSampleData, loadSampleData } from '../db/sample.ts';
 import { BackupRefusedSheet, RestoreSheet, type PickedBackup } from '../components/RestoreSheet.tsx';
 import { CollapsibleCard } from '../components/CollapsibleCard.tsx';
 import { ClearSampleSheet, LessonList } from '../components/Lessons.tsx';
-import { batches, currencyOf, ensureStarterIngredients, recipes, rememberTheme, saveSettings, useQuery, useSettings } from '../db/store.ts';
+import { currencyOf, ensureStarterIngredients, rememberTheme, saveSettings, useQuery, useSettings } from '../db/store.ts';
 import { formatBytes } from '../lib/photos.ts';
 import { PHOTO_QUALITIES } from '../db/types.ts';
 import { CURRENCIES } from '../lib/cost.ts';
 import { SyncCard, useSyncState } from '../components/SyncCard.tsx';
 import { stopSync } from '../lib/sync.ts';
-import { AllLinks, linksStayText, type NamedOwner } from '../components/CloudLinks.tsx';
+import { AllLinks, linkOwners, linksStayText } from '../components/CloudLinks.tsx';
 import { ConfirmSheet, Segmented, Switch, TopBar, toast } from '../components/ui.tsx';
 import { FEATURES, hasFeature, modeOf, switchFeature, type FeatureId } from '../lib/features.ts';
 import { lessonsFor } from '../lib/lessons.ts';
@@ -35,16 +35,6 @@ const ROADMAP: { icon: IconName; title: string; text: string }[] = [
   { icon: 'download', title: 'More import formats', text: 'BeerXML and others. Planned for later.' },
   { icon: 'print', title: 'Printable labels', text: 'Labels for your bottles. Planned for later.' },
 ];
-
-/** Every recipe and batch with short links, the one with the newest link first. */
-async function linkOwners(): Promise<NamedOwner[]> {
-  const owners: NamedOwner[] = [
-    ...(await recipes.list()).map((r) => ({ kind: 'recipe' as const, id: r.id, name: r.name, links: r.shortLinks ?? [] })),
-    ...(await batches.list()).map((b) => ({ kind: 'batch' as const, id: b.id, name: b.name, links: b.shortLinks ?? [] })),
-  ].filter((o) => o.links.length);
-  const newest = (o: NamedOwner) => Math.max(...o.links.map((l) => Date.parse(l.madeAt) || 0));
-  return owners.sort((a, b) => newest(b) - newest(a));
-}
 
 /**
  * `sync` is when it was opened to get to Sync and backup, with the code from a QR code if there was one, and

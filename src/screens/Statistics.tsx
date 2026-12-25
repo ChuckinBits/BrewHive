@@ -2,6 +2,7 @@
 // you share with. Bottles are the cellar's own stats.
 
 import { Fragment, type ReactNode } from 'react';
+import { linkOwners } from '../components/CloudLinks.tsx';
 import { Stat, TopBar } from '../components/ui.tsx';
 import { batches, cellar, events, ingredients, photos, pours, useFeature, useQuery, useSettings } from '../db/store.ts';
 import type { Batch, LibraryIngredient, UnitSystem } from '../db/types.ts';
@@ -28,6 +29,7 @@ import { fmtDateShort, fmtPercent, fmtVolume, plural, today } from '../lib/forma
 import { averageTasting, peopleCount, tastedCount, tasters, tastingsByOthers } from '../lib/people.ts';
 import { Link, navigate } from '../lib/router.tsx';
 import { volumeUnitOf } from '../lib/units.ts';
+import { publicLinks } from './PublicStats.tsx';
 import { average, MenuRow, PersonScreen, usePours, withYear, YearChips } from './CellarStats.tsx';
 
 const HOME = '/statistics';
@@ -82,16 +84,19 @@ const STYLES_SHOWN = 6;
 export function StatisticsScreen({ year }: { year: string | null }) {
   const data = useBrews();
   const allPours = usePours();
-  const more = useQuery(async () => ({ entries: await cellar.list(), pours: await pours.list(), photos: await photos.list() }));
+  const more = useQuery(async () => ({ entries: await cellar.list(), pours: await pours.list(), photos: await photos.list(), links: await linkOwners() }));
   const settings = useSettings();
   if (!data || !allPours || !more) return <TopBar title="Statistics" back="/more" />;
   const { brews: allBrews, allEvents, library } = data;
   const tastings = tastingsByOthers(allEvents, data.allBatches);
   const years = [...new Set([...brewYears(allBrews), ...pourYears(allPours), ...more.entries.map((e) => e.bottledDate.slice(0, 4)).filter(Boolean), ...tastings.map((t) => t.event.date.slice(0, 4))])].sort().reverse();
+  // The counts come from BrewHive Cloud, which is only asked once the page is opened. They have no years.
+  const shared = !year && publicLinks(more.links).length > 0 && <MenuRow to={`${HOME}/public`} icon="share" title="Public recipes" about="How often yours are viewed and added" />;
   if (years.length === 0)
     return (
       <>
         <TopBar title="Statistics" back="/more" />
+        {shared}
         <p className="muted list-empty">Nothing to count yet. Start a batch, and its numbers show here.</p>
       </>
     );
@@ -142,6 +147,7 @@ export function StatisticsScreen({ year }: { year: string | null }) {
           about={persons === 1 ? '1 person' : `${persons} people, ${topPerson ? `${topPerson.name} got the most bottles` : `${topTaster.name} gave the most feedback`}`}
         />
       )}
+      {shared}
       <Facts
         title="Averages"
         rows={[

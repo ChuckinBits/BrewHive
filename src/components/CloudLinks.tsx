@@ -3,7 +3,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { downloadFile } from '../db/backup.ts';
-import { changeShortLinks } from '../db/store.ts';
+import { batches, changeShortLinks, recipes } from '../db/store.ts';
 import type { ShortLink } from '../db/types.ts';
 import { Icon } from '../icons/Icon.tsx';
 import { canvasBlob } from '../lib/card.ts';
@@ -189,6 +189,16 @@ export function CloudLinksRow({ owner, name }: { owner: LinkOwner; name: string 
 
 export interface NamedOwner extends LinkOwner {
   name: string;
+}
+
+/** Every recipe and batch with short links, the one with the newest link first. */
+export async function linkOwners(): Promise<NamedOwner[]> {
+  const owners: NamedOwner[] = [
+    ...(await recipes.list()).map((r) => ({ kind: 'recipe' as const, id: r.id, name: r.name, links: r.shortLinks ?? [] })),
+    ...(await batches.list()).map((b) => ({ kind: 'batch' as const, id: b.id, name: b.name, links: b.shortLinks ?? [] })),
+  ].filter((o) => o.links.length);
+  const newest = (o: NamedOwner) => Math.max(...o.links.map((l) => Date.parse(l.madeAt) || 0));
+  return owners.sort((a, b) => newest(b) - newest(a));
 }
 
 /** In More: every recipe and batch with short links, each going to its page and its links. `canList` is off with the switch. */

@@ -23,6 +23,11 @@ versions are releases within a milestone.
   Renaming someone now changes their tastings too.
 - **Most used to ferment:** honey, juice, grapes or whatever brings the most sugar to
   your batches, with how much you've used.
+- **Public recipes: how often yours are viewed and added,** for each recipe you've listed.
+  Counting starts with this update. BrewHive Cloud keeps only the totals, never who
+  looked, and only your own devices can see them. Private links, and links with a preview
+  that aren't listed, aren't counted. The
+  [privacy page](https://brewhive.app/privacy.html) says how it works.
 - **Given to and Taster suggest the same names,** so one person isn't listed twice.
 
 ### For contributors

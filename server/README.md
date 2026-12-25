@@ -16,11 +16,12 @@ has the details. A public one looks like `https://cloud.brewhive.app/r/k7Qm2xV9`
 | `POST /public` with `{ id, recipe, deleteHash }` | Keeps a public one, if it really is a recipe |
 | `GET /links/:id` | Gives either back: `{ data }` |
 | `DELETE /links/:id` with `Authorization: Bearer <delete code>` | Erases it. Its id can't be used again |
+| `POST /links/:id/added` | Counts that someone added a public recipe to their own |
 | `GET /r/:id` | A public recipe as a page, with what chats need for a preview |
 | `GET` and `POST /r/:id/report` | A form to report it, and sending that form |
 | `GET /recipes` | Public Recipes, as a page: `q`, `type`, `sort=name`, `view=list` and `page` |
 | `GET /recipes.json` | The same for the app: `{ recipes, more }` |
-| `GET`, `POST` and `DELETE /list/:id` with `Authorization: Bearer <delete code>` | Whether a public recipe is in Public Recipes, listing it, and taking it off |
+| `GET`, `POST` and `DELETE /list/:id` with `Authorization: Bearer <delete code>` | Whether a public recipe is in Public Recipes and how often it was viewed and added, listing it, and taking it off |
 | `GET` and `POST /look/:id/:code` | The private page for its reports. Only the server can make its address |
 | `GET /book/:icon/:color.png` | The picture chats show for a recipe with that icon and color |
 
@@ -104,6 +105,14 @@ To update, pull the new version, build again and restart. Back up `DB_FILE` as y
 (stop the server first, or use SQLite's `.backup`). It holds the synced brew logs, encrypted, so you still need a
 linked device or the recovery key to open them. Synced photos are files in a `brewhive-photos` folder next to it, or
 wherever `PHOTO_DIR` says. Back that up too.
+
+## Views and adds
+
+While a recipe is in Public Recipes, the server counts how often it's opened, on its page or in the app, and
+how often someone adds it. The `counts` table has those two totals for each recipe, and nothing about who or when.
+Only whoever has the link's delete code can read them. Chat previews and other programs that say what they are
+aren't counted, so the numbers are close, not exact. Deleting a link deletes its totals. An older database gets
+the table by itself.
 
 ## Reports, and taking a link down
 

@@ -7,6 +7,7 @@
 //   POST   /links       { id, data, deleteHash }     keeps an encrypted one (22-character ids)
 //   POST   /public      { id, recipe, deleteHash }   keeps a public one (8-character ids)
 //   GET    /links/:id                                gives either back: { data }
+//   POST   /links/:id/added                          counts a public recipe someone added to their own
 //   DELETE /links/:id   Authorization: Bearer <delete code>
 //   GET    /r/:id                                    a public recipe, as a page
 //   GET    /r/:id/report, POST /r/:id/report         says something's wrong with it
@@ -21,7 +22,7 @@ import { BEVERAGE_TYPES } from '../../src/db/types.ts';
 import { bookPng } from './book.ts';
 import { abvOf, gist, refusalOf, searchable } from './filter.ts';
 import { REASONS, deletePage, listPage, lookPage, messagePage, recipePage, reportPage, type ListView } from './page.ts';
-import type { Link, LinkStore, ListingState, Search } from './store.ts';
+import type { Counts, Link, LinkStore, ListingState, Search } from './store.ts';
 
 /** The most an encrypted recipe can be: 32 KB. */
 export const MAX_BYTES = 32 * 1024;
@@ -151,11 +152,15 @@ async function answer(request: Request, server: LinkServer, visitor: string): Pr
   if (pathname === '/recipes' || pathname === '/recipes.json') return publicRecipes(request, server);
   if (pathname.startsWith('/look/')) return look(request, server);
   if (pathname.startsWith('/list/')) return listing(request, server, visitor);
+  const addedId = /^\/links\/([^/]+)\/added$/.exec(pathname)?.[1];
+  if (addedId) return countAdded(addedId, request, server, visitor);
   const id = /^\/links\/([^/]+)$/.exec(pathname)?.[1];
   if (!id || !(ID.test(id) || PUBLIC_ID.test(id))) return no(404, 'missing');
   if (request.method === 'GET') {
     const link = await server.store.get(id);
-    return link?.data ? json(200, { data: link.data }) : no(404, 'missing');
+    if (!link?.data) return no(404, 'missing');
+    if (PUBLIC_ID.test(id)) await countView(id, request, server);
+    return json(200, { data: link.data });
   }
   if (request.method === 'DELETE') {
     const link = await owned(id, request, server);
@@ -166,6 +171,26 @@ async function answer(request: Request, server: LinkServer, visitor: string): Pr
   return no(405, 'method');
 }
 
+/** Programs that open a page without anyone reading it, such as chats making a preview. Only those that say so. */
+const PROGRAMS = /bot\b|crawl|spider|slurp|preview|externalhit|embed|whatsapp|curl|wget|python|-user\b/i;
+
+/** Counts are nice to know, so one that fails is no reason to say no to whoever asked. */
+const count = (id: string, what: keyof Counts, server: LinkServer) => server.store.countOne(id, what).catch(() => console.error('A count was not kept'));
+
+/** One more view of a public recipe. Which program asked is looked at here, and not kept. */
+async function countView(id: string, request: Request, server: LinkServer): Promise<void> {
+  if (request.method === 'GET' && !PROGRAMS.test(request.headers.get('user-agent') ?? '')) await count(id, 'views', server);
+}
+
+async function countAdded(id: string, request: Request, server: LinkServer, visitor: string): Promise<Response> {
+  if (!PUBLIC_ID.test(id)) return no(404, 'missing');
+  if (request.method !== 'POST') return no(405, 'method');
+  if (server.allow && !(await server.allow(`added ${visitor}`))) return no(429, 'fast');
+  await count(id, 'added', server);
+  // The same answer whether it's listed or not, as that isn't for just anyone to know.
+  return new Response(null, { status: 204, headers: HEADERS });
+}
+
 /** The link, for whoever has its delete code, or the answer that turns them away. */
 async function owned(id: string, request: Request, server: LinkServer): Promise<Link | Response> {
   const code = /^Bearer (\S{1,200})$/.exec(request.headers.get('authorization') ?? '')?.[1] ?? '';
@@ -174,7 +199,7 @@ async function owned(id: string, request: Request, server: LinkServer): Promise<
   return same(await sha256(code), link.deleteHash) ? link : no(403, 'code');
 }
 
-/** Whether a public link is in Public Recipes, putting it there, and taking it off. */
+/** Whether a public link is in Public Recipes and its counts, putting it there, and taking it off. */
 async function listing(request: Request, server: LinkServer, visitor: string): Promise<Response> {
   const id = new URL(request.url).pathname.slice('/list/'.length);
   if (!PUBLIC_ID.test(id)) return no(404, 'missing');
@@ -196,7 +221,7 @@ async function listing(request: Request, server: LinkServer, visitor: string): P
     if (done === 'full') return no(503, 'listfull');
   }
   const now = await server.store.listing(id);
-  return json(200, { listed: !!now?.wanted, state: now?.state ?? 'ok' });
+  return json(200, { listed: !!now?.wanted, state: now?.state ?? 'ok', ...(await server.store.counts(id)) });
 }
 
 /** Public Recipes: as a page, or as JSON for the app. */
@@ -317,7 +342,8 @@ async function publicPage(request: Request, server: LinkServer, visitor: string)
   const address = `${url.origin}/r/${id}`;
   if (!report) {
     if (!reading) return no(405, 'method');
-    return page(200, recipePage(await decodeShared(link.data), { address, code: link.data, addStart: server.addStart }));
+    await countView(id, request, server);
+    return page(200, recipePage(await decodeShared(link.data), { address, id, code: link.data, addStart: server.addStart }));
   }
   const { name } = await decodeShared(link.data);
   if (reading) return page(200, reportPage(name, id, { counted: !!server.secret }));

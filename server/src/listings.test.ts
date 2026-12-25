@@ -34,15 +34,15 @@ test('a public link is listed only when its owner asks, and comes off again', as
   const { server } = setUp();
   await publish(server);
   assert.deepEqual(await names(server), []);
-  assert.deepEqual(await listing(server, 'GET'), [200, { listed: false, state: 'ok' }]);
+  assert.deepEqual(await listing(server, 'GET'), [200, { listed: false, state: 'ok', views: 0, added: 0 }]);
   assert.deepEqual(await listing(server, 'POST', A, 'a-guess'), [403, { error: 'code' }]);
-  assert.deepEqual(await listing(server, 'POST'), [200, { listed: true, state: 'ok' }]);
+  assert.deepEqual(await listing(server, 'POST'), [200, { listed: true, state: 'ok', views: 0, added: 0 }]);
   const got = await ask(server, '/recipes.json');
   assert.equal(got.headers.get('access-control-allow-origin'), '*');
   const { recipes, more } = (await got.json()) as { recipes: { abv: number }[]; more: boolean };
   assert.equal(recipes[0].abv.toFixed(1), '11.9');
   assert.deepEqual([{ ...recipes[0], abv: 0 }, more], [{ id: A, name: 'Lemon Pyment', by: 'Ash', type: 'mead', style: 'Pyment', abv: 0, icons: ['lemon'], color: '#ecd35a' }, false]);
-  assert.deepEqual(await listing(server, 'DELETE'), [200, { listed: false, state: 'ok' }]);
+  assert.deepEqual(await listing(server, 'DELETE'), [200, { listed: false, state: 'ok', views: 0, added: 0 }]);
   assert.deepEqual(await names(server), []);
   assert.equal((await ask(server, `/r/${A}`)).status, 200);
   await listing(server, 'POST');
@@ -130,8 +130,8 @@ test('one connection counts once for each recipe, and three hide it until someon
   assert.equal(new Set(codes).size, 4);
   assert.ok(codes.every((c) => /^[\w-]{43}$/.test(c)));
   // Taking it off and listing it again, or as another link, doesn't get around it.
-  assert.deepEqual(await listing(server, 'DELETE'), [200, { listed: false, state: 'hidden' }]);
-  assert.deepEqual(await listing(server, 'POST'), [200, { listed: true, state: 'hidden' }]);
+  assert.deepEqual(await listing(server, 'DELETE'), [200, { listed: false, state: 'hidden', views: 0, added: 0 }]);
+  assert.deepEqual(await listing(server, 'POST'), [200, { listed: true, state: 'hidden', views: 0, added: 0 }]);
   await publish(server, 'abcdefgh');
   assert.deepEqual(await listing(server, 'POST', 'abcdefgh'), [409, { error: 'copy' }]);
   assert.deepEqual(await names(server), []);
@@ -192,4 +192,59 @@ test('the codes are deleted after 30 days', async () => {
   day = '2026-12-31T04:17:00Z';
   await forget(server);
   assert.match(await report(server, '203.0.113.7'), /Thanks for telling us/);
+});
+
+const counts = async (server: LinkServer, id = A) => {
+  const [, { views, added }] = (await listing(server, 'GET', id)) as [number, { views: number; added: number }];
+  return [views, added];
+};
+const BROWSER = { 'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1' };
+
+test('a public recipe counts its views and adds, and only its owner can read them', async () => {
+  const { server } = setUp();
+  await publish(server);
+  const view = (path: string, init: RequestInit = {}) => ask(server, path, { headers: BROWSER, ...init });
+  await view(`/r/${A}`);
+  assert.equal((await ask(server, `/links/${A}/added`, { method: 'POST' })).status, 204);
+  assert.deepEqual(await counts(server), [0, 0], 'a link that only has a preview isn’t counted');
+  await listing(server, 'POST');
+  await view(`/r/${A}`);
+  await view(`/links/${A}`);
+  assert.equal((await ask(server, `/links/${A}/added`, { method: 'POST' })).status, 204);
+  assert.deepEqual(await counts(server), [2, 1], 'on the web and in the app');
+  await view(`/r/${A}`, { method: 'HEAD' });
+  await view(`/r/${A}/report`);
+  for (const agent of ['TelegramBot (like TwitterBot)', 'Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)', 'facebookexternalhit/1.1', 'WhatsApp/2.23.20.0', 'Slackbot-LinkExpanding 1.0']) {
+    assert.equal((await view(`/r/${A}`, { headers: { 'User-Agent': agent } })).status, 200);
+  }
+  assert.deepEqual(await counts(server), [2, 1], 'previews and reports aren’t views');
+  assert.deepEqual(await listing(server, 'GET', A, 'a-guess'), [403, { error: 'code' }]);
+  assert.ok(!JSON.stringify(await (await ask(server, '/recipes.json')).json()).includes('views'), 'nobody else sees them');
+  await listing(server, 'DELETE');
+  await view(`/r/${A}`);
+  assert.deepEqual(await counts(server), [2, 1], 'off the list, they stay as they were');
+  await listing(server, 'POST');
+  for (const visitor of ['1', '2', '3']) await report(server, visitor);
+  await view(`/r/${A}`);
+  assert.deepEqual(await counts(server), [2, 1], 'and hidden by reports too');
+});
+
+test('deleting a link deletes its counts, and a count that fails stops nothing', async () => {
+  const { server } = setUp();
+  await publish(server);
+  await listing(server, 'POST');
+  await ask(server, `/r/${A}`);
+  assert.deepEqual(await server.store.counts(A), { views: 1, added: 0 });
+  server.store.countOne = async () => Promise.reject(new Error('full'));
+  assert.equal((await ask(server, `/r/${A}`)).status, 200);
+  assert.equal((await ask(server, `/links/${A}`)).status, 200);
+  await server.store.remove(A);
+  assert.deepEqual(await server.store.counts(A), { views: 0, added: 0 });
+});
+
+test('adds need a public link’s id, and are limited for each visitor', async () => {
+  const { server } = setUp({ allow: async (visitor) => visitor !== 'added busy' });
+  assert.equal((await ask(server, `/links/${A}/added`)).status, 405);
+  assert.equal((await ask(server, `/links/${'x'.repeat(22)}/added`, { method: 'POST' })).status, 404);
+  assert.equal((await ask(server, `/links/${A}/added`, { method: 'POST' }, 'busy')).status, 429);
 });
