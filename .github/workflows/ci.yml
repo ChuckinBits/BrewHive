@@ -85,7 +85,18 @@ jobs:
           include-hidden-files: true
           retention-days: 7
 
-  # One result for all of the above: green only when every share and the site checks passed. It runs
+  # Running your own server with Docker, as server/README.md says to. Needs no packages.
+  docker:
+    name: docker setup
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: node scripts/check-docker.cjs
+
+  # One result for the browser and site checks: green only when all of them passed. It runs
   # even when one failed, since a skipped job counts as passed.
   browser:
     needs: [browser-checks, site-checks]

@@ -7,8 +7,17 @@ versions are releases within a milestone.
 
 ## Unreleased
 
+### Your own server
+
+- **Run BrewHive with Docker:** put your address and a sync code in one file, and one
+  command starts the app, short links, sync and HTTPS. Your data is in one folder you can
+  back up. [How to set it up](server/README.md#with-docker).
+
 ### For contributors
 
+- **A check for the Docker setup** runs on every pull request: `node
+  scripts/check-docker.cjs` builds it, opens it over HTTPS, and makes sure links, sync and
+  photos are still there after a restart.
 - **The browser checks finish sooner on pull requests:** four machines share them, and
   the site checks run beside them. Every check still runs, and `npm run checks` on your
   own computer is as before, with `--shard=1/4` to run a share.

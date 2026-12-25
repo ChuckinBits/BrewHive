@@ -64,7 +64,7 @@ With `database_id` taken out, that makes the database too.
 
 ## On your own machine
 
-With Node.js 22.18 or newer, and nothing to install:
+The quickest way to run everything, HTTPS included, is [with Docker](#with-docker). Without it, with Node.js 22.18 or newer, and nothing to install:
 
 ```sh
 PORT=8787 DB_FILE=/var/lib/brewhive-links.db node server/src/node.ts
@@ -104,6 +104,62 @@ To update, pull the new version, build again and restart. Back up `DB_FILE` as y
 (stop the server first, or use SQLite's `.backup`). It holds the synced brew logs, encrypted, so you still need a
 linked device or the recovery key to open them. Synced photos are files in a `brewhive-photos` folder next to it, or
 wherever `PHOTO_DIR` says. Back that up too.
+
+### With Docker
+
+This runs the app, links and sync together, with [Caddy](https://caddyserver.com) in front for HTTPS. You need:
+
+- a computer that stays on, with Git and [Docker](https://docs.docker.com/get-docker/) (Compose comes with it)
+- a name that points to it, such as `brew.example.com`, with ports 80 and 443 reachable from the internet, so
+  Caddy can get its certificate. To use a web server you already have, see below.
+
+```sh
+git clone https://github.com/ChuckinBits/BrewHive.git
+cd BrewHive
+cp .env.example .env
+```
+
+Open `.env` and fill in two lines: `ADDRESS`, such as `https://brew.example.com`, and `SYNC_CODE`, a long code of
+your own. Then:
+
+```sh
+docker compose up -d --build
+```
+
+It builds BrewHive for your address, which takes a few minutes the first time, and starts it again by itself
+whenever Docker starts. Open your address, and turn on **Sync and backup** in More with your `SYNC_CODE`. After
+changing `.env`, run the same command again.
+
+**Trying it first:** with `ADDRESS=http://localhost` it's at `http://localhost` on that computer only, since browsers
+don't allow the encryption over plain HTTP from anywhere else.
+
+**Updating:**
+
+```sh
+git pull
+docker compose pull --ignore-buildable
+docker compose build --pull
+docker compose up -d
+```
+
+**Backing up:** everything is in the `data` folder. Stop it while you copy the folder, so the copy is whole:
+
+```sh
+docker compose stop
+sudo cp -a data /somewhere/safe/brewhive
+docker compose start
+```
+
+To put a copy back, or move to another computer, put it in place of `data` before starting. Keep `ADDRESS` the same:
+links and linked devices go by it.
+
+**With a web server you already have:** start only BrewHive with `docker compose up -d --build brewhive`, and send your
+address to `127.0.0.1:8787`. It has to do HTTPS. If it's on another machine or in a container, or 8787 is taken, set
+`APP_PORT` in `.env`.
+
+Anyone who can open your address can use the app there and make short links, up to 2,000 a day in all. Sync needs your
+code, and nothing slows down someone guessing it, so make it a long one. If something's wrong, `docker compose logs`
+says what.
 
 ## Reports, and taking a link down
 

@@ -82,7 +82,7 @@ BrewHive is a static site. `npm run build` produces a `dist` folder that any web
 
 **Short links.** A self-hosted copy makes and opens short links through BrewHive Cloud, like brewhive.app. To use a server of your own, build with `VITE_CLOUD_URL` and `VITE_SHORT_LINK_START` ([server/README.md](server/README.md)).
 
-**Sync on your own server.** One Node program can serve the app, its short links and sync between your devices, with nothing else to install: see [the app, links and sync together](server/README.md#the-app-links-and-sync-together).
+**Sync on your own server.** One Node program can serve the app, its short links and sync between your devices, with nothing else to install: see [the app, links and sync together](server/README.md#the-app-links-and-sync-together). Or run it all [with Docker](server/README.md#with-docker), HTTPS included: put your address and a sync code in one file, then `docker compose up -d --build`.
 
 **Amazon links.** A build has no Amazon links unless it's given a tag. brewhive.app's deploy sets `VITE_AMAZON_TAG` (BrewHive's Associates tag) and `VITE_AMAZON_HOST=brewhive.app`, and the links only show on that host: Amazon doesn't allow a tag on anyone else's site. To show links on your own copy, build with your own tag and host. `VITE_AMAZON_HOST='*'` shows links with no tag on any host, for previews.
 

@@ -7,3 +7,6 @@ checks/.shots/
 dist-preview
 .wrangler
 *.db
+# Your settings and data when you run BrewHive with Docker (compose.yaml)
+/.env
+/data
