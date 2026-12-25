@@ -109,7 +109,7 @@ export function PublicRecipesScreen({ q, type }: { q: string; type: string }) {
       )}
       {!error && found && !items.length && (
         <EmptyState art={<Book icon="traditional" color="#E8A33A" size={132} />} title={q || type ? 'No recipes match' : 'Nothing is listed yet'}>
-          <p>{q || type ? 'Try fewer words, or another kind.' : `To list one, ${cloudSharing ? '' : 'turn on BrewHive Cloud Sharing in More, then '}make a public link for a recipe in Share, with List in Public Recipes on.`}</p>
+          <p>{q || type ? 'Try fewer words, or another kind.' : `To list one, ${cloudSharing ? '' : 'turn on BrewHive Cloud Sharing in More, then '}share a recipe and pick Public recipe.`}</p>
         </EmptyState>
       )}
       {items.length > 0 && <Collection view={view} items={items} />}

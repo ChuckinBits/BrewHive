@@ -12,7 +12,7 @@ import { isDemo } from '../lib/demo.ts';
 import { fmtDateShort, plural, toLocalMinute } from '../lib/format.ts';
 import { QR_QUIET, qrCode, qrPath } from '../lib/qr.ts';
 import { fileSlug } from '../lib/share.ts';
-import { Sheet, Switch, toast } from './ui.tsx';
+import { Sheet, toast } from './ui.tsx';
 
 /** The recipe or batch the links are kept with. */
 export interface LinkOwner {
@@ -26,72 +26,52 @@ export const problemOf = (e: unknown): string => {
   return e instanceof CloudError ? e.message : 'Something went wrong. Try again.';
 };
 
-/**
- * Whether a public link is in Public Recipes, as the server says, and changing it. `start` lists it
- * right away. `status` is null until the server has answered, or when it couldn't be asked.
- */
-function useListing(link: ShortLink, start = false) {
-  const [status, setStatus] = useState<ListingStatus | null>(null);
-  const [busy, setBusy] = useState(true);
-  const [problem, setProblem] = useState<{ title?: string; text: string } | null>(null);
-  const run = async (ask: Promise<ListingStatus>, changing: boolean) => {
-    setBusy(true);
-    setProblem(null);
-    try {
-      const now = await ask;
-      setStatus(now);
-      if (changing && !(now.listed && now.state === 'hidden')) toast(now.listed ? 'Added to Public Recipes' : 'Taken off Public Recipes');
-    } catch (e) {
-      setProblem({ title: e instanceof CloudError ? e.title : undefined, text: problemOf(e) });
-    }
-    setBusy(false);
-  };
-  useEffect(() => {
-    void run(start ? setListed(link, true) : listingOf(link), start);
-    // Once for each link: what happens later is up to whoever taps.
-  }, [link.secret]);
-  return { status, busy, problem, set: (on: boolean) => void run(setListed(link, on), true) };
+interface Listing {
+  /** The link it's about. */
+  secret: string;
+  /** Null until the server has answered, or when it couldn't be asked. */
+  status: ListingStatus | null;
+  busy: boolean;
+  problem: { title?: string; text: string } | null;
 }
 
-const HIDDEN = 'Hidden from Public Recipes after reports, until we’ve looked';
-const LIST_HINT = 'Adds it right away, for anyone to find on brewhive.app and in the app. Off, only people with the link can.';
-const LISTED = 'It’s in Public Recipes, where anyone can find it. Turn this off to take it off the list. The link keeps working.';
-const ADDING = 'Adding it…';
+/**
+ * Whether a link that isn't encrypted is in Public Recipes, as the server says, and changing it. `start`
+ * lists it as soon as the link is there. `set` says whether it worked.
+ */
+export function useListing(link: ShortLink | undefined, start = false) {
+  const [last, setLast] = useState<Listing | null>(null);
+  // What's known about another link says nothing about this one.
+  const now: Listing = link && last?.secret === link.secret ? last : { secret: '', status: null, busy: !!link, problem: null };
+  const run = async (about: ShortLink, ask: () => Promise<ListingStatus>, changing: boolean): Promise<boolean> => {
+    const { secret } = about;
+    const keep = (part: Partial<Listing>) => setLast((l) => ({ ...(l?.secret === secret ? l : { secret, status: null, busy: true, problem: null }), ...part }));
+    keep({ busy: true, problem: null });
+    try {
+      const status = await ask();
+      keep({ status, busy: false });
+      if (changing && !(status.listed && status.state === 'hidden')) toast(status.listed ? 'Added to Public Recipes' : 'Taken off Public Recipes');
+      return true;
+    } catch (e) {
+      keep({ problem: { title: e instanceof CloudError ? e.title : undefined, text: problemOf(e) }, busy: false });
+      return false;
+    }
+  };
+  useEffect(() => {
+    if (link) void run(link, () => (start ? setListed(link, true) : listingOf(link)), start);
+    // Once for each link: what happens later is up to whoever taps.
+  }, [link?.secret]);
+  return { status: now.status, busy: now.busy, problem: now.problem, set: async (on: boolean) => !!link && run(link, () => setListed(link, on), true) };
+}
 
-function ListingProblem({ problem }: { problem: { title?: string; text: string } }) {
+export const HIDDEN = 'Hidden from Public Recipes after reports, until we’ve looked';
+
+export function ListingProblem({ problem }: { problem: { title?: string; text: string } }) {
   return (
     <div className="form-error" role="alert">
       {problem.title && <strong>{problem.title}</strong>}
       <p>{problem.text}</p>
     </div>
-  );
-}
-
-/**
- * "List in Public Recipes", under Make public, with what the server says when a recipe can't be listed.
- * Turning it on lists the recipe right away. That takes a public link, so without one `onWanted` makes it,
- * and it's listed as soon as it's there (`wanted`).
- */
-export function PublicRecipesSwitch({ link, wanted, onWanted }: { link?: ShortLink; wanted: boolean; onWanted: (on: boolean) => void }) {
-  return link ? <ListSwitch key={link.secret} link={link} start={wanted} /> : <Switch label="List in Public Recipes" hint={wanted ? ADDING : LIST_HINT} on={wanted} onChange={onWanted} />;
-}
-
-function ListSwitch({ link, start: wanted }: { link: ShortLink; start: boolean }) {
-  // As it was when the link came: the choice is used once, so a link taken off the list stays off.
-  const [start] = useState(wanted);
-  const { status, busy, problem, set } = useListing(link, start);
-  const on = busy && !status ? start : !!status?.listed;
-  const hint = busy && on && !status ? ADDING : !status?.listed ? LIST_HINT : status.state === 'hidden' ? `${HIDDEN}.` : LISTED;
-  return (
-    <>
-      <Switch label="List in Public Recipes" hint={hint} on={on} onChange={(want) => !busy && set(want)} />
-      {problem && (
-        <>
-          <ListingProblem problem={problem} />
-          <p className="field-hint">Your public link still works.</p>
-        </>
-      )}
-    </>
   );
 }
 
@@ -163,20 +143,21 @@ export async function makeAndKeep(owner: LinkOwner, recipe: { code: string; cont
   return made;
 }
 
-const kindOf = (link: ShortLink) => (link.public ? 'public' : 'encrypted');
+const kindOf = (link: ShortLink) => (link.public ? 'shows a preview' : 'encrypted');
 const madeOn = (link: ShortLink) => fmtDateShort(toLocalMinute(link.madeAt));
 
-/** Under a public link in the list. */
-function ListingLine({ link }: { link: ShortLink }) {
+/** Under a link with a preview in the list. A batch can't be listed, but one listed before can come off. */
+function ListingLine({ link, canList }: { link: ShortLink; canList: boolean }) {
   const { status, busy, problem, set } = useListing(link);
   const off = status?.state === 'off';
+  if (!canList && !off && !status?.listed) return null;
   return (
     <div className="cloud-listing">
       {status && (
         <span>
           {off ? 'Kept off Public Recipes after a report' : !status.listed ? 'Not in Public Recipes' : status.state === 'hidden' ? HIDDEN : 'In Public Recipes'}
           {!off && (
-            <button type="button" className="text-button" disabled={busy} onClick={() => set(!status.listed)}>
+            <button type="button" className="text-button" disabled={busy} onClick={() => void set(!status.listed)}>
               {status.listed ? 'Take off the list' : 'List it'}
             </button>
           )}
@@ -210,7 +191,7 @@ export function CloudLinksRow({ owner, name }: { owner: LinkOwner; name: string 
             {links.map((l) => (
               <li key={l.secret}>
                 <span>
-                  {l.version !== undefined ? `v${l.version}, ${kindOf(l)}` : l.public ? 'Public' : 'Encrypted'}
+                  {l.version !== undefined ? `v${l.version}, ${kindOf(l)}` : l.public ? 'Shows a preview' : 'Encrypted'}
                   <small>
                     Made {madeOn(l)}
                     {/* Two of a version from one day look the same: the end of the link tells them apart. */}
@@ -223,7 +204,7 @@ export function CloudLinksRow({ owner, name }: { owner: LinkOwner; name: string 
                 <button type="button" className="btn btn-small" onClick={() => setDeleting(l)}>
                   Delete
                 </button>
-                {l.public && <ListingLine link={l} />}
+                {l.public && <ListingLine link={l} canList={owner.kind === 'recipe'} />}
               </li>
             ))}
           </ul>

@@ -158,7 +158,7 @@ export function listPage({ recipes, more }: { recipes: Listed[]; more: boolean }
     const about = [r.abv !== null && `${fmtPercent(r.abv)} ABV`, kind, now.view === 'list' && r.style !== kind && r.style].filter(Boolean).join(' · ');
     return `<li><a href="/r/${r.id}">${book(r.icons, r.color)}<span><strong>${e(r.name)}</strong><span>${e(about)}</span>${r.by && `<span class="muted">by ${e(r.by)}</span>`}</span></a></li>`;
   });
-  const none = now.q || now.type || now.page ? '<p>No recipes match. Try fewer words, or another kind.</p>' : '<p>Nothing is listed yet. In BrewHive, make a public link for a recipe and turn on <strong>List in Public Recipes</strong>.</p>';
+  const none = now.q || now.type || now.page ? '<p>No recipes match. Try fewer words, or another kind.</p>' : '<p>Nothing is listed yet. In BrewHive, share a recipe and pick <strong>Public recipe</strong>.</p>';
   const main = [
     '<h1>Public recipes</h1>\n<p class="muted">Shared by people who use BrewHive</p>',
     `<form action="/recipes" role="search"><input type="search" name="q" value="${e(now.q)}" maxlength="60" placeholder="Search a name or ingredient" aria-label="Search a name or ingredient">${hidden('type', now.type ?? '')}${hidden('sort', now.sort, 'newest')}${hidden('view', now.view, 'grid')}</form>`,

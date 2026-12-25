@@ -14,7 +14,7 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 5000)) => {
 const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok  ' + m); };
 // BrewHive Cloud Sharing: off until switched on in More, then an encrypted short link and QR code from
 // Share, opening it as someone else, the list on the recipe, deleting it, and what's said when a link
-// is gone, there's no internet or the server says no. Then Make public: the shorter link, its page as
+// is gone, there's no internet or the server says no. Then a link with a preview: the shorter link, its page as
 // people and chats see it, reporting it, and deleting it. Then Public Recipes: listing, the filter,
 // finding a recipe on the web and in the app, and what reports do. The server is the real one (server/src), answering
 // for its addresses here, with its database in memory.
@@ -63,6 +63,10 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const sheet = p.getByRole('dialog', { name: /^Share / });
   const closeShare = async () => { await sheet.getByRole('button', { name: 'Close' }).click(); await sheet.waitFor({ state: 'detached' }); };
   const copyShort = sheet.getByRole('button', { name: 'Copy short link' });
+  const reach = (name) => sheet.getByRole('radio', { name });
+  const picked = async () => ((await sheet.locator('[role=radio][aria-checked=true] strong').allTextContents()).join());
+  const isPicked = (name) => until(async () => (await picked()) === name);
+  const listed = async () => (await store.search({ words: [], sort: 'newest', page: 0 })).recipes.length;
   const qr = sheet.getByRole('img', { name: /^QR code for/ });
   const clip = () => p.evaluate(() => navigator.clipboard.readText());
   const text = () => p.locator('#share-text').inputValue();
@@ -74,14 +78,14 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.goto(BASE + '/#/recipes'); await p.getByRole('link', { name: 'Public recipes' }).waitFor(); await p.waitForTimeout(300);
   ok(seen.length === 0, 'with it off, Recipes has Public recipes, and asks the server for nothing');
   await p.getByRole('link', { name: 'Public recipes' }).click();
-  ok(await until(async () => (await p.getByText('Nothing is listed yet').count()) === 1) && (await p.getByText(/They come from BrewHive Cloud, and nothing of yours is shared/).count()) === 1 && (await p.getByText(/turn on BrewHive Cloud Sharing in More, then make a public link/).count()) === 1, 'opened, it says where they come from and how to list one');
+  ok(await until(async () => (await p.getByText('Nothing is listed yet').count()) === 1) && (await p.getByText(/They come from BrewHive Cloud, and nothing of yours is shared/).count()) === 1 && (await p.getByText(/turn on BrewHive Cloud Sharing in More, then share a recipe and pick Public recipe/).count()) === 1, 'opened, it says where they come from and how to list one');
   ok(seen.length > 0 && seen.every((r) => r.method === 'GET' && new URL(r.url).pathname === '/recipes.json'), 'and only asks for the list');
   await p.screenshot({ path: `${out}/cloudlinks-public-off.png` });
   seen.length = 0;
 
   // Off to start: Share has nothing of it
   await openBramble(); await share();
-  ok((await sheet.getByRole('button', { name: 'Copy link', exact: true }).count()) === 1 && (await copyShort.count()) + (await sheet.getByRole('switch', { name: 'Make public' }).count()) === 0, 'off until turned on: Share copies the long link');
+  ok((await sheet.getByRole('button', { name: 'Copy link', exact: true }).count()) === 1 && (await copyShort.count()) + (await sheet.getByRole('radio').count()) === 0, 'off until turned on: Share copies the long link');
   await sheet.getByRole('button', { name: 'BrewHive Cloud Sharing' }).click();
   ok(await until(async () => (await toggle.count()) === 1), 'and a line there goes to its switch in More');
   await more();
@@ -97,7 +101,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   // Making one
   await openBramble(); await share();
   ok(/Ingredients and steps, without (notes or )?your name\./.test(await flat(s.row)), 'Share says what goes along');
-  ok(/Encrypted\. Only people with the link can read it/.test(await flat(sheet)) && (await sheet.getByRole('switch', { name: 'Make public' }).getAttribute('aria-checked')) === 'false', 'and that it’s encrypted, with Make public off');
+  ok((await sheet.getByRole('radio').count()) === 3 && (await picked()) === 'Private link' && /Encrypted\. Anyone with the link can open it, but chats can’t show a preview\./.test(await flat(sheet)), 'and that it’s encrypted, with Private link picked to start');
   ok((await sheet.getByRole('button', { name: /long link/ }).count()) === 0, 'with no long link on offer');
   await p.waitForTimeout(300);
   ok(seen.length === 0, 'nothing is sent until you make one');
@@ -237,9 +241,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await openBramble(); await share(); await s.to('Discord');
   ok(await until(async () => /\(<https:\/\/brewhive\.app\/[^>]+>\)/.test(await text())), 'Discord’s text has no preview for a link that has none to show');
   await s.tab('Link').click();
-  const pub = sheet.getByRole('switch', { name: 'Make public' });
-  await pub.click();
-  ok(/Not encrypted\. Chats show a preview with its icon, name and ABV, and AI assistants can open it\./.test(await flat(sheet)), 'Make public says what changes');
+  await reach('Link with a preview').click();
+  ok((await picked()) === 'Link with a preview' && /Not encrypted, so chats can show its icon, name and ABV\. Only people with the link can find it\./.test(await flat(sheet)), 'Link with a preview says what changes');
   const before = seen.length;
   await p.screenshot({ path: `${out}/cloudlinks-public.png` });
   ok(seen.length === before && (await qr.count()) === 0, 'and sends nothing by itself');
@@ -248,14 +251,14 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await sheet.getByRole('button', { name: 'Try again' }).click();
   await until(async () => (await clip()).startsWith(publicAddress));
   const open = await clip();
-  ok(open.startsWith(publicAddress + '/r/') && /\/r\/[A-Za-z2-9]{8}$/.test(open), `a public link, ${open.length} characters`);
+  ok(open.startsWith(publicAddress + '/r/') && /\/r\/[A-Za-z2-9]{8}$/.test(open), `a link with a preview, ${open.length} characters`);
   await p.screenshot({ path: `${out}/cloudlinks-public-made.png` });
   await s.tab('Post').click();
   ok(await until(async () => (await text()).includes(`: ${open}\n`)), 'the text for Discord has it bare, so Discord shows its preview');
   await closeShare(); await share();
-  ok((await pub.getAttribute('aria-checked')) === 'true' && (await flat(sheet.locator('.cloud-link'))) === open.slice(8), 'opened again, Share shows the newest link');
-  await pub.click();
-  ok(await until(async () => (await qr.count()) === 0 && (await copyShort.count()) === 1), 'and turned off, the public one isn’t shown');
+  ok((await isPicked('Link with a preview')) && (await flat(sheet.locator('.cloud-link'))) === open.slice(8), 'opened again, Share shows the newest link');
+  await reach('Private link').click();
+  ok(await until(async () => (await qr.count()) === 0 && (await copyShort.count()) === 1), 'and with Private link picked, that one isn’t shown');
   await closeShare();
 
   // Its page, for someone without BrewHive
@@ -289,7 +292,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
 
   // Deleting it
   await row.click();
-  ok(/v\d+, public ?Made/.test(await flat(list.locator('li').first())), 'the list says it’s public');
+  ok(/v\d+, shows a preview ?Made/.test(await flat(list.locator('li').first())), 'the list says it shows a preview');
   await list.getByRole('button', { name: 'Delete' }).first().click();
   ok(/Chats may keep showing a preview they already made/.test(await flat(ask)), 'deleting it says what chats may keep');
   await ask.getByRole('button', { name: 'Delete link' }).click();
@@ -299,27 +302,35 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await w.goto(BASE + '/#/recipes/import'); await w.getByLabel('Or paste a link').fill(open); await w.getByRole('button', { name: 'Open the recipe' }).click();
   ok(await until(async () => /This link doesn’t open a recipe\. It may have been deleted/.test(await flat(w.getByRole('alert')))), 'Import says so too');
 
-  // Public Recipes: listed only when its switch is on
+  // Public Recipes: listed only when it's picked and the button is tapped
   await openBramble(); await share();
-  const listIt = sheet.getByRole('switch', { name: 'List in Public Recipes' });
-  if ((await pub.getAttribute('aria-checked')) === 'true') await pub.click();
-  ok((await listIt.count()) === 0, 'an encrypted link has no List in Public Recipes');
-  await pub.click();
-  ok((await listIt.getAttribute('aria-checked')) === 'false' && /Adds it right away, for anyone to find on brewhive\.app and in the app\. Off, only people with the link can\./.test(await flat(sheet)), 'a public one does, off to start');
+  const listBtn = sheet.getByRole('button', { name: 'List it and copy the link' });
+  const upToList = seen.length;
+  await reach('Public recipe').click();
+  ok((await picked()) === 'Public recipe' && (await listBtn.count()) === 1 && (await sheet.getByRole('button', { name: 'QR code' }).count()) === 0 && /Nothing is sent or listed until you tap List it\./.test(await flat(sheet)), 'Public recipe has a button that says it lists it');
+  await p.waitForTimeout(300);
+  ok(seen.length === upToList && (await listed()) === 0, 'and picking it sends and lists nothing');
   await p.screenshot({ path: `${out}/cloudlinks-listing.png` });
-  answer = (route) => route.abort(); await listIt.click();
-  ok(await until(async () => /can’t be reached/.test(await flat(sheet.getByRole('alert'))) && (await listIt.getAttribute('aria-checked')) === 'false'), 'if its link can’t be made, the switch goes back off and says why');
-  answer = null; await listIt.click();
-  ok(await until(async () => (await store.search({ words: [], sort: 'newest', page: 0 })).recipes.length === 1) && (await until(async () => (await listIt.getAttribute('aria-checked')) === 'true')), 'turned on, the recipe is listed right away, with nothing else to tap');
-  ok(await until(async () => /It’s in Public Recipes, where anyone can find it\. Turn this off to take it off/.test(await flat(sheet))) && (await p.getByText('Added to Public Recipes').count()) === 1, 'and Share says so');
+  answer = (route) => route.abort(); await listBtn.click();
+  ok(await until(async () => /can’t be reached/.test(await flat(sheet.getByRole('alert'))) && (await sheet.getByRole('button', { name: 'Try again' }).count()) === 1), 'if its link can’t be made, it says why');
+  answer = null; await sheet.getByRole('button', { name: 'Try again' }).click();
+  ok((await until(async () => (await listed()) === 1)) && (await until(async () => (await qr.count()) === 1)) && (await until(async () => (await clip()).startsWith(publicAddress + '/r/'))), 'one tap makes its link, copies it and lists the recipe');
+  ok(await until(async () => /It’s in Public Recipes, where anyone can find it\. Pick another option to take it off\./.test(await flat(sheet))) && (await p.getByText('Added to Public Recipes').count()) === 1, 'and Share says so');
   await p.screenshot({ path: `${out}/cloudlinks-listed-share.png` });
   const listedId = (await flat(p.locator('.cloud-link'))).slice(-8);
-  await listIt.click();
-  ok(await until(async () => (await store.search({ words: [], sort: 'newest', page: 0 })).recipes.length === 0) && (await until(async () => (await p.getByText('Taken off Public Recipes').count()) === 1)) && (await sheet.getByRole('button', { name: 'Copy short link' }).count()) === 1, 'turned off, it’s taken off right away, and its link stays');
+  await closeShare(); await share();
+  ok(await isPicked('Public recipe'), 'opened again, it’s still a public recipe');
+  answer = (route) => route.abort(); await reach('Private link').click();
+  ok(await until(async () => /can’t be reached/.test(await flat(sheet.getByRole('alert')))) && (await picked()) === 'Public recipe' && (await listed()) === 1, 'if it can’t be taken off, it still says it’s listed');
+  answer = null; await reach('Private link').click();
+  ok((await until(async () => (await listed()) === 0)) && (await isPicked('Private link')) && (await until(async () => (await p.getByText('Taken off Public Recipes').count()) === 1)), 'picking Private link takes it off right away');
+  await reach('Link with a preview').click();
+  ok(await until(async () => (await flat(p.locator('.cloud-link'))).endsWith(listedId)) && (await isPicked('Link with a preview')), 'and its link stays, with a preview');
   await s.flip('Steps'); await s.flip('Steps'); await qr.waitFor(); await p.waitForTimeout(300);
-  ok((await store.search({ words: [], sort: 'newest', page: 0 })).recipes.length === 0 && (await listIt.getAttribute('aria-checked')) === 'false', 'and it stays off when its choices come back');
-  answer = says(422, 'thin'); await listIt.click();
-  ok(await until(async () => /It needs a little more to be listed ?Add at least two ingredients with amounts, and a step/.test(await flat(sheet.getByRole('alert')))) && (await listIt.getAttribute('aria-checked')) === 'false' && /Your public link still works/.test(await flat(sheet)), 'one that can’t be listed says what to change, and that its link still works');
+  ok((await listed()) === 0 && (await picked()) === 'Link with a preview', 'and it stays off when its choices come back');
+  await reach('Public recipe').click();
+  answer = says(422, 'thin'); await listBtn.click();
+  ok(await until(async () => /It needs a little more to be listed ?Add at least two ingredients with amounts, and a step/.test(await flat(sheet.getByRole('alert')))) && (await listBtn.count()) === 1 && /It isn’t listed\. Its link works\./.test(await flat(sheet)), 'one that can’t be listed says what to change, and that its link still works');
   await sheet.getByRole('alert').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${out}/cloudlinks-refused.png` });
   answer = null;
   await closeShare();
@@ -330,6 +341,31 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => /In Public Recipes ?Take off the list/.test(await flat(line))), 'and can list it');
   await p.screenshot({ path: `${out}/cloudlinks-listed.png` });
   await list.getByRole('button', { name: 'Close' }).click();
+
+  // A batch has its own recipe to list, or no steps to list, so it isn't offered
+  const batch = async (name) => { await p.goto(BASE + '/#/batches'); await p.locator('.shelf-item', { hasText: name }).first().click(); await p.getByRole('button', { name: 'Share batch' }).first().waitFor(); };
+  await batch('Winter Spice'); await share('Share batch');
+  ok((await sheet.getByRole('radio').locator('strong').allTextContents()).join() === 'Private link,Link with a preview', 'a batch has no Public recipe to pick');
+  await reach('Link with a preview').click(); await copyShort.click(); await qr.waitFor(); await p.waitForTimeout(300);
+  await p.screenshot({ path: `${out}/cloudlinks-batch.png` });
+  await closeShare(); await row.click();
+  ok((await list.locator('li').count()) === 1 && /Shows a preview/.test(await flat(list)) && (await list.getByRole('button', { name: 'List it' }).count()) === 0, 'nor List it in its list of links');
+  await list.getByRole('button', { name: 'Close' }).click();
+  // One listed before this was so can still come off
+  await batch('Bramble Melomel #2'); await share('Share batch'); await reach('Link with a preview').click(); await copyShort.click(); await qr.waitFor();
+  const batchId = (await flat(p.locator('.cloud-link'))).slice(-8);
+  const deleteCode = await p.evaluate((id) => new Promise((done, fail) => {
+    const open = indexedDB.open('brewhive');
+    open.onerror = fail;
+    open.onsuccess = () => { const all = open.result.transaction('batches').objectStore('batches').getAll(); all.onsuccess = () => { open.result.close(); done(all.result.flatMap((x) => x.shortLinks ?? []).find((l) => l.secret === id).deleteCode); }; };
+  }), batchId);
+  const before2 = await listed();
+  const put = await handle(new Request(`${publicAddress}/list/${batchId}`, { method: 'POST', headers: { Authorization: `Bearer ${deleteCode}` } }), server);
+  await closeShare(); await share('Share batch');
+  ok(put.status === 200 && (await listed()) === before2 + 1 && (await isPicked('Public recipe')), 'a batch that was already listed says so');
+  await reach('Link with a preview').click();
+  ok((await until(async () => (await listed()) === before2)) && (await until(async () => (await sheet.getByRole('radio').count()) === 2)), 'and can be taken off');
+  await closeShare();
 
   // The page, with a few more on it
   const { encodeShared, decodeShared } = await src('src/lib/recipeShare.ts');

@@ -26,6 +26,17 @@ versions are releases within a milestone.
 - **For help or to report abuse,** write to support@brewhive.app. Encrypted short links
   are reported there now too, instead of in a public issue.
 
+### Sharing
+
+- **One choice for who can see a recipe you share by link:** **Private link**, **Link
+  with a preview** or **Public recipe**, in place of the **Make public** and **List in
+  Public Recipes** switches. Anyone with either kind of link can open it, and only a
+  public recipe can be found without one. Links you've already made work as before.
+- **Picking Public recipe lists nothing by itself:** **List it and copy the link** does.
+  Picking another option takes it off the list.
+- **A batch no longer offers to be listed in Public Recipes,** which failed when the
+  batch had no steps. List its recipe instead. One you listed before can still come off.
+
 ## v0.4.2 – 2026-12-24
 
 ### Batch stats

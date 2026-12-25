@@ -77,7 +77,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(true, 'and pasted into Import, it opens');
   await p.goto(url + '#/recipes'); await p.locator('.shelf-item').first().click();
   await p.getByRole('button', { name: 'Share recipe' }).click();
-  await p.getByRole('switch', { name: 'Make public' }).click(); await p.getByRole('button', { name: 'QR code' }).click();
+  await p.getByRole('radio', { name: 'Link with a preview' }).click(); await p.getByRole('button', { name: 'QR code' }).click();
   const open = await p.locator('.cloud-link').textContent();
   await p.goto(url + '#/recipes/import');
   await p.getByLabel('Or paste a link').fill(`https://${open}`); await p.getByRole('button', { name: 'Open the recipe' }).click();
@@ -87,8 +87,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const shown = await p.locator('.shelf a.shelf-item').count();
   await p.goto(url + '#/recipes'); await p.locator('.shelf-item').first().click();
   await p.getByRole('button', { name: 'Share recipe' }).click();
-  await p.getByRole('switch', { name: 'List in Public Recipes' }).click();
-  await p.locator('.switch-on[aria-label="List in Public Recipes"]').waitFor(); await p.waitForTimeout(300);
+  await p.getByRole('radio', { name: 'Public recipe' }).click(); await p.getByRole('button', { name: 'List it and copy the link' }).click();
+  await p.getByText('It’s in Public Recipes, where anyone can find it').waitFor(); await p.waitForTimeout(300);
   await p.goto(url + '#/recipes/public'); await p.locator('.shelf a.shelf-item').nth(shown).waitFor();
   ok(shown === 4, 'Public Recipes has examples there, and lists yours');
   ok(elsewhere.every((u) => u.startsWith('https://fonts.googleapis.com/') || u.startsWith('https://fonts.gstatic.com/')), `it loads nothing from elsewhere but Google Fonts (${elsewhere.length} requests)`);

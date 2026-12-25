@@ -2,7 +2,7 @@
 
 The small server behind BrewHive's short links and QR codes. It keeps recipes that were encrypted on
 someone's device, and gives one back to whoever asks for its id. It never gets the key, so whoever
-runs it can't read them. Links made with **Make public** on are the exception: their recipes aren't
+runs it can't read them. Links made as **Link with a preview** or **Public recipe** are the exception: their recipes aren't
 encrypted, and the server shows each one as a web page.
 
 An encrypted link looks like `https://brewhive.app/r/#k7Qm2xV9tRz4LwB8sNcE1g`. What follows the `#` is a secret

@@ -6002,6 +6002,57 @@ body.coaching .app {
   font-size: 18px;
 }
 
+.share-reach {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.share-reach-one {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.share-reach-one + .share-reach-one {
+  border-top: 1px solid var(--line);
+}
+
+.share-reach-one:focus-visible {
+  outline-offset: -3px;
+  border-radius: 14px;
+}
+
+.share-reach-on {
+  background: var(--surface-2);
+}
+
+.share-reach-dot {
+  flex: none;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+}
+
+.share-reach-on .share-reach-dot {
+  border: 6px solid var(--accent);
+}
+
+.share-reach strong,
+.share-reach .field-hint {
+  display: block;
+}
+
 .share-included {
   display: flex;
   align-items: center;
