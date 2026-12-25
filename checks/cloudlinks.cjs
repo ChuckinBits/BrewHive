@@ -86,10 +86,11 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   // Off to start: Share has nothing of it
   await openBramble(); await share();
   ok((await sheet.getByRole('button', { name: 'Copy link', exact: true }).count()) === 1 && (await copyShort.count()) + (await sheet.getByRole('radio').count()) === 0, 'off until turned on: Share copies the long link');
+  ok(/For short links, QR codes and listing it in Public Recipes, turn on BrewHive Cloud Sharing in More/.test(await flat(sheet)), 'and says what turning it on adds, listing included');
   await sheet.getByRole('button', { name: 'BrewHive Cloud Sharing' }).click();
   ok(await until(async () => (await toggle.count()) === 1), 'and a line there goes to its switch in More');
   await more();
-  ok((await toggle.getAttribute('aria-checked')) === 'false' && /Off\. Turn on to make free, encrypted short links/.test(await flat(card)), 'More has the switch, off, and says what it does');
+  ok((await toggle.getAttribute('aria-checked')) === 'false' && /Off\. Turn on to make free, encrypted short links and QR codes for your recipes, and to list them in Public Recipes\. Without it, you can share with long links, pictures, captions and files\./.test(await flat(card)), 'More has the switch, off, and says what it does');
   await card.scrollIntoViewIfNeeded(); await p.screenshot({ path: `${out}/cloudlinks-more.png` });
   await toggle.click();
   ok(await until(async () => /On\. .*Only a recipe you copy or share a link for is sent\. Everything else stays on this device/.test(await flat(card))), 'on, it says only recipes you copy or share a link for are sent');
