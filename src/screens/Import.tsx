@@ -13,7 +13,7 @@ import { ImportAccount, ImportFile } from './ImportAccount.tsx';
 import { Field, TopBar, UnitField, VOLUME_UNITS, toast } from '../components/ui.tsx';
 import { Icon } from '../icons/Icon.tsx';
 import { eventValue } from './batch/entries.ts';
-import { alreadyHave, bottlingsOf, buildImport, choicesFrom, firstBottled, matchIngredient, picksError, stageFor, startPicks, type ImportEntry, type ImportLine, type ImportPicks, type ImportPlan } from '../lib/importing.ts';
+import { alreadyHave, bottlesLeft, bottleTotals, bottlingsOf, buildImport, choicesFrom, firstBottled, matchIngredient, picksError, stageFor, startPicks, type ImportEntry, type ImportLine, type ImportPicks, type ImportPlan } from '../lib/importing.ts';
 import { readMeadCorner } from '../lib/meadcorner.ts';
 import { looksLikeJson, readMeadCornerAccount, type AccountPlan } from '../lib/meadcornerAccount.ts';
 import { fmtDate, fmtSG, newId, plural } from '../lib/format.ts';
@@ -98,6 +98,7 @@ export function ImportScreen({ batch }: { batch?: string }) {
           key={`${reading}-${looking.id}`}
           plan={looking}
           start={picks.get(looking.id)!}
+          toCellar={toCellar}
           submit={() => 'Done'}
           onSubmit={(next) => {
             setPicks((now) => new Map(now).set(looking.id, next));
@@ -156,9 +157,28 @@ export function ImportScreen({ batch }: { batch?: string }) {
   );
 }
 
+/** How many of a bottling's bottles are left, up to the number filled. */
+function BottlesLeft({ name, count, left, onChange }: { name: string; count: number; left: number; onChange: (left: number) => void }) {
+  return (
+    <div className="import-left" role="group" aria-label={`Still have, of ${name}`}>
+      <span>Still have</span>
+      <button type="button" aria-label="One fewer" disabled={left === 0} onClick={() => onChange(left - 1)}>
+        <Icon name="minus" size={18} />
+      </button>
+      <output aria-live="polite">{left}</output>
+      <button type="button" aria-label="One more" disabled={left === count} onClick={() => onChange(left + 1)}>
+        <Icon name="plus" size={18} />
+      </button>
+      <span className="muted">of {count}</span>
+    </div>
+  );
+}
+
 interface PreviewProps {
   plan: ImportPlan;
   start: ImportPicks;
+  /** False when the account's list leaves every bottle out of the Cellar. */
+  toCellar?: boolean;
   /** The import button's words, for this many entries. */
   submit: (entries: number) => string;
   /** Saves it, or keeps the choices for later. Rejects if there was no room. */
@@ -168,13 +188,13 @@ interface PreviewProps {
   head?: ReactNode;
 }
 
-function ImportPreview({ plan, start, submit, onSubmit, onCancel, head }: PreviewProps) {
+function ImportPreview({ plan, start, toCellar = true, submit, onSubmit, onCancel, head }: PreviewProps) {
   const settings = useSettings();
   const library = useQuery(() => ingredients.list()) ?? [];
   const existing = useQuery(() => batches.list()) ?? [];
   const [draft, setDraft] = useState<ImportPicks>(start);
   const set = (patch: Partial<ImportPicks>) => setDraft((d) => ({ ...d, ...patch }));
-  const { volume, volumeUnit, entryKeys: ticked, lines, racked } = draft;
+  const { volume, volumeUnit, entryKeys: ticked, lines, racked, left } = draft;
   const setLines = (next: ImportLine[]) => set({ lines: next });
   const setTicked = (next: Set<string>) => set({ entryKeys: next });
   const naming = useNameAndStyle(draft, set);
@@ -204,7 +224,8 @@ function ImportPreview({ plan, start, submit, onSubmit, onCancel, head }: Previe
   const kept = plan.entries.filter((e) => ticked.has(e.key));
   const count = (kind: ImportEntry['kind'], also?: (e: ImportEntry) => boolean) => kept.filter((e) => e.kind === kind && (!also || also(e))).length;
   const photos = kept.filter((e) => e.photoMissing).length;
-  const bottles = kept.filter((e) => e.kind === 'bottled').reduce((sum, e) => sum + (e.bottles ?? []).reduce((s, b) => s + (racked.has(b.key) ? 0 : b.count), 0), 0);
+  const inBottles = bottleTotals(plan, draft);
+  const bottles = toCellar ? inBottles.left : 0;
   const rackings = kept.filter((e) => e.bottles?.some((b) => racked.has(b.key))).length;
   const tally = [
     [count('ingredient'), plural(count('ingredient'), 'ingredient entry', 'ingredient entries')],
@@ -299,8 +320,22 @@ function ImportPreview({ plan, start, submit, onSubmit, onCancel, head }: Previe
       )}
       {bottlings.length > 0 && (
         <section className="card import-bottlings">
-          <h2>Bottlings</h2>
-          <p className="field-hint">Anything over 1.5 liters starts as Racked. It goes on the timeline, not in the Cellar.</p>
+          <div className="card-head">
+            <h2>Bottlings</h2>
+            {toCellar && inBottles.filled > 0 && (
+              <button
+                type="button"
+                className="link-button"
+                onClick={() => set({ left: new Map(inBottles.left ? bottlings.filter(({ bottles: b }) => !racked.has(b.key)).map(({ bottles: b }) => [b.key, 0]) : []) })}
+              >
+                {inBottles.left ? 'None left' : 'All left'}
+              </button>
+            )}
+          </div>
+          <p className="field-hint">
+            {toCellar && 'Set how many of each you still have. Only those go in the Cellar, and the timeline keeps the full bottling. '}
+            Anything over 1.5 liters starts as Racked.
+          </p>
           <ul className="import-lines">
             {bottlings.map(({ entry, bottles: b }) => (
               <li key={b.key} className="import-line">
@@ -319,9 +354,17 @@ function ImportPreview({ plan, start, submit, onSubmit, onCancel, head }: Previe
                   <option value="bottles">Bottles</option>
                   <option value="racked">Racked</option>
                 </select>
+                {toCellar && !racked.has(b.key) && (
+                  <BottlesLeft name={`${b.count} × ${b.size}, ${fmtDate(entry.date)}`} count={b.count} left={bottlesLeft(b, left)} onChange={(n) => set({ left: new Map(left).set(b.key, n) })} />
+                )}
               </li>
             ))}
           </ul>
+          {inBottles.filled > 0 && (
+            <p className="import-bottles-total" aria-live="polite">
+              {toCellar ? `${inBottles.left} of ${plural(inBottles.filled, 'bottle')} ${inBottles.filled === 1 ? 'goes' : 'go'} in the Cellar` : 'Bottles are left out of the Cellar, by the switch on the list.'}
+            </p>
+          )}
         </section>
       )}
       {plan.thinned > 0 && (

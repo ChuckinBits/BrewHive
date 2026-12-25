@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import type { Batch, LibraryIngredient } from '../db/types.ts';
 import { batchAbv } from './batch.ts';
 import { toLocalMinute } from './format.ts';
-import { alreadyHave, buildImport, choicesFrom, picksError, startPicks, type ImportPlan } from './importing.ts';
+import { alreadyHave, bottleTotals, bottlingsOf, buildImport, choicesFrom, picksError, startPicks, type ImportPlan } from './importing.ts';
 import { looksLikeJson, newIngredients, readMeadCornerAccount } from './meadcornerAccount.ts';
 
 const json = readFileSync(new URL('./fixtures/meadcorner-account.json', import.meta.url), 'utf8');
@@ -68,6 +68,23 @@ test('with the bottles gone, the bottling stays on the timeline', () => {
   const { events, cellar } = build(named('Heather Traditional'), { toCellar: false });
   assert.equal(cellar.length, 0);
   assert.equal(events.filter((e) => e.toStatus === 'bottled').length, 1);
+});
+
+test('only the bottles left go in the Cellar, and the timeline keeps them all', () => {
+  const plan = named('Heather Traditional');
+  const { key } = bottlingsOf(plan.entries).find(({ bottles: b }) => b.count === 4)!.bottles;
+  const some = build(plan, { left: new Map([[key, 1]]) });
+  assert.deepEqual(some.cellar.map((c) => c.count), [1]);
+  assert.match(some.events.find((e) => e.toStatus === 'bottled')!.note, /^4 × 750 mL/);
+  const none = build(plan, { left: new Map([[key, 0]]) });
+  assert.equal(none.cellar.length, 0);
+  assert.equal(none.batch.status, 'bottled');
+
+  const picks = startPicks(plan, 'gal');
+  assert.deepEqual(bottleTotals(plan, picks), { filled: 4, left: 4 });
+  assert.deepEqual(bottleTotals(plan, { ...picks, left: new Map([[key, 9]]) }), { filled: 4, left: 4 }, 'never more than were filled');
+  assert.deepEqual(bottleTotals(plan, { ...picks, racked: new Set() }), { filled: 5, left: 5 }, 'a jug counts once it is Bottles');
+  assert.deepEqual(bottleTotals(plan, { ...picks, entryKeys: new Set() }), { filled: 0, left: 0 });
 });
 
 test('your own ingredients, with a category and the unit used most', () => {

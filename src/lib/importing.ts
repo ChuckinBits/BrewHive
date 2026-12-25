@@ -57,6 +57,15 @@ export function firstBottled(entries: ImportEntry[], racked: Set<string>): Impor
   return entries.find((e) => e.bottles?.some((b) => !racked.has(b.key)));
 }
 
+/** How many of these bottles are left. */
+export const bottlesLeft = (b: ImportBottles, left?: Map<string, number>): number => Math.min(b.count, Math.max(0, left?.get(b.key) ?? b.count));
+
+/** The bottles filled in the entries kept, and how many of them are left. Rackings aren't bottles. */
+export function bottleTotals(plan: ImportPlan, picks: Pick<ImportPicks, 'entryKeys' | 'racked' | 'left'>): { filled: number; left: number } {
+  const bottles = bottlingsOf(plan.entries.filter((e) => picks.entryKeys.has(e.key))).filter(({ bottles: b }) => !picks.racked.has(b.key));
+  return { filled: bottles.reduce((sum, { bottles: b }) => sum + b.count, 0), left: bottles.reduce((sum, { bottles: b }) => sum + bottlesLeft(b, picks.left), 0) };
+}
+
 /** The stage the entries say it's in, and why in a few words. */
 export function stageFor(entries: ImportEntry[], racked: Set<string>, done = false): { status: BatchStatus; statusReason: string } {
   if (firstBottled(entries, racked)) return { status: 'bottled', statusReason: 'the file has bottling' };
@@ -136,12 +145,15 @@ export interface ImportChoices {
   lines: ImportLine[];
   /** The bottlings to log as Racked, off the Cellar. */
   racked: Set<string>;
+  /** How many are left of a bottling's bottles, by its key. One that isn't here has them all. */
+  left?: Map<string, number>;
   /** False when the bottles are gone: the bottling stays on the timeline, and nothing goes in the Cellar. */
   toCellar?: boolean;
 }
 
 /** The choices as they are in the preview's fields. */
 export interface ImportPicks extends Pick<ImportChoices, 'name' | 'beverageType' | 'style' | 'icon' | 'extraIcons' | 'color' | 'volumeUnit' | 'entryKeys' | 'lines' | 'racked'> {
+  left: Map<string, number>;
   /** The stage picked by hand. Null follows the bottlings. */
   status: BatchStatus | null;
   /** As typed. */
@@ -164,6 +176,7 @@ export function startPicks(plan: ImportPlan, volumeUnit: VolumeUnit): ImportPick
     entryKeys: new Set(plan.entries.map((e) => e.key)),
     lines: plan.lines,
     racked: new Set(plan.racked),
+    left: new Map(),
   };
 }
 
@@ -343,13 +356,15 @@ export function buildImport(plan: ImportPlan, choices: ImportChoices, library: L
   for (const { event, bottles } of choices.toCellar === false ? [] : bottlings) {
     const ids: string[] = [];
     for (const b of bottles) {
+      const count = bottlesLeft(b, choices.left);
+      if (!count) continue;
       const entry: CellarEntry = {
         ...stamp(),
         batchId,
         name: batch.name,
         style: batch.style,
         bottleSizeMl: Math.round(b.sizeMl),
-        count: b.count,
+        count,
         bottledDate: event.date.slice(0, 10),
         bestAfter: null,
         location: '',

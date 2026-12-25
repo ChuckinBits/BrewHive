@@ -5573,8 +5573,14 @@ body.coaching .app {
   font-size: 15px;
 }
 
-.import-batch-text .muted {
+.import-batch-text .muted,
+.import-batch-left {
   font-size: 13px;
+}
+
+.import-batch-left {
+  color: var(--accent-ink);
+  font-weight: 600;
 }
 
 /* Bottlings have no delete button, and their notes can be long. */
@@ -5584,6 +5590,50 @@ body.coaching .app {
 
 .import-bottlings .field-hint {
   margin: 0 0 6px;
+}
+
+/* How many are left, on a line of its own under the size. */
+.import-left {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 6px;
+}
+
+.import-left > span:first-child {
+  margin-right: 4px;
+}
+
+.import-left button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.import-left button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.import-left output {
+  min-width: 28px;
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.import-bottles-total {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-weight: 600;
 }
 
 .import-bottling-note {

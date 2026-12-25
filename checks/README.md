@@ -70,7 +70,7 @@ Most are named after the issue or release they were written for:
 | `splitsugar` | Sugar added on a sub-batch: the gravity estimate starts from the reading before the split, not the OG |
 | `splithistory` | What came before a split: folded on the splits, read-only there, opened for editing on the original with a tap, changed on the original and followed by each; splits from older versions put right; step feeding in a recipe saved from a batch |
 | `rackstage` | Racking: moving on a stage from Primary or Secondary, and keeping the batch's volume (or using the amounts) when some is left behind |
-| `importaccount` | Importing a whole MeadCorner account: the list, checking a batch, one you already have, leaving bottles out, Undo |
+| `importaccount` | Importing a whole MeadCorner account: the list, checking a batch, one you already have, bottles left or left out, Undo |
 | `importbatch` | Importing a batch from a MeadCorner CSV: preview, choosing entries and ingredients, Undo; hydrometer readings, step feeds, and jugs that start as Racked |
 | `matchaddition` | An ingredient entry changed to Sugar added keeps its ingredient, amount and one line; Add and ingredient entries match one that's waiting instead of listing it twice; an import's combined totals change by the difference |
 | `groupadditions` | An ingredient added more than once: one row with its total on a batch, its form, a recipe and a shared recipe, opening to log or edit each addition, one line when shared, and one change in Update recipe and versions |

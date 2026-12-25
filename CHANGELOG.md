@@ -36,9 +36,11 @@ versions are releases within a milestone.
   export makes: every batch with its volume, timeline, bottles, notes and reminders. Tick
   the batches you want, and tap one to check or change it. One you already have starts
   unticked, and Undo takes it all back out.
-- Your own MeadCorner ingredients can join your list, and one switch leaves bottles out of
-  the Cellar if they're gone. The button at the bottom of a new batch is now called Import
-  from MeadCorner.
+- **Say how many bottles you still have,** for each size in a batch. Only those go in your
+  Cellar, and the timeline keeps the full bottling. If they're all gone, one switch on the
+  list leaves every bottle out.
+- Your own MeadCorner ingredients can join your list. The button at the bottom of a new
+  batch is now called Import from MeadCorner.
 - **Smart hydrometer readings come in** from a batch's CSV. They were all skipped. The
   first reading is the OG, unless you typed one in within a day of it, and after that the
   last reading of each day is kept, with its temperature.
