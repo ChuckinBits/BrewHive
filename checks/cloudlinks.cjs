@@ -90,7 +90,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await sheet.getByRole('button', { name: 'BrewHive Cloud Sharing' }).click();
   ok(await until(async () => (await toggle.count()) === 1), 'and a line there goes to its switch in More');
   await more();
-  ok((await toggle.getAttribute('aria-checked')) === 'false' && /Off\. Turn on to make free, encrypted short links and QR codes for your recipes, and to list them in Public Recipes\. Without it, you can share with long links, pictures, captions and files\./.test(await flat(card)), 'More has the switch, off, and says what it does');
+  ok((await toggle.getAttribute('aria-checked')) === 'false' && /Off\. Turn on to make free, encrypted short links and QR codes for your recipes\. You can also list a recipe in Public Recipes, and only the ones you choose are listed\. Without it on, you can still share with long links, pictures, captions and files\./.test(await flat(card)), 'More has the switch, off, and says what it does');
   await card.scrollIntoViewIfNeeded(); await p.screenshot({ path: `${out}/cloudlinks-more.png` });
   await toggle.click();
   ok(await until(async () => /On\. .*Only a recipe you copy or share a link for is sent\. Everything else stays on this device/.test(await flat(card))), 'on, it says only recipes you copy or share a link for are sent');

@@ -210,7 +210,7 @@ export function MoreScreen({ sync }: { sync?: { code?: string } }) {
               ? `On. Links you copy or share are short and encrypted, with a QR code. Only a recipe you copy or share a link for is sent.${syncs ? '' : ' Everything else stays on this device.'}`
               : links
                 ? `Off. Your ${plural(links, 'short link')} ${links === 1 ? 'keeps' : 'keep'} working. Turn this on to see or delete ${links === 1 ? 'it' : 'them'}.`.replace('Your 1 short', 'Your short')
-                : 'Off. Turn on to make free, encrypted short links and QR codes for your recipes, and to list them in Public Recipes. Without it, you can share with long links, pictures, captions and files.'
+                : 'Off. Turn on to make free, encrypted short links and QR codes for your recipes. You can also list a recipe in Public Recipes, and only the ones you choose are listed. Without it on, you can still share with long links, pictures, captions and files.'
           }
           on={settings.cloudSharing === true}
           onChange={(on) => void saveSettings({ cloudSharing: on })}
