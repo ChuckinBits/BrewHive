@@ -205,7 +205,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => /#\/recipes\/[^/?]+$/.test(p.url()) && (await theirList.count()) === 0), 'with a way to the recipe');
   // Folded, one line says how it is, and it stays folded
   await more(); await card.getByRole('button', { name: 'BrewHive Cloud Sharing', expanded: true }).click();
-  ok(/Off · 2 short links$/.test(await flat(card)) && (await toggle.count()) === 0, 'folded, the card says it’s off and how many links there are');
+  ok(await until(async () => /Off · 2 short links$/.test(await flat(card)) && (await toggle.count()) === 0), 'folded, the card says it’s off and how many links there are');
   await p.reload(); await more();
   ok((await toggle.count()) === 0, 'and stays folded');
   await card.getByRole('button', { name: 'BrewHive Cloud Sharing', expanded: false }).click();

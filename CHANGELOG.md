@@ -70,9 +70,10 @@ versions are releases within a milestone.
 - **Screenshots from a failed check are kept** on GitHub, as they were meant to be.
 - **The bottling check waits for all of the sample data,** so it no longer fails now and
   then on a busy computer.
-- **Four more checks no longer fail now and then:** the sharing check waits for the
-  card's picture to load, two bottling checks wait for your bottles to be listed, and the
-  nutrient check allows for the clock moving on a minute.
+- **Five more checks no longer fail now and then:** the sharing check waits for the
+  card's picture to load, the short links check waits for More's card to fold, two
+  bottling checks wait for your bottles to be listed, and the nutrient check allows for
+  the clock moving on a minute.
 
 ## v0.4.3 – 2026-12-25
 
