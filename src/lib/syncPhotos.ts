@@ -31,8 +31,10 @@ export interface PhotoMarks {
   missing: Set<string>;
   /** Why none can be sent for now: 'space', or 'off' on a server that keeps no photos. */
   stopped: 'space' | 'off' | null;
+  /** No more can be had today: too many were already, by all the devices together. */
+  later: boolean;
 }
-export const newMarks = (): PhotoMarks => ({ sent: new Set(), gone: new Set(), stuck: new Set(), missing: new Set(), stopped: null });
+export const newMarks = (): PhotoMarks => ({ sent: new Set(), gone: new Set(), stuck: new Set(), missing: new Set(), stopped: null, later: false });
 
 const kept = (r: SyncRecord | undefined) => !!r && !r.deletedAt;
 const bytesOf = (r: SyncRecord) => Number(r.bytes) || 0;
@@ -73,7 +75,7 @@ export function photoWork(read: Read, here: Set<string>, marks: PhotoMarks): Pho
       // One that isn't here can only be brought back: it was deleted, and going back to an earlier day (syncEarlier.ts) undid that.
       else if (marks.stuck.has(id) || (here.has(id) ? marks.stopped : !there?.deletedAt)) work.held.push(id);
       else work.send.push(id);
-    } else if (kept(record) && kept(there) && !here.has(id) && !marks.missing.has(id)) work.get.push({ id, bytes: bytesOf(record) });
+    } else if (kept(record) && kept(there) && !here.has(id) && !marks.missing.has(id) && !marks.later) work.get.push({ id, bytes: bytesOf(record) });
   }
   return work;
 }
@@ -115,6 +117,7 @@ export async function syncPhotos({ photos, api, keys, marks, look, records, read
     show(work.get.length - i);
     ready?.();
     if (await get(id, bytes)) got++;
+    if (marks.later) break;
   }
   return { sent, got };
 
@@ -156,8 +159,9 @@ export async function syncPhotos({ photos, api, keys, marks, look, records, read
       const locked = await api.photo(name, bytes);
       jpeg = await keys.openPhoto(name, locked);
     } catch (e) {
-      if (e instanceof SyncError && !isOff(e)) throw e;
-      marks.missing.add(id);
+      if (e instanceof SyncError && e.why === 'later') marks.later = true;
+      else if (e instanceof SyncError && !isOff(e)) throw e;
+      else marks.missing.add(id);
       return false;
     }
     return photos.save(id, jpeg);

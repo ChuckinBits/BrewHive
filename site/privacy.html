@@ -22,13 +22,13 @@
     </header>
     <main class="doc">
       <h1>Privacy</h1>
-      <p class="updated">Last updated December 23, 2026</p>
+      <p class="updated">Last updated December 24, 2026</p>
 
-      <p>BrewHive is built so that your brew log is yours. In short: the app keeps everything on your device. The only things we ever hold are recipes you choose to make a short link for, encrypted so we can't read them unless you make one public, and an email address if you choose to give us one.</p>
+      <p>BrewHive is built so that your brew log is yours. In short: the app keeps everything on your device. The only things we ever hold are recipes you choose to make a short link for, encrypted so we can't read them unless you make one public; your brew log, if you turn on Sync and backup, encrypted so we can't read it; and an email address if you choose to give us one.</p>
 
       <h2>The app</h2>
-      <p>Everything you enter in BrewHive (batches, recipes, readings, photos, your cellar and your settings) is stored only on your device, in your browser's storage. It is never sent to us or anyone else, unless you choose to share something (see Short links below). Looking through Public Recipes sends only your search. There is no account, no analytics, no advertising and no cookies.</p>
-      <p>Backups are files you save and keep yourself. If you clear your browser's data or lose your device without a backup, we can't recover your brew log, because we never had it.</p>
+      <p>Everything you enter in BrewHive (batches, recipes, readings, photos, your cellar and your settings) is stored only on your device, in your browser's storage, unless you turn on Sync and backup. It is never sent to us or anyone else, unless you do that or choose to share something (see Sync and backup and Short links below). Looking through Public Recipes sends only your search. There is no sign-up, no analytics, no advertising and no cookies.</p>
+      <p>Backups are files you save and keep yourself. If you clear your browser's data or lose your device without a backup, we can't recover your brew log, because we never had it, unless you turned on Sync and backup and still have your recovery key or another linked device.</p>
 
       <h2>Short links (BrewHive Cloud Sharing)</h2>
       <p>This is off until you turn it on in More. Then you can make a short link and QR code for a recipe. The recipe is sent when you copy or share its link, make its QR code, or copy a post that has the link in it, with what you chose in Share. Nothing else in BrewHive goes with it.</p>
@@ -42,6 +42,43 @@
       <p><strong>Looking through Public Recipes</strong> works with BrewHive Cloud Sharing on or off. The app asks our server for the list only when you open it, and sends what you search for, the kind and the order you pick, and which recipe you open. We don't store any of that, and nothing from your own recipes or batches goes with it.</p>
       <p>Opening someone else's short link asks our server for that one recipe. Unless it's public, your device then unlocks it.</p>
 
+      <h2 id="sync">Sync and backup</h2>
+      <p><strong>This is off until you turn it on in More,</strong> and it needs a code from us while it's being tested. Then your brew log and its photos are sent to BrewHive Cloud, so your other devices can have them and you can get them back.</p>
+      <p><strong>We can't read any of it.</strong> Everything is encrypted on your device before it's sent. Only your linked devices and your recovery key can open it. We never have the key and can't reset it. If you lose the key and every linked device, nobody can open the copy, including us.</p>
+      <p><strong>There's no name, email or password.</strong> We don't write down who we gave a code to. The account number in the app is random and says nothing about you. If you write to us with it, we then know that it's yours, and use it only to help you.</p>
+      <p><strong>What we store:</strong></p>
+      <ul>
+        <li>your brew log and photos, encrypted, and how big each part is</li>
+        <li>for about a month, what you changed or deleted, also encrypted, so you can go back to an earlier day. We can see when something changed, to the quarter hour, but not what</li>
+        <li>the day your account was made, the day your code ends, and which code it was, scrambled</li>
+        <li>for each linked device, its name, encrypted, and the last day it synced</li>
+        <li>the day each photo was added or deleted</li>
+        <li>for about a month, how many devices were linked each day, and how much was downloaded, so we can spot unusual activity</li>
+        <li>whether an account is paused, or being kept because the law requires it</li>
+        <li>scrambled forms of your recovery key and of each device's pass, which can check them but not open anything</li>
+      </ul>
+      <p><strong>What we don't store:</strong> your IP address, your location, what kind of device you have, or a log of requests. Cloudflare runs the server for us. Like any host, it sees the IP address of whoever connects. When you turn sync on, link a device or use a recovery key, it's used for a moment to limit how fast that can be tried.</p>
+      <p><strong>How long:</strong> until you delete the synced copy, in More under Turn off. It's then deleted from our server right away, for all your devices, and each device keeps its own brew log. Only a scrambled note that your code was used stays, so it can't be used twice. A paused account can't be deleted until the pause ends (see the terms). When the law requires it, we may keep a copy, still encrypted, even after it's deleted in the app, and without telling the owner. Cloudflare's own recovery copies of the database last up to 30 days. If your code ends, your devices keep everything, and we keep the synced copy for at least 90 days so you can still get it back.</p>
+      <p><strong>Removing a device</strong> stops it from syncing. It doesn't erase what's already on it.</p>
+      <p><strong>On your own server,</strong> none of this reaches us.</p>
+
+      <h2 id="authorities">If authorities ask</h2>
+      <p>We hand something over only when a valid legal order requires it, and no more than it requires. We may report illegal material that we're shown, where the law requires that.</p>
+      <table>
+        <thead>
+          <tr><th scope="col">We could hand over</th><th scope="col">We couldn't, because we don't have it</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>A synced copy, still encrypted</td><td>What's in it: batches, recipes, notes, photos</td></tr>
+          <tr><td>Its size, when things in it changed, how many devices are linked, and how much was downloaded in the last month</td><td>The recovery key, or any other way to open it</td></tr>
+          <tr><td>The last day each device synced</td><td>Your IP address or where you were</td></tr>
+          <tr><td>Public recipes, and what people wrote in reports</td><td>What's in an encrypted short link</td></tr>
+          <tr><td>An email address on our mailing list, or an email you sent us</td><td>Which synced copy belongs to an address, unless you told us your account number</td></tr>
+        </tbody>
+      </table>
+      <p>We can't find a synced copy by someone's name or email. It takes the account number shown in the app, or the recovery key.</p>
+      <p>Someone who gets your recovery key or an unlocked linked device can open your brew log, so keep both safe. Cloudflare and GitHub can be asked for what they have separately.</p>
+
       <h2>Shopping links</h2>
       <p>On brewhive.app, the shopping list and low ingredients have links that search Amazon. A link carries only the search and BrewHive's Associates tag. BrewHive doesn't record what you tap. Once you're on Amazon, Amazon's privacy notice applies. You can turn these links off in More &gt; Customize. As an Amazon Associate I earn from qualifying purchases.</p>
 
@@ -51,11 +88,8 @@
       <h2>This website</h2>
       <p>brewhive.app is hosted by GitHub Pages. Like any web host, GitHub may log basic request details, such as IP addresses, for security; see GitHub's privacy statement. We don't add any tracking of our own.</p>
 
-      <h2>BrewHive Cloud</h2>
-      <p>Short links are the first part of BrewHive Cloud. Sync and backups aren't available yet. When they are, this page will explain exactly what they store and how, before anyone can sign up.</p>
-
       <h2>Changes and questions</h2>
-      <p>If this policy changes, we'll update this page and its date. Questions? Open an issue on <a href="https://github.com/ChuckinBits/BrewHive/issues">GitHub</a>, or reply to any email we send you.</p>
+      <p>If this policy changes, we'll update this page and its date. Questions? Write to <a href="mailto:support@brewhive.app">support@brewhive.app</a>, or open an issue on <a href="https://github.com/ChuckinBits/BrewHive/issues">GitHub</a>, which everyone can read.</p>
     </main>
     <footer class="foot">
       <p><a href="./?site">BrewHive</a> · <a href="./terms.html">Terms</a></p>

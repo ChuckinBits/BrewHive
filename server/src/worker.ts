@@ -2,7 +2,7 @@
 
 import { forget, handle } from './links.ts';
 import { sqlStore, type Sql } from './store.ts';
-import { forgetSync, handleSync, isSync, type PhotoFiles, type SyncServer } from './sync.ts';
+import { forgetSync, handleSync, isSync, type PhotoFiles, type SyncLimits, type SyncServer } from './sync.ts';
 import { syncStore } from './syncStore.ts';
 import { teller } from './tell.ts';
 
@@ -47,6 +47,7 @@ const GB = 1_000_000_000;
 const PHOTOS_EACH = 1 * GB;
 /** For everyone's together. R2 is free up to 10 GB, so photos alone can't start a bill. */
 const PHOTOS_ALL = 9 * GB;
+const LIMITS: SyncLimits = { devices: 6, links: 10, photo: 12_000_000, downloads: 3 * GB };
 
 const bucketFiles = (bucket: Bucket): PhotoFiles => ({
   async put(path, body, size) {
@@ -59,7 +60,7 @@ const bucketFiles = (bucket: Bucket): PhotoFiles => ({
   remove: (paths) => bucket.delete(paths),
 });
 const syncOf = (env: Env, allow?: SyncServer['allow']): SyncServer | null =>
-  env.SYNC_DB ? { store: syncStore(sqlOf(env.SYNC_DB)), photos: env.SYNC_PHOTOS && { files: bucketFiles(env.SYNC_PHOTOS), bytes: PHOTOS_EACH, allBytes: PHOTOS_ALL }, allow } : null;
+  env.SYNC_DB ? { store: syncStore(sqlOf(env.SYNC_DB)), photos: env.SYNC_PHOTOS && { files: bucketFiles(env.SYNC_PHOTOS), bytes: PHOTOS_EACH, allBytes: PHOTOS_ALL }, limits: LIMITS, allow } : null;
 
 export default {
   /** Once a day (triggers in wrangler.jsonc). */

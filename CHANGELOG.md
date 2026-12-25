@@ -5,6 +5,27 @@ minor versions are milestones (0.2 Ingredient library, 0.3 Equipment, 0.4
 BrewHive Cloud and self-hosting, 0.5 phone apps, 0.6 community) and patch
 versions are releases within a milestone.
 
+## Unreleased
+
+### Sync and backup, for testers
+
+- **Sync and backup is in More for everyone**, marked **Being tested**. On brewhive.app
+  it takes a code for now. **I already use it on another device** is there too, so the
+  app on an iPhone's Home Screen can be linked.
+- **The [privacy page](https://brewhive.app/privacy.html) and
+  [terms](https://brewhive.app/terms.html) cover sync:** what's stored and for how long,
+  what we could and couldn't hand over if authorities ask, and what sync is for.
+- **An account number** in the card, for when you write to us. It's random and says
+  nothing about you.
+- **Limits on BrewHive Cloud:** 6 linked devices, 10 newly linked in 30 days, 12 MB for
+  one photo, and 3 GB of photo downloads a day. Past that, the rest of the photos come
+  the next day, and everything else keeps syncing. Your own server keeps its old limits.
+- **An account with unusual activity can be paused.** Your brew log stays on your devices
+  and works as before, and the card says so and how to reach us. A report alone never
+  pauses anyone.
+- **For help or to report abuse,** write to support@brewhive.app. Encrypted short links
+  are reported there now too, instead of in a public issue.
+
 ## v0.4.2 – 2026-12-24
 
 ### Batch stats

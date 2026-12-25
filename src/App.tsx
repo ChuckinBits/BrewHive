@@ -23,7 +23,7 @@ import { BatchFormScreen } from './screens/BatchForm.tsx';
 import { BatchesScreen } from './screens/Batches.tsx';
 import { CellarDetailScreen, CellarFormScreen, CellarScreen } from './screens/Cellar.tsx';
 import { CellarStatsScreen, CompetitionsScreen, DrankScreen, GiftedScreen, GiftedToScreen } from './screens/CellarStats.tsx';
-import { offerSync, startSync } from './lib/sync.ts';
+import { startSync } from './lib/sync.ts';
 import { MoreScreen } from './screens/More.tsx';
 import { ImportScreen } from './screens/Import.tsx';
 import { EquipmentScreen } from './screens/Equipment.tsx';
@@ -166,8 +166,6 @@ export function App() {
     if (state !== 'ready') return;
     applyTheme(settings.theme);
   }, [settings.theme, state]);
-
-  if (isSyncPage(path)) offerSync();
 
   useEffect(() => {
     window.scrollTo(0, 0);

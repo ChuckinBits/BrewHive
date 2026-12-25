@@ -68,7 +68,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await chooser.setFiles(jpeg); await phone.getByRole('dialog').last().getByRole('button', { name: /^Add/ }).last().click(); await phone.locator('.photo-strip img').first().waitFor();
   // Made before all this
   await phone.evaluate(() => new Promise((done) => { const o = indexedDB.open('brewhive'); o.onsuccess = () => { const t = o.result.transaction(['batches', 'photos'], 'readwrite'); for (const s of ['batches', 'photos']) { const q = t.objectStore(s).getAll(); q.onsuccess = () => q.result.forEach((x) => t.objectStore(s).put({ ...x, createdAt: new Date(Date.now() - 5 * 864e5).toISOString() })); } t.oncomplete = () => { o.result.close(); done(); }; }; }));
-  await phone.go('/sync'); await phone.card.getByRole('button', { name: 'Turn on' }).click();
+  await phone.go('/sync'); await phone.card.getByRole('button', { name: 'I have a code' }).click();
   await phone.getByLabel('Cloud code').fill('hive code 2345'); await phone.getByRole('button', { name: 'Continue' }).click();
   await phone.getByLabel('Type its last 4 characters').fill((await flat(phone.locator('.sheet .sync-key'))).slice(-4)); await phone.getByRole('button', { name: 'I saved it, turn on' }).click();
   await until(async () => /Up to date/.test(await flat(phone.card)) && kept.size === 1);

@@ -36,7 +36,7 @@ is logged, and no IP address is stored. Public Recipes takes 200 new recipes a d
 | `src/book.ts`, `src/covers.ts` | A recipe's book, with its icon and color, on its page and as a picture for chats |
 | `src/store.ts` | The SQLite tables |
 | `src/tell.ts` | Telling a Discord channel or Telegram chat about a report |
-| `src/sync.ts`, `src/syncStore.ts`, `src/photoFiles.ts`, `src/codes.ts` | Sync: its requests, its tables, photos in a folder, and making codes. Off unless set up |
+| `src/sync.ts`, `src/syncStore.ts`, `src/photoFiles.ts`, `src/codes.ts`, `src/accounts.ts` | Sync: its requests, its tables, photos in a folder, making codes, and pausing accounts. Off unless set up |
 | `src/worker.ts`, `wrangler.jsonc` | Running it on Cloudflare Workers, with D1 and R2 |
 | `src/node.ts`, `src/files.ts` | Running it on Node, with a SQLite file, and serving the app too |
 
@@ -140,7 +140,7 @@ A public link can be taken down there too, by the 8 characters it ends with:
 UPDATE links SET data = '', delete_hash = '' WHERE id = '<the 8 characters>';
 ```
 
-Someone who reports an encrypted link has to give it to you, since nothing here says what's in one. Work out its
+Someone who reports an encrypted link has to give it to you (for BrewHive Cloud, by writing to support@brewhive.app), since nothing here says what's in one. Work out its
 id, then blank it in the database, as deleting it would:
 
 ```sh
@@ -165,9 +165,10 @@ how, and what the server can see. Without the settings below, every `/sync` requ
 - **Photos on Cloudflare:** turn on R2 in the dashboard and make a bucket named `brewhive-photos`, with no public
   access. Deploying fails if the bucket isn't there. Take the `r2_buckets` line out to sync everything but photos.
 
-An account can have 20 devices, 50,000 records and 50 MB, and on Cloudflare 1 GB of photos. All accounts together can
-have 9 GB of photos, so storage alone stays inside R2's free 10 GB. Both are in `src/worker.ts`. On your own machine, photos
-can take as much as the disk has. One photo can be 25 MB.
+An account can have 50,000 records and 50 MB. On your own machine it can have 20 devices and photos of up to 25 MB each, as many
+as the disk has room for. On Cloudflare the limits are tighter, and in `src/worker.ts`: 6 devices, 10 newly linked in 30 days, 1 GB of
+photos with 12 MB for one, and 3 GB of downloads a day. All accounts together can have 9 GB of photos, so storage alone
+stays inside R2's free 10 GB.
 
 What records were before they changed is kept for 32 days, up to 20 MB for each account, and so are deleted photos while
 there's room. That's for **Earlier days** in the app. Old ones go in the server's daily tidying.
@@ -178,6 +179,33 @@ deleted in the last 32 days count):
 ```sql
 SELECT account, photos, bytes / 1000000.0 AS mb, bytes / photos / 1000 AS kb_each FROM sync_space WHERE photos > 0;
 ```
+
+### Pausing an account
+
+Nobody can look inside an account, so go by how it's used, and by proof. In the repository's root, `node server/src/accounts.ts`
+with one of these prints a line of SQL for the sync database's **Console**:
+
+| Command | What it does |
+| --- | --- |
+| `unusual` | Lists accounts with more than 6 devices linked in 30 days, or over 5 GB downloaded in 7 days |
+| `find` | Asks for an account number, or a recovery key that was made public, and looks the account up |
+| `pause 3F9A-12C4` | Pauses it for 14 days. Add a number of days, or `for-good` |
+| `resume 3F9A-12C4` | Ends the pause |
+| `more-devices 3F9A-12C4` | Lets it link devices again, after too many in 30 days |
+| `hold 3F9A-12C4` | Keeps everything in it, even what its owner deletes from then on. The app doesn't show it |
+| `release 3F9A-12C4` | Ends the hold. If its owner deleted it meanwhile, it's gone within a day |
+| `close 3F9A-12C4` | Deletes it for good within a day. It has to be paused, and not held |
+
+- **A report alone:** do nothing to the account. Anyone can send one, and you can't check it.
+- **Unusual numbers:** a pause is fine. It ends by itself, and its owner is told to write to you. Someone with a new phone and a new
+  computer looks unusual too, so believe a plain answer.
+- **Solid proof,** such as a legal order, or a public recovery key that opens illegal material: hold it first, then pause it. Don't open
+  or copy the material yourself. Ask a lawyer what you have to report and keep before you use `hold` or `close`.
+
+Pausing tells the owner that something's up. When that matters, hold the account and leave it at that. The app names
+support@brewhive.app, in `src/lib/sync.ts`.
+
+Never write down who got which code: BrewHive Cloud's privacy page promises it.
 
 ## Trying it
 

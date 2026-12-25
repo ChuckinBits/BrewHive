@@ -65,7 +65,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await phone.goto(`${BASE}/#/sync`); await phone.watch();
   let first = hold(); let second = hold(); let posts = 0;
   gate = async (method) => { if (method === 'GET') { await first.opened; return true; } if (++posts === 1) return true; await second.opened; return false; };
-  await phone.card.getByRole('button', { name: 'Turn on' }).click();
+  await phone.card.getByRole('button', { name: 'I have a code' }).click();
   await phone.getByLabel('Cloud code').fill('hive code 2345'); await phone.getByRole('button', { name: 'Continue' }).click();
   await phone.getByLabel('Type its last 4 characters').fill((await flat(phone.locator('.sheet .sync-key'))).slice(-4)); await phone.getByRole('button', { name: 'I saved it, turn on' }).click();
   ok(await until(async () => /Syncing for the first time….*0 of 30\d.*You can use BrewHive meanwhile\. Keep it open until this is done/.test(await flat(phone.card))), 'the first sync says so, with nothing done yet');

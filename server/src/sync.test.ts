@@ -4,10 +4,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { sha256 } from './links.ts';
+import { DatabaseSync } from 'node:sqlite';
 import { sqliteSync } from './node.ts';
 import { folderFiles } from './photoFiles.ts';
-import { KEEP_DAYS, LINK_MINUTES, MAX_CHANGES, MAX_DEVICES, MAX_PHOTO, MAX_RECORD, forgetSync, handleSync, plainCode, type PhotoFiles, type SyncServer } from './sync.ts';
+import { KEEP_DAYS, LINK_DAYS, LINK_MINUTES, MAX_CHANGES, MAX_DEVICES, MAX_PHOTO, MAX_RECORD, forgetSync, handleSync, plainCode, type PhotoFiles, type SyncServer } from './sync.ts';
 import { newCodes } from './codes.ts';
+import { idStart, run, sqlFor } from './accounts.ts';
+import { syncStore } from './syncStore.ts';
+import { newRecoveryKey, recoveryOpener } from '../../src/lib/syncKeys.ts';
 
 const BASE = 'https://cloud.example.com/sync';
 const token = (c: string) => c.repeat(43);
@@ -369,6 +373,173 @@ test('earlier copies come in pages, and the oldest go when there are too many', 
   await write(server, 'a', ['x', base + 1, big('e')], ['y', base + 2, big('f')]);
   const cut = await earlier(server, 'a');
   assert.deepEqual([cut.changes[0].at - cut.cut, cut.cut], [15 * 60_000, Date.parse('2026-12-01T10:15:00Z')], 'a whole quarter hour goes, and it says so');
+});
+
+const LIMITS = { devices: 3, links: 4, photo: 500, downloads: 700 };
+/** A server whose database can be asked directly, as in Cloudflare's Console. */
+const withConsole = (more: Partial<SyncServer> = {}) => {
+  const db = new DatabaseSync(':memory:');
+  const sql = (line: string) => db.prepare(line).all() as Record<string, unknown>[];
+  return { sql, server: setUp({ store: syncStore(async (statement, ...values) => db.prepare(statement).all(...values) as Record<string, unknown>[]), ...more }) };
+};
+const numberOf = async (server: SyncServer, device: string) => (await ask(server, 'GET', '/space', token(device))).body.account as string;
+const recoverAs = async (server: SyncServer, device: string, recovery = 'r') => ask(server, 'POST', '/recover', token(recovery), { device: await sha256(token(device)) });
+const DAY = 86_400_000;
+
+test('one account can only link so many devices, at once and in a month', async () => {
+  let now = Date.parse('2026-12-01T10:00:00Z');
+  const { sql, server } = withConsole({ limits: LIMITS, now: () => new Date(now) });
+  await turnOn(server);
+  const link = async (device: string) => {
+    const { status, body } = await recoverAs(server, device);
+    return status === 200 ? 'ok' : body.error;
+  };
+  const unlink = (device: string) => ask(server, 'DELETE', '/devices/me', token(device));
+  assert.deepEqual([await link('b'), await link('b'), await link('c'), await link('d')], ['ok', 'ok', 'ok', 'devices'], 'the same one again doesn’t count');
+  await unlink('b');
+  await unlink('c');
+  assert.deepEqual([await link('d'), await link('e')], ['ok', 'ok']);
+  await unlink('d');
+  const full = await recoverAs(server, 'f');
+  assert.deepEqual([full.body, (await ask(server, 'GET', '/devices', token('f'))).status], [{ error: 'links', account: await numberOf(server, 'a') }, 401]);
+  assert.equal(sql(sqlFor.moreDevices(idStart(await numberOf(server, 'a'))!)).length, 1);
+  assert.equal(await link('f'), 'ok');
+  now += LINK_DAYS * DAY;
+  await unlink('f');
+  assert.equal(await link('g'), 'ok');
+});
+
+test('photos can be downloaded only so much in a day, and the rest still syncs', async () => {
+  const { files } = memoryFiles();
+  let now = Date.parse('2026-12-01T10:00:00Z');
+  const { sql, server } = withConsole({ limits: LIMITS, photos: { files, bytes: 1000, allBytes: 1500 }, now: () => new Date(now) });
+  await turnOn(server);
+  assert.deepEqual([(await photo(server, 'PUT', 'a', 'x', 501)).status, (await photo(server, 'PUT', 'a', 'x', 400)).status], [413, 204]);
+  const get = async () => (await photo(server, 'GET', 'a', 'x')).status;
+  assert.deepEqual([await get(), await get(), await get(), (await write(server, 'a', ['x', 0, 'one'])).status], [200, 200, 429, 200]);
+  now += DAY;
+  assert.equal(await get(), 200);
+  assert.deepEqual(sql('SELECT day, bytes FROM sync_usage ORDER BY day').map((r) => Object.values(r)), [['2026-12-01', 800], ['2026-12-02', 400]]);
+  now += (KEEP_DAYS + 1) * DAY;
+  await forgetSync(server);
+  assert.equal(sql('SELECT * FROM sync_usage').length, 0);
+});
+
+test('a paused account keeps what it has, can sort out its devices, and starts again by itself', async () => {
+  let now = Date.parse('2026-12-01T10:00:00Z');
+  const { sql, server } = withConsole({ now: () => new Date(now) });
+  await turnOn(server);
+  await turnOn(server, 'z', 's');
+  await write(server, 'a', ['x', 0, 'one']);
+  await recoverAs(server, 'b');
+  await ask(server, 'POST', '/links', token('a'), { code: await sha256(token('l')), wrapped: WRAPPED });
+  const number = await numberOf(server, 'a');
+  assert.match(number, /^[0-9A-F]{4}-[0-9A-F]{4}$/);
+  const pause = (await run(['pause', number], async () => '', new Date(now)))!;
+  assert.equal(sql(pause.sql).length, 1);
+  const refused = { status: 423, body: { error: 'paused', account: number } };
+  for (const [method, path] of [['GET', '/records'], ['POST', '/records'], ['GET', '/earlier'], ['DELETE', '/account'], ['POST', '/links'], ['GET', `/photos/${name('x')}`]]) {
+    const { status, body } = await ask(server, method, path, token('a'), method === 'POST' ? {} : undefined);
+    assert.deepEqual({ status, body }, refused, `${method} ${path}`);
+  }
+  for (const come of [await recoverAs(server, 'c'), await ask(server, 'POST', '/join', token('l'), { device: await sha256(token('c')) })]) assert.deepEqual({ status: come.status, body: come.body }, refused);
+  assert.equal((await ask(server, 'GET', '/space', token('a'))).body.paused, true);
+  const { devices } = (await ask(server, 'GET', '/devices', token('a'))).body;
+  assert.equal((await ask(server, 'DELETE', `/devices/${devices[1].id}`, token('a'))).status, 204);
+  assert.equal((await ask(server, 'PUT', '/recovery', token('a'), { recovery: await sha256(token('n')), wrapped: WRAPPED })).status, 204);
+  assert.equal((await read(server, 'z')).records.length, 0, 'the others carry on');
+  now += 14 * DAY;
+  assert.equal((await ask(server, 'GET', '/records', token('a'))).status, 423);
+  now += DAY;
+  assert.equal((await read(server, 'a')).records.length, 1);
+  // Until it's resumed
+  sql(sqlFor.pause(idStart(number)!, new Date(now), null));
+  now += 400 * DAY;
+  assert.equal((await ask(server, 'GET', '/records', token('a'))).status, 423);
+  sql(sqlFor.resume(idStart(number)!));
+  assert.equal((await ask(server, 'GET', '/records', token('a'))).status, 200);
+});
+
+test('a held account looks like any other, and nothing of it is deleted until the hold ends', async () => {
+  const { kept, files } = memoryFiles();
+  let now = Date.parse('2026-12-01T10:00:00Z');
+  const { sql, server } = withConsole({ maxEarlier: 5, photos: { files, bytes: 1000, allBytes: 5000 }, now: () => new Date(now) });
+  await turnOn(server);
+  await turnOn(server, 'b', 's');
+  await write(server, 'a', ['x', 0, 'x1']);
+  for (const id of ['x', 'y']) await photo(server, 'PUT', 'a', id, 500);
+  const start = idStart(await numberOf(server, 'a'))!;
+  assert.equal(sql(sqlFor.hold(start, new Date(now))).length, 1);
+  assert.equal(sql(sqlFor.hold(start, new Date(now))).length, 0, 'the first one stays');
+  await ask(server, 'PUT', '/recovery', token('a'), { recovery: await sha256(token('n')), wrapped: WRAPPED });
+  await photo(server, 'DELETE', 'a', 'x');
+  assert.deepEqual([(await photo(server, 'PUT', 'a', 'z', 500)).status, await space(server, 'a'), kept.size], [204, [2, 1000], 3], 'space it seems to have, it has');
+  assert.equal((await photo(server, 'PUT', 'a', 'w', 1)).status, 507);
+  for (const data of ['x2', 'x3', 'x4']) {
+    now += DAY;
+    const [{ seq }] = (await read(server, 'a')).records;
+    await write(server, 'a', ['x', seq, data]);
+  }
+  now += (KEEP_DAYS + 5) * DAY;
+  await forgetSync(server);
+  assert.deepEqual([(await earlier(server, 'a')).changes.length, (await ask(server, 'GET', '/earlier', token('a'))).body.photos], [0, []], 'its owner sees what anyone would');
+  assert.deepEqual(sql('SELECT data FROM sync_earlier ORDER BY at').map((r) => r.data), ['x1', 'x2', 'x3']);
+  assert.equal((await ask(server, 'DELETE', '/account', token('a'))).status, 204);
+  assert.deepEqual([(await ask(server, 'GET', '/records', token('a'))).body, (await recoverAs(server, 'c', 'n')).body], [{ error: 'removed' }, { error: 'recovery' }]);
+  await forgetSync(server);
+  assert.deepEqual([kept.size, sql('SELECT data FROM sync_records').length], [3, 1]);
+  const [found] = sql(sqlFor.findByKey(await sha256(token('r')), new Date(now)));
+  assert.deepEqual([String(found.id).startsWith(start), !!found.held, !!found.deleted], [true, true, true], 'by the key it had then');
+  // Then it goes like any other
+  assert.equal(sql(sqlFor.release(start)).length, 1);
+  await forgetSync(server);
+  assert.equal(kept.size, 0);
+  for (const table of ['sync_records', 'sync_earlier', 'sync_photos', 'sync_marks']) assert.equal(sql(`SELECT * FROM ${table}`).length, 0, table);
+  assert.equal(sql('SELECT * FROM sync_accounts').length, 1);
+});
+
+test('closing an account takes a pause first, and no hold', async () => {
+  let now = Date.parse('2026-12-01T10:00:00Z');
+  const { sql, server } = withConsole({ now: () => new Date(now) });
+  await turnOn(server);
+  const number = await numberOf(server, 'a');
+  const start = idStart(number)!;
+  const close = async (typed = number) => {
+    const found = await run(['close', number], async () => typed, new Date(now));
+    return found && sql(found.sql).length;
+  };
+  assert.deepEqual([await close('1234-5678'), await close()], [null, 0]);
+  sql(sqlFor.pause(start, new Date(now)));
+  sql(sqlFor.hold(start, new Date(now)));
+  assert.equal(await close(), 0);
+  sql(sqlFor.release(start));
+  assert.equal(await close(), 1);
+  assert.equal((await ask(server, 'GET', '/records', token('a'))).status, 401);
+  now += DAY;
+  await forgetSync(server);
+  assert.equal(sql('SELECT * FROM sync_accounts').length, 0);
+});
+
+test('looking accounts up says how they’re used, and never sends a key', async () => {
+  const now = new Date('2026-12-20T10:00:00Z');
+  const { sql, server } = withConsole({ limits: { ...LIMITS, devices: 20, links: 20 }, now: () => now });
+  const key = await newRecoveryKey();
+  const opener = (await recoveryOpener(key))!;
+  await ask(server, 'POST', '/accounts', '', { code: 'brew test', recovery: opener.hash, wrapped: WRAPPED, device: await sha256(token('a')) });
+  await turnOn(server, 'b', 's');
+  await server.store.deletedPhotos('', '');
+  for (let i = 0; i < 7; i++) await ask(server, 'POST', '/recover', opener.token, { device: await sha256(`device ${i}`) });
+  const number = await numberOf(server, 'a');
+  const byKey = (await run(['find'], async () => key.toLowerCase(), now))!.sql;
+  assert.ok(!byKey.includes(key) && !byKey.includes(opener.token));
+  const byNumber = (await run(['find'], async () => ` ${number.toLowerCase()} `, now))!.sql;
+  const unusual = (await run(['unusual'], async () => '', now))!.sql;
+  for (const line of [byKey, byNumber, unusual]) assert.deepEqual(sql(line).map((r) => [r.number, r.linked_this_month, r.devices]), [[number, 7, 8]]);
+  for (const wrong of [[], ['nope', number], ['pause'], ['pause', "x' OR 1"], ['pause', number, '0'], ['pause', number, 'x']]) assert.equal(await run(wrong, async () => ''), null);
+  assert.equal(await run(['find'], async () => 'nope'), null);
+  // Two that start the same: neither is touched
+  sql(`INSERT INTO sync_accounts SELECT SUBSTR(id, 1, 8) || '-other', 'other', wrapped, until, made FROM sync_accounts WHERE recovery = '${opener.hash}' RETURNING id`);
+  assert.equal(sql(sqlFor.pause(idStart(number)!, now)).length, 0);
 });
 
 test('your own server keeps them in a folder', async () => {

@@ -55,6 +55,10 @@ const server = http.createServer((req, res) => {
   for (const page of ['privacy.html', 'terms.html']) {
     await p.goto(BASE + '/' + page);
     ok((await p.locator('h1').textContent()) === (page === 'privacy.html' ? 'Privacy' : 'Terms'), `${page} is there`);
+    // The app links to these parts.
+    ok((await p.locator('h2#sync').textContent()) === 'Sync and backup' && (await p.locator('a[href="mailto:support@brewhive.app"]').count()) > 0, 'and covers sync, with an address to write to');
+    ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing scrolls sideways on a phone');
+    await p.screenshot({ path: path.join(out, `site-${page}.png`), fullPage: true });
   }
 
   // Open BrewHive: the app, at /app/

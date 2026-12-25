@@ -3,9 +3,12 @@
 /** `why` is the server's word for it, or 'offline' when there was no answer. */
 export class SyncError extends Error {
   readonly why: string;
-  constructor(why: string) {
+  /** The account's number, when the server gave it for writing to whoever runs it. */
+  readonly account: string;
+  constructor(why: string, account = '') {
     super(`Sync stopped: ${why}`);
     this.why = why;
+    this.account = account;
   }
 }
 
@@ -42,6 +45,9 @@ export interface SyncSpace {
   photos: number;
   photoBytes: number;
   photoMost: number | null;
+  /** The account's number, and whether it's paused. An older server doesn't say. */
+  account?: string;
+  paused?: boolean;
 }
 
 const WAIT_MS = 30_000;
@@ -68,7 +74,10 @@ export function syncApi(address: string, ask: Fetch = (url, options) => fetch(ur
     } catch {
       throw new SyncError('offline');
     }
-    if (!response.ok) throw new SyncError((answer as { error?: string } | null)?.error ?? 'busy');
+    if (!response.ok) {
+      const { error = 'busy', account } = (answer ?? {}) as { error?: string; account?: string };
+      throw new SyncError(error, account);
+    }
     return answer as T;
   };
   return {

@@ -6453,8 +6453,15 @@ button.cloud-row {
   letter-spacing: 0.04em;
 }
 
-.sync-address {
-  overflow-wrap: anywhere;
+.sync-tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: var(--accent-soft);
+  color: var(--ink);
+  font: 600 12px/1.4 var(--font-body);
+  vertical-align: middle;
 }
 
 .sync-center {

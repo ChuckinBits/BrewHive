@@ -9,10 +9,18 @@ export interface Account {
   until: string;
 }
 
+/** Where an account stands, as whoever runs the server set it (accounts.ts). */
+export interface Standing {
+  /** The last day it's paused, or ''. */
+  paused: string;
+  /** Whether nothing of it may be deleted for good. Its owner isn't told. */
+  held: boolean;
+}
+
 /** A device, and the account it's linked to. */
 export interface LinkedDevice {
   id: string;
-  account: Account;
+  account: Account & Standing;
   /** The last day it was here. */
   seen: string;
 }
@@ -93,6 +101,16 @@ const EARLIER_TABLES = [
   'CREATE TABLE IF NOT EXISTS sync_earlier_cut (account TEXT PRIMARY KEY, at INTEGER NOT NULL) WITHOUT ROWID',
 ];
 
+/** Apart from the others too, as these are newer still. */
+export const MARK_TABLES = [
+  // `paused` is the last day of a pause, and `held` the day a hold started, from when `recovery` and `wrapped` are what
+  // the account had. `gone` is the day it was deleted: a held one stays until the hold ends, and then the daily tidying gets it.
+  "CREATE TABLE IF NOT EXISTS sync_marks (account TEXT PRIMARY KEY, paused TEXT NOT NULL DEFAULT '', held TEXT NOT NULL DEFAULT '', gone TEXT NOT NULL DEFAULT '', recovery TEXT NOT NULL DEFAULT '', wrapped TEXT NOT NULL DEFAULT '') WITHOUT ROWID",
+  // Each day's numbers for an account: devices linked, and bytes downloaded.
+  'CREATE TABLE IF NOT EXISTS sync_usage (account TEXT NOT NULL, day TEXT NOT NULL, links INTEGER NOT NULL, bytes INTEGER NOT NULL, PRIMARY KEY (account, day)) WITHOUT ROWID',
+];
+const HELD = "(SELECT account FROM sync_marks WHERE held <> '')";
+
 /** What an account's photos can take, and what everyone's can. */
 export interface PhotoLimits {
   photos: number;
@@ -103,9 +121,9 @@ export interface PhotoLimits {
 export type SyncStore = ReturnType<typeof syncStore>;
 
 export function syncStore(run: Sql) {
-  const sql = withTables(run, SYNC_TABLES);
-  const photoSql = withTables(run, PHOTO_TABLES);
-  const earlierSql = withTables(run, EARLIER_TABLES);
+  const sql = withTables(run, [...SYNC_TABLES, ...MARK_TABLES]);
+  const photoSql = withTables(run, [...PHOTO_TABLES, ...MARK_TABLES]);
+  const earlierSql = withTables(run, [...EARLIER_TABLES, ...MARK_TABLES]);
   return {
     /** The days a code gives, or null when it isn't one or someone else used it. */
     async useCode(hash: string, by: string): Promise<number | null> {
@@ -119,11 +137,20 @@ export function syncStore(run: Sql) {
       return { id: String(row.id), until: String(row.until) };
     },
     async byRecovery(recovery: string): Promise<{ account: string; wrapped: string } | null> {
-      const [row] = await sql('SELECT id, wrapped FROM sync_accounts WHERE recovery = ?', recovery);
+      const [row] = await sql("SELECT id, wrapped FROM sync_accounts WHERE recovery = ? AND id NOT IN (SELECT account FROM sync_marks WHERE gone <> '')", recovery);
       return row ? { account: String(row.id), wrapped: String(row.wrapped) } : null;
     },
     async setRecovery(account: string, recovery: string, wrapped: string): Promise<void> {
       await sql('UPDATE sync_accounts SET recovery = ?, wrapped = ? WHERE id = ?', recovery, wrapped, account);
+    },
+    /** A held one only looks deleted: nobody gets in any more, and removeAccount is for when the hold ends. */
+    async hideAccount(account: string, day: string): Promise<void> {
+      await sql('UPDATE sync_marks SET gone = ? WHERE account = ?', day, account);
+      await sql('DELETE FROM sync_links WHERE account = ?', account);
+    },
+    /** Those that were deleted and aren't held (any more). */
+    async goneAccounts(): Promise<string[]> {
+      return (await sql("SELECT account FROM sync_marks WHERE gone <> '' AND held = ''")).map((r) => String(r.account));
     },
     async removeAccount(account: string): Promise<void> {
       // Its photos are deleted by whoever asks for unreadyPhotos next.
@@ -132,17 +159,44 @@ export function syncStore(run: Sql) {
       for (const table of ['sync_devices', 'sync_links', 'sync_records']) await sql(`DELETE FROM ${table} WHERE account = ?`, account);
       for (const table of ['sync_earlier', 'sync_earlier_cut']) await earlierSql(`DELETE FROM ${table} WHERE account = ?`, account);
       await sql('DELETE FROM sync_accounts WHERE id = ?', account);
+      // The mark last: with it, the daily tidying finishes what stopped halfway.
+      for (const table of ['sync_usage', 'sync_marks']) await sql(`DELETE FROM ${table} WHERE account = ?`, account);
+    },
+    async standing(account: string): Promise<Standing> {
+      const [row] = await sql('SELECT paused, held FROM sync_marks WHERE account = ?', account);
+      return { paused: String(row?.paused ?? ''), held: !!row?.held };
     },
 
-    /** False when the account has `most` devices already. */
-    async addDevice(d: { id: string; account: string; token: string; day: string }, most: number): Promise<boolean> {
+    /** 'full' when the account has `most` devices already, and 'there' when it's one of them. */
+    async addDevice(d: { id: string; account: string; token: string; day: string }, most: number): Promise<'added' | 'there' | 'full'> {
       const values = [d.id, d.account, d.token, d.day, d.account, most];
-      await sql('INSERT INTO sync_devices (id, account, token, seen) SELECT ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM sync_devices WHERE account = ?) < ? ON CONFLICT DO NOTHING', ...values);
-      return (await sql('SELECT id FROM sync_devices WHERE token = ? AND account = ?', d.token, d.account)).length > 0;
+      const added = await sql('INSERT INTO sync_devices (id, account, token, seen) SELECT ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM sync_devices WHERE account = ?) < ? ON CONFLICT DO NOTHING RETURNING id', ...values);
+      if (added.length) return 'added';
+      return (await sql('SELECT id FROM sync_devices WHERE token = ? AND account = ?', d.token, d.account)).length ? 'there' : 'full';
     },
     async device(token: string): Promise<LinkedDevice | null> {
-      const [row] = await sql('SELECT d.id, d.seen, a.id AS account, a.until FROM sync_devices d JOIN sync_accounts a ON a.id = d.account WHERE d.token = ?', token);
-      return row ? { id: String(row.id), seen: String(row.seen), account: { id: String(row.account), until: String(row.until) } } : null;
+      const [row] = await sql(
+        `SELECT d.id, d.seen, a.id AS account, a.until, m.paused, m.held FROM sync_devices d JOIN sync_accounts a ON a.id = d.account LEFT JOIN sync_marks m ON m.account = a.id
+         WHERE d.token = ? AND COALESCE(m.gone, '') = ''`,
+        token,
+      );
+      return row ? { id: String(row.id), seen: String(row.seen), account: { id: String(row.account), until: String(row.until), paused: String(row.paused ?? ''), held: !!row.held } } : null;
+    },
+    /** One more device linked on `day`. False, counting nothing, when there were `most` after `since`. */
+    async countLink(account: string, day: string, since: string, most: number): Promise<boolean> {
+      const rows = await sql(
+        `INSERT INTO sync_usage (account, day, links, bytes) SELECT ?, ?, 1, 0 WHERE (SELECT COALESCE(SUM(links), 0) FROM sync_usage WHERE account = ? AND day > ?) < ?
+         ON CONFLICT (account, day) DO UPDATE SET links = links + 1 RETURNING links`,
+        ...[account, day, account, since, most],
+      );
+      return rows.length > 0;
+    },
+    /** Counts a download. False, counting nothing, when the day's were `most` bytes already. */
+    async countDownload(account: string, day: string, bytes: number, most = Number.MAX_SAFE_INTEGER): Promise<boolean> {
+      return (await sql('INSERT INTO sync_usage (account, day, links, bytes) VALUES (?, ?, 0, ?) ON CONFLICT (account, day) DO UPDATE SET bytes = bytes + excluded.bytes WHERE bytes < ? RETURNING bytes', account, day, bytes, most)).length > 0;
+    },
+    async forgetUsage(day: string): Promise<void> {
+      await sql('DELETE FROM sync_usage WHERE day < ?', day);
     },
     async sawDevice(id: string, day: string): Promise<void> {
       await sql('UPDATE sync_devices SET seen = ? WHERE id = ?', day, id);
@@ -242,11 +296,13 @@ export function syncStore(run: Sql) {
       return { changes: rows.map((r) => ({ id: String(r.id), at: Number(r.at), data: String(r.data) })), more: next.length > count, cut: Number(cut?.at ?? 0) };
     },
     async forgetEarlier(before: number): Promise<void> {
-      await earlierSql('DELETE FROM sync_earlier WHERE at < ?', before);
+      await earlierSql(`DELETE FROM sync_earlier WHERE at < ? AND account NOT IN ${HELD}`, before);
     },
 
-    async hasPhoto(account: string, id: string): Promise<boolean> {
-      return (await photoSql('SELECT id FROM sync_photos WHERE account = ? AND id = ? AND ready = 1', account, id)).length > 0;
+    /** How big one is, or null when it isn't there. */
+    async photoSize(account: string, id: string): Promise<number | null> {
+      const [row] = await photoSql('SELECT size FROM sync_photos WHERE account = ? AND id = ? AND ready = 1', account, id);
+      return row ? Number(row.size) : null;
     },
     /** Keeps a place for a photo that's about to come. False when there's no space for it. */
     async expectPhoto(p: { account: string; id: string; size: number; day: string }, most: PhotoLimits): Promise<boolean> {
@@ -270,22 +326,22 @@ export function syncStore(run: Sql) {
     async bringBackPhoto(account: string, id: string): Promise<boolean> {
       return (await photoSql('UPDATE sync_photos SET ready = 1 WHERE account = ? AND id = ? AND ready = 2 RETURNING id', account, id)).length > 0;
     },
-    /** The ones that can be brought back. */
-    async deletedPhotos(account: string): Promise<string[]> {
-      return (await photoSql('SELECT id FROM sync_photos WHERE account = ? AND ready = 2', account)).map((r) => String(r.id));
+    /** The ones that can be brought back, if deleted on `since` or later. */
+    async deletedPhotos(account: string, since: string): Promise<string[]> {
+      return (await photoSql('SELECT id FROM sync_photos WHERE account = ? AND ready = 2 AND day >= ?', account, since)).map((r) => String(r.id));
     },
     /** Lets go of enough of an account's deleted ones for `size` bytes, or of everyone's. The oldest go first. False when there are none. */
     async makeRoom(account: string | null, size: number): Promise<boolean> {
       const rows = await photoSql(
         `UPDATE sync_photos SET ready = 0, day = '' WHERE ready = 2 AND (account, id) IN
-         (SELECT account, id FROM (SELECT account, id, size, SUM(size) OVER (ORDER BY day, account, id) AS upto FROM sync_photos WHERE ready = 2${account === null ? '' : ' AND account = ?'}) WHERE upto - size < ?) RETURNING id`,
+         (SELECT account, id FROM (SELECT account, id, size, SUM(size) OVER (ORDER BY day, account, id) AS upto FROM sync_photos WHERE ready = 2 AND ${account === null ? `account NOT IN ${HELD}` : 'account = ?'}) WHERE upto - size < ?) RETURNING id`,
         ...(account === null ? [size] : [account, size]),
       );
       return rows.length > 0;
     },
     /** Lets go of the ones deleted before `day`. */
     async dropDeleted(day: string): Promise<void> {
-      await photoSql("UPDATE sync_photos SET ready = 0, day = '' WHERE ready = 2 AND day < ?", day);
+      await photoSql(`UPDATE sync_photos SET ready = 0, day = '' WHERE ready = 2 AND day < ? AND account NOT IN ${HELD}`, day);
     },
     /** Photos to delete: dropped, or never all there and from before `day`. */
     async unreadyPhotos(day: string, most: number): Promise<{ account: string; id: string }[]> {
@@ -296,11 +352,11 @@ export function syncStore(run: Sql) {
     async forgetPhotos(photos: { account: string; id: string }[], day: string): Promise<void> {
       await photoSql("DELETE FROM sync_photos WHERE ready = 0 AND day < ? AND (account, id) IN (SELECT value ->> 'account', value ->> 'id' FROM json_each(?))", day, JSON.stringify(photos));
     },
-    /** Without the deleted ones, which make room when it's needed. */
-    async photoSpace(account: string): Promise<{ photos: number; bytes: number }> {
+    /** Without the deleted ones, which make room when it's needed. `gone` is how much those are. */
+    async photoSpace(account: string): Promise<{ photos: number; bytes: number; gone: { photos: number; bytes: number } }> {
       const [row] = await photoSql('SELECT photos, bytes FROM sync_space WHERE account = ?', account);
       const [gone] = await photoSql('SELECT COUNT(*) AS photos, COALESCE(SUM(size), 0) AS bytes FROM sync_photos WHERE account = ? AND ready = 2', account);
-      return { photos: Number(row?.photos ?? 0) - Number(gone.photos), bytes: Number(row?.bytes ?? 0) - Number(gone.bytes) };
+      return { photos: Number(row?.photos ?? 0) - Number(gone.photos), bytes: Number(row?.bytes ?? 0) - Number(gone.bytes), gone: { photos: Number(gone.photos), bytes: Number(gone.bytes) } };
     },
   };
 }

@@ -38,7 +38,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await p.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length === 0), 'it registers no service worker');
   // So does sync: a pretend computer to link, and a brew log to link to
   const card = p.getByRole('region', { name: 'Sync and backup' });
-  await card.getByRole('button', { name: 'Turn on' }).click();
+  await card.getByRole('button', { name: 'I have a code' }).click();
   await p.getByLabel('Cloud code').fill('anything'); await p.getByRole('button', { name: 'Continue' }).click();
   await p.getByLabel('Type its last 4 characters').fill((await p.locator('.sheet .sync-key').textContent()).trim().slice(-4));
   await p.getByRole('button', { name: 'I saved it, turn on' }).click();

@@ -11,7 +11,7 @@ import { fmtDate, fmtDateShort, plural, today } from '../lib/format.ts';
 import { QR_QUIET, qrCode, qrPath } from '../lib/qr.ts';
 import { countOf, summarize } from '../lib/restorePlan.ts';
 import { fromBase64Url } from '../lib/shortLink.ts';
-import { api, countFirst, deviceApi, isSyncHidden, ownServer, syncPage, syncThisDevice, useSyncActivity, whyText } from '../lib/sync.ts';
+import { api, countFirst, deviceApi, ownServer, syncPage, syncThisDevice, useSyncActivity, whyText } from '../lib/sync.ts';
 import { join, linkedDevices, makeLinkCode, nameThisDevice, newAccount, recover, turnOn, type NewAccount, type SyncAccount } from '../lib/syncAccount.ts';
 import { SyncError, type SyncDevice } from '../lib/syncApi.ts';
 import { syncNow, type SyncWrite } from '../lib/syncEngine.ts';
@@ -19,9 +19,12 @@ import { planJoin, type JoinPlan } from '../lib/syncJoin.ts';
 import { readRecoveryKey, recordKeys } from '../lib/syncKeys.ts';
 import { memoryDevice } from '../lib/syncMemory.ts';
 import { ALSO, Change } from './RestoreSheet.tsx';
+import { SITE_URL } from '../lib/version.ts';
 import { Field, Sheet, toast } from './ui.tsx';
 
 const NO_FILES = 'Saving files is switched off in this preview';
+const TERMS_URL = `${SITE_URL}/terms.html#sync`;
+const PRIVACY_URL = `${SITE_URL}/privacy.html#sync`;
 export const serverName = ownServer ? 'your server' : 'BrewHive Cloud';
 
 /** What kind of device this is: "phone", "tablet" or "computer". */
@@ -35,7 +38,7 @@ const deviceName = () => deviceKind().replace(/^./, (c) => c.toUpperCase());
 
 export const problemText = (e: unknown): string => {
   if (!(e instanceof SyncError)) console.error(e);
-  return whyText(e instanceof SyncError ? e.why : 'failed');
+  return `${whyText(e instanceof SyncError ? e.why : 'failed')}${e instanceof SyncError && e.account ? ` Say that it’s about account ${e.account}.` : ''}`;
 };
 
 /** How far the first sync is, or the photos. Nothing until there's something to count. */
@@ -204,10 +207,29 @@ export function TurnOnSheet({ onClose }: { onClose: () => void }) {
         <ul className="version-diff restore-changes">
           <Tick title="The same log on every device">Batches, recipes, cellar, photos and the rest. It still works offline.</Tick>
           <Tick title="Locked before it leaves">{ownServer ? 'Your server keeps a copy it can’t open. Only your devices and your recovery key can.' : 'We keep a copy we can’t open. Only your devices and your recovery key can.'}</Tick>
+          <Tick title="30 days to change your mind">Go back to how your log was before any of the last 30 days.</Tick>
         </ul>
-        <Field label={ownServer ? 'Your server’s code' : 'Cloud code'} hint={isDemo() ? 'Any code works in this preview.' : ownServer ? 'The SYNC_CODE it was started with.' : 'From your invitation. No email or password needed.'}>
+        {!ownServer && (
+          <p className="warning" role="note">
+            <strong>It’s still being tested.</strong> Keep saving backup files too.
+          </p>
+        )}
+        <Field label={ownServer ? 'Your server’s code' : 'Cloud code'} hint={isDemo() ? 'Any code works in this preview. With PAUSED, it’s paused after a few seconds.' : ownServer ? 'The SYNC_CODE it was started with.' : 'From your invitation. No email or password needed.'}>
           <input type="text" className="sync-code-input" autoComplete="off" autoCapitalize={ownServer ? 'off' : 'characters'} spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)} />
         </Field>
+        {!ownServer && (
+          <p className="field-hint">
+            For your own brew log only. Accounts used for illegal material are reported where the law requires it. By turning it on you agree to the{' '}
+            <a href={TERMS_URL} target="_blank" rel="noreferrer">
+              terms
+            </a>
+            . See also{' '}
+            <a href={PRIVACY_URL} target="_blank" rel="noreferrer">
+              what we store
+            </a>
+            .
+          </p>
+        )}
         <Problem text={problem?.text} />
         <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
           Continue
@@ -266,15 +288,9 @@ export function LinkCodeSheet({ state, onClose }: { state: SyncState; onClose: (
   return (
     <Sheet title="Link a device" onClose={onClose}>
       <div className="cloud-sheet">
-        {isSyncHidden ? (
-          <p>
-            On the other device, open <strong className="sync-address">{syncPage().replace(/^https?:\/\//, '')}</strong>, tap <strong>I already use it on another device</strong>, and type this code. Or scan it with the camera.
-          </p>
-        ) : (
-          <p>
-            On the other device, open BrewHive, tap <strong>I already use BrewHive</strong>, and type this code. Or scan it with the camera. If it’s been used there before, it’s under <strong>More</strong>, <strong>Sync and backup</strong>.
-          </p>
-        )}
+        <p>
+          On the other device, open BrewHive, tap <strong>I already use BrewHive</strong>, and type this code. Or scan it with the camera. If it’s been used there before, it’s under <strong>More</strong>, <strong>Sync and backup</strong>.
+        </p>
         <Problem text={problem?.text} />
         {link && qr && left > 0 && (
           <>

@@ -8,7 +8,6 @@ import type { Mode } from '../lib/features.ts';
 import { LESSONS } from '../lib/lessons.ts';
 import { backupFile, downloadFile } from '../db/backup.ts';
 import { isDemo } from '../lib/demo.ts';
-import { isSyncOffered } from '../lib/sync.ts';
 import { JoinSheet } from './SyncSheets.tsx';
 import { Toaster } from './ui.tsx';
 import { Carboy } from './Vessels.tsx';
@@ -56,11 +55,9 @@ export function Welcome({ link, onDone }: { link?: { code?: string }; onDone: ()
       <button type="button" className="btn btn-primary btn-block" disabled={starting} onClick={() => void start()}>
         {starting ? 'Getting ready…' : 'Start'}
       </button>
-      {isSyncOffered() && (
-        <button type="button" className="btn btn-block welcome-linked" disabled={starting} onClick={() => setJoining(true)}>
-          I already use BrewHive
-        </button>
-      )}
+      <button type="button" className="btn btn-block welcome-linked" disabled={starting} onClick={() => setJoining(true)}>
+        I already use BrewHive
+      </button>
       {joining && (
         <JoinSheet
           code={link?.code}

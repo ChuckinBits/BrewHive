@@ -16,6 +16,9 @@
 //   POST   /sync/photos/:name                         brings a deleted one back
 //   DELETE /sync/account                              deletes everything here
 //
+// Whoever runs the server can pause an account, or hold what it has (accounts.ts). A pause leaves its
+// devices, its recovery key and GET /sync/space, and the rest answers 'paused'.
+//
 // All but the first three need a linked device's token: Authorization: Bearer <token>.
 
 import { HEADERS, json, no, readUpTo, same, sha256 } from './links.ts';
@@ -42,6 +45,10 @@ export const MAX_EARLIER = 20 * 1024 * 1024;
 const QUARTER_HOUR = 15 * 60_000;
 /** Files deleted at once. R2 takes 1,000. */
 const FORGET_AT_ONCE = 500;
+/** New devices are counted over this many days, for `limits`. */
+export const LINK_DAYS = 30;
+/** Less than this isn't counted as a download: it would cost more to count than to send. */
+const WORTH_COUNTING = 100_000;
 
 const NAME = /^[A-Za-z0-9_-]{22}$/;
 const HASH = /^[A-Za-z0-9_-]{43}$/;
@@ -59,8 +66,21 @@ export interface PhotoFiles {
   remove(paths: string[]): Promise<void>;
 }
 
+/** So that one account isn't much use to a crowd. */
+export interface SyncLimits {
+  devices: number;
+  /** Devices linked or recovered in LINK_DAYS, whether or not they were removed since. */
+  links: number;
+  /** The most one photo can be, locked. */
+  photo: number;
+  /** Bytes of photos in a day. The rest still syncs after that. */
+  downloads: number;
+}
+
 export interface SyncServer {
   store: SyncStore;
+  /** Missing: MAX_DEVICES and MAX_PHOTO, and nothing is counted. */
+  limits?: SyncLimits;
   /** Missing: photos stay on their devices, and the rest syncs. `bytes` is the most for each account, and `allBytes` for everyone together. */
   photos?: { files: PhotoFiles; bytes: number; allBytes: number };
   /** False when this visitor has tried too often just now. Only for turning on, recovering and linking. */
@@ -77,6 +97,9 @@ export const isSync = (request: Request): boolean => /^\/sync(\/|$)/.test(new UR
 
 /** A Cloud code as it's compared: however it was typed. */
 export const plainCode = (code: string): string => code.toUpperCase().replace(/[^0-9A-Z]/g, '');
+
+/** What an account goes by when its owner writes to whoever runs the server: the start of its id. */
+export const accountNumber = (id: string): string => `${id.slice(0, 4)}-${id.slice(4, 8)}`.toUpperCase();
 
 export async function handleSync(request: Request, server: SyncServer | null, visitor = ''): Promise<Response> {
   if (request.method === 'OPTIONS') {
@@ -99,6 +122,12 @@ const NO_LIMIT = Number.MAX_SAFE_INTEGER;
 const done = () => new Response(null, { status: 204, headers: HEADERS });
 const nowOf = (server: SyncServer) => server.now?.() ?? new Date();
 const dayOf = (date: Date) => date.toISOString().slice(0, 10);
+/** The first day whose earlier copies and deleted photos can still be had. */
+const keptSince = (server: SyncServer) => nowOf(server).getTime() - KEEP_DAYS * DAY;
+const daysBefore = (server: SyncServer, days: number) => dayOf(new Date(nowOf(server).getTime() - days * DAY));
+const paused = (account: string) => json(423, { error: 'paused', account: accountNumber(account) });
+/** What a paused account can still do: see how it stands, and sort out who's in it. */
+const WHILE_PAUSED = /^(GET \/(space|devices)|PUT \/(recovery|devices\/me)|DELETE \/devices\/[\w-]+)$/;
 const newId = () => crypto.randomUUID();
 const fits = (value: unknown, shape: RegExp): value is string => typeof value === 'string' && shape.test(value);
 const tokenOf = (request: Request) => /^Bearer ([A-Za-z0-9_-]{43})$/.exec(request.headers.get('authorization') ?? '')?.[1];
@@ -132,19 +161,26 @@ async function answer(request: Request, server: SyncServer, visitor: string): Pr
   const today = dayOf(nowOf(server));
   if (device.seen !== today) await server.store.sawDevice(device.id, today);
   const account = device.account.id;
+  const isPaused = device.account.paused >= today;
+  if (isPaused && !WHILE_PAUSED.test(asked)) return paused(account);
 
   if (asked === 'GET /records') {
     const since = Number(searchParams.get('since') ?? 0);
     if (!Number.isSafeInteger(since) || since < 0) return no(400, 'bad');
-    return json(200, await server.store.read(account, since));
+    const page = await server.store.read(account, since);
+    await countBig(page.records);
+    return json(200, page);
   }
   if (asked === 'POST /records') return write(request, device, server, today);
   if (asked === 'GET /earlier') {
     const at = Number(searchParams.get('at') ?? 0);
     const id = searchParams.get('id') ?? '';
     if (!Number.isSafeInteger(at) || at < 0 || (id && !NAME.test(id))) return no(400, 'bad');
-    const page = await server.store.earlier(account, { at, id });
-    return json(200, { ...page, photos: at ? [] : await server.store.deletedPhotos(account) });
+    // A held account has older ones too, which nobody gets.
+    const first = keptSince(server);
+    const page = await server.store.earlier(account, at < first ? { at: first, id: '' } : { at, id });
+    await countBig(page.changes);
+    return json(200, { ...page, photos: at ? [] : await server.store.deletedPhotos(account, dayOf(new Date(first))) });
   }
   if (asked === 'GET /devices') {
     const devices = await server.store.devices(account);
@@ -153,7 +189,7 @@ async function answer(request: Request, server: SyncServer, visitor: string): Pr
   if (asked === 'GET /space') {
     const [log, photos] = await Promise.all([server.store.size(account), server.store.photoSpace(account)]);
     const most = Math.min(server.photos?.bytes ?? 0, server.photos?.allBytes ?? 0);
-    return json(200, { records: log.records, bytes: log.bytes, photos: photos.photos, photoBytes: photos.bytes, photoMost: most >= NO_LIMIT ? null : most });
+    return json(200, { records: log.records, bytes: log.bytes, photos: photos.photos, photoBytes: photos.bytes, photoMost: most >= NO_LIMIT ? null : most, account: accountNumber(account), paused: isPaused });
   }
   const photo = /^(PUT|GET|DELETE|POST) \/photos\/([^/]+)$/.exec(asked);
   if (photo) {
@@ -162,6 +198,10 @@ async function answer(request: Request, server: SyncServer, visitor: string): Pr
     return onePhoto(photo[1], photo[2], request, device, server, today);
   }
   if (asked === 'DELETE /account') {
+    if (device.account.held) {
+      await server.store.hideAccount(account, today);
+      return done();
+    }
     await server.store.removeAccount(account);
     // The daily tidying gets any that are left.
     await forgetPhotos(server).catch((e) => console.error(e instanceof Error ? e.message : 'Photos are left to delete'));
@@ -191,6 +231,11 @@ async function answer(request: Request, server: SyncServer, visitor: string): Pr
   if (!fits(body.recovery, HASH)) return no(400, 'bad');
   await server.store.setRecovery(account, body.recovery, body.wrapped);
   return done();
+
+  async function countBig(rows: { data: string }[]): Promise<void> {
+    const bytes = rows.reduce((n, r) => n + r.data.length, 0);
+    if (server.limits && bytes >= WORTH_COUNTING) await server.store.countDownload(account, today, bytes);
+  }
 }
 
 async function turnOn(body: Record<string, unknown>, device: string, server: SyncServer): Promise<Response> {
@@ -202,7 +247,7 @@ async function turnOn(body: Record<string, unknown>, device: string, server: Syn
   if (days === null) return no(403, 'code');
   const now = nowOf(server);
   const account = await server.store.addAccount({ id: newId(), recovery, wrapped, until: days ? dayOf(new Date(now.getTime() + days * DAY)) : '', day: dayOf(now) });
-  if (!(await server.store.addDevice({ id: newId(), account: account.id, token: device, day: dayOf(now) }, MAX_DEVICES))) return no(409, 'devices');
+  if ((await server.store.addDevice({ id: newId(), account: account.id, token: device, day: dayOf(now) }, server.limits?.devices ?? MAX_DEVICES)) === 'full') return no(409, 'devices');
   return json(201, { until: account.until });
 }
 
@@ -213,7 +258,17 @@ async function comeIn(recovering: boolean, request: Request, device: string, ser
   const now = nowOf(server);
   const found = hash ? await (recovering ? server.store.byRecovery(hash) : server.store.takeLink(hash, now.getTime())) : null;
   if (!found) return no(404, recovering ? 'recovery' : 'link');
-  if (!(await server.store.addDevice({ id: newId(), account: found.account, token: device, day: dayOf(now) }, MAX_DEVICES))) return no(409, 'devices');
+  const { account } = found;
+  const today = dayOf(now);
+  if ((await server.store.standing(account)).paused >= today) return paused(account);
+  const { limits } = server;
+  const id = newId();
+  const added = await server.store.addDevice({ id, account, token: device, day: today }, limits?.devices ?? MAX_DEVICES);
+  if (added === 'full') return no(409, 'devices');
+  if (limits && added === 'added' && !(await server.store.countLink(account, today, daysBefore(server, LINK_DAYS), limits.links))) {
+    await server.store.removeDevice(account, id);
+    return json(409, { error: 'links', account: accountNumber(account) });
+  }
   return json(200, { wrapped: found.wrapped });
 }
 
@@ -231,7 +286,7 @@ async function write(request: Request, device: LinkedDevice, server: SyncServer,
   const size = await server.store.size(account);
   const adding = changes.reduce((n, c) => n + c.data.length, 0);
   if (size.bytes + adding > (server.maxBytes ?? MAX_BYTES_KEPT) || size.records + changes.filter((c) => !c.base).length > MAX_RECORDS) return no(507, 'space');
-  await server.store.keepEarlier(account, changes, Math.floor(nowOf(server).getTime() / QUARTER_HOUR) * QUARTER_HOUR, server.maxEarlier ?? MAX_EARLIER);
+  await server.store.keepEarlier(account, changes, Math.floor(nowOf(server).getTime() / QUARTER_HOUR) * QUARTER_HOUR, device.account.held ? Infinity : (server.maxEarlier ?? MAX_EARLIER));
   const saved = await server.store.write(account, changes.map(({ id, base, data }) => ({ id, base, data })));
   const taken = new Set(saved.map((s) => s.id));
   const refused = changes.filter((c) => !taken.has(c.id)).map((c) => c.id);
@@ -240,10 +295,13 @@ async function write(request: Request, device: LinkedDevice, server: SyncServer,
 
 async function onePhoto(method: string, id: string, request: Request, device: LinkedDevice, server: SyncServer, today: string): Promise<Response> {
   const { files, bytes, allBytes } = server.photos!;
-  const { id: account, until } = device.account;
+  const { id: account, until, held } = device.account;
+  const { limits } = server;
   const path = `${account}/${id}`;
   if (method === 'GET') {
-    const found = (await server.store.hasPhoto(account, id)) ? await files.get(path) : null;
+    const size = await server.store.photoSize(account, id);
+    if (limits && size !== null && !(await server.store.countDownload(account, today, size, limits.downloads))) return no(429, 'later');
+    const found = size === null ? null : await files.get(path);
     return found ? new Response(found.body, { headers: { ...HEADERS, 'Content-Type': 'application/octet-stream', 'Content-Length': String(found.size) } }) : no(404, 'missing');
   }
   if (method === 'DELETE') {
@@ -253,18 +311,20 @@ async function onePhoto(method: string, id: string, request: Request, device: Li
   }
   if (until && until < today) return no(402, 'ended');
   // What a name stands for never changes, so one that's there is the same photo.
-  if ((await server.store.hasPhoto(account, id)) || (await server.store.bringBackPhoto(account, id))) return done();
+  if ((await server.store.photoSize(account, id)) !== null || (await server.store.bringBackPhoto(account, id))) return done();
   if (method === 'POST') return no(404, 'missing');
   const size = Number(request.headers.get('content-length') ?? NaN);
   if (!Number.isSafeInteger(size) || size <= 0 || !request.body) return no(400, 'bad');
-  if (size > MAX_PHOTO) return no(413, 'big');
-  const expect = () => server.store.expectPhoto({ account, id, size, day: today }, { photos: MAX_PHOTOS, bytes, allBytes });
+  if (size > (limits?.photo ?? MAX_PHOTO)) return no(413, 'big');
+  // Deleted ones can't make room in a held account, so they don't take any either.
+  const over = held ? (await server.store.photoSpace(account)).gone : { photos: 0, bytes: 0 };
+  const expect = () => server.store.expectPhoto({ account, id, size, day: today }, { photos: MAX_PHOTOS + over.photos, bytes: bytes + over.bytes, allBytes });
   if (!(await expect())) {
     // Deleted photos make room: this account's, then anyone's. Not when it wouldn't help.
     const used = await server.store.photoSpace(account);
     if (used.bytes + size > bytes || used.photos >= MAX_PHOTOS) return no(507, 'space');
     let room = false;
-    for (const whose of [account, null]) room ||= (await server.store.makeRoom(whose, size)) && (await forgetPhotos(server), await expect());
+    for (const whose of held ? [null] : [account, null]) room ||= (await server.store.makeRoom(whose, size)) && (await forgetPhotos(server), await expect());
     if (!room) return no(507, 'space');
   }
   if (!(await files.put(path, request.body, size))) return no(400, 'bad');
@@ -286,11 +346,13 @@ async function forgetPhotos(server: SyncServer): Promise<void> {
   }
 }
 
-/** Deletes codes that ran out, earlier copies that are too old, and what's left of deleted photos. For running once a day. */
+/** Deletes codes that ran out, earlier copies that are too old, old counts, and what's left of deleted photos and accounts. For running once a day. */
 export async function forgetSync(server: SyncServer): Promise<void> {
-  const now = nowOf(server).getTime();
-  await server.store.forgetLinks(now);
-  await server.store.forgetEarlier(now - KEEP_DAYS * DAY);
-  await server.store.dropDeleted(dayOf(new Date(now - KEEP_DAYS * DAY)));
+  const first = keptSince(server);
+  await server.store.forgetLinks(nowOf(server).getTime());
+  for (const account of await server.store.goneAccounts()) await server.store.removeAccount(account);
+  await server.store.forgetEarlier(first);
+  await server.store.dropDeleted(dayOf(new Date(first)));
+  await server.store.forgetUsage(dayOf(new Date(first)));
   await forgetPhotos(server);
 }

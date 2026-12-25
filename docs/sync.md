@@ -3,9 +3,7 @@
 BrewHive can keep one brew log on several devices, with a server between them that can't read it. This
 page is for anyone checking that claim, running the server, or changing the code.
 
-It's under **More**, **Sync and backup**. Copies of the app built for their own server always show it. On
-brewhive.app it's still being tried out: it takes a code, and it's hidden until `brewhive.app/app/#/sync` has
-been opened once on that device.
+It's under **More**, **Sync and backup**. On brewhive.app it's being tested, and turning it on takes a code.
 
 ## What the server can see
 
@@ -18,6 +16,8 @@ Everything from a brew log is encrypted on the device before it's sent. The serv
 - the last day the account can send changes, if its code had an end
 - hashes of the tokens and codes devices show it, never those themselves
 - the same about what records were before they changed, and photos you deleted, for about a month
+- on BrewHive Cloud, how many devices were linked each day and how much was downloaded, for about a month
+- whether the account is paused, or held (see [Pausing an account](#pausing-an-account))
 
 There's no email address, password or name. The server stores no IP addresses and logs no requests,
 though whoever hosts it (Cloudflare, for BrewHive Cloud) handles the connections.
@@ -136,6 +136,29 @@ ones deleted first go for good. Going back asks the server for the photo before 
 
 Deleting the synced copy deletes all of this with it.
 
+## Limits
+
+An account can have 50,000 records and 50 MB. Your own server also stops at 20 devices and 25 MB a photo, and counts
+nothing else. BrewHive Cloud has tighter ones, so that an account isn't much use to a crowd:
+
+- 6 devices, and 10 newly linked or recovered in 30 days, removed ones included. The next gets `links`
+- 1 GB of photos, and 12 MB for one
+- 3 GB downloaded in a day. Then photos answer `later`, and the rest come once the next day (UTC) starts. Everything
+  but photos keeps syncing
+
+## Pausing an account
+
+Whoever runs the server can't open an account, but can pause it. Devices then get `423 { error: "paused", account }` for
+everything except how the account stands, its list of devices, removing or naming one, and setting a new recovery key. They
+keep their brew logs, the app says what's going on, and syncing carries on by itself once the pause ends. A paused
+account's copy can't be changed or deleted.
+
+An account can also be held, when the law requires it to be kept. Nothing in it is then deleted for good, even if its owner
+deletes it. The app doesn't show this, so BrewHive Cloud's privacy page says that it can happen.
+
+`account` is the account number in the app, the first 8 characters of a random id. It's for finding an account when its
+owner writes in, and it can't open anything. [server/README.md](../server/README.md#pausing-an-account) has the commands.
+
 ## Requests
 
 All answers are JSON except a photo, and errors are `{ error }`. After the first three, each needs
@@ -151,7 +174,7 @@ All answers are JSON except a photo, and errors are `{ error }`. After the first
 | `GET /sync/earlier?at=<ms>&id=<name>` | What records were before they changed, after that one: `{ changes: [{ id, at, data }], more, cut, photos }`. Some are missing up to `cut`, and `photos` are the deleted ones that can come back |
 | `PUT`, `GET` and `DELETE /sync/photos/<name>` | Keeps, gives back and deletes a photo's file, as it is |
 | `POST /sync/photos/<name>` | Brings a deleted one back |
-| `GET /sync/space` | What's kept: `{ records, bytes, photos, photoBytes, photoMost }` |
+| `GET /sync/space` | What's kept: `{ records, bytes, photos, photoBytes, photoMost, account, paused }` |
 | `POST /sync/links` with `{ code, wrapped }` | Makes a link code |
 | `PUT /sync/recovery` with `{ recovery, wrapped }` | Sets a new recovery key |
 | `GET /sync/devices`, `PUT /sync/devices/me`, `DELETE /sync/devices/:id` | Lists, names and removes devices |
@@ -175,4 +198,5 @@ All answers are JSON except a photo, and errors are `{ error }`. After the first
 | `src/db/syncDevice.ts` | What's kept on the device |
 | `src/components/SyncCard.tsx`, `SyncSheets.tsx`, `SyncEarlier.tsx` | The screens |
 | `src/lib/syncDemo.ts` | The stand-in for hosted previews. The app is built without it |
+| `server/src/accounts.ts` | Looking up, pausing and holding an account |
 | `server/src/sync.ts`, `syncStore.ts`, `photoFiles.ts` | The server, its tables, and photos in a folder |
