@@ -1,0 +1,13 @@
+# Only what the image needs, so your settings and data never end up in it.
+*
+!package.json
+!package-lock.json
+!index.html
+!vite.config.ts
+!tsconfig.json
+!public
+!src
+!server/package.json
+!server/src
+!docker/start.sh
+**/*.test.ts
