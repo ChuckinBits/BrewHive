@@ -38,6 +38,11 @@ versions are releases within a milestone.
   batch had no steps. List its recipe instead. One you listed before can still come off.
 - **Sharing a batch says whose steps go along:** **Steps from its recipe**, since a batch
   has none of its own.
+- **All your short links are in More,** under **BrewHive Cloud Sharing**: every recipe and
+  batch that has some, with a way to open it, its QR codes and **Delete**. They're there
+  with sharing turned off too, so you can still delete one.
+- **BrewHive Cloud Sharing and Sync and backup fold in More.** Folded, one line says how
+  each is doing, and whether sync needs a look.
 - **Listing needs BrewHive Cloud Sharing on,** and Share and More now say so.
 
 ## v0.4.2 – 2026-12-24

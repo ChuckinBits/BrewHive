@@ -117,7 +117,7 @@ export function ShareLink({ name, about, art, cloudOn, link, longLink, picked, o
           )}
           <p className="field-hint">
             The whole recipe is inside this link, so it’s long. For {canList ? 'short links, QR codes and listing it in Public Recipes' : 'short links and QR codes'}, turn on{' '}
-            <button type="button" className="share-inline-link" onClick={() => navigate('/more')}>
+            <button type="button" className="share-inline-link" onClick={() => navigate('/more?open=sharing')}>
               BrewHive Cloud Sharing
             </button>{' '}
             in More. It’s free.

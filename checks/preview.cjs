@@ -22,6 +22,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const url = `http://127.0.0.1:${server.address().port}/`;
   const b = await chromium.launch();
   const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-US' })).newPage();
+  await p.addInitScript(() => { if (window.origin === 'null' || sessionStorage.opened) return; sessionStorage.opened = '1'; for (const id of ['sync', 'cloud-sharing']) localStorage.setItem(`brewhive.card-folded.${id}`, '0'); }); // They start folded
   const errors = []; p.on('pageerror', (e) => errors.push(e.message));
   const elsewhere = [];
   await p.route('**/*', (route) => {

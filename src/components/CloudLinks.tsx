@@ -11,6 +11,7 @@ import { CloudError, deleteShortLink, linkUrl, listingOf, makePublicLink, makeSh
 import { isDemo } from '../lib/demo.ts';
 import { fmtDateShort, plural, toLocalMinute } from '../lib/format.ts';
 import { QR_QUIET, qrCode, qrPath } from '../lib/qr.ts';
+import { Link, navigate } from '../lib/router.tsx';
 import { fileSlug } from '../lib/share.ts';
 import { Sheet, toast } from './ui.tsx';
 
@@ -146,7 +147,7 @@ export async function makeAndKeep(owner: LinkOwner, recipe: { code: string; cont
 const kindOf = (link: ShortLink) => (link.public ? 'shows a preview' : 'encrypted');
 const madeOn = (link: ShortLink) => fmtDateShort(toLocalMinute(link.madeAt));
 
-/** Under a link with a preview in the list. A batch can't be listed, but one listed before can come off. */
+/** Under a link with a preview in the list. One that can't be listed now, such as a batch's, can still come off if it is. */
 function ListingLine({ link, canList }: { link: ShortLink; canList: boolean }) {
   const { status, busy, problem, set } = useListing(link);
   const off = status?.state === 'off';
@@ -171,45 +172,93 @@ function ListingLine({ link, canList }: { link: ShortLink; canList: boolean }) {
 /** On a recipe or batch with short links, one row that opens the list of them. */
 export function CloudLinksRow({ owner, name }: { owner: LinkOwner; name: string }) {
   const [open, setOpen] = useState(false);
-  const [showing, setShowing] = useState<ShortLink | null>(null);
-  const [deleting, setDeleting] = useState<ShortLink | null>(null);
-  const { links } = owner;
-  if (!links.length) return null;
+  if (!owner.links.length) return null;
   return (
     <>
       <button type="button" className="card more-link cloud-row" onClick={() => setOpen(true)}>
         <span className="more-link-text">
           <strong>BrewHive Cloud Sharing</strong>
-          <span className="muted">{plural(links.length, 'short link')}</span>
+          <span className="muted">{plural(owner.links.length, 'short link')}</span>
         </span>
         <Icon name="chevron" size={18} />
       </button>
+      {open && <LinksSheet title="BrewHive Cloud Sharing" owner={owner} name={name} canList={owner.kind === 'recipe'} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+export interface NamedOwner extends LinkOwner {
+  name: string;
+}
+
+/** In More: every recipe and batch with short links, each going to its page and its links. `canList` is off with the switch. */
+export function AllLinks({ owners, canList }: { owners: NamedOwner[]; canList: boolean }) {
+  const [openId, setOpenId] = useState('');
+  // Gone once its last link is deleted, and its sheet with it.
+  const open = owners.find((o) => o.id === openId);
+  if (!owners.length) return null;
+  const pageOf = (o: LinkOwner) => `/${o.kind === 'recipe' ? 'recipes' : 'batches'}/${o.id}`;
+  return (
+    <div>
+      <h3 className="cloud-head">Your short links</h3>
+      <ul className="cloud-list">
+        {owners.map((o) => (
+          <li key={o.id}>
+            <span>
+              <Link to={pageOf(o)}>{o.name}</Link>
+              <small>
+                {o.kind === 'recipe' ? 'Recipe' : 'Batch'} · {plural(o.links.length, 'link')}
+              </small>
+            </span>
+            <button type="button" className="btn btn-small" aria-label={`Links for ${o.name}`} onClick={() => setOpenId(o.id)}>
+              Links
+            </button>
+          </li>
+        ))}
+      </ul>
       {open && (
-        <Sheet title="BrewHive Cloud Sharing" onClose={() => setOpen(false)}>
-          <h3 className="cloud-head">Short links</h3>
-          <ul className="cloud-list">
-            {links.map((l) => (
-              <li key={l.secret}>
-                <span>
-                  {l.version !== undefined ? `v${l.version}, ${kindOf(l)}` : l.public ? 'Shows a preview' : 'Encrypted'}
-                  <small>
-                    Made {madeOn(l)}
-                    {/* Two of a version from one day look the same: the end of the link tells them apart. */}
-                    {links.some((o) => o !== l && o.version === l.version && !o.public === !l.public && madeOn(o) === madeOn(l)) && `, ends in ${l.secret.slice(-4)}`}
-                  </small>
-                </span>
-                <button type="button" className="btn btn-small" onClick={() => setShowing(l)}>
-                  QR code
-                </button>
-                <button type="button" className="btn btn-small" onClick={() => setDeleting(l)}>
-                  Delete
-                </button>
-                {l.public && <ListingLine link={l} canList={owner.kind === 'recipe'} />}
-              </li>
-            ))}
-          </ul>
-        </Sheet>
+        <LinksSheet title={open.name} owner={open} name={open.name} canList={canList && open.kind === 'recipe'} onClose={() => setOpenId('')}>
+          <button type="button" className="btn btn-block cloud-open" onClick={() => navigate(pageOf(open))}>
+            Open the {open.kind}
+          </button>
+        </LinksSheet>
       )}
+    </div>
+  );
+}
+
+/** The short links of one recipe or batch: their QR codes, deleting them, and Public Recipes. */
+function LinksSheet({ title, owner, name, canList, onClose, children }: { title: string; owner: LinkOwner; name: string; canList: boolean; onClose: () => void; children?: ReactNode }) {
+  const [showing, setShowing] = useState<ShortLink | null>(null);
+  const [deleting, setDeleting] = useState<ShortLink | null>(null);
+  const { links } = owner;
+  return (
+    <>
+      <Sheet title={title} onClose={onClose}>
+        <h3 className="cloud-head">Short links</h3>
+        <ul className="cloud-list">
+          {links.map((l) => (
+            <li key={l.secret}>
+              <span>
+                {l.version !== undefined ? `v${l.version}, ${kindOf(l)}` : l.public ? 'Shows a preview' : 'Encrypted'}
+                <small>
+                  Made {madeOn(l)}
+                  {/* Two of a version from one day look the same: the end of the link tells them apart. */}
+                  {links.some((o) => o !== l && o.version === l.version && !o.public === !l.public && madeOn(o) === madeOn(l)) && `, ends in ${l.secret.slice(-4)}`}
+                </small>
+              </span>
+              <button type="button" className="btn btn-small" onClick={() => setShowing(l)}>
+                QR code
+              </button>
+              <button type="button" className="btn btn-small" onClick={() => setDeleting(l)}>
+                Delete
+              </button>
+              {l.public && <ListingLine link={l} canList={canList} />}
+            </li>
+          ))}
+        </ul>
+        {children}
+      </Sheet>
       {showing && (
         <Sheet title="Short link" onClose={() => setShowing(null)}>
           <div className="cloud-sheet">

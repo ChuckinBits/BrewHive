@@ -35,6 +35,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const errors = [];
   const device = async () => {
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-US', serviceWorkers: 'block', permissions: ['clipboard-read', 'clipboard-write'] });
+    await ctx.addInitScript(() => { if (window.origin === 'null' || sessionStorage.opened) return; sessionStorage.opened = '1'; for (const id of ['sync', 'cloud-sharing']) localStorage.setItem(`brewhive.card-folded.${id}`, '0'); }); // They start folded
     await ctx.route(cloud + '/**', async (route) => {
       const r = route.request(); const body = r.postDataBuffer();
       const response = await handleSync(new Request(r.url(), { method: r.method(), headers: { ...r.headers(), ...(body ? { 'content-length': String(body.length) } : {}) }, body: body || undefined }), server);
@@ -79,6 +80,10 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await phone.tap('Copy the account number', phone.card);
   ok(await until(async () => (await phone.evaluate(() => navigator.clipboard.readText())) === number), 'which copies');
   await phone.card.scrollIntoViewIfNeeded(); await phone.shot('2-on');
+  const fold = (open) => phone.card.getByRole('button', { name: 'Sync and backup', expanded: open }).click();
+  await fold(true);
+  ok(/Being tested ?Up to date · synced /.test(await flat(phone.card)) && (await phone.card.getByRole('button').count()) === 1, 'folded, the card says it’s up to date and when it synced');
+  await phone.card.scrollIntoViewIfNeeded(); await phone.shot('2-folded'); await fold(false);
 
   // Paused, by the command in server/README.md
   const start = idStart(number);
@@ -89,7 +94,11 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok((await write.getAttribute('href')) === `mailto:support@brewhive.app?subject=${encodeURIComponent(`Paused account ${number}`)}`, 'with a way to write to us about that account');
   ok((await phone.card.getByRole('button', { name: 'Link a device' }).count()) === 0 && (await phone.card.getByRole('button', { name: 'Turn off' }).count()) === 1, 'no device can be linked, and sync can be turned off here');
   await phone.card.scrollIntoViewIfNeeded(); await phone.shot('3-paused');
-  await phone.reload();
+  await fold(true);
+  ok(/Sync is paused\. Open to see more\./.test(await flat(phone.card)), 'folded, it still says it’s paused');
+  await phone.go('/sync');
+  ok(await until(async () => /unusual activity/.test(await flat(phone.card)) && /#\/more$/.test(phone.url())), 'and opening BrewHive to get to it opens it');
+  await phone.reload(); await fold(false);
   ok((await until(async () => (await flat(phone.card)).includes(number) && /Sync is paused/.test(await flat(phone.card)))) && (await phone.rows('batches')).filter((x) => /Orchard Cyser|Winter Mead/.test(x.name)).length === 2, 'it still says so after a reload, with every batch there');
   db.prepare(sqlFor.resume(start)).all();
   await phone.tap('Check again', phone.card);

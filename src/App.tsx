@@ -77,7 +77,7 @@ function pickScreen(path: string, query: URLSearchParams, isNew: boolean): React
   if (path === '/cellar/new') return <CellarFormScreen />;
   if ((m = matchPath('/cellar/:id/edit', path))) return <CellarFormScreen id={m.id} />;
   if ((m = matchPath('/cellar/:id', path))) return <CellarDetailScreen id={m.id} />;
-  if (path === '/more') return <MoreScreen />;
+  if (path === '/more') return <MoreScreen toSharing={query.get('open') === 'sharing'} />;
   if (isSyncPage(path)) return <MoreScreen sync={{ code: syncCode(path) }} />;
   if (path === '/import') return <ImportScreen />;
   if (path === '/equipment') return <EquipmentScreen />;

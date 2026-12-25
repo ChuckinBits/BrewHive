@@ -31,6 +31,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const pages = [];
   const device = async ({ welcome = false, wide = false } = {}) => {
     const ctx = await b.newContext({ viewport: wide ? { width: 1100, height: 850 } : { width: 390, height: 844 }, locale: 'en-US', acceptDownloads: true, serviceWorkers: 'block', ...(wide ? {} : { isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/140 Mobile Safari/537.36' }) });
+    await ctx.addInitScript(() => { if (window.origin === 'null' || sessionStorage.opened) return; sessionStorage.opened = '1'; for (const id of ['sync', 'cloud-sharing']) localStorage.setItem(`brewhive.card-folded.${id}`, '0'); }); // They start folded
     if (welcome) await ctx.addInitScript(() => { window.__brewhiveWelcome = true; });
     await ctx.addInitScript(() => { window.print = () => { window.__printed = true; }; });
     await ctx.route(cloud + '/**', async (route) => {

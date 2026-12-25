@@ -35,6 +35,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const errors = [];
   const visitor = async (welcome = false) => {
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-US', acceptDownloads: true, serviceWorkers: 'block' });
+    await ctx.addInitScript(() => { if (window.origin === 'null' || sessionStorage.opened) return; sessionStorage.opened = '1'; for (const id of ['sync', 'cloud-sharing']) localStorage.setItem(`brewhive.card-folded.${id}`, '0'); }); // They start folded
     await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(BASE).origin });
     if (welcome) await ctx.addInitScript(() => { window.__brewhiveWelcome = true; });
     for (const at of new Set([cloud, publicAddress])) await ctx.route(at + '/**', async (route) => {
@@ -72,7 +73,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const text = () => p.locator('#share-text').inputValue();
   const more = async () => { await p.goto(BASE + '/#/more'); await p.getByRole('region', { name: 'BrewHive Cloud Sharing' }).waitFor(); };
   const card = p.getByRole('region', { name: 'BrewHive Cloud Sharing' });
-  const toggle = p.getByRole('switch', { name: 'BrewHive Cloud Sharing (Free)' });
+  const toggle = p.getByRole('switch', { name: 'BrewHive Cloud Sharing', exact: true });
 
   // Public Recipes is open to everyone, and loads when it's opened
   await p.goto(BASE + '/#/recipes'); await p.getByRole('link', { name: 'Public recipes' }).waitFor(); await p.waitForTimeout(300);
@@ -87,13 +88,15 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await openBramble(); await share();
   ok((await sheet.getByRole('button', { name: 'Copy link', exact: true }).count()) === 1 && (await copyShort.count()) + (await sheet.getByRole('radio').count()) === 0, 'off until turned on: Share copies the long link');
   ok(/For short links, QR codes and listing it in Public Recipes, turn on BrewHive Cloud Sharing in More/.test(await flat(sheet)), 'and says what turning it on adds, listing included');
+  await p.evaluate(() => localStorage.removeItem('brewhive.card-folded.cloud-sharing'));
   await sheet.getByRole('button', { name: 'BrewHive Cloud Sharing' }).click();
   ok(await until(async () => (await toggle.count()) === 1), 'and a line there goes to its switch in More');
+  await p.evaluate(() => localStorage.setItem('brewhive.card-folded.cloud-sharing', '0'));
   await more();
-  ok((await toggle.getAttribute('aria-checked')) === 'false' && /Off\. Turn on to make free, encrypted short links and QR codes for your recipes\. You can also list a recipe in Public Recipes, and only the ones you choose are listed\. Without it on, you can still share with long links, pictures, captions and files\./.test(await flat(card)), 'More has the switch, off, and says what it does');
+  ok((await toggle.getAttribute('aria-checked')) === 'false' && /Off ?Turn on to make free, encrypted short links and QR codes for your recipes\. You can also list a recipe in Public Recipes, and only the ones you choose are listed\. Without it on, you can still share with long links, pictures, captions and files\./.test(await flat(card)), 'More has the switch, off, and says what it does');
   await card.scrollIntoViewIfNeeded(); await p.screenshot({ path: `${out}/cloudlinks-more.png` });
   await toggle.click();
-  ok(await until(async () => /On\. .*Only a recipe you copy or share a link for is sent\. Everything else stays on this device/.test(await flat(card))), 'on, it says only recipes you copy or share a link for are sent');
+  ok(await until(async () => /On ?Links you copy.*Only a recipe you copy or share a link for is sent\. Everything else stays on this device/.test(await flat(card))), 'on, it says only recipes you copy or share a link for are sent');
   ok(await has(p, /short links don’t back it up/), 'and Backups says links aren’t a backup');
   await p.getByRole('button', { name: 'Simple' }).click();
   ok((await toggle.count()) === 1, 'it’s in Simple too');
@@ -186,8 +189,26 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.getByRole('dialog', { name: 'Short link', exact: true }).getByRole('button', { name: 'Close' }).click();
 
   // Switched off with links out there
+  await more();
+  const mine = card.getByRole('listitem');
+  ok(await until(async () => (await mine.count()) === 1 && /^Bramble Melomel ?Recipe · 2 links ?Links$/.test(await flat(mine))), 'More lists the recipe with its links');
+  await card.scrollIntoViewIfNeeded(); await p.screenshot({ path: `${out}/cloudlinks-more-links.png` });
+  await mine.getByRole('link', { name: 'Bramble Melomel' }).click();
+  ok(await until(async () => /#\/recipes\/[^/?]+$/.test(p.url()) && (await row.count()) === 1), 'its name goes to the recipe');
   await more(); await toggle.click();
-  ok(await until(async () => /Off\. Your 2 short links keep working\. Turn this on to see or delete them\./.test(await flat(card))), 'switched off, More says the links keep working');
+  ok(await until(async () => /Off ?Your links keep working, and you can still see or delete them here\. Turn on to make new ones\./.test(await flat(card))), 'switched off, More says the links keep working');
+  await card.getByRole('button', { name: 'Links for Bramble Melomel' }).click();
+  const theirList = p.getByRole('dialog', { name: 'Bramble Melomel', exact: true });
+  ok((await theirList.locator('li').count()) === 2 && (await theirList.getByRole('button', { name: 'Delete' }).count()) === 2, 'and they’re still there, each with Delete');
+  await p.screenshot({ path: `${out}/cloudlinks-more-sheet.png` });
+  await theirList.getByRole('button', { name: 'Open the recipe' }).click();
+  ok(await until(async () => /#\/recipes\/[^/?]+$/.test(p.url()) && (await theirList.count()) === 0), 'with a way to the recipe');
+  // Folded, one line says how it is, and it stays folded
+  await more(); await card.getByRole('button', { name: 'BrewHive Cloud Sharing', expanded: true }).click();
+  ok(/Off · 2 short links$/.test(await flat(card)) && (await toggle.count()) === 0, 'folded, the card says it’s off and how many links there are');
+  await p.reload(); await more();
+  ok((await toggle.count()) === 0, 'and stays folded');
+  await card.getByRole('button', { name: 'BrewHive Cloud Sharing', expanded: false }).click();
   await openBramble();
   ok((await row.count()) === 0, 'and the recipe’s row is gone');
   await p.getByRole('button', { name: 'Delete', exact: true }).click();
@@ -369,6 +390,15 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await reach('Link with a preview').click();
   ok((await until(async () => (await listed()) === before2)) && (await until(async () => (await sheet.getByRole('radio').count()) === 2)), 'and can be taken off');
   await closeShare();
+
+  // More lists batches too, and a batch goes from there once its last link is deleted
+  await more();
+  const spice = card.getByRole('listitem').filter({ hasText: 'Winter Spice' });
+  ok(await until(async () => /^Winter Spice ?Batch · 1 link ?Links$/.test(await flat(spice))), 'More lists a batch with its link');
+  await spice.getByRole('button').click();
+  await p.getByRole('dialog', { name: 'Winter Spice', exact: true }).getByRole('button', { name: 'Delete' }).click();
+  await ask.getByRole('button', { name: 'Delete link' }).click();
+  ok(await until(async () => (await p.getByRole('dialog').count()) === 0 && (await spice.count()) === 0), 'and with its last link deleted, it leaves the list');
 
   // The page, with a few more on it
   const { encodeShared, decodeShared } = await src('src/lib/recipeShare.ts');

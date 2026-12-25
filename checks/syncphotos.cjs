@@ -36,6 +36,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   let gate = async () => {};
   const device = async () => {
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-US', serviceWorkers: 'block', acceptDownloads: true });
+    await ctx.addInitScript(() => { if (window.origin === 'null' || sessionStorage.opened) return; sessionStorage.opened = '1'; for (const id of ['sync', 'cloud-sharing']) localStorage.setItem(`brewhive.card-folded.${id}`, '0'); }); // They start folded
     await ctx.route(cloud + '/**', async (route) => {
       const r = route.request(); const body = r.postDataBuffer();
       if (/\/sync\/photos/.test(r.url()) && r.method() !== 'OPTIONS') await gate(r.method());

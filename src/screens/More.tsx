@@ -16,8 +16,7 @@ import { PHOTO_QUALITIES } from '../db/types.ts';
 import { CURRENCIES } from '../lib/cost.ts';
 import { SyncCard, useSyncState } from '../components/SyncCard.tsx';
 import { stopSync } from '../lib/sync.ts';
-import { linksStayText } from '../components/CloudLinks.tsx';
-import { countLinks } from '../lib/shortLink.ts';
+import { AllLinks, linksStayText, type NamedOwner } from '../components/CloudLinks.tsx';
 import { ConfirmSheet, Segmented, Switch, TopBar, toast } from '../components/ui.tsx';
 import { FEATURES, hasFeature, modeOf, switchFeature, type FeatureId } from '../lib/features.ts';
 import { lessonsFor } from '../lib/lessons.ts';
@@ -37,8 +36,21 @@ const ROADMAP: { icon: IconName; title: string; text: string }[] = [
   { icon: 'print', title: 'Printable labels', text: 'Labels for your bottles. Planned for later.' },
 ];
 
-/** `sync` is when it was opened to get to Sync and backup, with the code from a QR code if there was one. */
-export function MoreScreen({ sync }: { sync?: { code?: string } }) {
+/** Every recipe and batch with short links, the one with the newest link first. */
+async function linkOwners(): Promise<NamedOwner[]> {
+  const owners: NamedOwner[] = [
+    ...(await recipes.list()).map((r) => ({ kind: 'recipe' as const, id: r.id, name: r.name, links: r.shortLinks ?? [] })),
+    ...(await batches.list()).map((b) => ({ kind: 'batch' as const, id: b.id, name: b.name, links: b.shortLinks ?? [] })),
+  ].filter((o) => o.links.length);
+  const newest = (o: NamedOwner) => Math.max(...o.links.map((l) => Date.parse(l.madeAt) || 0));
+  return owners.sort((a, b) => newest(b) - newest(a));
+}
+
+/**
+ * `sync` is when it was opened to get to Sync and backup, with the code from a QR code if there was one, and
+ * `toSharing` when it was to get to BrewHive Cloud Sharing.
+ */
+export function MoreScreen({ sync, toSharing }: { sync?: { code?: string }; toSharing?: boolean }) {
   const settings = useSettings();
   const features = Object.fromEntries(FEATURES.map((f) => [f.id, hasFeature(settings, f.id)])) as Record<FeatureId, boolean>;
   const [customizing, setCustomizing] = useState(false);
@@ -52,7 +64,8 @@ export function MoreScreen({ sync }: { sync?: { code?: string } }) {
   const [erasing, setErasing] = useState(false);
 
   const size = useQuery(backupSize);
-  const links = useQuery(async () => countLinks([...(await recipes.list()), ...(await batches.list())])) ?? 0;
+  const owners = useQuery(linkOwners) ?? [];
+  const links = owners.reduce((n, o) => n + o.links.length, 0);
   const withPhotos = (size?.photos ?? 0) > 0;
   const fullSize = size ? size.photoBytes + size.dataBytes : 0;
 
@@ -201,21 +214,22 @@ export function MoreScreen({ sync }: { sync?: { code?: string } }) {
         <Icon name="chevron" size={18} />
       </Link>
 
-
-      <section className="card cloud-card" aria-label="BrewHive Cloud Sharing">
+      <CollapsibleCard id="cloud-sharing" title="BrewHive Cloud Sharing" badge={<span className="muted">Free</span>} summary={[settings.cloudSharing ? 'On' : 'Off', links && plural(links, 'short link')].filter(Boolean).join(' · ')} startsFolded goTo={toSharing} className="cloud-card">
         <Switch
-          label="BrewHive Cloud Sharing (Free)"
+          label={settings.cloudSharing ? 'On' : 'Off'}
+          name="BrewHive Cloud Sharing"
           hint={
             settings.cloudSharing
-              ? `On. Links you copy or share are short and encrypted, with a QR code. Only a recipe you copy or share a link for is sent.${syncs ? '' : ' Everything else stays on this device.'}`
+              ? `Links you copy or share are short, with a QR code. Only a recipe you copy or share a link for is sent.${syncs ? '' : ' Everything else stays on this device.'}`
               : links
-                ? `Off. Your ${plural(links, 'short link')} ${links === 1 ? 'keeps' : 'keep'} working. Turn this on to see or delete ${links === 1 ? 'it' : 'them'}.`.replace('Your 1 short', 'Your short')
-                : 'Off. Turn on to make free, encrypted short links and QR codes for your recipes. You can also list a recipe in Public Recipes, and only the ones you choose are listed. Without it on, you can still share with long links, pictures, captions and files.'
+                ? `Your ${links === 1 ? 'link keeps' : 'links keep'} working, and you can still see or delete ${links === 1 ? 'it' : 'them'} here. Turn on to make new ones.`
+                : 'Turn on to make free, encrypted short links and QR codes for your recipes. You can also list a recipe in Public Recipes, and only the ones you choose are listed. Without it on, you can still share with long links, pictures, captions and files.'
           }
           on={settings.cloudSharing === true}
           onChange={(on) => void saveSettings({ cloudSharing: on })}
         />
-      </section>
+        <AllLinks owners={owners} canList={settings.cloudSharing === true} />
+      </CollapsibleCard>
 
       <SyncCard scanned={sync?.code} arrived={!!sync} onSaveFirst={() => void exportBackup(true)} />
 

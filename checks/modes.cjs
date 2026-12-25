@@ -13,6 +13,7 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 5000)) => {
   const out = process.argv[2];
   const b = await chromium.launch();
   const p = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  await p.addInitScript(() => { if (window.origin === 'null' || sessionStorage.opened) return; sessionStorage.opened = '1'; for (const id of ['sync', 'cloud-sharing']) localStorage.setItem(`brewhive.card-folded.${id}`, '0'); }); // They start folded
   const errors = []; p.on('pageerror', (e) => errors.push(e.message));
   const text = async (loc) => ((await loc.textContent()) ?? '').replace(/\s+/g, ' ').trim();
   const mode = () => p.getByRole('group', { name: 'Mode' });

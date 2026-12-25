@@ -1,6 +1,6 @@
 // The Sync and backup card in More: turning it on, how it's doing, and the linked devices.
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { getOne } from '../db/idb.ts';
 import { saveSettled, useQuery } from '../db/store.ts';
 import { changeSyncState, readSyncState, unlinkDevice, type SyncState } from '../db/syncDevice.ts';
@@ -16,6 +16,7 @@ import type { Clash } from '../lib/syncMerge.ts';
 import { navigate } from '../lib/router.tsx';
 import { DeviceRows, JoinSheet, KeyStep, LinkCodeSheet, Problem, RemoveSheet, SyncProgress, TurnOnSheet, deviceKind, serverName, useTry } from './SyncSheets.tsx';
 import { EarlierSheet } from './SyncEarlier.tsx';
+import { CollapsibleCard } from './CollapsibleCard.tsx';
 import { Sheet, toast } from './ui.tsx';
 
 export const useSyncState = (): SyncState | null | undefined => useQuery(async () => (await readSyncState()) ?? null);
@@ -27,9 +28,10 @@ export function SyncCard({ scanned, arrived, onSaveFirst }: { scanned?: string; 
   const state = useSyncState();
   const [open, setOpen] = useState<Open>(null);
   const [code, setCode] = useState('');
-  const card = useRef<HTMLElement>(null);
+  const [here, setHere] = useState(false);
   const loaded = state !== undefined;
   useEffect(() => {
+    if (!arrived) setHere(false);
     if (!loaded || !arrived) return;
     if (scanned && state && !state.removed) toast('This device is linked already');
     else if (scanned) {
@@ -38,16 +40,12 @@ export function SyncCard({ scanned, arrived, onSaveFirst }: { scanned?: string; 
     }
     // So that a used code isn't tried again on a reload.
     navigate('/more', { replace: true });
-    // After the page has gone to its top.
-    setTimeout(() => card.current?.scrollIntoView({ block: 'center' }), 50);
+    setHere(true);
   }, [loaded, arrived, scanned]);
   if (!loaded) return null;
   const close = () => setOpen(null);
   return (
-    <section className="card sync-card" aria-label="Sync and backup" ref={card}>
-      <h2>
-        Sync and backup{!ownServer && <span className="sync-tag">Being tested</span>}
-      </h2>
+    <CollapsibleCard id="sync" title="Sync and backup" badge={!ownServer && <span className="sync-tag">Being tested</span>} summary={<Summary state={state} />} startsFolded goTo={here} className="sync-card">
       {!state || state.removed ? (
         <>
           <p className="muted">
@@ -79,7 +77,7 @@ export function SyncCard({ scanned, arrived, onSaveFirst }: { scanned?: string; 
       {state && open === 'clashes' && <ClashSheet state={state} onClose={close} />}
       {state && open === 'earlier' && <EarlierSheet state={state} onClose={close} />}
       {state && open === 'off' && <OffSheet state={state} onClose={close} />}
-    </section>
+    </CollapsibleCard>
   );
 }
 
@@ -158,12 +156,11 @@ function SpaceUsed({ space }: { space: SyncSpace }) {
   );
 }
 
-function Status({ state, activity }: { state: SyncState; activity: SyncActivity }) {
-  const { working, waiting, problem, tooBig, photos, photosHeld, photosWhy, photosLater } = activity;
+/** How sync is doing after the first one: a tone for the dot, a title, and more about it. */
+function statusOf(state: SyncState, { working, waiting, problem, photos }: SyncActivity): [tone: 'ok' | 'wait', title: string, detail: string] {
   const last = state.syncedAt ? `Last synced ${sinceText(state.syncedAt)}.` : '';
   const kept = waiting ? `${plural(waiting, 'change')} ${waiting === 1 ? 'is' : 'are'} saved on this ${deviceKind()} and will sync ` : '';
-  const [tone, title, detail] =
-    problem === 'offline'
+  return problem === 'offline'
       ? ['wait', navigator.onLine === false ? 'Waiting for the internet' : `Waiting for ${serverName}`, `${kept ? `${kept}when ${navigator.onLine === false ? 'you’re back online' : 'it can be reached'}. ` : ''}${last}`]
       : problem === 'paused'
         ? ['wait', 'Sync is paused', `There was unusual activity on this account. Your brew log is safe on this ${deviceKind()} and works as before. Changes stay here, and sync when the pause ends. Please contact us.`]
@@ -176,6 +173,46 @@ function Status({ state, activity }: { state: SyncState; activity: SyncActivity 
           : waiting
             ? ['wait', plural(waiting, 'change') + ' to sync', '']
             : ['ok', 'Up to date', ''];
+}
+
+/** What the folded card says: how sync is doing, and whether something needs a look. */
+function Summary({ state }: { state: SyncState | null }) {
+  const activity = useSyncActivity();
+  useEveryHalfMinute();
+  if (!state) return 'Off';
+  const [tone, title] = statusOf(state, activity);
+  const { problem, photosHeld, working, done } = activity;
+  const look = state.removed
+    ? 'This device isn’t linked any more'
+    : problem && problem !== 'offline'
+      ? title
+      : state.clashes.length
+        ? `${plural(state.clashes.length, 'thing')} changed on two devices`
+        : !state.syncedAt
+          ? !working && done !== null ? 'The first sync isn’t finished' : ''
+          : photosHeld
+            ? `${plural(photosHeld, 'photo')} not synced`
+            : '';
+  const text = look ? `${look}. Open to see more.` : !state.syncedAt ? 'Syncing for the first time…' : tone === 'ok' ? `${title} · synced ${sinceText(state.syncedAt)}` : title;
+  return (
+    <>
+      <span className={`sync-dot sync-dot-${!look && state.syncedAt ? tone : 'wait'}`} aria-hidden="true" /> {text}
+    </>
+  );
+}
+
+/** "Just now" gets old while the page is open. */
+function useEveryHalfMinute(): void {
+  const [, again] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => again((n) => n + 1), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+}
+
+function Status({ state, activity }: { state: SyncState; activity: SyncActivity }) {
+  const { problem, tooBig, photos, photosHeld, photosWhy, photosLater } = activity;
+  const [tone, title, detail] = statusOf(state, activity);
   return (
     <>
       <p className="sync-status" role="status">
@@ -199,12 +236,7 @@ function Status({ state, activity }: { state: SyncState; activity: SyncActivity 
 
 function Linked({ state, onOpen }: { state: SyncState; onOpen: (open: Open) => void }) {
   const activity = useSyncActivity();
-  // "Just now" gets old while the page is open.
-  const [, again] = useState(0);
-  useEffect(() => {
-    const timer = setInterval(() => again((n) => n + 1), 30_000);
-    return () => clearInterval(timer);
-  }, []);
+  useEveryHalfMinute();
   const clashes = state.clashes.length;
   const paused = activity.problem === 'paused';
   const space = useSpace(state, !!activity.photos, paused);
