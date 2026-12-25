@@ -7,6 +7,20 @@ versions are releases within a milestone.
 
 ## Unreleased
 
+### For contributors
+
+- **The browser checks finish sooner on pull requests:** four machines share them, and
+  the site checks run beside them. Every check still runs, and `npm run checks` on your
+  own computer is as before, with `--shard=1/4` to run a share.
+- **Screenshots from a failed check are kept** on GitHub, as they were meant to be.
+- **The bottling check waits for all of the sample data,** so it no longer fails now and
+  then on a busy computer.
+- **Four more checks no longer fail now and then:** the sharing check waits for the
+  card's picture to load, two bottling checks wait for your bottles to be listed, and the
+  nutrient check allows for the clock moving on a minute.
+
+## v0.4.3 – 2026-12-25
+
 ### Sync and backup, for testers
 
 - **Sync and backup is in More for everyone**, marked **Being tested**. On brewhive.app
@@ -44,6 +58,9 @@ versions are releases within a milestone.
 - **BrewHive Cloud Sharing and Sync and backup fold in More.** Folded, one line says how
   each is doing, and whether sync needs a look.
 - **Listing needs BrewHive Cloud Sharing on,** and Share and More now say so.
+
+**Updating from v0.4.2:** nothing to do. Your brew log, recipes and photos carry over as
+they are, and links you've already made keep working. Sync stays off unless you turn it on.
 
 ## v0.4.2 – 2026-12-24
 

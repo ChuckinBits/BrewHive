@@ -217,6 +217,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   // 8. Tracking bottles none of yours match
   await open('#/'); await p.getByRole('link', { name: /Bramble Melomel #2/ }).first().click(); await p.waitForSelector('.hero');
   await p.getByRole('button', { name: 'Bottle this batch' }).click();
+  // The size is drawn again once your bottles are listed, and one typed in that very moment is lost.
+  await sheet().getByLabel('From your bottles').waitFor();
   await sheet().getByRole('textbox', { name: 'Size' }).fill('500');
   await sheet().getByRole('checkbox', { name: /Track these bottles/ }).check();
   await sheet().getByRole('button', { name: 'Add to cellar' }).click(); await sheet().waitFor({ state: 'detached' });

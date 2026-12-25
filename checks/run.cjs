@@ -4,6 +4,7 @@
 //
 //   npm run build && npm run checks            every check, against `vite preview`
 //   npm run checks -- stagefwd logstages       just these
+//   npm run checks -- --shard=2/4             the second quarter of them, as CI splits them
 //   BREWHIVE_URL=http://localhost:5173 npm run checks   against a server you already run
 //
 // A check that fails is run once more: passing the second time marks it flaky (a timing
@@ -20,6 +21,7 @@ const shots = path.join(here, '.shots');
 const args = process.argv.slice(2);
 const jobsArg = args.find((a) => a.startsWith('--jobs='));
 const jobs = Math.max(1, Number(jobsArg ? jobsArg.slice(7) : process.env.CHECK_JOBS || 2));
+const shardArg = args.find((a) => a.startsWith('--shard='));
 const only = args.filter((a) => !a.startsWith('--'));
 const TIMEOUT_MS = 240_000;
 
@@ -33,7 +35,20 @@ if (unknown.length) {
   console.error(`No such check: ${unknown.join(', ')}. Checks: ${all.join(', ')}`);
   process.exit(2);
 }
-const names = only.length ? only : all;
+const picked = only.length ? only : all;
+
+// A share of the checks, for running them on several machines: --shard=2/4 takes the 2nd, 6th, 10th
+// and so on. Each check falls in exactly one share, so a new one needs no setting up.
+let shard = null;
+if (shardArg) {
+  const [, n, of] = shardArg.match(/^--shard=(\d+)\/(\d+)$/) ?? [];
+  shard = { n: Number(n), of: Number(of) };
+  if (!(shard.n >= 1 && shard.n <= shard.of)) {
+    console.error(`Not a share of the checks: ${shardArg}. Use --shard=1/4 to --shard=4/4, for four.`);
+    process.exit(2);
+  }
+}
+const names = shard ? picked.filter((_, i) => i % shard.of === shard.n - 1) : picked;
 
 const reachable = (url) =>
   new Promise((resolve) => {
@@ -96,7 +111,8 @@ function runOne(name, url) {
     process.exit(2);
   }
 
-  console.log(`Running ${names.length} checks against ${url}, ${jobs} at a time.\n`);
+  const share = shard ? ` (share ${shard.n} of ${shard.of}, from ${picked.length})` : '';
+  console.log(`Running ${names.length} checks${share} against ${url}, ${jobs} at a time.\n`);
   const results = [];
   const queue = [...names];
   const worker = async () => {
