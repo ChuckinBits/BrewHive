@@ -22,7 +22,7 @@
     </header>
     <main class="doc">
       <h1>Privacy</h1>
-      <p class="updated">Last updated December 24, 2026</p>
+      <p class="updated">Last updated December 25, 2026</p>
 
       <p>BrewHive is built so that your brew log is yours. In short: the app keeps everything on your device. The only things we ever hold are recipes you choose to make a short link for, encrypted so we can't read them unless you make one public; your brew log, if you turn on Sync and backup, encrypted so we can't read it; and an email address if you choose to give us one.</p>
 
@@ -35,11 +35,12 @@
       <p><strong>We can't read a private link.</strong> That's what Share starts on. The recipe is encrypted on your device before it's sent. The key is in the part of the link after the #, which browsers don't send to servers, so it never reaches us. Anyone you give the link to can open the recipe, so share it only with people you want to have it.</p>
       <p><strong>Link with a preview</strong> is another choice in Share. That link isn't encrypted: we store the recipe as it is, and anyone with the link can read it on a page at cloud.brewhive.app, including the notes and name if you chose to share them. Chat apps read that page to show a preview, and AI assistants can open it. The address is random, we don't list it anywhere unless you ask us to, and we ask search engines to leave these pages out, but anyone can pass a link on.</p>
       <p><strong>Public recipe</strong> is a link with a preview that's also listed in Public Recipes. Anyone can find the recipe at <a href="https://cloud.brewhive.app/recipes">cloud.brewhive.app/recipes</a> and in the app, with the name it was shared by if you chose to share it. You can take it off the list again and keep the link.</p>
-      <p><strong>What we store:</strong> the recipe, a random-looking address for it, a scrambled form of the code that lets your device delete it, and the day it was made. We also count how many links are made each day. We don't store your name, IP address or anything else about who made or opened a link (reporting one is different: see Reports below), and we don't keep a log of requests.</p>
+      <p><strong>Counts:</strong> while a recipe is in Public Recipes, we count how often it's opened and how often someone adds it to BrewHive. We keep two totals for the recipe and nothing else: not who, when or from where. Only the devices that can delete its link can see them, under Statistics in the app. To leave out chat previews, the server looks at which program is asking, and doesn't keep that. We don't count private links, or links with a preview that aren't listed.</p>
+      <p><strong>What we store:</strong> the recipe, a random-looking address for it, a scrambled form of the code that lets your device delete it, and the day it was made. We also count how many links are made each day, and how often recipes in Public Recipes are viewed and added (see Counts above). We don't store your name, IP address or anything else about who made or opened a link (reporting one is different: see Reports below), and we don't keep a log of requests.</p>
       <p><strong>Where:</strong> on Cloudflare, which runs the server for us. Like any host, Cloudflare sees the IP address of whoever connects, and uses it for a moment to limit how fast links can be made; see Cloudflare's privacy policy.</p>
       <p><strong>Reports:</strong> anyone can report a link that isn't encrypted from its page. We store the link, the reason, the day and anything written in the form, so include a way to reach you only if you'd like an answer. A message on Discord or Telegram may tell us which link was reported and why. What's written in the form is never in that message. So that several reports from one connection count once, we make a scrambled code from the IP address, different for each recipe, and store only the code and the day. We delete it after 30 days, and never store the address itself. Three reports take a recipe out of Public Recipes until we've looked at it.</p>
       <p><strong>How long:</strong> until you delete the link, in the app on the device that made it, or we take it down because it breaks the terms. The recipe is then erased and the link stops working. A blank record of its address stays, so nobody can put something else there. Cloudflare's own recovery copies of the database last up to 30 days. People who already added the recipe keep their copy, and chat apps may keep a preview they already made of one that isn't encrypted. The code to delete a link is only on your device and in your backups, so if you lose both, we can't tell which links were yours.</p>
-      <p><strong>Looking through Public Recipes</strong> works with BrewHive Cloud Sharing on or off. The app asks our server for the list only when you open it, and sends what you search for, the kind and the order you pick, and which recipe you open. We don't store any of that, and nothing from your own recipes or batches goes with it.</p>
+      <p><strong>Looking through Public Recipes</strong> works with BrewHive Cloud Sharing on or off. The app asks our server for the list only when you open it, and sends what you search for, the kind and the order you pick, and which recipe you open or add. We don't store any of that, except as one more in the recipe's totals (see Counts above), and nothing from your own recipes or batches goes with it.</p>
       <p>Opening someone else's short link asks our server for that one recipe. If it's encrypted, your device then unlocks it.</p>
 
       <h2 id="sync">Sync and backup</h2>
@@ -72,7 +73,7 @@
           <tr><td>A synced copy, still encrypted</td><td>What's in it: batches, recipes, notes, photos</td></tr>
           <tr><td>Its size, when things in it changed, how many devices are linked, and how much was downloaded in the last month</td><td>The recovery key, or any other way to open it</td></tr>
           <tr><td>The last day each device synced</td><td>Your IP address or where you were</td></tr>
-          <tr><td>Public recipes, and what people wrote in reports</td><td>What's in an encrypted short link</td></tr>
+          <tr><td>Public recipes, how often each was viewed and added, and what people wrote in reports</td><td>What's in an encrypted short link</td></tr>
           <tr><td>An email address on our mailing list, or an email you sent us</td><td>Which synced copy belongs to an address, unless you told us your account number</td></tr>
         </tbody>
       </table>

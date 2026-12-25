@@ -1,0 +1,41 @@
+# BrewHive on your own server: the app, short links, sync and HTTPS.
+#
+#   cp .env.example .env            then put your address and sync code in .env
+#   docker compose up -d --build    starts it, and updates it after a git pull or a change in .env
+#
+# More in server/README.md, "With Docker".
+name: brewhive
+
+services:
+  brewhive:
+    build:
+      context: .
+      args:
+        ADDRESS: ${ADDRESS:?Put your address in .env, such as https://brew.example.com}
+    environment:
+      SYNC_CODE: ${SYNC_CODE:-}
+      REPORT_WEBHOOK: ${REPORT_WEBHOOK:-}
+    volumes:
+      - ${DATA_DIR:-./data}/brewhive:/data
+    # For a web server of your own in front, in place of the one below.
+    ports:
+      - ${APP_PORT:-127.0.0.1:8787}:8787
+    init: true
+    restart: unless-stopped
+
+  https:
+    image: caddy:2-alpine
+    environment:
+      ADDRESS: ${ADDRESS:?Put your address in .env, such as https://brew.example.com}
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${DATA_DIR:-./data}/https:/data
+    tmpfs: /config
+    ports:
+      - 80:80
+      - 443:443
+      - 443:443/udp
+    depends_on:
+      brewhive:
+        condition: service_healthy
+    restart: unless-stopped

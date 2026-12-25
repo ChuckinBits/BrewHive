@@ -43,12 +43,17 @@ The short link server is in `server/`. It has its own `package.json`, needed onl
 Cloudflare would; its types, unit tests and browser check run with the app's. See
 [server/README.md](server/README.md).
 
+If you change the server, or `Dockerfile`, `compose.yaml` or `docker/`, and have Docker, run
+`node scripts/check-docker.cjs` too. It has its own ports and data, so it leaves a BrewHive you run
+with Docker alone.
+
 ## Tools in scripts/
 
 | Script | What it does |
 | --- | --- |
 | `build-site.mjs` (`npm run build:site`) | brewhive.app as published: the landing page at the root and the app at `/app/`, in `dist-site/` |
 | `check-site.cjs` | Checks that site: the landing page, the app at `/app/` and the move from the old root service worker |
+| `check-docker.cjs` | Checks the Docker setup for your own server: builds it, opens it over HTTPS, and starts it again |
 | `build-preview.mjs` (`npm run build:preview`) | The whole app as one HTML file, for hosted previews |
 
 ### The one-file preview

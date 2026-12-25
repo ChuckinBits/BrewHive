@@ -39,6 +39,12 @@ export interface Listing {
   state: ListingState;
 }
 
+/** How often a recipe was opened and added while it was in Public Recipes. Only totals: nothing about who, or when. */
+export interface Counts {
+  views: number;
+  added: number;
+}
+
 export interface Search {
   /** Words that all have to be in the recipe, lower case with no accents. */
   words: string[];
@@ -72,6 +78,9 @@ export interface LinkStore {
   /** The owner takes it off the list. */
   unlist(id: string): Promise<void>;
   setState(id: string, state: ListingState): Promise<void>;
+  /** One more, if the recipe is in Public Recipes now. */
+  countOne(id: string, what: keyof Counts): Promise<void>;
+  counts(id: string): Promise<Counts>;
   /** A page of Public Recipes, and whether there's another. */
   search(search: Search): Promise<{ recipes: Listed[]; more: boolean }>;
 }
@@ -90,6 +99,7 @@ const TABLES = [
   'CREATE INDEX IF NOT EXISTS listing_prints ON listings (print)',
   // One for each connection that reported a recipe: a code that says neither who nor which, gone after 30 days.
   'CREATE TABLE IF NOT EXISTS reporters (code TEXT PRIMARY KEY, day TEXT NOT NULL) WITHOUT ROWID',
+  'CREATE TABLE IF NOT EXISTS counts (id TEXT PRIMARY KEY, views INTEGER NOT NULL, added INTEGER NOT NULL) WITHOUT ROWID',
 ];
 
 /** Makes the tables the first time they're missed, so a new database needs no setting up. */
@@ -130,6 +140,7 @@ export function sqlStore(run: Sql): LinkStore {
         "UPDATE listings SET wanted = 0, name = '', by_name = '', style = '', abv = -1, icons = '', color = '', words = '', print = CASE WHEN state IN ('hidden', 'off') THEN print ELSE '' END WHERE id = ?",
         id,
       );
+      await sql('DELETE FROM counts WHERE id = ?', id);
     },
     async report({ link, reason, note }, day, most) {
       if (!(await count(`${day} reports`, most))) return false;
@@ -175,6 +186,17 @@ export function sqlStore(run: Sql): LinkStore {
     },
     async setState(id, state) {
       await sql('UPDATE listings SET state = ? WHERE id = ?', state, id);
+    },
+    async countOne(id, what) {
+      const [views, added] = what === 'views' ? [1, 0] : [0, 1];
+      await sql(
+        "INSERT INTO counts (id, views, added) SELECT id, ?, ? FROM listings WHERE id = ? AND wanted = 1 AND state IN ('ok', 'cleared') ON CONFLICT (id) DO UPDATE SET views = views + excluded.views, added = added + excluded.added",
+        ...[views, added, id],
+      );
+    },
+    async counts(id) {
+      const [row] = await sql('SELECT views, added FROM counts WHERE id = ?', id);
+      return { views: Number(row?.views ?? 0), added: Number(row?.added ?? 0) };
     },
     async search({ words, type, sort, page }) {
       // instr, as D1 takes only short patterns for LIKE.

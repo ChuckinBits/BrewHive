@@ -3,6 +3,7 @@
 import { Fragment } from 'react';
 import { CollapsibleCard } from '../../components/CollapsibleCard.tsx';
 import { statusLabel, type Batch, type BatchEvent, type BatchStatus } from '../../db/types.ts';
+import { YeastBeside } from '../Statistics.tsx';
 import { batchStats, stageTotals, type BatchStats, type StageSpan } from '../../lib/batchStats.ts';
 import { finalReading } from '../../lib/batch.ts';
 import { daysBetween } from '../../lib/calc.ts';
@@ -136,6 +137,7 @@ export function StatsCard({
           </Fragment>
         ))}
       </dl>
+      {stats && <YeastBeside batch={batch} />}
     </CollapsibleCard>
   );
 }

@@ -7,8 +7,40 @@ versions are releases within a milestone.
 
 ## Unreleased
 
+### Statistics
+
+- **Statistics in More: your brewing in numbers**, for all time or one year. How many
+  batches, how much you've brewed and how many bottles you've filled; averages, with
+  photos per batch; which styles you brew most; and records, such as your strongest and
+  fastest batch. A batch you split counts once.
+- **Your yeasts, side by side:** by your ratings, speed, ABV or attenuation. One with a
+  single batch to go by is kept apart. Each yeast has a page with its averages and
+  batches, and a batch with two yeasts isn't counted, as there's no telling which did the
+  work. A yeast's page in Ingredients links to it, and a batch's Stats says how it did next
+  to your others with the same yeast.
+- **People:** who you've gifted the most bottles, and who's given you the most tasting
+  feedback. Tap someone for what they thought of each brew and the bottles they got.
+  Renaming someone now changes their tastings too.
+- **Most used to ferment:** honey, juice, grapes or whatever brings the most sugar to
+  your batches, with how much you've used.
+- **Public recipes: how often yours are viewed and added,** for each recipe you've listed.
+  Counting starts with this update. BrewHive Cloud keeps only the totals, never who
+  looked, and only your own devices can see them. Private links, and links with a preview
+  that aren't listed, aren't counted. The
+  [privacy page](https://brewhive.app/privacy.html) says how it works.
+- **Given to and Taster suggest the same names,** so one person isn't listed twice.
+
+### Your own server
+
+- **Run BrewHive with Docker:** put your address and a sync code in one file, and one
+  command starts the app, short links, sync and HTTPS. Your data is in one folder you can
+  back up. [How to set it up](server/README.md#with-docker).
+
 ### For contributors
 
+- **A check for the Docker setup** runs on every pull request: `node
+  scripts/check-docker.cjs` builds it, opens it over HTTPS, and makes sure links, sync and
+  photos are still there after a restart.
 - **The browser checks finish sooner on pull requests:** four machines share them, and
   the site checks run beside them. Every check still runs, and `npm run checks` on your
   own computer is as before, with `--shard=1/4` to run a share.

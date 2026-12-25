@@ -8,6 +8,7 @@ import { decodeShared, encodeShared, type SharedRecipe } from './recipeShare.ts'
 
 const KEY = 'brewhive-demo-links';
 const LISTED = 'brewhive-demo-listed';
+const VIEWS = 'brewhive-demo-views';
 const memory: Record<string, Record<string, string>> = {};
 
 function read(key: string): Record<string, string> {
@@ -78,12 +79,14 @@ async function listing(id: string, method = 'GET'): Promise<Response> {
     read(LISTED)[id] = '1';
   }
   save(LISTED);
-  return Response.json({ listed: id in read(LISTED), state: 'ok' });
+  // Nobody else can open a preview's links, and your own recipe can't be added, so adds stay at 0.
+  return Response.json({ listed: id in read(LISTED), state: 'ok', views: Number(read(VIEWS)[id] ?? 0), added: 0 });
 }
 
 export async function demoFetch(path: string, options: RequestInit): Promise<Response> {
   if (path.startsWith('/recipes.json')) return search(new URLSearchParams(path.split('?')[1]));
   const id = path.split('/').at(-1)!;
+  if (path.endsWith('/added')) return Response.json({});
   if (path.startsWith('/list/')) return listing(id, options.method);
   if (options.method === 'POST') {
     const sent = JSON.parse(String(options.body)) as { id: string; data?: string; recipe?: string };
@@ -93,7 +96,11 @@ export async function demoFetch(path: string, options: RequestInit): Promise<Res
   }
   const data = await dataOf(id);
   if (!data) return Response.json({ error: 'missing' }, { status: 404 });
-  if (options.method !== 'DELETE') return Response.json({ data });
+  if (options.method !== 'DELETE') {
+    if (id in read(LISTED)) read(VIEWS)[id] = String(Number(read(VIEWS)[id] ?? 0) + 1);
+    save(VIEWS);
+    return Response.json({ data });
+  }
   delete read(KEY)[id];
   save(KEY);
   return Response.json({});

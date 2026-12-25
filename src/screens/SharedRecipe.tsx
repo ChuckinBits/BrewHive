@@ -29,7 +29,7 @@ import {
   updateFromShared,
   type SharedRecipe,
 } from '../lib/recipeShare.ts';
-import { CloudError, linkUrl, openPublicLink, openShortLink, publicLinkIn, reportUrl, shortLinkFor } from '../lib/cloud.ts';
+import { CloudError, countAdded, linkUrl, openPublicLink, openShortLink, publicLinkIn, reportUrl, shortLinkFor } from '../lib/cloud.ts';
 import { goBack, navigate, useFrom, withFrom } from '../lib/router.tsx';
 import { fmtAgeFor } from '../lib/share.ts';
 import { PUBLIC_ID, secretIn } from '../lib/shortLink.ts';
@@ -45,7 +45,7 @@ export function ImportRecipeScreen() {
   const [over, setOver] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
-  const open = (code: string) => navigate(withFrom(`/r/${code}`, '/recipes/import'));
+  const open = (code: string, publicId?: string | null) => navigate(withFrom(`/r/${code}${publicId ? `?public=${publicId}` : ''}`, '/recipes/import'));
   const readFile = async (file: File | undefined) => {
     if (fileInput.current) fileInput.current.value = '';
     if (!file) return;
@@ -66,7 +66,7 @@ export function ImportRecipeScreen() {
     try {
       code ??= await openPublicLink(publicId!);
       await decodeShared(code);
-      open(code);
+      open(code, publicId);
     } catch (e) {
       setError(e instanceof CloudError && e.why === 'missing' ? `${e.message} It may have been deleted, or part of it is missing.` : messageOf(e, 'The link could not be read.'));
     }
@@ -147,7 +147,8 @@ function shortProblem(e: unknown): { title: string; text: string; again: boolean
   return { title: 'This recipe can’t be opened', text: e instanceof Error && /BrewHive/.test(e.message) ? e.message : 'It’s damaged. Ask whoever sent it for a new link.', again: false };
 }
 
-export function SharedRecipeScreen({ code = '', short, isNew }: { code?: string; short?: string; isNew: boolean }) {
+/** `from` is the public link a code came with, from its page or pasted into Import. */
+export function SharedRecipeScreen({ code = '', short, from, isNew }: { code?: string; short?: string; from?: string | null; isNew: boolean }) {
   const [shared, setShared] = useState<SharedRecipe | null>(null);
   const [error, setError] = useState('');
   const [problem, setProblem] = useState<ReturnType<typeof shortProblem> | null>(null);
@@ -207,10 +208,10 @@ export function SharedRecipeScreen({ code = '', short, isNew }: { code?: string;
   }
   const secret = short === undefined ? null : secretIn(`#/s/${short}`);
   const publicId = short !== undefined && PUBLIC_ID.test(short) ? short : undefined;
-  return <Preview key={short ?? code} shared={shared} shortLink={publicId ? linkUrl({ secret: publicId, public: true }) : secret ? shortLinkFor(secret) : undefined} publicId={publicId} isNew={isNew} />;
+  return <Preview key={short ?? code} shared={shared} shortLink={publicId ? linkUrl({ secret: publicId, public: true }) : secret ? shortLinkFor(secret) : undefined} publicId={publicId} countAs={publicId ?? (from && PUBLIC_ID.test(from) ? from : undefined)} isNew={isNew} />;
 }
 
-function Preview({ shared, shortLink, publicId, isNew }: { shared: SharedRecipe; shortLink?: string; publicId?: string; isNew: boolean }) {
+function Preview({ shared, shortLink, publicId, countAs, isNew }: { shared: SharedRecipe; shortLink?: string; publicId?: string; countAs?: string; isNew: boolean }) {
   const settings = useSettings();
   const versionsOn = useFeature('versions');
   const pasted = useFrom() != null;
@@ -245,6 +246,7 @@ function Preview({ shared, shortLink, publicId, isNew }: { shared: SharedRecipe;
       const recipe = update ? { ...updateFromShared(update, shared, library, now, newId), updatedAt: now } : recipeFromShared(shared, library, stamp(), { icon, color }, newId);
       const records: SharedRecords = { recipe, added, before: update };
       await saveSharedRecipe(records);
+      if (countAs && !update) void countAdded(countAs);
       const here = window.location.hash.slice(1);
       navigate(`/recipes/${recipe.id}`, { replace: true });
       toast(update ? `Updated to v${shared.version}` : 'Added to your recipes', {

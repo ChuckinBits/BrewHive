@@ -52,6 +52,8 @@ Most are named after the issue or release they were written for:
 | `backsweetenreminder` | "Backsweeten or bottle": Done asks which, backsweetening ticks it off, splitting gives each sub-batch a copy |
 | `giftnames` | Given to on a gifted pour: typing a name, tapping one used before, editing and clearing it, and only for gifts |
 | `cellarstats` | Cellar stats: the counts by year, and the pages for bottles drank (favorites, latest), gifted (people, renaming and joining them, gifts with no name) and competitions (Competition and Result, awards), editing a pour from them |
+| `statistics` | Statistics in More: totals, styles, records and what ferments most; yeasts by rating and speed, one yeast, and its line on a batch and its ingredient; people, and renaming one across gifts and tastings; metric |
+| `publicstats` | Views and adds of public recipes: counted from the web page, the app and Import, not for chat previews or unlisted links, and shown to their owner in Statistics, with the server unreachable, off the list and deleted |
 | `editsugar` | Sugar added with several sweeteners, and editing them: changing, adding, removing or clearing; the estimate by volume; saving a new sweetener to your ingredients |
 | `stageat`, `stagefwd`, `ogfgprimary`, `logstages` | Timeline stages and logging ingredients |
 | `unitsetting`, `unitsfollow`, `starters`, `catorder`, `picknote`, `nopitch` | Settings and the ingredient library |

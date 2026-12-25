@@ -78,7 +78,7 @@ function factsOf(shared: SharedRecipe): ShareFacts {
   return recipeFacts(recipe, shared.batchSizeL === undefined ? '' : fmtVolume(shared.batchSizeL, shared.volumeUnit ?? 'gal'));
 }
 
-export function recipePage(shared: SharedRecipe, { address, code, addStart }: { address: string; code: string; addStart?: string }): string {
+export function recipePage(shared: SharedRecipe, { address, id, code, addStart }: { address: string; id: string; code: string; addStart?: string }): string {
   const facts = factsOf(shared);
   const stats = statsLine(facts.stats.filter((s) => s.label !== 'ABV'));
   const abv = facts.stats.find((s) => s.label === 'ABV')?.value;
@@ -106,7 +106,7 @@ export function recipePage(shared: SharedRecipe, { address, code, addStart }: { 
     stats && `<p class="stats">${e(stats)}</p>`,
     shared.by && `<p class="muted">Shared by ${e(shared.by)}</p>`,
     shared.basedOn && `<p class="muted">Based on ${e(shared.basedOn.name)}${shared.basedOn.by ? ` by ${e(shared.basedOn.by)}` : ''}</p>`,
-    `<a class="btn" href="${e(addStart ? addStart + code : linkFor(code))}">Add to BrewHive</a>`,
+    `<a class="btn" href="${e(`${addStart ? addStart + code : linkFor(code)}?public=${id}`)}">Add to BrewHive</a>`,
     '<p class="muted">BrewHive is a free brew log for mead, cider and wine. It opens in your browser, with no account.</p>',
     facts.ingredients.length && `<h2>Ingredients</h2>${facts.ingredientStages.length ? facts.ingredientStages.map((s) => `<h3>${e(s.label)}</h3>${list('ul', s.items)}`).join('') : list('ul', facts.ingredients)}`,
     facts.steps.length && `<h2>Steps</h2>${list('ol', facts.steps)}`,

@@ -3,10 +3,11 @@
 
 import { useState } from 'react';
 import { archiveBatch } from '../db/actions.ts';
-import { batches, cellar, packaging, pours, useQuery } from '../db/store.ts';
+import { batches, cellar, events, packaging, pours, useQuery } from '../db/store.ts';
 import { POUR_TYPES, type Batch, type CellarEntry, type Pour, type PourType } from '../db/types.ts';
 import { Icon } from '../icons/Icon.tsx';
 import { sameName, shouldAskToArchive, shouldResetArchivePrompt, suggestNames, usedNames } from '../lib/cellar.ts';
+import { knownPeople } from '../lib/people.ts';
 import { parseNum, plural, today } from '../lib/format.ts';
 import { usePackaging } from '../lib/usePackaging.ts';
 import { ConfirmSheet, Field, RatingInput, Segmented, Sheet, toast } from './ui.tsx';
@@ -82,6 +83,7 @@ export function PourSheet({
   const [competition, setCompetition] = useState(existing?.competition ?? '');
   const [result, setResult] = useState(existing?.result ?? '');
   const allPours = useQuery(() => pours.list()) ?? [];
+  const allEvents = useQuery(() => events.list()) ?? [];
   const [date, setDate] = useState(existing?.date ?? today());
   const [note, setNote] = useState(existing?.note ?? '');
   const [rating, setRating] = useState<number | null>(existing?.rating ?? null);
@@ -168,7 +170,7 @@ export function PourSheet({
             <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </Field>
         </div>
-        {type === 'gifted' && <NameField label="Given to (optional)" group="People you've gifted before" placeholder="Name" value={givenTo} names={usedNames(allPours, 'givenTo')} onChange={setGivenTo} />}
+        {type === 'gifted' && <NameField label="Given to (optional)" group="Names you've used before" placeholder="Name" value={givenTo} names={knownPeople(allPours, allEvents, 'gifts')} onChange={setGivenTo} />}
         {type === 'competition' && (
           <>
             <NameField label="Competition (optional)" group="Competitions you've entered before" placeholder="County fair" value={competition} names={usedNames(allPours, 'competition')} onChange={setCompetition} />

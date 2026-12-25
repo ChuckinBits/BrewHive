@@ -130,7 +130,7 @@ test('a public link opens as a page with the recipe, what chats need for a previ
   assert.match(html, /<h3>Primary<\/h3><ul><li>3 lb Clover honey<\/li><\/ul><h3>Secondary<\/h3><ul><li>2 lb Blackberries<\/li>/);
   assert.match(html, /<ol><li>Mix the must\.<\/li>/);
   assert.match(html, /<meta property="og:image" content="https:\/\/links\.example\.com\/book\/traditional\/f0a83a\.png">/);
-  const code = /href="https:\/\/brewhive\.app\/app\/#\/r\/([\w-]+)"/.exec(html)![1];
+  const code = /href="https:\/\/brewhive\.app\/app\/#\/r\/([\w-]+)\?public=\w{8}"/.exec(html)![1];
   assert.deepEqual(await decodeShared(code), await decodeShared(await encodeShared(recipe())));
   assert.deepEqual([got.headers.get('x-robots-tag'), got.headers.get('cache-control')], ['noindex', 'no-store']);
   assert.match(got.headers.get('content-security-policy')!, /default-src 'none'/);

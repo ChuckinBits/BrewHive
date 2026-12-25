@@ -124,16 +124,22 @@ export async function deleteShortLink(link: ShortLink): Promise<void> {
   }
 }
 
+/** Tells the server a public recipe was added, for its owner's counts. Only which one is sent, and it's fine if it doesn't arrive. */
+export const countAdded = (id: string): Promise<void> => ask(`/links/${id}/added`, { method: 'POST' }, publicAddress).then(() => {}, () => {});
+
 /** Whether a public link is in Public Recipes, or was hidden by reports or kept off by whoever runs the server. */
 export interface ListingStatus {
   listed: boolean;
   state: 'ok' | 'hidden' | 'cleared' | 'off';
+  /** How often it was opened and added while it was listed. */
+  views: number;
+  added: number;
 }
 
 async function askListing(link: ShortLink, method: string): Promise<ListingStatus> {
   const response = await ask(`/list/${link.secret}`, { method, headers: { Authorization: `Bearer ${link.deleteCode}` } }, publicAddress);
-  const { listed, state } = (await response.json().catch(() => ({}))) as Partial<ListingStatus>;
-  return { listed: listed === true, state: state ?? 'ok' };
+  const { listed, state, views, added } = (await response.json().catch(() => ({}))) as Partial<ListingStatus>;
+  return { listed: listed === true, state: state ?? 'ok', views: views ?? 0, added: added ?? 0 };
 }
 export const listingOf = (link: ShortLink): Promise<ListingStatus> => askListing(link, 'GET');
 export const setListed = (link: ShortLink, on: boolean): Promise<ListingStatus> => askListing(link, on ? 'POST' : 'DELETE');
