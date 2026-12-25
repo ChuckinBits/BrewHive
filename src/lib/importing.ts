@@ -4,6 +4,7 @@
 import type { Base, Batch, BatchEvent, BatchStatus, BeverageType, CarbLevel, CellarEntry, IngredientLine, IngredientStage, LibraryIngredient, Reminder, TempUnit, VolumeUnit } from '../db/types.ts';
 import { batchAbv } from './batch.ts';
 import { fmtBottle, volumeFromInput, volumeToInput } from './format.ts';
+import type { ImportSplit, SplitPicks } from './importSplit.ts';
 
 /** One timeline entry found in the file. */
 export interface ImportEntry {
@@ -115,6 +116,8 @@ export interface ImportPlan {
   lines: ImportLine[];
   /** The bottlings (ImportBottles keys) that look like rackings: see looksRacked. */
   racked: string[];
+  /** How it was split into several vessels, if it looks like it. */
+  split: ImportSplit | null;
   /** Tells a file's batches apart. */
   id: string;
   /** The other app has its fermentation down as finished. */
@@ -149,19 +152,22 @@ export interface ImportChoices {
   left?: Map<string, number>;
   /** False when the bottles are gone: the bottling stays on the timeline, and nothing goes in the Cellar. */
   toCellar?: boolean;
+  /** Whether it's split, and how. */
+  split?: SplitPicks;
 }
 
 /** The choices as they are in the preview's fields. */
 export interface ImportPicks extends Pick<ImportChoices, 'name' | 'beverageType' | 'style' | 'icon' | 'extraIcons' | 'color' | 'volumeUnit' | 'entryKeys' | 'lines' | 'racked'> {
   left: Map<string, number>;
+  split: SplitPicks;
   /** The stage picked by hand. Null follows the bottlings. */
   status: BatchStatus | null;
   /** As typed. */
   volume: string;
 }
 
-/** Everything in the file, as it's suggested. */
-export function startPicks(plan: ImportPlan, volumeUnit: VolumeUnit): ImportPicks {
+/** Everything in the file, as it's suggested. A split is on when the notes name its vessels, unless splitting is turned off. */
+export function startPicks(plan: ImportPlan, volumeUnit: VolumeUnit, splitting = true): ImportPicks {
   const unit = plan.volumeUnit ?? volumeUnit;
   return {
     name: plan.name,
@@ -177,6 +183,7 @@ export function startPicks(plan: ImportPlan, volumeUnit: VolumeUnit): ImportPick
     lines: plan.lines,
     racked: new Set(plan.racked),
     left: new Map(),
+    split: { on: splitting && !!plan.split?.named, names: new Map(), moved: new Map() },
   };
 }
 
@@ -184,6 +191,7 @@ export function startPicks(plan: ImportPlan, volumeUnit: VolumeUnit): ImportPick
 export function picksError(picks: ImportPicks): string | null {
   if (!picks.name.trim()) return 'Give the batch a name.';
   const volumeL = volumeFromInput(picks.volume, picks.volumeUnit);
+  if (picks.split.on && [...picks.split.names.values()].some((n) => !n.trim())) return 'Give each part a name.';
   if (picks.volume.trim() && (volumeL == null || volumeL <= 0)) return 'Volume should be a number, such as 1 or 5.';
   return null;
 }
@@ -259,8 +267,9 @@ function filledNote(sizes: string, bottles: ImportBottles[]): string {
 /**
  * The batch, its timeline and its cellar bottles, as chosen. Ingredient entries aren't taken off
  * your stock (notFromStock): it's an old batch. Bottles get the ABV the readings give.
+ * A part of a split batch takes `from`: the batch, its history, and its share of the ingredients.
  */
-export function buildImport(plan: ImportPlan, choices: ImportChoices, library: LibraryIngredient[], nowIso: string, newId: () => string): ImportRecords {
+export function buildImport(plan: ImportPlan, choices: ImportChoices, library: LibraryIngredient[], nowIso: string, newId: () => string, from?: Pick<ImportRecords, 'batch' | 'events'> & { lines: IngredientLine[]; at: string }): ImportRecords {
   const base = Date.parse(nowIso);
   let tick = 0;
   // Each record a millisecond apart, so entries at the same minute keep the file's order.
@@ -302,13 +311,14 @@ export function buildImport(plan: ImportPlan, choices: ImportChoices, library: L
     startDate: plan.startDate,
     volumeL: choices.volumeL,
     volumeUnit: choices.volumeUnit,
-    og: og?.value ?? null,
-    ingredients: lines,
+    og: og?.value ?? from?.batch.og ?? null,
+    ingredients: [...(from?.lines ?? []), ...lines],
     icon: choices.icon,
     extraIcons: choices.extraIcons,
     color: choices.color,
     rating: null,
     notes: plan.notes,
+    ...(from ? { parentId: from.batch.id, splitAt: from.at } : {}),
     ...(choices.status === 'archived' ? { statusBeforeArchive: firstBottled(kept, choices.racked) ? ('bottled' as const) : ('primary' as const) } : {}),
   };
 
@@ -316,7 +326,7 @@ export function buildImport(plan: ImportPlan, choices: ImportChoices, library: L
   const bottlings: { event: BatchEvent; bottles: ImportBottles[] }[] = [];
   const byKey = new Map<string, BatchEvent[]>();
   for (const e of kept) {
-    const from = events.length;
+    const start = events.length;
     const common = { ...stamp(), batchId, date: e.date, note: e.note, value: e.value };
     if (e.kind === 'gravity') events.push({ ...common, type: 'gravity', ...(e.og ? { og: true } : {}), ...(e.final ? { final: true } : {}) });
     else if (e.kind === 'feeding') events.push({ ...common, type: 'feeding' });
@@ -348,10 +358,10 @@ export function buildImport(plan: ImportPlan, choices: ImportChoices, library: L
         bottlings.push({ event, bottles });
       }
     }
-    byKey.set(e.key, events.slice(from));
+    byKey.set(e.key, events.slice(start));
   }
 
-  const abv = batchAbv(batch, events);
+  const abv = batchAbv(batch, [...(from?.events ?? []), ...events]);
   const cellar: CellarEntry[] = [];
   for (const { event, bottles } of choices.toCellar === false ? [] : bottlings) {
     const ids: string[] = [];

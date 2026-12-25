@@ -135,14 +135,14 @@ const FILE = path.join(__dirname, '..', 'src', 'lib', 'fixtures', 'meadcorner-jo
   await p.waitForSelector('.import-form');
   ok(/5 gravity readings/.test(await tally()) && /1 step feeding/.test(await tally()), 'hydrometer readings and the step feed come in: ' + (await tally()));
   ok(/OG 1\.100/.test(await text('.import-summary')) && /1 in between is left out/.test(await text('.import-thinned')), 'the first hydrometer reading is the OG, and the rest of the day is left out');
-  const jug = p.locator('.import-bottlings select').first();
+  const jug = p.locator('.import-bottlings select').last();
   ok((await jug.inputValue()) === 'racked' && /1 racking/.test(await tally()) && /4 bottles to the Cellar/.test(await tally()), 'a 1 gal jug starts as Racked, off the Cellar');
   await jug.selectOption('bottles');
   ok(await until(async () => /5 bottles to the Cellar/.test(await tally()) && !/racking/.test(await tally())), 'and can be changed to bottles');
-  await p.locator('.import-bottlings select').nth(1).selectOption('racked');
+  await p.locator('.import-bottlings select').first().selectOption('racked');
   await jug.selectOption('racked');
   ok(await until(async () => /Aging, because/.test(await text('.import-form'))), 'with nothing bottled, the stage follows');
-  await p.locator('.import-bottlings select').nth(1).selectOption('bottles');
+  await p.locator('.import-bottlings select').first().selectOption('bottles');
   await p.screenshot({ path: out + '/importbatch-bottlings.png', fullPage: true });
   await p.getByRole('button', { name: /^Import \d+ entries$/ }).click();
   await p.waitForSelector('.hero');

@@ -12,6 +12,7 @@ import { DEFAULT_FLAVOR, getFlavor } from '../icons/flavorColors.ts';
 import { fToC } from './calc.ts';
 import { csvRecords } from './csv.ts';
 import { bottlingsOf, firstBottled, linesFor, looksRacked, looseName, stageFor, type ImportBottles, type ImportEntry, type ImportPlan } from './importing.ts';
+import { findSplit } from './importSplit.ts';
 import { meadStyleFor } from './suggest.ts';
 import { fmtTemp, toLocalMinute } from './format.ts';
 
@@ -263,6 +264,7 @@ export function planFromRows(records: JournalRow[], about: About, tempUnit: Temp
     entries,
     lines: linesFor(entries, stageOf),
     racked,
+    split: findSplit(entries, new Set(racked)),
     id: 'batch',
     done: about.done ?? false,
     volumeL: about.volumeL ?? null,

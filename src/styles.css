@@ -5580,6 +5580,44 @@ body.coaching .app {
   margin: 0 0 6px;
 }
 
+/* The parts of a split: what its notes call it, its name, and what goes there. */
+.import-parts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.import-parts li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 10px;
+  align-items: center;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.import-parts .muted {
+  grid-column: 2;
+  font-size: 13px;
+}
+
+.import-part-tag {
+  min-width: 34px;
+  padding: 3px 6px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.import-split-why {
+  color: var(--accent-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
 /* How many are left, on a line of its own under the size. */
 .import-left {
   display: flex;

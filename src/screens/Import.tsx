@@ -1,9 +1,9 @@
 // Import from another app. For now: MeadCorner, one batch's journal (CSV) or a whole account (JSON, listed by
-// ImportAccount.tsx). The file is read
-// on this device; a preview shows what will come in, to change or leave out, before anything is saved.
+// ImportAccount.tsx). The file is read on this device; a preview shows what will come in, to change or leave
+// out, before anything is saved.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { batches, categoriesOf, ingredients, useQuery, useSettings } from '../db/store.ts';
+import { batches, categoriesOf, ingredients, useFeature, useQuery, useSettings } from '../db/store.ts';
 import { saveImport, undoImport } from '../db/importBatch.ts';
 import { BATCH_STATUSES, INGREDIENT_STAGES, eventTitle, type BatchStatus, type IngredientStage } from '../db/types.ts';
 import { IconPicker } from '../components/IconPicker.tsx';
@@ -14,6 +14,8 @@ import { Field, TopBar, UnitField, VOLUME_UNITS, toast } from '../components/ui.
 import { Icon } from '../icons/Icon.tsx';
 import { eventValue } from './batch/entries.ts';
 import { alreadyHave, bottlesLeft, bottleTotals, bottlingsOf, buildImport, choicesFrom, firstBottled, matchIngredient, picksError, stageFor, startPicks, type ImportEntry, type ImportLine, type ImportPicks, type ImportPlan } from '../lib/importing.ts';
+import { SplitCards } from './ImportSplit.tsx';
+import { buildImports, splitOf } from '../lib/importSplit.ts';
 import { readMeadCorner } from '../lib/meadcorner.ts';
 import { looksLikeJson, readMeadCornerAccount, type AccountPlan } from '../lib/meadcornerAccount.ts';
 import { fmtDate, fmtSG, newId, plural } from '../lib/format.ts';
@@ -27,6 +29,7 @@ const MAX_BYTES = 50 * 1024 * 1024;
 export function ImportScreen({ batch }: { batch?: string }) {
   const settings = useSettings();
   const [plan, setPlan] = useState<ImportPlan | null>(null);
+  const splittingOn = useFeature('splitting');
   const [account, setAccount] = useState<AccountPlan | null>(null);
   // What was changed in an account's batches, by their plan's id, and the ones to bring in.
   const [picks, setPicks] = useState<Map<string, ImportPicks>>(new Map());
@@ -50,7 +53,7 @@ export function ImportScreen({ batch }: { batch?: string }) {
       if (looksLikeJson(text)) {
         const found = readMeadCornerAccount(text, file.name, settings.tempUnit);
         const have = await batches.list();
-        setPicks(new Map(found.batches.map((b) => [b.id, startPicks(b, volumeUnitOf(settings))])));
+        setPicks(new Map(found.batches.map((b) => [b.id, startPicks(b, volumeUnitOf(settings), splittingOn)])));
         setChosen(new Set(found.batches.filter((b) => !alreadyHave(have, b.name, b.startDate)).map((b) => b.id)));
         setToCellar(true);
         setAddIngredients(true);
@@ -64,14 +67,15 @@ export function ImportScreen({ batch }: { batch?: string }) {
   };
 
   const saveOne = async (one: ImportPlan, chose: ImportPicks) => {
-    const records = buildImport(one, choicesFrom(one, chose), await ingredients.list(), new Date().toISOString(), newId);
-    await saveImport([records]);
+    const imports = buildImports(one, choicesFrom(one, chose), await ingredients.list(), new Date().toISOString(), newId);
+    const [records] = imports;
+    await saveImport(imports);
     navigate(`/batches/${records.batch.id}`, { replace: true });
     toast(`Imported ${records.batch.name}`, {
       label: 'Undo',
       run: () => {
         navigate('/import', { replace: true });
-        void undoImport([records]).then(() => toast('Import undone'));
+        void undoImport(imports).then(() => toast('Import undone'));
       },
     });
   };
@@ -136,7 +140,7 @@ export function ImportScreen({ batch }: { batch?: string }) {
         <ImportPreview
           key={reading}
           plan={plan}
-          start={startPicks(plan, volumeUnitOf(settings))}
+          start={startPicks(plan, volumeUnitOf(settings), splittingOn)}
           submit={(n) => (n ? `Import ${plural(n, 'entry', 'entries')}` : 'Import batch')}
           onSubmit={(chose) => saveOne(plan, chose)}
           onCancel={() => goBack('/more')}
@@ -191,6 +195,7 @@ interface PreviewProps {
 function ImportPreview({ plan, start, toCellar = true, submit, onSubmit, onCancel, head }: PreviewProps) {
   const settings = useSettings();
   const library = useQuery(() => ingredients.list()) ?? [];
+  const splittingOn = useFeature('splitting');
   const existing = useQuery(() => batches.list()) ?? [];
   const [draft, setDraft] = useState<ImportPicks>(start);
   const set = (patch: Partial<ImportPicks>) => setDraft((d) => ({ ...d, ...patch }));
@@ -226,7 +231,7 @@ function ImportPreview({ plan, start, toCellar = true, submit, onSubmit, onCance
   const photos = kept.filter((e) => e.photoMissing).length;
   const inBottles = bottleTotals(plan, draft);
   const bottles = toCellar ? inBottles.left : 0;
-  const rackings = kept.filter((e) => e.bottles?.some((b) => racked.has(b.key))).length;
+  const rackings = kept.filter((e) => e.bottles?.some((b) => racked.has(b.key) && !splitOf(plan, draft)?.bottleKeys.includes(b.key))).length;
   const tally = [
     [count('ingredient'), plural(count('ingredient'), 'ingredient entry', 'ingredient entries')],
     [count('gravity'), plural(count('gravity'), 'gravity reading')],
@@ -240,7 +245,11 @@ function ImportPreview({ plan, start, toCellar = true, submit, onSubmit, onCance
   ].filter(([n]) => n) as [number, string][];
   const og = plan.entries.find((e) => e.og);
   const bottled = firstBottled(kept, racked);
-  const bottlings = bottlingsOf(kept);
+  const split = splitOf(plan, draft);
+  // The latest on top, as on a batch's timeline. The vessels of a split are its parts instead.
+  const bottlings = bottlingsOf(kept)
+    .filter(({ bottles: b }) => !split?.bottleKeys.includes(b.key))
+    .reverse();
   const facts = [`Started ${fmtDate(plan.startDate)}`, og && ticked.has(og.key) ? `OG ${fmtSG(og.value!)}` : '', bottled ? `Bottled ${fmtDate(bottled.date)}` : ''].filter(Boolean).join(' · ');
   const duplicate = alreadyHave(existing, draft.name, plan.startDate);
 
@@ -249,7 +258,7 @@ function ImportPreview({ plan, start, toCellar = true, submit, onSubmit, onCance
     if (!next.delete(key)) next.add(key);
     return next;
   };
-  const days = groupByDay(plan.entries);
+  const days = groupByDay([...plan.entries].reverse());
 
   const save = async () => {
     const wrong = picksError(draft);
@@ -283,8 +292,9 @@ function ImportPreview({ plan, start, toCellar = true, submit, onSubmit, onCance
         <StyleField value={draft.style} type={draft.beverageType} onChange={naming.onStyle} />
       </div>
       <div className="form-pair">
-        <Field label="Stage" hint={status === guess.status ? `${statusName(guess.status)}, because ${guess.statusReason}.` : undefined}>
-          <select value={status} onChange={(e) => set({ status: e.target.value as BatchStatus })}>
+        <Field label="Stage" hint={split ? 'Split: each part gets a stage of its own.' : status === guess.status ? `${statusName(guess.status)}, because ${guess.statusReason}.` : undefined}>
+          <select value={split ? 'split' : status} disabled={!!split} onChange={(e) => set({ status: e.target.value as BatchStatus })}>
+            {split && <option value="split">Split</option>}
             {BATCH_STATUSES.filter((s) => s.id !== 'split' && s.id !== 'planned').map((s) => (
               <option key={s.id} value={s.id}>
                 {s.label}
@@ -306,6 +316,7 @@ function ImportPreview({ plan, start, toCellar = true, submit, onSubmit, onCance
         <ul className="import-tally">
           <li className="import-tally-wide">{lines.length ? `Ingredient list: ${plural(lines.length, 'ingredient')}` : <span className="import-none">No ingredient list</span>}</li>
           {tally.length ? tally.map(([, text]) => <li key={text}>{text}</li>) : <li className="import-tally-wide import-none">No timeline entries</li>}
+          {split && <li>Splits into {split.parts.length}</li>}
           {plan.notes && <li>Batch notes</li>}
           {plan.reminders.length > 0 && <li>{plural(plan.reminders.length, 'reminder')}</li>}
           {photos > 0 && <li className="import-tally-photo">{plural(photos, 'photo')}: caption only</li>}
@@ -318,6 +329,7 @@ function ImportPreview({ plan, start, toCellar = true, submit, onSubmit, onCance
           the photos to those entries afterwards.
         </p>
       )}
+      {splittingOn && plan.split && <SplitCards plan={plan} split={plan.split} draft={draft} onChange={(patch) => set({ split: { ...draft.split, ...patch }, ...(patch.on ? { racked: new Set([...racked, ...plan.split!.bottleKeys]) } : {}) })} titleOf={titleOf} detailOf={detailOf} />}
       {bottlings.length > 0 && (
         <section className="card import-bottlings">
           <div className="card-head">

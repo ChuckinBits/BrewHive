@@ -9,8 +9,10 @@ import { Switch, toast } from '../components/ui.tsx';
 import { FlavorIcons } from '../icons/FlavorIcon.tsx';
 import { Icon } from '../icons/Icon.tsx';
 import { batchAbv } from '../lib/batch.ts';
+import { listNames } from '../lib/equipment.ts';
 import { fmtDate, fmtPercent, fmtVolume, newId, plural } from '../lib/format.ts';
-import { alreadyHave, bottleTotals, buildImport, choicesFrom, type ImportPicks, type ImportRecords } from '../lib/importing.ts';
+import { alreadyHave, bottleTotals, choicesFrom, type ImportPicks, type ImportRecords } from '../lib/importing.ts';
+import { buildImports, splitOf } from '../lib/importSplit.ts';
 import { newIngredients, type AccountPlan } from '../lib/meadcornerAccount.ts';
 import { Link, goBack, navigate } from '../lib/router.tsx';
 
@@ -54,10 +56,10 @@ export function ImportAccount({ account, picks, chosen, onChosen, toCellar, onTo
   const [error, setError] = useState('');
 
   const own = library ? newIngredients(account.ingredients, library) : [];
-  // Each batch as it would be saved, for its line in the list and the totals.
-  const records = useMemo(() => new Map(account.batches.map((b) => [b.id, buildImport(b, choicesFrom(b, picks.get(b.id)!), [], new Date().toISOString(), newId)])), [account, picks]);
+  // Each batch as it would be saved (with its parts, if it's split), for its line in the list and the totals.
+  const records = useMemo(() => new Map(account.batches.map((b) => [b.id, buildImports(b, choicesFrom(b, picks.get(b.id)!), [], new Date().toISOString(), newId)])), [account, picks]);
   const kept = account.batches.filter((b) => chosen.has(b.id));
-  const total = (of: (r: ImportRecords) => number) => kept.reduce((sum, b) => sum + of(records.get(b.id)!), 0);
+  const total = (of: (r: ImportRecords) => number) => kept.reduce((sum, b) => sum + records.get(b.id)!.reduce((s, r) => s + of(r), 0), 0);
   const entries = kept.reduce((sum, b) => sum + picks.get(b.id)!.entryKeys.size, 0);
   const bottles = total((r) => r.cellar.reduce((sum, c) => sum + c.count, 0));
   const photos = total((r) => r.events.filter((e) => e.photoMissing).length);
@@ -82,10 +84,10 @@ export function ImportAccount({ account, picks, chosen, onChosen, toCellar, onTo
       const added: LibraryIngredient[] = addIngredients ? own.map((i) => ({ ...i, id: newId(), createdAt: stamp, updatedAt: stamp, deletedAt: null })) : [];
       const all = [...(await ingredients.list()), ...added];
       const oldestFirst = [...kept].reverse();
-      const imports = oldestFirst.map((b, i) => buildImport(b, { ...choicesFrom(b, picks.get(b.id)!), toCellar }, all, new Date(now - (oldestFirst.length - i) * APART_MS).toISOString(), newId));
+      const imports = oldestFirst.flatMap((b, i) => buildImports(b, { ...choicesFrom(b, picks.get(b.id)!), toCellar }, all, new Date(now - (oldestFirst.length - i) * APART_MS).toISOString(), newId));
       await saveImport(imports, added);
       navigate('/', { replace: true });
-      toast(`Imported ${plural(imports.length, 'batch', 'batches')}`, {
+      toast(`Imported ${plural(kept.length, 'batch', 'batches')}`, {
         label: 'Undo',
         run: () => void undoImport(imports, added).then(() => toast('Import undone')),
       });
@@ -127,7 +129,8 @@ export function ImportAccount({ account, picks, chosen, onChosen, toCellar, onTo
         <ul>
           {account.batches.map((b) => {
             const pick = picks.get(b.id)!;
-            const { batch, events } = records.get(b.id)!;
+            const [{ batch, events }] = records.get(b.id)!;
+            const split = splitOf(b, pick);
             const abv = batchAbv(batch, events);
             const inBottles = bottleTotals(b, pick);
             return (
@@ -143,8 +146,9 @@ export function ImportAccount({ account, picks, chosen, onChosen, toCellar, onTo
                       {alreadyHave(existing, batch.name, batch.startDate) && <span className="import-chip">Already in BrewHive</span>}
                     </strong>
                     <span className="muted">
-                      {[fmtDate(batch.startDate), batch.volumeL == null ? '' : fmtVolume(batch.volumeL, batch.volumeUnit ?? 'gal'), abv == null ? '' : fmtPercent(abv), statusLabel(batch.status)].filter(Boolean).join(' · ')}
+                      {[fmtDate(batch.startDate), batch.volumeL == null ? '' : fmtVolume(batch.volumeL, batch.volumeUnit ?? 'gal'), abv == null ? '' : fmtPercent(abv), split ? '' : statusLabel(batch.status)].filter(Boolean).join(' · ')}
                     </span>
+                    {split && <span className="import-batch-left">Splits into {split.named ? listNames(split.parts.map((x) => x.tag)) : split.parts.length}</span>}
                     {toCellar && inBottles.left < inBottles.filled && (
                       <span className="import-batch-left">
                         {inBottles.left || 'None'} of {plural(inBottles.filled, 'bottle')} left

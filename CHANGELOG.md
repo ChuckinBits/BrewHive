@@ -39,6 +39,9 @@ versions are releases within a milestone.
 - **Say how many bottles you still have,** for each size in a batch. Only those go in your
   Cellar, and the timeline keeps the full bottling. If they're all gone, one switch on the
   list leaves every bottle out.
+- **Split batches come in as splits.** When a batch was racked into several vessels and your
+  notes name them (A2, B2, Jar 3), each becomes a batch of its own, with the entries that
+  name it. The ones that don't are listed for you to check. Without names it's only offered.
 - Your own MeadCorner ingredients can join your list. The button at the bottom of a new
   batch is now called Import from MeadCorner.
 - **Smart hydrometer readings come in** from a batch's CSV. They were all skipped. The
@@ -50,6 +53,7 @@ versions are releases within a milestone.
   starts as Racked. A new Bottlings list in the preview lets you change any of them.
 - Notes on a bottling go on its bottles too, ingredients counted in pieces have a plain
   count, and files with a year of hydrometer readings fit.
+- The import preview lists the latest entries on top, like a batch's timeline.
 - Taster names suggested for a new tasting always start with the latest, also when two were
   logged in the same minute.
 

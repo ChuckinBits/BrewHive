@@ -127,6 +127,7 @@ src/
     draftSteps.ts   A recipe's steps drafted from a batch's timeline
     csv.ts          Reading CSV files
     importing.ts    Importing a batch from another app: what a file becomes
+    importSplit.ts  Importing a batch that was split: its parts, and what goes to each
     meadcornerAccount.ts  Reading a whole MeadCorner account (JSON)
     meadcorner.ts   Reading a MeadCorner journal (CSV)
     suggest.ts      Name and style suggestions from icons

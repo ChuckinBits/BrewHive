@@ -1,0 +1,262 @@
+{
+ "schemaVersion": 1,
+ "exportedAt": "2026-04-02T18:00:00.000Z",
+ "profile": {
+  "id": "someone",
+  "email": "someone@example.com",
+  "preferredVolumeUnit": "gal"
+ },
+ "customIngredients": [],
+ "tagSets": [],
+ "tags": [],
+ "comments": [],
+ "likes": [],
+ "batches": [
+  {
+   "id": 21,
+   "name": "Meadow Base",
+   "description": "",
+   "gallons": 3,
+   "preferredVolumeUnit": "gal",
+   "startDate": "2026-01-05T18:00:00.000Z",
+   "createdAt": "2026-01-05T18:00:00.000Z",
+   "fermentationCompleted": true,
+   "recipeInstructions": null,
+   "ingredients": [],
+   "gravityReadings": [
+    {
+     "id": 1,
+     "date": "2026-01-05T18:00:00.000Z",
+     "specificGravity": 1.1,
+     "isFinal": false,
+     "notes": ""
+    },
+    {
+     "id": 2,
+     "date": "2026-02-10T18:00:00.000Z",
+     "specificGravity": 1.0,
+     "isFinal": false,
+     "notes": ""
+    },
+    {
+     "id": 3,
+     "date": "2026-03-01T18:00:00.000Z",
+     "specificGravity": 1.01,
+     "isFinal": false,
+     "notes": "B7 after sweetening"
+    },
+    {
+     "id": 4,
+     "date": "2026-03-05T18:00:00.000Z",
+     "specificGravity": 0.998,
+     "isFinal": false,
+     "notes": "A7"
+    },
+    {
+     "id": 5,
+     "date": "2026-03-05T18:00:00.000Z",
+     "specificGravity": 1.008,
+     "isFinal": false,
+     "notes": "B7"
+    },
+    {
+     "id": 6,
+     "date": "2026-03-05T18:00:00.000Z",
+     "specificGravity": 1.0,
+     "isFinal": false,
+     "notes": ""
+    }
+   ],
+   "temperatureReadings": [],
+   "phReadings": [],
+   "stepFeeds": [],
+   "additions": [
+    {
+     "id": 7,
+     "date": "2026-01-05T18:00:00.000Z",
+     "ingredientId": null,
+     "ingredient": "Honey",
+     "category": "Honey",
+     "amount": 9,
+     "unit": "lb",
+     "note": ""
+    },
+    {
+     "id": 8,
+     "date": "2026-03-01T18:00:00.000Z",
+     "ingredientId": null,
+     "ingredient": "Honey",
+     "category": "Honey",
+     "amount": 6,
+     "unit": "oz",
+     "note": "B7 b4 the reading"
+    },
+    {
+     "id": 9,
+     "date": "2026-03-10T18:00:00.000Z",
+     "ingredientId": null,
+     "ingredient": "Honey",
+     "category": "Honey",
+     "amount": 6,
+     "unit": "oz",
+     "note": ""
+    }
+   ],
+   "tastingNotes": [
+    {
+     "id": 12,
+     "date": "2026-03-01T18:00:00.000Z",
+     "rating": 4,
+     "notes": "Bright and sweet"
+    }
+   ],
+   "notes": [
+    {
+     "id": 10,
+     "date": "2026-02-12T18:00:00.000Z",
+     "title": "",
+     "content": "None are pasteurized"
+    },
+    {
+     "id": 11,
+     "date": "2026-03-02T18:00:00.000Z",
+     "title": "",
+     "content": "A7 & C7 off the fruit"
+    }
+   ],
+   "bottlings": [
+    {
+     "id": 13,
+     "date": "2026-02-10T18:00:00.000Z",
+     "bottleCount": 1,
+     "bottleSize": 1,
+     "bottleSizeUnit": "gal",
+     "carbonation": "Still",
+     "notes": "A7: Fern Hollow Mead - a test\nOnto fern tips"
+    },
+    {
+     "id": 14,
+     "date": "2026-02-10T18:00:00.000Z",
+     "bottleCount": 1,
+     "bottleSize": 1,
+     "bottleSizeUnit": "gal",
+     "carbonation": "Still",
+     "notes": "B7 Bramble Bay Mead\nWith 2 lb brambles"
+    },
+    {
+     "id": 15,
+     "date": "2026-02-10T18:00:00.000Z",
+     "bottleCount": 1,
+     "bottleSize": 1,
+     "bottleSizeUnit": "gal",
+     "carbonation": "Still",
+     "notes": "#C7 Racked onto oak"
+    },
+    {
+     "id": 16,
+     "date": "2026-03-20T18:00:00.000Z",
+     "bottleCount": 3,
+     "bottleSize": 750,
+     "bottleSizeUnit": "ml",
+     "carbonation": "Still",
+     "notes": "A7 dry"
+    },
+    {
+     "id": 17,
+     "date": "2026-03-20T18:00:00.000Z",
+     "bottleCount": 2,
+     "bottleSize": 375,
+     "bottleSizeUnit": "ml",
+     "carbonation": "Still",
+     "notes": "B7 sweet"
+    }
+   ],
+   "photos": [],
+   "reminders": [
+    {
+     "id": 1,
+     "remindDate": "2026-06-01T18:00:00.000Z",
+     "message": "Taste them",
+     "isComplete": false
+    }
+   ],
+   "hydrometerAttachments": []
+  },
+  {
+   "id": 22,
+   "name": "Hilltop Session",
+   "description": "",
+   "gallons": 2,
+   "preferredVolumeUnit": "gal",
+   "startDate": "2026-02-05T18:00:00.000Z",
+   "createdAt": "2026-02-05T18:00:00.000Z",
+   "fermentationCompleted": true,
+   "recipeInstructions": null,
+   "ingredients": [],
+   "gravityReadings": [
+    {
+     "id": 18,
+     "date": "2026-02-05T18:00:00.000Z",
+     "specificGravity": 1.06,
+     "isFinal": false,
+     "notes": ""
+    },
+    {
+     "id": 19,
+     "date": "2026-02-20T18:00:00.000Z",
+     "specificGravity": 1.0,
+     "isFinal": false,
+     "notes": ""
+    },
+    {
+     "id": 20,
+     "date": "2026-03-02T18:00:00.000Z",
+     "specificGravity": 1.002,
+     "isFinal": false,
+     "notes": ""
+    }
+   ],
+   "temperatureReadings": [],
+   "phReadings": [],
+   "stepFeeds": [],
+   "additions": [
+    {
+     "id": 21,
+     "date": "2026-02-21T18:00:00.000Z",
+     "ingredientId": null,
+     "ingredient": "Honey",
+     "category": "Honey",
+     "amount": 8,
+     "unit": "oz",
+     "note": ""
+    }
+   ],
+   "tastingNotes": [],
+   "notes": [],
+   "bottlings": [
+    {
+     "id": 22,
+     "date": "2026-02-20T18:00:00.000Z",
+     "bottleCount": 2,
+     "bottleSize": 1,
+     "bottleSizeUnit": "gal",
+     "carbonation": "Still",
+     "notes": ""
+    },
+    {
+     "id": 23,
+     "date": "2026-03-10T18:00:00.000Z",
+     "bottleCount": 5,
+     "bottleSize": 750,
+     "bottleSizeUnit": "ml",
+     "carbonation": "Still",
+     "notes": ""
+    }
+   ],
+   "photos": [],
+   "reminders": [],
+   "hydrometerAttachments": []
+  }
+ ],
+ "hydrometers": []
+}
