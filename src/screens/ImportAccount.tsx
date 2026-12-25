@@ -10,7 +10,7 @@ import { FlavorIcons } from '../icons/FlavorIcon.tsx';
 import { Icon } from '../icons/Icon.tsx';
 import { batchAbv } from '../lib/batch.ts';
 import { fmtDate, fmtPercent, fmtVolume, newId, plural } from '../lib/format.ts';
-import { alreadyHave, buildImport, choicesFrom, type ImportPicks, type ImportRecords } from '../lib/importing.ts';
+import { alreadyHave, bottleTotals, buildImport, choicesFrom, type ImportPicks, type ImportRecords } from '../lib/importing.ts';
 import { newIngredients, type AccountPlan } from '../lib/meadcornerAccount.ts';
 import { Link, goBack, navigate } from '../lib/router.tsx';
 
@@ -129,6 +129,7 @@ export function ImportAccount({ account, picks, chosen, onChosen, toCellar, onTo
             const pick = picks.get(b.id)!;
             const { batch, events } = records.get(b.id)!;
             const abv = batchAbv(batch, events);
+            const inBottles = bottleTotals(b, pick);
             return (
               <li key={b.id} className="import-batch">
                 <input type="checkbox" name={`import-${b.id}`} aria-label={`Import ${pick.name}`} checked={chosen.has(b.id)} onChange={() => toggle(b.id)} />
@@ -144,6 +145,11 @@ export function ImportAccount({ account, picks, chosen, onChosen, toCellar, onTo
                     <span className="muted">
                       {[fmtDate(batch.startDate), batch.volumeL == null ? '' : fmtVolume(batch.volumeL, batch.volumeUnit ?? 'gal'), abv == null ? '' : fmtPercent(abv), statusLabel(batch.status)].filter(Boolean).join(' · ')}
                     </span>
+                    {toCellar && inBottles.left < inBottles.filled && (
+                      <span className="import-batch-left">
+                        {inBottles.left || 'None'} of {plural(inBottles.filled, 'bottle')} left
+                      </span>
+                    )}
                   </span>
                   <Icon name="chevron" size={18} />
                 </Link>
@@ -155,7 +161,7 @@ export function ImportAccount({ account, picks, chosen, onChosen, toCellar, onTo
 
       {(bottles > 0 || own.length > 0) && (
         <section className="card">
-          {bottles > 0 && <Switch label="Add bottles to the Cellar" hint="Turn off if they're all gone. Their bottling stays on the timeline." on={toCellar} onChange={onToCellar} />}
+          {bottles > 0 && <Switch label="Add bottles to the Cellar" hint="Turn off if they're all gone, or tap a batch to say how many are left. Their bottling stays on the timeline." on={toCellar} onChange={onToCellar} />}
           {own.length > 0 && (
             <Switch label={`Add ${plural(own.length, 'custom ingredient')}`} hint="To your ingredients, with their category. Any you already have are left alone." on={addIngredients} onChange={onAddIngredients} />
           )}
