@@ -219,7 +219,7 @@ export function TurnOnSheet({ onClose }: { onClose: () => void }) {
         </Field>
         {!ownServer && (
           <p className="field-hint">
-            For your own brew log only. Accounts used for illegal material are reported where the law requires it. By turning it on you agree to the{' '}
+            For your own brew log only. By turning it on you agree to the{' '}
             <a href={TERMS_URL} target="_blank" rel="noreferrer">
               terms
             </a>
