@@ -65,7 +65,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await phone.go('/more'); await phone.tap('I have a code', phone.card);
   let s = phone.getByRole('dialog', { name: 'Turn on sync and backup' });
   ok(/30 days to change your mind/.test(await flat(s)) && /It’s still being tested\. Keep saving backup files too/.test(await flat(s)), 'turning it on says you can go back a day, and to keep saving backup files');
-  ok(/For your own brew log only\. Accounts used for illegal material are reported where the law requires it\. By turning it on you agree to the terms/.test(await flat(s)), 'and what it’s for, and that you agree to the terms');
+  ok(/For your own brew log only\. By turning it on you agree to the terms/.test(await flat(s)) && !/illegal/.test(await flat(s)), 'and what it’s for, and that you agree to the terms');
   ok((await s.getByRole('link', { name: 'terms' }).getAttribute('href')) === 'https://brewhive.app/terms.html#sync' && (await s.getByRole('link', { name: 'what we store' }).getAttribute('href')) === 'https://brewhive.app/privacy.html#sync', 'with links to them and to what’s stored');
   await phone.shot('1-turn-on');
   await s.getByLabel('Cloud code').fill('hive code 2345'); await phone.tap('Continue', s);
@@ -105,6 +105,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await third.shot('4-links');
 
   // Too many photos in a day
+  const records = () => db.prepare('SELECT COUNT(*) AS n FROM sync_records').get().n;
+  const before = records();
   await phone.evaluate(async () => {
     const db = await new Promise((r) => { const o = indexedDB.open('brewhive'); o.onsuccess = () => r(o.result); });
     const batch = await new Promise((r) => { const q = db.transaction('batches').objectStore('batches').getAll(); q.onsuccess = () => r(q.result[0]); });
@@ -119,7 +121,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     db.close();
   });
   await phone.reload(); await phone.tap('Sync now', phone.card);
-  ok(await until(() => kept.size === 3), 'three photos are sent');
+  ok(await until(() => kept.size === 3 && records() === before + 3), 'three photos are sent, with their records');
   // The one that goes past it still comes.
   limits.downloads = 1;
   await pc.tap('Sync now', pc.card);
