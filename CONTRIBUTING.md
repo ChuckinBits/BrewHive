@@ -44,8 +44,8 @@ Cloudflare would; its types, unit tests and browser check run with the app's. Se
 [server/README.md](server/README.md).
 
 If you change the server, or `Dockerfile`, `compose.yaml` or `docker/`, and have Docker, run
-`node scripts/check-docker.cjs` too. It needs ports 80, 443 and 8788 free, and leaves a BrewHive you
-run with Docker alone.
+`node scripts/check-docker.cjs` too. It has its own ports and data, so it leaves a BrewHive you run
+with Docker alone.
 
 ## Tools in scripts/
 
