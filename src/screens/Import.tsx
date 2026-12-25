@@ -232,7 +232,7 @@ function ImportPreview({ plan, onOtherFile }: { plan: ImportPlan; onOtherFile: (
       {bottlings.length > 0 && (
         <section className="card import-bottlings">
           <h2>Bottlings</h2>
-          <p className="field-hint">Anything over 2 liters starts as Racked. It goes on the timeline, not in the Cellar.</p>
+          <p className="field-hint">Anything over 1.5 liters starts as Racked. It goes on the timeline, not in the Cellar.</p>
           <ul className="import-lines">
             {bottlings.map(({ entry, bottles: b }) => (
               <li key={b.key} className="import-line">

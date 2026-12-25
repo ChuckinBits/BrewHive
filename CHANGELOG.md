@@ -37,7 +37,7 @@ versions are releases within a milestone.
   last reading of each day is kept, with its temperature.
 - **Step feeds keep their gravities and what was fed,** so the ABV counts them. They came in
   as a note, or not at all.
-- **Jugs and carboys no longer land in your Cellar.** A bottling into anything over 2 liters
+- **Jugs and carboys no longer land in your Cellar.** A bottling into anything over 1.5 liters
   starts as Racked. A new Bottlings list in the preview lets you change any of them.
 - Notes on a bottling go on its bottles too, ingredients counted in pieces have a plain
   count, and files with a year of hydrometer readings fit.
