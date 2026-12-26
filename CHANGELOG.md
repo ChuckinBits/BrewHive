@@ -43,6 +43,12 @@ versions are releases within a milestone.
 - Shelf and List are one step: try both, keep the one you like and tap Next.
 - On Recipes and Cellar nothing is ringed, so you can look at the page itself.
 
+### Privacy page
+
+- **It says where data is stored:** short links and synced copies in Cloudflare's Western North
+  America region, and the mailing list with PikaPods in the United States. It also says how
+  sending data there from Europe is covered.
+
 ### Fixed
 
 - In Simple, a new batch no longer has an empty box under Volume.
