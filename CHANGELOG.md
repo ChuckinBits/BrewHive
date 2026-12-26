@@ -21,6 +21,7 @@ versions are releases within a milestone.
   sparkling wine; and Elderflower. Grapes also come in pink, for a rosé.
 - Hops on a mead now suggest a Metheglin, as a braggot needs malt.
 - Changing the type of a new batch changes its icon with it, until you've picked one.
+- An empty shelf, recipe list or cellar shows the icon of what you mostly brew.
 
 ### Settings
 
