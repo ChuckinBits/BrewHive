@@ -79,9 +79,8 @@ versions are releases within a milestone.
 - **More room for the recipes.** Sort is beside the search box, and the text above it is
   gone.
 - **It opens as a list,** and remembers if you pick the shelf instead. The web page at
-  [cloud.brewhive.app/recipes](https://cloud.brewhive.app/recipes) does the same with List
-  and Grid. It keeps that one word in a cookie, set only when you pick, and the
-  [privacy page](https://brewhive.app/privacy.html) says so.
+  [cloud.brewhive.app/recipes](https://cloud.brewhive.app/recipes) opens as a list every
+  time, as it uses no cookies.
 
 ### Lessons
 

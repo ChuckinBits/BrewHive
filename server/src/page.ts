@@ -139,15 +139,15 @@ export function messagePage(title: string, text: string): string {
 
 export type ListView = 'grid' | 'list';
 
-/** Public Recipes. Its choices are in the address, so it needs no scripts. `usual` is the view it has without one there. */
-export function listPage({ recipes, more }: { recipes: Listed[]; more: boolean }, now: Search & { q: string; view: ListView; usual: ListView }): string {
+/** Public Recipes. Its choices are all in the address, so it needs no scripts and remembers nothing. */
+export function listPage({ recipes, more }: { recipes: Listed[]; more: boolean }, now: Search & { q: string; view: ListView }): string {
   const link = (change: Partial<{ type: string; sort: string; view: string; page: number }>, label: string, current?: boolean, cls = '') => {
     const all = { q: now.q, type: now.type ?? '', sort: now.sort, view: now.view, ...change };
     const query = new URLSearchParams();
     if (all.q) query.set('q', all.q);
     if (all.type) query.set('type', all.type);
     if (all.sort !== 'newest') query.set('sort', all.sort);
-    if (change.view || all.view !== now.usual) query.set('view', all.view);
+    if (all.view !== 'list') query.set('view', all.view);
     if (all.page && all.page > 1) query.set('page', String(all.page));
     const text = query.toString();
     return `<a href="/recipes${text && `?${e(text)}`}"${current ? ' aria-current="true"' : ''}${cls && ` class="${cls}"`}>${label}</a>`;
@@ -161,7 +161,7 @@ export function listPage({ recipes, more }: { recipes: Listed[]; more: boolean }
   const none = now.q || now.type || now.page ? '<p>No recipes match. Try fewer words, or another kind.</p>' : '<p>Nothing is listed yet. In BrewHive, share a recipe and pick <strong>Public recipe</strong>.</p>';
   const main = [
     '<h1>Public recipes</h1>',
-    `<form action="/recipes" role="search"><input type="search" name="q" value="${e(now.q)}" maxlength="60" placeholder="Search a name or ingredient" aria-label="Search a name or ingredient">${hidden('type', now.type ?? '')}${hidden('sort', now.sort, 'newest')}${hidden('view', now.view, now.usual)}</form>`,
+    `<form action="/recipes" role="search"><input type="search" name="q" value="${e(now.q)}" maxlength="60" placeholder="Search a name or ingredient" aria-label="Search a name or ingredient">${hidden('type', now.type ?? '')}${hidden('sort', now.sort, 'newest')}${hidden('view', now.view, 'list')}</form>`,
     `<nav aria-label="Kind">${link({ type: '' }, 'All', !now.type)}${OFFERED_TYPES.map((t) => link({ type: t.id }, t.label, now.type === t.id)).join('')}</nav>`,
     `<nav aria-label="Order and view">${link({ sort: 'newest' }, 'Newest', now.sort === 'newest')}${link({ sort: 'name' }, 'Name', now.sort === 'name')}${link({ view: 'grid', page: now.page + 1 }, 'Grid', now.view === 'grid', 'push')}${link({ view: 'list', page: now.page + 1 }, 'List', now.view === 'list')}</nav>`,
     items.length ? `<ul class="books ${now.view}">${items.join('\n')}</ul>` : none,

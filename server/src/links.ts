@@ -58,7 +58,7 @@ export interface LinkServer {
 }
 
 export const HEADERS = {
-  // Any BrewHive can open a link, self-hosted ones too. There are no accounts to protect, and the only cookie is a view (viewFor).
+  // Any BrewHive can open a link, self-hosted ones too. There are no cookies or accounts to protect.
   'Access-Control-Allow-Origin': '*',
   // A deleted link has to stop working at once, so nothing on the way keeps a copy.
   'Cache-Control': 'no-store',
@@ -83,11 +83,10 @@ const reporterCode = (secret: string, link: string, visitor: string) => codeFor(
 const lookPath = async (secret: string, link: string) => `/look/${link}/${await codeFor(secret, `look:${link}`)}`;
 
 /** A page. It runs no scripts and loads nothing, whatever is in the recipe, and search engines are asked to leave it out. */
-const page = (status: number, html: string, more: Record<string, string> = {}) =>
+const page = (status: number, html: string) =>
   new Response(html, {
     status,
     headers: {
-      ...more,
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': 'no-store',
       'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
@@ -225,20 +224,6 @@ async function listing(request: Request, server: LinkServer, visitor: string): P
   return json(200, { listed: !!now?.wanted, state: now?.state ?? 'ok', ...(await server.store.counts(id)) });
 }
 
-/**
- * How to show Public Recipes. With no scripts to remember it, Grid or List is kept in a cookie: only the
- * word, only once one is picked, and only sent to this page. A link from elsewhere doesn't change it.
- */
-function viewFor(request: Request): { view: ListView; usual: ListView; cookie: Record<string, string> } {
-  const { searchParams, protocol } = new URL(request.url);
-  const usual = /(?:^|;\s*)view=grid(?:;|$)/.test(request.headers.get('cookie') ?? '') ? 'grid' : 'list';
-  const asked = searchParams.get('view');
-  if (asked !== 'grid' && asked !== 'list') return { view: usual, usual, cookie: {} };
-  const picked = asked !== usual && (request.headers.get('sec-fetch-site') ?? 'same-origin') === 'same-origin';
-  const cookie = `view=${asked}; Path=/recipes; Max-Age=31536000; SameSite=Lax; HttpOnly${protocol === 'https:' ? '; Secure' : ''}`;
-  return { view: asked, usual, cookie: picked ? { 'Set-Cookie': cookie } : {} };
-}
-
 /** Public Recipes: as a page, or as JSON for the app. */
 async function publicRecipes(request: Request, server: LinkServer): Promise<Response> {
   if (request.method !== 'GET' && request.method !== 'HEAD') return no(405, 'method');
@@ -252,8 +237,8 @@ async function publicRecipes(request: Request, server: LinkServer): Promise<Resp
   };
   const found = await server.store.search(search);
   if (pathname === '/recipes.json') return json(200, found);
-  const { view, usual, cookie } = viewFor(request);
-  return page(200, listPage(found, { ...search, q, view, usual }), cookie);
+  const view: ListView = searchParams.get('view') === 'grid' ? 'grid' : 'list';
+  return page(200, listPage(found, { ...search, q, view }));
 }
 
 /** What whoever runs the server opens from a report: what people said, and what to do about it. */

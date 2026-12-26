@@ -420,9 +420,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok((await w.locator('.books.grid li').count()) === 5 && (await wide()) <= 0, 'or as books');
   await w.screenshot({ path: `${out}/cloudlinks-public-recipes.png`, fullPage: true });
   await w.goto(publicAddress + '/recipes');
-  ok((await w.locator('.books.grid li').count()) === 5, 'and opens that way the next time');
-  await w.getByRole('link', { name: 'List', exact: true }).click(); await w.locator('.books.list').waitFor(); await w.goto(publicAddress + '/recipes');
-  ok((await w.locator('.books.list li').count()) === 5, 'until List is picked again');
+  ok((await w.locator('.books.list li').count()) === 5 && (await w.context().cookies()).length === 0, 'opened again it’s a list, and it keeps no cookies');
   await w.getByRole('searchbox').fill('lemon'); await w.getByRole('searchbox').press('Enter');
   ok(await until(async () => (await w.locator('.books.list li').count()) === 1), 'searching keeps the view');
   ok((await w.getByRole('navigation', { name: 'Kind' }).getByRole('link').allTextContents()).join() === 'All,Mead,Cider,Wine,Other', 'the kinds are the ones a batch can be');

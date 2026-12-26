@@ -95,32 +95,17 @@ test('searches names and ingredients, by kind, in order, a page at a time', asyn
   assert.match(await html('?q=nothing'), /No recipes match/);
 });
 
-test('the page starts as a list, and remembers the view someone picks', async () => {
+test('the page is a list unless its address says otherwise, and sets no cookies', async () => {
   const { server } = setUp();
   await publish(server);
   await listing(server, 'POST');
-  const open = async (query: string, headers: Record<string, string> = {}) => {
-    const got = await handle(new Request(`https://links.test/recipes${query}`, { headers }), server);
-    return { set: got.headers.get('set-cookie'), html: await got.text() };
-  };
-  const first = await open('');
-  assert.match(first.html, /class="books list"/);
-  assert.equal(first.set, null);
-  const picked = await open('?view=grid', { 'sec-fetch-site': 'same-origin' });
-  assert.match(picked.html, /class="books grid"/);
-  assert.equal(picked.set, 'view=grid; Path=/recipes; Max-Age=31536000; SameSite=Lax; HttpOnly; Secure');
-  // Without cookies, the address still carries it.
-  assert.match(picked.html, /href="\/recipes\?type=mead&amp;view=grid"/);
-  const later = await open('', { cookie: 'other=1; view=grid' });
-  assert.match(later.html, /class="books grid"/);
-  assert.match(later.html, /href="\/recipes\?type=mead"/);
-  assert.equal(later.set, null);
-  assert.match((await open('?view=list', { cookie: 'view=grid' })).set!, /^view=list;/);
-  // Someone else's link shows its view and changes nothing.
-  const sent = await open('?view=grid', { 'sec-fetch-site': 'cross-site' });
-  assert.match(sent.html, /class="books grid"/);
-  assert.equal(sent.set, null);
-  assert.match((await open('', { cookie: 'view=<script>' })).html, /class="books list"/);
+  assert.match(await (await ask(server, '/recipes')).text(), /class="books list"/);
+  const got = await ask(server, '/recipes?view=grid');
+  const html = await got.text();
+  assert.match(html, /class="books grid"/);
+  assert.match(html, /href="\/recipes\?type=mead&amp;view=grid"/);
+  assert.match(html, /href="\/recipes"[^>]*>List</);
+  assert.equal(got.headers.get('set-cookie'), null);
 });
 
 test('the page has no scripts, whatever people search for or list', async () => {
