@@ -39,7 +39,7 @@ export function amazonOffered(config: AmazonConfig, hostname: string): boolean {
   return config.tag != null && (config.host === '*' || hostname === config.host);
 }
 
-/** Whether links show: where they're offered, and set on in More (on unless turned off). */
+/** Whether links show: where they're offered, and set on in Settings (on unless turned off). */
 export function amazonLinksOn(config: AmazonConfig, hostname: string, settings: Pick<Settings, 'shoppingLinks'>): boolean {
   return amazonOffered(config, hostname) && settings.shoppingLinks !== false;
 }

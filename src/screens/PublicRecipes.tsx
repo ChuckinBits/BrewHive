@@ -7,7 +7,7 @@ import { Collection, SortSelect, ViewToggle, type ShelfEntry } from '../componen
 import { Book } from '../components/Vessels.tsx';
 import { EmptyState, TopBar } from '../components/ui.tsx';
 import { usePrefs, useSettings } from '../db/store.ts';
-import { BEVERAGE_TYPES, OFFERED_TYPES } from '../db/types.ts';
+import { BEVERAGE_TYPES, OFFERED_TYPES, typeLabel } from '../db/types.ts';
 import { DEFAULT_FLAVOR, getFlavor } from '../icons/FlavorIcon.tsx';
 import { CloudError, searchPublic, type PublicRecipe } from '../lib/cloud.ts';
 import { fmtPercent } from '../lib/format.ts';
@@ -66,7 +66,7 @@ export function PublicRecipesScreen({ q, type }: { q: string; type: string }) {
 
   const items: ShelfEntry[] = (found?.recipes ?? []).map((r) => {
     const icon = r.icons[0] ?? DEFAULT_FLAVOR;
-    const kind = BEVERAGE_TYPES.find((t) => t.id === r.type)?.label ?? 'Other';
+    const kind = BEVERAGE_TYPES.find((t) => t.id === r.type)?.label ?? typeLabel('other');
     return {
       key: r.id,
       to: `/s/${r.id}`,

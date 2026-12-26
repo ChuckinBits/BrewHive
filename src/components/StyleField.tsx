@@ -1,5 +1,5 @@
 // Picks a style for the type: mead, cider, wine and beer each have their own list,
-// Other is free text, and kombucha has no Style field. Each listed
+// Freestyle is free text, and kombucha has no Style field. Each listed
 // style comes with a one-line explanation: shown under the field for the chosen
 // style, beside every option in the picker, and as a hover tip on computers.
 // A custom style can be typed in too.
@@ -10,7 +10,8 @@
 import { useId, useState } from 'react';
 import { styleAbout, styleForType, stylesFor, type BeverageType } from '../db/types.ts';
 import { Icon } from '../icons/Icon.tsx';
-import { suggestFromIcon } from '../lib/suggest.ts';
+import { getFlavor } from '../icons/flavorColors.ts';
+import { defaultIcon, suggestFromIcon } from '../lib/suggest.ts';
 import { Field, Sheet } from './ui.tsx';
 
 interface Props {
@@ -127,6 +128,8 @@ interface Suggestable {
 export function useNameAndStyle<D extends Suggestable>(draft: D, set: (patch: Partial<D>) => void) {
   const [nameAuto, setNameAuto] = useState(draft.name.trim() === '');
   const [styleAuto, setStyleAuto] = useState(false);
+  /** The icon is still the one a new one starts with, so it follows the type. */
+  const [iconAuto, setIconAuto] = useState(draft.name.trim() === '');
 
   /** The suggested name and style for this icon and type, with only the parts that may change. */
   const suggestion = (icon: string, type: BeverageType, style: string): Partial<Suggestable> => {
@@ -151,12 +154,19 @@ export function useNameAndStyle<D extends Suggestable>(draft: D, set: (patch: Pa
       set({ name } as Partial<D>);
     },
     onIcon: (next: { icon: string; extraIcons: string[]; color: string }) => {
+      setIconAuto(false);
       const patch: Partial<Suggestable> = { ...next };
       if (next.icon !== draft.icon) Object.assign(patch, suggestion(next.icon, draft.beverageType, draft.style));
       set(patch as Partial<D>);
     },
     onType: (beverageType: BeverageType) => {
       const style = styleForType(draft.style, beverageType);
+      if (iconAuto) {
+        // Nothing picked yet: it starts over as this type, with its icon.
+        const icon = defaultIcon(beverageType);
+        set({ beverageType, style, icon, color: getFlavor(icon).color } as Partial<D>);
+        return;
+      }
       const patch: Partial<Suggestable> = { beverageType, style, ...suggestion(draft.icon, beverageType, style) };
       // Switching type only renames a name that was suggested; it never fills in an empty one.
       if (!(nameAuto && draft.name.trim())) delete patch.name;

@@ -17,7 +17,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const unit = async (name) => (await p.locator('.library-row', { has: p.locator('.library-name', { hasText: new RegExp('^' + name + '$') }) }).locator('.muted').textContent()).trim();
   const list = async () => { await p.goto(BASE + '/#/ingredients'); await p.waitForTimeout(500); };
   const setVolume = async (u) => {
-    await p.goto(BASE + '/#/more'); await p.waitForTimeout(400);
+    await p.goto(BASE + '/#/settings'); await p.waitForTimeout(400);
     await p.getByRole('group', { name: 'Volume and weight units' }).getByRole('button', { name: u === 'L' ? 'Metric' : 'US' }).click(); await p.waitForTimeout(500);
   };
   await list();

@@ -34,34 +34,26 @@ export interface Lesson {
   needs?: FeatureId[];
 }
 
-const view = (c: StepContext, screen: string) => c.settings.views?.[screen] ?? 'shelf';
-const SCREENS: Record<string, string> = { '/': 'Batches', '/recipes': 'Recipes', '/cellar': 'Cellar', '/more': 'More' };
+const SCREENS: Record<string, string> = { '/': 'Batches', '/recipes': 'Recipes', '/cellar': 'Cellar', '/more': 'More', '/settings': 'Settings' };
 export const screenName = (path: string) => SCREENS[path] ?? 'that screen';
 
 export const LESSONS: Lesson[] = [
   {
     id: 'getting-around',
     title: 'Getting around',
-    about: 'The four tabs, Shelf and List, and setting BrewHive up for you.',
+    about: 'The four tabs, Shelf and List, and setting BrewHive up for you in Settings.',
     steps: [
       {
         at: '/',
+        target: 'tabs',
         title: 'Batches',
         text: "BrewHive has four tabs along the bottom. This is Batches: every brew you're making or have made, each in its vessel on a shelf.",
       },
       {
         at: '/',
-        target: 'view-list',
-        title: 'List view',
-        text: 'Tap List view to see your batches as a list instead.',
-        doneWhen: (c) => view(c, 'batches') === 'list',
-      },
-      {
-        at: '/',
-        target: 'view-shelf',
-        title: 'Shelf view',
-        text: 'Tap Shelf view to go back. Each screen remembers the view you pick.',
-        doneWhen: (c) => view(c, 'batches') === 'shelf',
+        target: 'view',
+        title: 'Shelf or List',
+        text: 'Tap List view to see your batches as a list instead. Keep the one you like best, then tap Next. Each screen remembers the view you pick.',
       },
       {
         at: '/',
@@ -78,7 +70,6 @@ export const LESSONS: Lesson[] = [
       },
       {
         at: '/recipes',
-        target: 'view',
         title: 'Recipes',
         text: "A recipe is a way to make something you'll brew again, such as a mead you liked. You start a batch from one. Shelf and List work here too.",
       },
@@ -91,7 +82,6 @@ export const LESSONS: Lesson[] = [
       },
       {
         at: '/cellar',
-        target: 'view',
         title: 'Cellar',
         text: "The cellar holds the bottles you've made: how many are left, how they're aging, and each one you open. Shelf and List here too.",
       },
@@ -105,10 +95,29 @@ export const LESSONS: Lesson[] = [
       {
         at: '/more',
         title: 'More',
-        text: "More has your settings, the ingredient library, calculators, reminders and backups. Let's set it up for you.",
+        text: 'More has the ingredient library, calculators, statistics, reminders and backups, and the settings.',
       },
       {
         at: '/more',
+        target: 'backup',
+        title: 'Your brew log is yours',
+        text: "Everything you log stays on this device: there's no account, and no copy of your brew log anywhere else. Save a backup file now and then, so you never lose it.",
+      },
+      {
+        at: '/more',
+        target: 'more-settings',
+        title: 'Settings',
+        text: "Let's set BrewHive up for you. Tap Settings.",
+        doneWhen: (c) => c.path === '/settings',
+      },
+      {
+        at: '/settings',
+        target: 'brews',
+        title: 'What you mostly brew',
+        text: 'New batches, recipes and bottles start as this, with its icon. You can still brew anything: pick another type as you add it.',
+      },
+      {
+        at: '/settings',
         target: 'more-mode',
         title: 'Mode',
         text: (c) =>
@@ -117,41 +126,35 @@ export const LESSONS: Lesson[] = [
             : "You're in Advanced. Customize turns off what you don't use, and Simple keeps just the log.",
       },
       {
-        at: '/more',
-        target: 'backup',
-        title: 'Your brew log is yours',
-        text: "Everything you log stays on this device: there's no account, and no copy of your brew log anywhere else.",
-      },
-      {
-        at: '/more',
+        at: '/settings',
         target: 'units-volume',
         title: 'Volume and weight',
         text: 'Pick US (gallons, ounces, pounds) or Metric (liters, grams).',
       },
       {
-        at: '/more',
+        at: '/settings',
         target: 'units-temp',
         title: 'Temperature',
         text: 'And °F or °C.',
       },
       {
-        at: '/more',
+        at: '/settings',
         target: 'units-currency',
         title: 'Currency',
         text: 'The currency for prices and what batches cost.',
         shows: (c) => c.features.costs,
       },
       {
-        at: '/more',
+        at: '/settings',
         target: 'appearance',
         title: 'Appearance',
         text: 'Light, Dark, or Auto to follow your device.',
       },
       {
-        at: '/more',
-        target: 'backup',
-        title: 'Save a backup',
-        text: "That's BrewHive set up. Last thing: save a backup file now and then, so you never lose your brew log. When you're done with the sample batches, clear them near the bottom of More.",
+        at: '/settings',
+        target: 'sample-data',
+        title: 'All set',
+        text: "That's BrewHive set up. When you're done with the sample batches, clear them here.",
       },
     ],
   },

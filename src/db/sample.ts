@@ -9,6 +9,7 @@ import { costOf } from '../lib/cost.ts';
 import { daysFromToday, newId } from '../lib/format.ts';
 import { addHours, fermaidOGrams, goFerm } from '../lib/nutrients.ts';
 import { entryFromLine, joinAmount } from '../lib/stages.ts';
+import { RESTORABLE, deletedSamples, type RestorableStore } from '../lib/samples.ts';
 import { planSplit } from '../lib/split.ts';
 import { snapshotOf } from '../lib/versions.ts';
 
@@ -91,23 +92,54 @@ const SAMPLE_STORES: StoreName[] = ['recipes', 'batches', 'events', 'cellar', 'p
 // Records kept (a cleared sample's are flagged deleted, and come back when it's loaded again).
 const idsIn = async (store: StoreName) => new Set((await getAll<{ id: string; deletedAt?: string | null }>(store)).filter((r) => !r.deletedAt).map((r) => r.id));
 
+let loading: Promise<void> | null = null;
+
 /**
- * Loads the sample data, and remembers what it added (everything that wasn't there before), so
- * Clear the sample data takes away just that.
+ * Loads the sample data, once: with it loaded already, only what was deleted since comes back. A
+ * second tap while it's loading waits for the first.
  */
-export async function loadSampleData(): Promise<void> {
+export function loadSampleData(): Promise<void> {
+  loading ??= (async () => {
+    if (hasSampleData(await loadSettings())) await restoreSampleData();
+    else await addSampleData();
+  })().finally(() => {
+    loading = null;
+  });
+  return loading;
+}
+
+/** Adds it, and remembers what was added (everything that wasn't there before), so Clear the sample data takes away just that. */
+async function addSampleData(): Promise<void> {
   const before = new Map<StoreName, Set<string>>();
   for (const store of SAMPLE_STORES) before.set(store, await idsIn(store));
   await writeSampleData();
   const ids: Record<string, string[]> = {};
   for (const store of SAMPLE_STORES) ids[store] = [...(await idsIn(store))].filter((id) => !before.get(store)!.has(id));
-  const earlier = (await loadSettings()).sample?.ids ?? {};
-  for (const store of SAMPLE_STORES) ids[store] = [...new Set([...(earlier[store] ?? []), ...ids[store]])];
   await saveSettings({ sample: { loadedAt: new Date().toISOString(), ids } });
 }
 
 /** Whether sample data is loaded (and not cleared since). */
 export const hasSampleData = (settings: Pick<Settings, 'sample'>) => !!settings.sample && Object.values(settings.sample.ids).some((list) => list.length > 0);
+
+/** The sample batches, recipes, bottles and equipment that were deleted, by store. */
+async function deletedSampleData(): Promise<Map<RestorableStore, { id: string }[]>> {
+  const ids = (await loadSettings()).sample?.ids ?? {};
+  const deleted = new Map<RestorableStore, { id: string }[]>();
+  for (const store of RESTORABLE) {
+    const gone = deletedSamples(await getAll<{ id: string }>(store), ids[store]);
+    if (gone.length) deleted.set(store, gone);
+  }
+  return deleted;
+}
+
+/** Whether any of the sample data was deleted, for Restore sample data. */
+export const anySampleDeleted = async () => (await deletedSampleData()).size > 0;
+
+/** Brings back the samples that were deleted, as they were. A batch's timeline and a bottle's pours were kept with them. */
+async function restoreSampleData(): Promise<void> {
+  const now = new Date().toISOString();
+  for (const [store, gone] of await deletedSampleData()) await putMany(store, gone.map((r) => ({ ...r, deletedAt: null, updatedAt: now })));
+}
 
 /**
  * Takes away the sample data, and what was added to it since: entries, reminders and photos on a

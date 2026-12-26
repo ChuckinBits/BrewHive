@@ -26,7 +26,9 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const names = async (name) => (await section(name).locator('.shop-name').allTextContents().catch(() => [])).map((t) => t.replace(/\s+/g, ' ').trim());
   const badges = async () => {
     const link = p.locator('.more-link', { hasText: 'Shopping list' });
-    return { urgent: await text(link.locator('.shop-badge:not(.shop-badge-low)')), low: await text(link.locator('.shop-badge-low')) };
+    // Read as they are now: a badge that isn't there is '', not something to wait for
+    const badge = async (selector) => (await link.locator(selector).allTextContents()).join(' ').trim();
+    return { urgent: await badge('.shop-badge:not(.shop-badge-low)'), low: await badge('.shop-badge-low') };
   };
   const ingredientPage = async (name) => { await open('#/ingredients'); await p.locator('.library-row', { has: p.locator('.library-name', { hasText: new RegExp('^' + name + '$') }) }).click(); await p.getByRole('region', { name: 'Stock' }).waitFor(); };
 
@@ -111,7 +113,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => (await p.locator('.empty').count()) === 1), 'all cleared');
 
   // 2. Sample data: short for batches, and the badges
-  await open('#/more'); await p.getByRole('button', { name: 'Add sample data' }).click(); await p.waitForTimeout(900);
+  await open('#/settings'); await p.getByRole('button', { name: 'Add sample data' }).click(); await p.waitForTimeout(900);
   await open('#/more');
   ok(await until(async () => JSON.stringify(await badges()) === JSON.stringify({ urgent: '2', low: '' })), 'More shows a red 2 (two short for batches) and no yellow');
   await ingredientPage('Lalvin 71B');

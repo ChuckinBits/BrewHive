@@ -397,6 +397,7 @@ export function cleanSettings(incoming: unknown, current: Settings): Settings {
   if (isText(incoming.currency) && /^[A-Z]{3}$/.test(incoming.currency)) out.currency = incoming.currency;
   if (typeof incoming.hideIngredientAdd === 'boolean') out.hideIngredientAdd = incoming.hideIngredientAdd;
   if (typeof incoming.suggestReminders === 'boolean') out.suggestReminders = incoming.suggestReminders;
+  if (oneOf(incoming.brews, BEVERAGE_IDS)) out.brews = incoming.brews as Settings['brews'];
   if (oneOf(incoming.mode, ['simple', 'advanced'])) out.mode = incoming.mode as Settings['mode'];
   if (incoming.features && typeof incoming.features === 'object') {
     const features: NonNullable<Settings['features']> = {};

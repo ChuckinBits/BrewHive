@@ -7,6 +7,55 @@ versions are releases within a milestone.
 
 ## Unreleased
 
+### What you mostly brew
+
+- **BrewHive asks what you mostly brew on a first visit:** mead, cider, wine or Freestyle. New
+  batches, recipes and bottles start as that, with its icon: a drop of honey, an apple, grapes
+  or a blue drop called Splash. If you already use BrewHive, it goes by what most of your
+  batches are. Change it in Settings.
+- **Freestyle** is the new name for Other, for ginger beer, tepache and anything else.
+- **Icons suggest a style for cider and wine too,** as they do for mead: a pear is a Perry,
+  berries make a Fruit cider, and green grapes a White wine. A name or style you typed stays.
+- **Five new icons:** Grain, for a braggot; Sugar in white or brown, for an applewine or a New
+  England cider; Snowflake, for ice cider and ice wine; Bubbles in white, gold or pink, for
+  sparkling wine; and Elderflower. Grapes also come in pink, for a rosé.
+- Hops on a mead now suggest a Metheglin, as a braggot needs malt.
+- Changing the type of a new batch changes its icon with it, until you've picked one.
+
+### Settings
+
+- **Settings have a page of their own, at the top of More:** what you mostly brew, Simple or
+  Advanced, units, the theme, photos, and the sample data and erasing. More is about a third
+  shorter.
+- The Getting around lesson shows you Settings, and what you mostly brew.
+
+### Sample data
+
+- **Sample data is added only once.** With it on your shelf, Add sample data is hidden, so you
+  can't end up with several sets.
+- **Restore sample data** shows once you've deleted a sample batch, recipe, bottle or piece of
+  equipment, and brings back only what you deleted, a batch with its timeline.
+
+### Getting around lesson
+
+- The first step rings the four tabs it talks about.
+- Shelf and List are one step: try both, keep the one you like and tap Next.
+- On Recipes and Cellar nothing is ringed, so you can look at the page itself.
+
+### Fixed
+
+- In Simple, a new batch no longer has an empty box under Volume.
+- Back in a lesson works from every step. After a step that had you tap something, it jumped
+  straight forward again.
+- In a lesson, the arrow to something off screen no longer stays for the next step.
+
+### For contributors
+
+- **The browser checks finish sooner:** six of them waited 30 seconds or more for something that
+  isn't on the page. The four machines that share them now each get about as much to do.
+- A check that waits over 20 seconds on one step is named at the end of the run, and as a
+  warning on the pull request.
+
 ## v0.4.4 – 2026-12-26
 
 ### Statistics

@@ -59,6 +59,7 @@ const assert = (cond, msg) => { if (!cond) throw new Error('ASSERT: ' + msg); co
   await download.saveAs(file);
   const backup = JSON.parse(fs.readFileSync(file, 'utf8'));
   assert(backup.app === 'brewhive' && backup.data.batches.length === 11 && backup.data.recipes.length === 3, `backup holds 11 batches and 3 recipes (${download.suggestedFilename()})`);
+  await page.goto(base + '#/settings');
   await page.getByRole('button', { name: 'Erase everything' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Erase everything' }).click();
   await page.getByText('Everything was erased').waitFor();
@@ -83,6 +84,7 @@ const assert = (cond, msg) => { if (!cond) throw new Error('ASSERT: ' + msg); co
   assert(true, 'a non-backup file is refused with a clear message');
 
   // Units: switch to liters and check a detail screen
+  await page.goto(base + '#/settings');
   await page.getByRole('group', { name: 'Volume and weight units' }).getByRole('button', { name: 'Metric' }).click();
   await page.goto(base + '#/recipes');
   await page.getByRole('link', { name: /First Traditional/ }).click();
@@ -106,7 +108,7 @@ const assert = (cond, msg) => { if (!cond) throw new Error('ASSERT: ' + msg); co
   assert(!overflow, 'no sideways scroll at 1200 px');
   await page.setViewportSize({ width: 320, height: 640 });
   await page.waitForTimeout(400);
-  for (const hash of ['#/', '#/recipes', '#/cellar', '#/more', '#/batches/new']) {
+  for (const hash of ['#/', '#/recipes', '#/cellar', '#/more', '#/settings', '#/batches/new']) {
     await page.goto(base + hash);
     await page.waitForTimeout(300);
     const o = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);

@@ -83,7 +83,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.screenshot({ path: out + '/stock-card.png', fullPage: true });
 
   // 8. With sample data: batches have used some, and batch lines show what's on hand
-  await open('#/more');
+  await open('#/settings');
   await p.getByRole('button', { name: 'Add sample data' }).click(); await p.waitForTimeout(800);
   await openIngredient('Clover honey');
   ok(await until(async () => (await text(card.locator('.stock-big'))) === '9 lb on hand'), 'sample Clover honey: bought 12 lb, Bramble #2 used 3 lb, 9 lb left');

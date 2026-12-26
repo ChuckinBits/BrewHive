@@ -33,11 +33,11 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await pickIcon('Maple');
   ok(await until(async () => (await name() === 'Maple Melomel' && (await style()).includes('Melomel'))), 'the chosen style is kept for a new icon');
   const kinds = () => p.getByRole('combobox', { name: 'Type' }).locator('option').allTextContents();
-  ok((await kinds()).join() === 'Mead,Cider,Wine,Other', 'a new batch can be mead, cider, wine or other: beer and kombucha aren’t offered for now');
+  ok((await kinds()).join() === 'Mead,Cider,Wine,Freestyle', 'a new batch can be mead, cider, wine or Freestyle: beer and kombucha aren’t offered for now');
   await type('cider');
   ok(await until(async () => ((await style()).includes('Choose a style') && await name() === 'Maple Cider')), 'on a cider, the mead style is cleared');
   await type('other');
-  ok(await until(async () => (await p.getByRole('textbox', { name: 'Style' }).count() === 1)), 'Other has a free-text style');
+  ok(await until(async () => (await p.getByRole('textbox', { name: 'Style' }).count() === 1)), 'Freestyle has a free-text style');
   await type('wine'); await pickIcon('Raspberry');
   ok(await until(async () => (await name() === 'Raspberry Wine')), 'Raspberry Wine');
   await p.getByRole('textbox', { name: 'Name' }).fill('My Wine');
@@ -57,13 +57,13 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.goto(BASE + '/#/recipes/new'); await p.waitForSelector('form');
     await pickIcon('Apple');
   ok(await until(async () => (await name() === 'Apple Cyser')), 'recipe form suggests too (Apple Cyser)');
-  ok((await kinds()).join() === 'Mead,Cider,Wine,Other', 'with the same kinds');
+  ok((await kinds()).join() === 'Mead,Cider,Wine,Freestyle', 'with the same kinds');
   // A recipe that's already beer, from before or from someone else, keeps it and its styles
   await p.getByRole('button', { name: /^(Save|Add|Create)/ }).last().click(); await p.locator('.hero').waitFor();
   const id = (await p.evaluate(() => location.hash)).split('/').pop();
   await p.evaluate((id) => new Promise((done) => { const o = indexedDB.open('brewhive'); o.onsuccess = () => { const t = o.result.transaction('recipes', 'readwrite'); const s = t.objectStore('recipes'); const g = s.get(id); g.onsuccess = () => s.put({ ...g.result, beverageType: 'beer', style: 'Stout' }); t.oncomplete = () => { o.result.close(); done(); }; }; }), id);
   await p.goto(BASE + '/#/recipes/' + id + '/edit'); await p.reload(); await p.waitForSelector('form');
-  ok((await kinds()).join() === 'Mead,Cider,Wine,Beer,Other' && /Stout/.test(await style()), 'one that’s already beer still is when edited');
+  ok((await kinds()).join() === 'Mead,Cider,Wine,Beer,Freestyle' && /Stout/.test(await style()), 'one that’s already beer still is when edited');
   await p.locator('.select-button').click();
   ok(await until(async () => (await p.getByRole('dialog').getByRole('button', { name: /^Stout/ }).count() === 1 && await p.getByRole('dialog').getByRole('button', { name: /^Melomel/ }).count() === 0)), 'with beer styles');
   await p.keyboard.press('Escape');

@@ -94,7 +94,7 @@ export function localeCurrency(locale: string): string {
   return byRegion[region] ?? (euro.includes(region) ? 'EUR' : 'USD');
 }
 
-/** Currencies offered in More. */
+/** Currencies offered in Settings. */
 export const CURRENCIES = ['USD', 'CAD', 'EUR', 'GBP', 'AUD', 'NZD', 'CHF', 'SEK', 'NOK', 'DKK', 'PLN', 'CZK', 'JPY', 'INR', 'BRL', 'MXN', 'ZAR', 'SGD', 'HKD', 'KRW', 'CNY'];
 
 /** A money amount in the chosen currency, such as $42.10. */

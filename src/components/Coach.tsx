@@ -113,6 +113,9 @@ export function Coach() {
       setAway(null);
       return;
     }
+    // Each step starts afresh: an arrow or a ring left from the one before would stay.
+    setBox(null);
+    setAway(null);
     let frame = 0;
     let current: Box | null = null;
     let dir: 'up' | 'down' | null = null;
@@ -156,7 +159,15 @@ export function Coach() {
     const el = step.target ? findTarget(step.target) : null;
     if (el) glideTo(el, tip.current?.offsetHeight ?? 0);
   };
+  /** Back a step, on the step's own screen: one done by going to another tab would only move on again. */
+  const back = () => {
+    navigate(steps[index - 1].at);
+    void goToStep(index - 1);
+  };
   const pad = 6;
+  // In the tab bar, the ring keeps its glow on the screen: its edges are the screen's.
+  const edge = (at: number, size: number) => (box?.fixed ? Math.min(at, size - 4) : at);
+  const start = (at: number) => (box?.fixed ? Math.max(at, 4) : at);
   const stepKey = `${lesson.id}:${index}`;
   const folded = foldedAt === stepKey;
 
@@ -171,9 +182,9 @@ export function Coach() {
             aria-hidden="true"
             style={{
               top: box.top - pad,
-              left: box.left - pad,
-              width: box.width + pad * 2,
-              height: box.height + pad * 2,
+              left: start(box.left - pad),
+              width: edge(box.left + box.width + pad, window.innerWidth) - start(box.left - pad),
+              height: edge(box.top + box.height + pad, window.innerHeight) - (box.top - pad),
               borderRadius: box.radius + pad,
             }}
           />,
@@ -219,7 +230,7 @@ export function Coach() {
             <p className="coach-tip-text">{elsewhere ? `This step is on ${screenName(step.at)}.` : text}</p>
             <div className="coach-tip-actions">
               {index > 0 && (
-                <button type="button" className="btn btn-small" onClick={() => void goToStep(index - 1)}>
+                <button type="button" className="btn btn-small" onClick={back}>
                   Back
                 </button>
               )}

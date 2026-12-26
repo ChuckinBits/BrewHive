@@ -16,10 +16,13 @@ npm run checks                     # all of them, against `vite preview` on port
 npm run checks -- stagefwd v024grid   # just these
 npm run checks -- --jobs=4         # more at once (default 2)
 npm run checks -- --shard=2/4      # the second of four even shares, as CI runs them
+npm run checks -- --save-times     # and note how long each one took
 ```
 
-On a pull request, four machines each run one share at the same time. A new check falls into a
-share by itself. To add a machine, add a number to the list in `.github/workflows/ci.yml`.
+On a pull request, four machines each run one share at the same time. They're shared out by how long
+each check takes, from `times.json`. A new check falls into a share by itself, counted as a typical
+one. If the machines stop finishing at about the same time, run them all with `--save-times`. To add
+a machine, add a number to the list in `.github/workflows/ci.yml`.
 
 To check a server you already run, such as `npm run dev`, set `BREWHIVE_URL`:
 
@@ -31,6 +34,9 @@ Assertions that read the page wait for their condition (up to 5 seconds, or `CHE
 milliseconds), since the page can lag a moment behind a click or a save on a slow machine.
 A failing check runs once more. If it passes then, it's reported as **flaky**: usually the
 check read the page a moment too early, and it should wait for what it expects instead.
+A step over 20 seconds is listed as **SLOW**, and as a warning on the pull request. Usually the check
+reads something that isn't on the page: Playwright waits 30 seconds for it, and a `.catch` hides that.
+To see that something is gone, use `count()` or `allTextContents()`, which don't wait.
 Sample data is still being saved when the shelf appears, its bottles and supplies nearly last: a
 check that uses those waits for the **Sample data added** toast.
 Screenshots land in `checks/.shots/` (not committed); CI keeps them when a run fails.
@@ -54,6 +60,8 @@ Most are named after the issue or release they were written for:
 | `cellarstats` | Cellar stats: the counts by year, and the pages for bottles drank (favorites, latest), gifted (people, renaming and joining them, gifts with no name) and competitions (Competition and Result, awards), editing a pour from them |
 | `statistics` | Statistics in More: totals, each kind with its styles, records and what ferments most; yeasts by rating and speed, one yeast, and its line on a batch and its ingredient; people, and renaming one across gifts and tastings; metric |
 | `styles` | Styles: the cider list, Something else by button and by Enter on a batch, a recipe and bottles, a batch or recipe without a style showing its type, and bottles following their batch's type |
+| `samplerestore` | Sample data: added once, Add hidden after; a deleted sample batch or recipe restored by itself, with its timeline; an emptied shelf; clearing and adding again |
+| `startingtype` | What you mostly brew: asked on a first visit, set in Settings, worked out from your batches if you were never asked; what new batches, recipes and bottles start as; names and styles suggested by icons for cider and wine; Settings and its line in More |
 | `publicstats` | Views and adds of public recipes: counted from the web page, the app and Import, not for chat previews or unlisted links, and shown to their owner in Statistics, with the server unreachable, off the list and deleted |
 | `editsugar` | Sugar added with several sweeteners, and editing them: changing, adding, removing or clearing; the estimate by volume; saving a new sweetener to your ingredients |
 | `stageat`, `stagefwd`, `ogfgprimary`, `logstages` | Timeline stages and logging ingredients |
@@ -95,4 +103,8 @@ Most are named after the issue or release they were written for:
 | `ownserver` | Your own server, run as `server/README.md` says: the app, short links and sync, with a photo, from one program, with nothing sent anywhere else |
 | `preview` | The one-file preview (`npm run build:preview`): demo mode, sync and links with their stand-ins, no service worker, nothing loaded from elsewhere but fonts |
 
-New features get a check here, in the same style.
+## Adding one
+
+New features and bug fixes get a check, in the same style. Add to the check that already covers that
+part of the app if there is one, rather than starting a new file, and don't repeat what another one
+confirms. Taking something out needs no check of its own: update the ones that expected it.

@@ -28,7 +28,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.getByLabel('Name').fill('Grandma\'s spice blend'); await p.getByRole('button', { name: 'Add ingredient', exact: true }).click(); await p.waitForURL(/#\/ingredients$/);
   await p.locator('.library-row', { has: p.locator('.library-name', { hasText: /^Hibiscus$/ }) }).click(); await p.waitForSelector('form');
   await p.getByLabel('Notes').fill('Steep, do not boil'); await p.getByRole('button', { name: 'Save ingredient' }).click(); await p.waitForURL(/#\/ingredients$/);
-  await open('#/more'); await p.getByRole('button', { name: 'Add sample data' }).click(); await p.waitForTimeout(800);
+  await open('#/settings'); await p.getByRole('button', { name: 'Add sample data' }).click(); await p.waitForTimeout(800);
   await open('#/ingredients');
   const before = await names();
   ok(before.length === 103, '103 ingredients: 100 starters, 2 from the samples, 1 of mine');

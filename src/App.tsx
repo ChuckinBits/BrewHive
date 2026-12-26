@@ -26,6 +26,7 @@ import { PublicStatsScreen } from './screens/PublicStats.tsx';
 import { PeopleScreen, StatisticsPersonScreen, StatisticsScreen, YeastScreen, YeastsScreen } from './screens/Statistics.tsx';
 import { CellarStatsScreen, CompetitionsScreen, DrankScreen, GiftedScreen, GiftedToScreen } from './screens/CellarStats.tsx';
 import { startSync } from './lib/sync.ts';
+import { SettingsScreen } from './screens/Settings.tsx';
 import { MoreScreen } from './screens/More.tsx';
 import { ImportScreen } from './screens/Import.tsx';
 import { EquipmentScreen } from './screens/Equipment.tsx';
@@ -51,7 +52,7 @@ const isShared = (path: string) => /^\/[rs](\/|$)/.test(path);
 function activeTab(path: string): string {
   if (path.startsWith('/recipes') || isShared(path)) return '/recipes';
   if (path.startsWith('/cellar')) return '/cellar';
-  if (path.startsWith('/more') || isSyncPage(path) || path.startsWith('/ingredients') || path.startsWith('/equipment') || path.startsWith('/shopping') || path.startsWith('/calculators') || path.startsWith('/reminders') || path.startsWith('/statistics')) return '/more';
+  if (path.startsWith('/more') || path.startsWith('/settings') || isSyncPage(path) || path.startsWith('/ingredients') || path.startsWith('/equipment') || path.startsWith('/shopping') || path.startsWith('/calculators') || path.startsWith('/reminders') || path.startsWith('/statistics')) return '/more';
   return '/';
 }
 
@@ -85,6 +86,7 @@ function pickScreen(path: string, query: URLSearchParams, isNew: boolean): React
   if (path === '/cellar/new') return <CellarFormScreen />;
   if ((m = matchPath('/cellar/:id/edit', path))) return <CellarFormScreen id={m.id} />;
   if ((m = matchPath('/cellar/:id', path))) return <CellarDetailScreen id={m.id} />;
+  if (path === '/settings') return <SettingsScreen />;
   if (path === '/more') return <MoreScreen toSharing={query.get('open') === 'sharing'} />;
   if (isSyncPage(path)) return <MoreScreen sync={{ code: syncCode(path) }} />;
   // One screen for both, so an account's choices stay while you look at a batch.
@@ -217,7 +219,7 @@ export function App() {
       </main>
       {!isForm && (
         <nav className="tabbar" aria-label="Main">
-          <div className="tabbar-inner">
+          <div className="tabbar-inner" data-tour="tabs">
             {TABS.map((tab) => (
               <Link key={tab.to} to={tab.to} data-tour={`tab-${tab.label.toLowerCase()}`} className={tab.to === current ? 'tab tab-on' : 'tab'} aria-current={tab.to === current ? 'page' : undefined}>
                 <span className="tab-pill">

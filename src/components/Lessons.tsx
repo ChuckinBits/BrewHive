@@ -1,7 +1,7 @@
 // The list of lessons, in More, and starting, stopping and finishing one. The lesson itself is
 // shown by Coach.
 
-import { loadSettings, saveSettings, useFeatures, useSettings } from '../db/store.ts';
+import { batches, loadSettings, saveSettings, useFeatures, useSettings } from '../db/store.ts';
 import { clearSampleData, hasSampleData, loadSampleData } from '../db/sample.ts';
 import type { Settings } from '../db/types.ts';
 import { lessonsFor, type Lesson } from '../lib/lessons.ts';
@@ -12,10 +12,10 @@ import { ConfirmSheet, toast } from './ui.tsx';
 type LessonState = NonNullable<Settings['lessons']>;
 const stateOf = (s: Settings): LessonState => s.lessons ?? { done: [], active: null };
 
-/** Starts a lesson from its first step, on its first screen (with the sample batches, if they've gone). */
+/** Starts a lesson from its first step, on its first screen (with the sample batches, if they've gone or the shelf is empty). */
 export async function startLesson(lesson: Lesson): Promise<void> {
   const settings = await loadSettings();
-  if (!hasSampleData(settings)) await loadSampleData();
+  if (!hasSampleData(settings) || (await batches.list()).length === 0) await loadSampleData();
   await saveSettings({ lessons: { ...stateOf(settings), active: { id: lesson.id, step: 0 } } });
   navigate(lesson.steps[0].at);
 }

@@ -24,7 +24,9 @@ import { cleanIngredients } from '../lib/stages.ts';
 import { Collection, SortSelect, ViewToggle, byRating, type ShelfEntry } from '../components/Shelf.tsx';
 import { Book } from '../components/Vessels.tsx';
 import { ConfirmSheet, EmptyState, Fab, Field, RatingBadge, RatingCard, Stat, TopBar, UnitField, VOLUME_UNITS, toast } from '../components/ui.tsx';
-import { DEFAULT_FLAVOR, getFlavor, iconsOf } from '../icons/FlavorIcon.tsx';
+import { startingType } from '../lib/brews.ts';
+import { NAME_EXAMPLES, defaultIcon } from '../lib/suggest.ts';
+import { getFlavor, iconsOf } from '../icons/FlavorIcon.tsx';
 import { Icon } from '../icons/Icon.tsx';
 import { L_PER_GAL, abv, withFed } from '../lib/calc.ts';
 import { fmtDateShort, fmtFed, fmtPercent, fmtSG, fmtVolume, fmtVolumeBoth, parseNum, plural, volumeFromInput, volumeToInput, toLocalMinute } from '../lib/format.ts';
@@ -406,11 +408,12 @@ export function RecipeFormScreen({ id, focus }: { id?: string; focus?: string | 
   const loaded = useQuery<Loaded | null>(async () => {
     const volumeUnit = volumeUnitOf(await loadSettings());
     if (!id) {
+      const brews = await startingType();
       return {
         existing: null,
         draft: {
           name: '',
-          beverageType: 'mead',
+          beverageType: brews,
           style: '',
           batchSize: volumeToInput(volumeUnit === 'gal' ? L_PER_GAL : 4, volumeUnit),
           volumeUnit,
@@ -421,9 +424,9 @@ export function RecipeFormScreen({ id, focus }: { id?: string; focus?: string | 
           targetAbv: '',
           ingredients: [],
           steps: '',
-          icon: DEFAULT_FLAVOR,
+          icon: defaultIcon(brews),
           extraIcons: [],
-          color: getFlavor(DEFAULT_FLAVOR).color,
+          color: getFlavor(defaultIcon(brews)).color,
           notes: '',
           ageFor: '',
           ageUnit: 'months',
@@ -558,7 +561,7 @@ function RecipeForm({ loaded, settings, back, title, focus }: { loaded: Loaded; 
         }}
       >
         <Field label="Name">
-          <input type="text" value={draft.name} placeholder="Traditional Show Mead" autoFocus={isNew} onChange={(e) => naming.onName(e.target.value)} />
+          <input type="text" value={draft.name} placeholder={draft.beverageType === 'mead' ? 'Traditional Show Mead' : NAME_EXAMPLES[draft.beverageType]} autoFocus={isNew} onChange={(e) => naming.onName(e.target.value)} />
         </Field>
 
         <IconPicker icon={draft.icon} extraIcons={draft.extraIcons} color={draft.color} onChange={naming.onIcon} />

@@ -54,7 +54,7 @@ test('without a final reading there is no ABV or speed yet', () => {
   assert.deepEqual([o.abv, o.days, o.rating, o.records.strongest], [null, null, null, null]);
 });
 
-test('brews are counted by kind, with the styles of each: only kinds that were brewed, Other last', () => {
+test('brews are counted by kind, with the styles of each: only kinds that were brewed, Freestyle last', () => {
   const list = [
     batch('a', { style: 'Melomel' }),
     batch('b', { style: 'melomel ' }),
@@ -66,7 +66,7 @@ test('brews are counted by kind, with the styles of each: only kinds that were b
   assert.deepEqual(overview(brews(list)).kinds, [
     { kind: 'Mead', count: 3, styles: [{ style: 'Melomel', count: 2 }, { style: 'No style', count: 1 }] },
     { kind: 'Cider', count: 1, styles: [{ style: 'No style', count: 1 }] },
-    { kind: 'Other', count: 2, styles: [{ style: 'Beer', count: 1 }, { style: 'Ginger beer', count: 1 }] },
+    { kind: 'Freestyle', count: 2, styles: [{ style: 'Beer', count: 1 }, { style: 'Ginger beer', count: 1 }] },
   ]);
 });
 

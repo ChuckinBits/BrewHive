@@ -28,6 +28,7 @@ export const FLAVOR_COLORS: Record<string, FlavorColor[]> = {
     { id: 'pale', label: 'Pale', swatch: '#F6D36B', swap: { '#F2A93B': '#F6D36B', '#FFF4DC': '#FFFBEA' }, liquid: '#EFD27A', name: 'Pale traditional' },
     { id: 'amber', label: 'Amber', swatch: '#D9822B', swap: { '#F2A93B': '#D9822B' }, liquid: '#C77A12', name: 'Amber traditional' },
     { id: 'bochet', label: 'Bochet', swatch: '#8A4B1F', swap: { '#F2A93B': '#8A4B1F', '#FFF4DC': '#E9B98A' }, liquid: '#6E3B1A', style: 'Bochet', name: 'Bochet' },
+    { id: 'splash', label: 'Splash', swatch: '#6FB4D6', swap: { '#F2A93B': '#6FB4D6', '#FFF4DC': '#E6F5FC' }, liquid: '#EFD27A', name: 'Splash' },
   ],
   apple: [
     own('green', 'Green', '#9BC53D'),
@@ -39,6 +40,16 @@ export const FLAVOR_COLORS: Record<string, FlavorColor[]> = {
     own('purple', 'Purple', '#7B4BA6'),
     { id: 'red', label: 'Red', swatch: '#A3324A', swap: { '#7B4BA6': '#A3324A', '#D7C2EE': '#F0B3BF' } },
     { id: 'green', label: 'Green', swatch: '#9CC25A', swap: { '#7B4BA6': '#9CC25A', '#D7C2EE': '#E6F2C4' } },
+    { id: 'pink', label: 'Pink', swatch: '#F08AA0', swap: { '#7B4BA6': '#F08AA0', '#D7C2EE': '#FFD8E0' } },
+  ],
+  sugar: [
+    own('white', 'White', '#FFFDF6'),
+    { id: 'brown', label: 'Brown', swatch: '#C98B4A', swap: { '#FFFDF6': '#C98B4A', '#E9E2D2': '#A3672E' } },
+  ],
+  bubbles: [
+    own('white', 'White', '#FFFFFF'),
+    { id: 'gold', label: 'Gold', swatch: '#F6E3A1', swap: { '#FFFFFF': '#F6E3A1', '#C9D6DC': '#FFFDF2' } },
+    { id: 'pink', label: 'Pink', swatch: '#F7B9C4', swap: { '#FFFFFF': '#F7B9C4', '#C9D6DC': '#FFF0F3' } },
   ],
   cherry: [
     own('red', 'Red', '#B42335'),

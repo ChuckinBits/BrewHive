@@ -6974,3 +6974,10 @@ button.cloud-row {
 .restore > p + .stats {
   margin-top: 12px;
 }
+
+/* What you mostly brew, on the welcome and in Settings. */
+.brews-picker { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.brews-choice { align-items: center; padding: 10px 2px; gap: 4px; }
+.brews-choice strong { font-size: 0.9rem; }
+.welcome-q { font-size: 1.05rem; margin: 14px 0 8px; }
+.brews-card .field-hint { margin-bottom: 0; }

@@ -29,7 +29,6 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.screenshot({ path: out + '/v024-estimate.png' });
   await d.getByRole('button', { name: 'Enter a gravity reading instead' }).click();
   ok(await until(async () => (await d.getByRole('textbox', { name: 'Specific gravity' }).count() === 1)), 'and back to a gravity reading');
-  ok(await until(async () => (await grid().getByRole('radio', { name: 'Gravity reading' }).getAttribute('aria-checked') === 'true')), 'Gravity reading is picked to start');
   await p.screenshot({ path: out + '/v024-grid.png' });
   await d.getByRole('button', { name: 'Close' }).first().click(); await d.waitFor({ state: 'detached' });
 

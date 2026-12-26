@@ -2,8 +2,8 @@
 
 import { useCallback, useState } from 'react';
 import { timelineOf } from '../lib/split.ts';
-import { batches, equipment, events, photos as photoStore, reminders, useFeature, usePrefs, useQuery } from '../db/store.ts';
-import { loadSampleData } from '../db/sample.ts';
+import { batches, equipment, events, photos as photoStore, reminders, useFeature, usePrefs, useQuery, useSettings } from '../db/store.ts';
+import { hasSampleData, loadSampleData } from '../db/sample.ts';
 import { BATCH_STATUSES, type Batch, type BatchEvent, type Equipment, type Photo, type Reminder } from '../db/types.ts';
 import { Book, Carboy, VesselArt, shapeFor } from '../components/Vessels.tsx';
 import { vesselsOf } from '../lib/equipment.ts';
@@ -58,6 +58,7 @@ export function batchSubtitle(batch: Batch): string {
 
 export function BatchesScreen() {
   const { view, sort, setView, setSort } = usePrefs('batches', 'newest');
+  const sampled = hasSampleData(useSettings());
   const [filter, setFilter] = useListFilter<Filter>('batches', 'active');
   const data = useQuery(async () => ({ batches: await batches.list(), events: await events.list(), equipment: await equipment.list(), reminders: await reminders.list(), photos: await photoStore.list() }));
   const [reminding, setReminding] = useState<Reminder | true | null>(null);
@@ -142,10 +143,10 @@ export function BatchesScreen() {
               className="btn"
               onClick={async () => {
                 await loadSampleData();
-                toast('Sample data added');
+                toast(sampled ? 'Sample data restored' : 'Sample data added');
               }}
             >
-              Load sample data
+              {sampled ? 'Restore sample data' : 'Load sample data'}
             </button>
           </div>
         </EmptyState>

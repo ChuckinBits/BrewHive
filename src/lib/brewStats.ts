@@ -145,14 +145,14 @@ export interface Overview {
   records: { rated: Best | null; strongest: Best | null; fastest: Best | null; biggest: Best | null };
 }
 
-/** Mead, cider and wine. Everything else is Other. */
+/** Mead, cider and wine. Everything else is Freestyle. */
 const KINDS: BeverageType[] = ['mead', 'cider', 'wine'];
 
 function kindsOf(brews: Brew[]): Overview['kinds'] {
   const kinds = new Map<string, Map<string, { style: string; count: number }>>();
   for (const { batch } of brews) {
     const listed = KINDS.includes(batch.beverageType);
-    const kind = listed ? typeLabel(batch.beverageType) : 'Other';
+    const kind = listed ? typeLabel(batch.beverageType) : typeLabel('other');
     // A beer among the others says so.
     const style = batch.style.trim() || (listed || batch.beverageType === 'other' ? 'No style' : typeLabel(batch.beverageType));
     const styles = kinds.get(kind) ?? new Map<string, { style: string; count: number }>();
@@ -161,7 +161,7 @@ function kindsOf(brews: Brew[]): Overview['kinds'] {
     if (seen) seen.count++;
     else styles.set(clean(style), { style, count: 1 });
   }
-  const last = (s: string) => Number(s === 'No style' || s === 'Other');
+  const last = (s: string) => Number(s === 'No style' || s === typeLabel('other'));
   return [...kinds]
     .map(([kind, styles]) => {
       const list = [...styles.values()].sort((a, b) => last(a.style) - last(b.style) || b.count - a.count || a.style.localeCompare(b.style));

@@ -67,7 +67,6 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => (await d.getByRole('group', { name: 'Stage' }).getByRole('button').allTextContents()).join('|') === 'Stay in Secondary|Aging'), 'in Secondary it offers Stay in Secondary or Aging');
   await d.getByRole('group', { name: 'Stage' }).getByRole('button', { name: 'Aging', exact: true }).click();
   ok(await until(async () => (await d.getByText('Moves the batch to Aging when you save, after asking for the final gravity.').count()) === 1), 'Aging says it asks for the final gravity');
-  await d.getByLabel('Racked into').selectOption({ label: 'Jar A · 1 gal · free' }).catch(() => {});
   await d.getByRole('button', { name: 'Save entry' }).click();
   const finish = p.getByRole('dialog', { name: 'Move to Aging' });
   ok(await until(async () => (await finish.count()) === 1), 'it asks for the final gravity before moving to Aging');

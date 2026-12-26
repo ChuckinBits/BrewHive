@@ -72,7 +72,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => (await big()) === '8 on hand'), 'capsules: 8 on hand');
 
   // 4. Bottling takes them, and keeps their price per bottle
-  await open('#/more'); await p.getByRole('button', { name: 'Add sample data' }).click(); await p.waitForTimeout(900);
+  await open('#/settings'); await p.getByRole('button', { name: 'Add sample data' }).click(); await p.waitForTimeout(900);
   await open('#/equipment');
   ok((await section().locator('.library-row').count()) === 8, 'sample data adds no bottles when you have your own');
   await open('#/'); await p.getByRole('link', { name: /Winter Spice/ }).first().click(); await p.waitForSelector('.hero');
@@ -192,7 +192,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => (await sheet().locator('h2').first().textContent()) === 'Bought Shrink capsules?'), 'Bought Shrink capsules?');
   await sheet().getByLabel('How many').fill('30'); await sheet().getByRole('group', { name: 'Price for' }).getByRole('button', { name: 'Total' }).click(); await sheet().getByLabel('Price', { exact: true }).fill('3');
   await sheet().locator('button[type="submit"]').click(); await sheet().waitFor({ state: 'detached' });
-  ok(await until(async () => !/Shrink capsules/.test(await text(low))), 'bought: off the list');
+  ok(await until(async () => !/Shrink capsules/.test((await low.allTextContents()).join(' '))), 'bought: off the list');
   await p.getByRole('checkbox', { name: 'Tick off Shrink capsules' }).click();
   ok(await until(async () => (await sheet().locator('.stock-preview').textContent().catch(() => '')) === "Shrink capsules: you'll have 32."), "the planned item buys into the same count: you'll have 32");
   await sheet().getByRole('button', { name: 'Add to equipment' }).click(); await sheet().waitFor({ state: 'detached' });
