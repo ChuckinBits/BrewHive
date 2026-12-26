@@ -6690,6 +6690,8 @@ button.cloud-row {
 
 .search-sort .sort-select select {
   height: 100%;
+  /* room for the search box's whole hint on a 360px phone */
+  padding-right: 20px;
 }
 
 .public-status {
