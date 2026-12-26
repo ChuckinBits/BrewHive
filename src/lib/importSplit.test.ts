@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { choicesFrom, picksError, startPicks, type ImportPlan } from './importing.ts';
-import { buildImports, goesTo, partName, type SplitPicks } from './importSplit.ts';
+import { buildImports, goesTo, partName, timelineOfSplit, type SplitPicks } from './importSplit.ts';
 import { readMeadCornerAccount } from './meadcornerAccount.ts';
 import { timelineOf } from './split.ts';
 
@@ -35,6 +35,8 @@ test('entries go to the vessel they name, then by their minute, or to all to che
   assert.deepEqual(tagsFor(base, 'A7 & C7 off the fruit'), ['A7 C7', 'named']);
   assert.deepEqual(tagsFor(base, 'Bright and sweet'), ['B7', 'minute']);
   assert.deepEqual(tagsFor(base, 1), ['C7', 'rest'], 'the others have a reading from then');
+  const acid = base.split!.after.find((x) => x.entry.ingredient?.name === 'Acid Blend')!;
+  assert.deepEqual([acid.to, acid.why], [[base.split!.parts[2].key], 'day'], 'the only other entry that day is about C7');
   assert.deepEqual(tagsFor(base, 'None are pasteurized'), ['A7 B7 C7', 'unsaid']);
   assert.deepEqual(tagsFor(base, 'A7 dry'), ['A7', 'named']);
   assert.deepEqual(tagsFor(base, 'B7 sweet'), ['B7', 'named'], 'bottled in the same minute');
@@ -68,6 +70,14 @@ test('ingredients: a share of what went in before, and of an addition to all', (
   assert.deepEqual(a.batch.ingredients.map((l) => l.amount), ['3 lb', '2 oz']);
   assert.deepEqual(b.batch.ingredients.map((l) => l.amount), ['3 lb', '8 oz'], 'its own 6 oz, and a third of the 6 for all');
   assert.equal(a.batch.ingredients[0].id, whole.batch.ingredients[0].id);
+});
+
+test('the timeline, set apart by the split', () => {
+  const { after, racked, before } = timelineOfSplit(base.entries, base.split!);
+  assert.equal(after.length + racked.length + before.length, base.entries.length);
+  assert.deepEqual(racked.map((e) => e.kind), ['bottled']);
+  assert.ok(before.every((e) => e.date <= base.split!.at) && after.every((e) => e.date >= base.split!.at));
+  assert.deepEqual(before.map((e) => e.kind), ['gravity', 'ingredient', 'gravity']);
 });
 
 test('moving an entry, naming a part, and leaving entries out', () => {

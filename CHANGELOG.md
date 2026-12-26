@@ -45,7 +45,11 @@ versions are releases within a milestone.
   full count.
 - **Split batches come in as splits.** When a batch was racked into several vessels and your
   notes name them (A2, B2, Jar 3), each becomes a batch of its own, with the entries that
-  name it. The ones that don't are listed for you to check. Without names it's only offered.
+  name it. An entry that names none goes by what else you logged that minute or day.
+  Without names it's only offered.
+- **Check a split against its timeline.** The entries BrewHive had to guess are listed right
+  above the timeline. Tap one to see it there and change its part, then go back. The
+  timeline marks where the batch was split, and which part each later entry goes to.
 - Your own MeadCorner ingredients can join your list. The button at the bottom of a new
   batch is now called Import from MeadCorner.
 - **Smart hydrometer readings come in** from a batch's CSV. They were all skipped. The
