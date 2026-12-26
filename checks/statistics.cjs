@@ -39,7 +39,12 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await says(row('Yeasts'), 'Yeasts3 used, Lalvin D47 is rated highest'), 'Yeasts says which is rated highest');
   ok((await says(row('Bottles'), 'Bottles1 drank, 1 gifted, 2 in competitions')) && (await says(row('People'), 'People2 people, The neighbors got the most bottles')), 'Bottles and People have a line each');
   ok(await says(card('Most used to ferment'), 'Most used to fermentHoney20 lbApple juice7 galBlackberries4 lb'), 'what ferments most, honeys together and juice by volume');
-  ok((await flat(card('What you brew'))).startsWith('What you brewMelomel2Traditional2'), 'styles, the most first');
+  ok(await says(card('What you brew'), 'What you brewMead7Cider1'), 'how many of each kind, only those brewed');
+  const kind = (name) => card('What you brew').getByRole('button', { name: new RegExp('^' + name) });
+  await kind('Mead').click(); await kind('Cider').click();
+  ok(await says(card('What you brew'), 'What you brewMead7Melomel2Traditional2Cyser1Hydromel1Metheglin1Cider1Heirloom1'), 'a tap shows the styles, the most first');
+  await kind('Mead').click();
+  ok(await says(card('What you brew'), 'What you brewMead7Cider1Heirloom1'), 'and another folds them');
   ok((await flat(card('Records'))).includes('StrongestBramble Melomel #113.8%'), 'records');
   await p.screenshot({ path: out + '/statistics.png', fullPage: true });
   await card('Records').getByRole('link', { name: 'Winter Spice' }).click(); await title('Winter Spice');

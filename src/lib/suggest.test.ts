@@ -27,5 +27,8 @@ test('switching type clears styles from another list, keeps custom ones', () => 
   assert.equal(styleForType('Stout', 'beer'), 'Stout');
   assert.equal(styleForType('Session cyser', 'wine'), 'Session cyser');
   assert.equal(styleForType('Melomel', 'cider'), '');
+  assert.equal(styleForType('Session cyser', 'cider'), 'Session cyser');
+  assert.equal(styleForType('Ice cider', 'mead'), '');
+  assert.equal(styleForType('Heirloom', 'cider'), 'Heirloom');
   assert.equal(styleForType('Anything', 'other'), 'Anything');
 });

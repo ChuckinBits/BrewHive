@@ -7,12 +7,15 @@ versions are releases within a milestone.
 
 ## Unreleased
 
+## v0.4.4 – 2026-12-26
+
 ### Statistics
 
 - **Statistics in More, below Calculators: your brewing in numbers**, for all time or one
   year. How many batches, how much you've brewed and how many bottles you've filled; averages, with
-  photos per batch; which styles you brew most; and records, such as your strongest and
-  fastest batch. A batch you split counts once.
+  photos per batch; how much of it is mead, cider, wine or something else, and the styles of
+  each with a tap; and records, such as your strongest and fastest batch. A batch you split
+  counts once.
 - **Your yeasts, side by side:** by your ratings, speed, ABV or attenuation. One with a
   single batch to go by is kept apart. Each yeast has a page with its averages and
   batches, and a batch with two yeasts isn't counted, as there's no telling which did the
@@ -45,7 +48,11 @@ versions are releases within a milestone.
   full count.
 - **Split batches come in as splits.** When a batch was racked into several vessels and your
   notes name them (A2, B2, Jar 3), each becomes a batch of its own, with the entries that
-  name it. The ones that don't are listed for you to check. Without names it's only offered.
+  name it. An entry that names none goes by what else you logged that minute or day.
+  Without names it's only offered.
+- **Check a split against its timeline.** The entries BrewHive had to guess are listed right
+  above the timeline. Tap one to see it there and change its part, then go back. The
+  timeline marks where the batch was split, and which part each later entry goes to.
 - Your own MeadCorner ingredients can join your list. The button at the bottom of a new
   batch is now called Import from MeadCorner.
 - **Smart hydrometer readings come in** from a batch's CSV. They were all skipped. The
@@ -60,6 +67,15 @@ versions are releases within a milestone.
 - The import preview lists the latest entries on top, like a batch's timeline.
 - Taster names suggested for a new tasting always start with the latest, also when two were
   logged in the same minute.
+
+### Styles
+
+- **Cider has styles to pick from,** such as Modern, English, Fruit and Ice cider, each with a
+  line on what it is, and Something else for your own.
+- **Something else works.** Typing your own style and tapping Use this style did nothing, on
+  batches, recipes, imports and bottles.
+- **A cider or wine without a style no longer says Mead.** It says what it is.
+- Bottles have a Type, taken from their batch, so a cider's bottles get the cider styles.
 
 ### Bottling
 
@@ -92,6 +108,8 @@ versions are releases within a milestone.
 - **Run BrewHive with Docker:** put your address and a sync code in one file, and one
   command starts the app, short links, sync and HTTPS. Your data is in one folder you can
   back up. [How to set it up](server/README.md#with-docker).
+- **Not tried yet:** a real domain with a public certificate, a Raspberry Pi, or Docker on
+  Windows or Mac. If you run it on one, an issue saying how it went helps.
 
 ### For contributors
 
@@ -108,6 +126,13 @@ versions are releases within a milestone.
   card's picture to load, the short links check waits for More's card to fold, two
   bottling checks wait for your bottles to be listed, and the nutrient check allows for
   the clock moving on a minute.
+
+**Updating from v0.4.3:** nothing to do. Your brew log, recipes and photos carry over as
+they are, and Statistics is worked out from what you've already logged. Batches you imported
+from MeadCorner before stay as they came in. To get what was missed, import one again and
+delete the old copy, along with anything you added to it since. A bottling on the wrong day
+moves once you tap it in the timeline and save. Sync is still being tested on brewhive.app and
+takes a code there.
 
 ## v0.4.3 – 2026-12-25
 

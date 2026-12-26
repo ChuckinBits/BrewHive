@@ -3,6 +3,7 @@
 // out, before anything is saved.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { batches, categoriesOf, ingredients, useFeature, useQuery, useSettings } from '../db/store.ts';
 import { saveImport, undoImport } from '../db/importBatch.ts';
 import { BATCH_STATUSES, INGREDIENT_STAGES, POUR_TYPES, eventTitle, type BatchStatus, type IngredientStage } from '../db/types.ts';
@@ -14,7 +15,8 @@ import { Field, TopBar, UnitField, VOLUME_UNITS, toast } from '../components/ui.
 import { Icon } from '../icons/Icon.tsx';
 import { eventValue } from './batch/entries.ts';
 import { alreadyHave, bottlesLeft, bottlesWent, bottleTotals, bottlingsOf, buildImport, choicesFrom, firstBottled, matchIngredient, picksError, stageFor, startPicks, type BottlesWent, type ImportEntry, type ImportLine, type ImportPicks, type ImportPlan } from '../lib/importing.ts';
-import { SplitCards } from './ImportSplit.tsx';
+import { SplitCards, checkId } from './ImportSplit.tsx';
+import { ImportTimeline } from './ImportTimeline.tsx';
 import { buildImports, splitOf } from '../lib/importSplit.ts';
 import { readMeadCorner } from '../lib/meadcorner.ts';
 import { looksLikeJson, readMeadCornerAccount, type AccountPlan } from '../lib/meadcornerAccount.ts';
@@ -277,7 +279,23 @@ function ImportPreview({ plan, start, toCellar = true, submit, onSubmit, onCance
     if (!next.delete(key)) next.add(key);
     return next;
   };
-  const days = groupByDay([...plan.entries].reverse());
+
+  // An entry to check, shown in the timeline, and the way back to it in the list.
+  const [timelineOpen, setTimelineOpen] = useState(false);
+  const [showing, setShowing] = useState<string | null>(null);
+  const onMove = (key: string, to: string[]) => set({ split: { ...draft.split, moved: new Map(draft.split.moved).set(key, to) } });
+  const show = (key: string) => {
+    // Cleared first, so tapping the same one again goes there again.
+    flushSync(() => setShowing(null));
+    setTimelineOpen(true);
+    setShowing(key);
+  };
+  const back = () => {
+    const from = document.getElementById(checkId(showing!));
+    flushSync(() => setShowing(null));
+    from?.scrollIntoView({ block: 'center' });
+    from?.focus({ preventScroll: true });
+  };
 
   const save = async () => {
     const wrong = picksError(draft);
@@ -348,7 +366,6 @@ function ImportPreview({ plan, start, toCellar = true, submit, onSubmit, onCance
           the photos to those entries afterwards.
         </p>
       )}
-      {splittingOn && plan.split && <SplitCards plan={plan} split={plan.split} draft={draft} onChange={(patch) => set({ split: { ...draft.split, ...patch }, ...(patch.on ? { racked: new Set([...racked, ...plan.split!.bottleKeys]) } : {}) })} titleOf={titleOf} detailOf={detailOf} />}
       {bottlings.length > 0 && (
         <section className="card import-bottlings">
           <div className="card-head">
@@ -448,34 +465,23 @@ function ImportPreview({ plan, start, toCellar = true, submit, onSubmit, onCance
         </div>
       </details>
 
-      <details className="card import-section">
-        <summary>Show every entry</summary>
-        <div className="import-links">
-          <p className="field-hint">Untick an entry to leave it out.</p>
-          <button type="button" className="link-button" onClick={() => setTicked(new Set(ticked.size ? [] : plan.entries.map((e) => e.key)))}>
-            {ticked.size ? 'Unselect all' : 'Select all'}
-          </button>
-        </div>
-        {days.map(([day, entries]) => (
-          <div key={day} className="import-day">
-            <h3 className="import-day-head">{fmtDate(day)}</h3>
-            {entries.map((e) => (
-              <label key={e.key} className="import-entry">
-                <input type="checkbox" name={`entry-${e.key}`} checked={ticked.has(e.key)} onChange={() => setTicked(flip(ticked, e.key))} />
-                <span className="import-entry-text">
-                  <strong>
-                    {titleOf(e)}
-                    {e.og && <span className="og-chip">OG</span>}
-                    {e.final && <span className="final-chip">Final</span>}
-                    {e.photoMissing && <span className="import-chip">Photo not imported</span>}
-                  </strong>
-                  <span className="muted">{[timeOf(e.date), detailOf(e)].filter(Boolean).join(' · ')}</span>
-                </span>
-              </label>
-            ))}
-          </div>
-        ))}
-      </details>
+      {splittingOn && plan.split && <SplitCards plan={plan} split={plan.split} draft={draft} onChange={(patch) => set({ split: { ...draft.split, ...patch }, ...(patch.on ? { racked: new Set([...racked, ...plan.split!.bottleKeys]) } : {}) })} titleOf={titleOf} detailOf={detailOf} onMove={onMove} onShow={show} />}
+
+      <ImportTimeline
+        plan={plan}
+        split={split}
+        picks={draft.split}
+        onMove={onMove}
+        ticked={ticked}
+        onTick={(key) => setTicked(flip(ticked, key))}
+        onTickAll={(keys) => setTicked(new Set(keys))}
+        open={timelineOpen}
+        onOpen={setTimelineOpen}
+        at={split ? showing : null}
+        onBack={back}
+        titleOf={titleOf}
+        detailOf={detailOf}
+      />
 
       {error && (
         <p className="warning" role="alert">
@@ -503,22 +509,4 @@ function datesText(dates: string[]): string {
   const last = fmtDate(dates[dates.length - 1]);
   if (dates.length === 1) return first;
   return `${dates.length} additions, ${first === last ? first : `${first} to ${last}`}`;
-}
-
-/** "3:43 PM" from a local yyyy-mm-ddThh:mm. */
-function timeOf(date: string): string {
-  const [h, m] = date.slice(11, 16).split(':').map(Number);
-  if (Number.isNaN(h)) return '';
-  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
-}
-
-function groupByDay(entries: ImportEntry[]): [string, ImportEntry[]][] {
-  const days: [string, ImportEntry[]][] = [];
-  for (const e of entries) {
-    const day = e.date.slice(0, 10);
-    const last = days[days.length - 1];
-    if (last && last[0] === day) last[1].push(e);
-    else days.push([day, [e]]);
-  }
-  return days;
 }
