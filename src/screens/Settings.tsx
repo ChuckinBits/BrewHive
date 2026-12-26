@@ -10,7 +10,7 @@ import { useSyncState } from '../components/SyncCard.tsx';
 import { ConfirmSheet, Segmented, Switch, TopBar, toast } from '../components/ui.tsx';
 import { backupSize } from '../db/backup.ts';
 import { clearAll } from '../db/idb.ts';
-import { hasSampleData, loadSampleData } from '../db/sample.ts';
+import { anySampleDeleted, hasSampleData, loadSampleData } from '../db/sample.ts';
 import { currencyOf, ensureStarterIngredients, rememberTheme, saveSettings, useQuery, useSettings } from '../db/store.ts';
 import { PHOTO_QUALITIES } from '../db/types.ts';
 import { Icon } from '../icons/Icon.tsx';
@@ -28,6 +28,8 @@ export function SettingsScreen() {
   const [customizing, setCustomizing] = useState(false);
   const [clearingSample, setClearingSample] = useState(false);
   const [erasing, setErasing] = useState(false);
+  const sampled = hasSampleData(settings);
+  const sampleDeleted = useQuery(anySampleDeleted) ?? false;
   const syncState = useSyncState();
   const syncs = !!syncState && !syncState.removed;
   const size = useQuery(backupSize);
@@ -171,18 +173,20 @@ export function SettingsScreen() {
 
       <section className="card" data-tour="sample-data">
         <h2>Sample data and erasing</h2>
-        <button
-          type="button"
-          className="btn"
-          onClick={async () => {
-            await loadSampleData();
-            toast('Sample data added');
-          }}
-        >
-          <Icon name="sparkle" size={20} />
-          Add sample data
-        </button>
-        {hasSampleData(settings) && (
+        {(!sampled || sampleDeleted) && (
+          <button
+            type="button"
+            className="btn"
+            onClick={async () => {
+              await loadSampleData();
+              toast(sampled ? 'Sample data restored' : 'Sample data added');
+            }}
+          >
+            <Icon name="sparkle" size={20} />
+            {sampled ? 'Restore sample data' : 'Add sample data'}
+          </button>
+        )}
+        {sampled && (
           <button type="button" className="btn" onClick={() => setClearingSample(true)}>
             Clear the sample data
           </button>

@@ -29,9 +29,24 @@ versions are releases within a milestone.
   shorter.
 - The Getting around lesson shows you Settings, and what you mostly brew.
 
+### Sample data
+
+- **Sample data is added only once.** With it on your shelf, Add sample data is hidden, so you
+  can't end up with several sets.
+- **Restore sample data** shows once you've deleted a sample batch, recipe, bottle or piece of
+  equipment, and brings back only what you deleted, a batch with its timeline.
+
+### Getting around lesson
+
+- The first step rings the four tabs it talks about.
+- Shelf and List are one step: try both, keep the one you like and tap Next.
+- On Recipes and Cellar nothing is ringed, so you can look at the page itself.
+
 ### Fixed
 
 - In Simple, a new batch no longer has an empty box under Volume.
+- Back in a lesson works from every step. After a step that had you tap something, it jumped
+  straight forward again.
 
 ## v0.4.4 – 2026-12-26
 

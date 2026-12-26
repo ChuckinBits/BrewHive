@@ -219,7 +219,7 @@ export function App() {
       </main>
       {!isForm && (
         <nav className="tabbar" aria-label="Main">
-          <div className="tabbar-inner">
+          <div className="tabbar-inner" data-tour="tabs">
             {TABS.map((tab) => (
               <Link key={tab.to} to={tab.to} data-tour={`tab-${tab.label.toLowerCase()}`} className={tab.to === current ? 'tab tab-on' : 'tab'} aria-current={tab.to === current ? 'page' : undefined}>
                 <span className="tab-pill">

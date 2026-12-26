@@ -97,9 +97,11 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(bramble === '$17.85' && brambleBatch === '$20.97', 'Bramble uses my Clover honey price: recipe ' + bramble + ', batch ' + brambleBatch + ' (with oak and nutrient)');
   await details.scrollIntoViewIfNeeded(); await p.screenshot({ path: out + '/starters-sample-batch.png' });
   await open('#/settings');
+  await p.getByRole('button', { name: 'Clear the sample data' }).click();
+  await p.getByRole('dialog').getByRole('button', { name: 'Clear the sample data' }).click();
   await p.getByRole('button', { name: 'Add sample data' }).click(); await p.waitForTimeout(800);
   await open('#/ingredients');
-  ok(await until(async () => ((await rows()).length === 102)), 'adding sample data again adds no duplicate ingredients');
+  ok(await until(async () => ((await rows()).length === 102)), 'clearing sample data and adding it again adds no duplicate ingredients');
   ok(errors.length === 0, 'no page errors ' + errors.join(' | '));
   await b.close();
 })().catch(e => { console.error(e.message); process.exit(1); });

@@ -34,7 +34,6 @@ export interface Lesson {
   needs?: FeatureId[];
 }
 
-const view = (c: StepContext, screen: string) => c.settings.views?.[screen] ?? 'shelf';
 const SCREENS: Record<string, string> = { '/': 'Batches', '/recipes': 'Recipes', '/cellar': 'Cellar', '/more': 'More', '/settings': 'Settings' };
 export const screenName = (path: string) => SCREENS[path] ?? 'that screen';
 
@@ -46,22 +45,15 @@ export const LESSONS: Lesson[] = [
     steps: [
       {
         at: '/',
+        target: 'tabs',
         title: 'Batches',
         text: "BrewHive has four tabs along the bottom. This is Batches: every brew you're making or have made, each in its vessel on a shelf.",
       },
       {
         at: '/',
-        target: 'view-list',
-        title: 'List view',
-        text: 'Tap List view to see your batches as a list instead.',
-        doneWhen: (c) => view(c, 'batches') === 'list',
-      },
-      {
-        at: '/',
-        target: 'view-shelf',
-        title: 'Shelf view',
-        text: 'Tap Shelf view to go back. Each screen remembers the view you pick.',
-        doneWhen: (c) => view(c, 'batches') === 'shelf',
+        target: 'view',
+        title: 'Shelf or List',
+        text: 'Tap List view to see your batches as a list instead. Keep the one you like best, then tap Next. Each screen remembers the view you pick.',
       },
       {
         at: '/',
@@ -78,7 +70,6 @@ export const LESSONS: Lesson[] = [
       },
       {
         at: '/recipes',
-        target: 'view',
         title: 'Recipes',
         text: "A recipe is a way to make something you'll brew again, such as a mead you liked. You start a batch from one. Shelf and List work here too.",
       },
@@ -91,7 +82,6 @@ export const LESSONS: Lesson[] = [
       },
       {
         at: '/cellar',
-        target: 'view',
         title: 'Cellar',
         text: "The cellar holds the bottles you've made: how many are left, how they're aging, and each one you open. Shelf and List here too.",
       },

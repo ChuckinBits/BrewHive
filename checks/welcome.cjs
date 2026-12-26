@@ -49,19 +49,23 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 6000)) => {
   // Lesson 1, Getting around
   ok(await atStep('Batches'), 'Start loads the samples and begins Lesson 1');
   ok(await until(async () => (await p.locator('.shelf-item').count()) > 5), 'with the sample batches');
-  ok(/Getting around/i.test(await text(tip)) && /Step 1 of 18/.test(await text(tip)), 'the tip: Getting around, step 1 of 18 (no currency step in Simple)');
+  ok(/Getting around/i.test(await text(tip)) && /Step 1 of 17/.test(await text(tip)), 'the tip: Getting around, step 1 of 17 (no currency step in Simple)');
   const tipBox = await tip.boundingBox(); const tabs = await p.getByRole('navigation', { name: 'Main' }).boundingBox();
   ok(tipBox.y + tipBox.height <= tabs.y && tabs.y - (tipBox.y + tipBox.height) < 20, 'pinned just above the tab bar');
+  ok(await until(async () => {
+    const r = (await ring.count()) ? await ring.boundingBox() : null;
+    return !!r && r.x >= 0 && r.x + r.width <= 390 && r.y + r.height <= 844 && r.width > 370 && r.y < tabs.y + 8 && r.y + r.height > tabs.y + 60;
+  }), 'the ring is around all four tabs, on the screen all round');
+  await p.waitForTimeout(300); await p.screenshot({ path: out + '/lesson-tabs.png' });
   await next();
-  ok(await atStep('List view'), 'Next: List view');
-  ok(await ringsAround('view-list'), 'the ring is around List view');
-  ok(/Your turn/.test(await text(tip)) && (await tip.getByRole('button', { name: 'Next' }).count()) === 0, "a step to do has no Next: it's your turn");
+  ok(await atStep('Shelf or List'), 'Next: Shelf or List');
+  ok(await ringsAround('view'), 'the ring is around both');
   await p.screenshot({ path: out + '/lesson-ring.png' });
   // Folding the tip, to see more of the screen
   const tall = (await tip.boundingBox()).height;
   await tip.getByRole('button', { name: 'Fold the tip' }).click();
   ok(await until(async () => (await tip.boundingBox()).height < tall / 2), 'the down arrow folds the tip to one line');
-  ok(/List view/.test(await text(tip)) && /2 of 18/.test(await text(tip)) && (await tip.locator('.coach-tip-text').count()) === 0, 'which still names the step');
+  ok(/Shelf or List/.test(await text(tip)) && /2 of 17/.test(await text(tip)) && (await tip.locator('.coach-tip-text').count()) === 0, 'which still names the step');
   const tipBottom = async () => { const b = await tip.boundingBox(); return b.y + b.height; };
   ok(Math.abs((await tipBottom()) - tabs.y) < 20, 'and stays just above the tab bar');
   const fab = await p.locator('.fab').boundingBox(); const folded = await tip.boundingBox();
@@ -74,11 +78,15 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 6000)) => {
   ok(await until(async () => (await tip.locator('.coach-tip-text').count()) === 1), 'so does tapping the folded line');
   await tip.getByRole('button', { name: 'Fold the tip' }).click();
   await p.getByRole('button', { name: 'List view' }).click();
-  ok(await atStep('Shelf view'), 'tapping List view moves on by itself');
-  ok(await ringsAround('view-shelf'), 'the ring moves to Shelf view');
-  ok((await tip.locator('.coach-tip-text').count()) === 1, 'a new step opens the folded tip again');
+  await p.waitForTimeout(700);
+  ok(/2 of 17/.test(await text(tip)) && (await p.getByRole('button', { name: 'List view' }).getAttribute('aria-pressed')) === 'true', 'picking List stays on the step, to compare the two');
+  await tip.getByRole('button', { name: 'Show the tip' }).click();
+  await tip.getByRole('button', { name: 'Back' }).click(); ok(await atStep('Batches'), 'Back goes to the first step');
+  await p.waitForTimeout(700); ok(await atStep('Batches'), 'and stays there');
+  await next(); await atStep('Shelf or List');
   await p.getByRole('button', { name: 'Shelf view' }).click();
-  ok(await atStep('Where each batch is'), 'and Shelf view');
+  await next();
+  ok(await atStep('Where each batch is'), 'Next goes on with the view you like');
   ok(await ringsAround('batch-filters'), 'the ring goes round the filters');
 
   // The tip stays put as the page scrolls; the ring follows
@@ -94,7 +102,12 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 6000)) => {
   ok(await atStep('Recipes') && await ringsAround('tab-recipes'), 'Recipes: the ring is on the Recipes tab');
   await p.getByRole('link', { name: 'Recipes' }).click();
   ok(await until(async () => /A recipe is a way to make/.test(await text(tip))), 'on Recipes, the tip says what they are for');
-  ok(await ringsAround('view'), 'ringing Shelf and List');
+  await p.waitForTimeout(300); ok((await ring.count()) === 0, 'with nothing ringed: the page is what to look at');
+  await tip.getByRole('button', { name: 'Back' }).click();
+  await p.waitForTimeout(700);
+  ok(/5 of 17|4 of 17/.test(await text(tip)) && await ringsAround('tab-recipes') && (await p.locator('.tab-on').textContent()) === 'Batches', 'Back from a tab goes back to the screen before, and stays');
+  await p.getByRole('link', { name: 'Recipes' }).click();
+  ok(await until(async () => /A recipe is a way to make/.test(await text(tip))), 'and on again');
   // Off the step's screen: the tip says where it is
   await p.getByRole('link', { name: 'Batches' }).click();
   ok(await until(async () => /This step is on Recipes/.test(await text(tip))), 'away from it: "This step is on Recipes"');
@@ -103,6 +116,7 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 6000)) => {
   await next();
   await p.getByRole('link', { name: 'Cellar' }).click();
   ok(await until(async () => /The cellar holds the bottles/.test(await text(tip))), 'Cellar, and what it is for');
+  await p.waitForTimeout(300); ok((await ring.count()) === 0, 'nothing ringed there either');
   await next();
   await p.getByRole('link', { name: 'More' }).click();
   ok(await atStep('More'), 'More');
@@ -177,7 +191,7 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 6000)) => {
   await until(async () => (await p.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Advanced' }).getAttribute('aria-pressed')) === 'true');
   await p.goto(BASE + '/#/more'); await lessonsToggle.click();
   await lessons.getByRole('button', { name: 'Take again: Getting around' }).click();
-  ok(await until(async () => /Step 1 of 19/.test(await text(tip))), 'in Advanced it has 19 steps, with currency');
+  ok(await until(async () => /Step 1 of 18/.test(await text(tip))), 'in Advanced it has 18 steps, with currency');
   await tip.getByRole('button', { name: 'Stop the lesson' }).click();
 
   // Clear the sample data: the samples go, your own batch stays
