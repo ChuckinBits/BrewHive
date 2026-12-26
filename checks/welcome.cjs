@@ -120,7 +120,12 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 6000)) => {
   await next();
   await p.getByRole('link', { name: 'More' }).click();
   ok(await atStep('More'), 'More');
-  await next();
+  // The arrow to Backups, passed over with Next, doesn't stay for Settings, which is on screen
+  await next(); await atStep('Your brew log is yours');
+  ok(await until(async () => (await p.getByRole('button', { name: 'Scroll down to it' }).count()) === 1), 'Backups is below the screen: an arrow points down');
+  await next(); await atStep('Settings');
+  ok(await ringsAround('more-settings') && (await p.getByRole('button', { name: /^Scroll (down|up) to it$/ }).count()) === 0, 'Next without tapping it: Settings is ringed, with no arrow left over');
+  await tip.getByRole('button', { name: 'Back' }).click();
   ok(await atStep('Your brew log is yours') && /no account/.test(await text(tip)) && /Save a backup file/.test(await text(tip)) && await reach('backup'), 'Backups: everything stays on this device, so save a backup');
   await next();
   ok(await atStep('Settings') && await reach('more-settings') && /Your turn/.test(await text(tip)), 'Settings, at the top of More, is yours to tap');

@@ -47,6 +47,7 @@ versions are releases within a milestone.
 - In Simple, a new batch no longer has an empty box under Volume.
 - Back in a lesson works from every step. After a step that had you tap something, it jumped
   straight forward again.
+- In a lesson, the arrow to something off screen no longer stays for the next step.
 
 ## v0.4.4 – 2026-12-26
 

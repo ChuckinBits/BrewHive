@@ -113,6 +113,9 @@ export function Coach() {
       setAway(null);
       return;
     }
+    // Each step starts afresh: an arrow or a ring left from the one before would stay.
+    setBox(null);
+    setAway(null);
     let frame = 0;
     let current: Box | null = null;
     let dir: 'up' | 'down' | null = null;
