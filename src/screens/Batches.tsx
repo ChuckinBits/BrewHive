@@ -1,6 +1,7 @@
 // Home screen: every batch, as carboys on a shelf or as a list.
 
 import { useCallback, useState } from 'react';
+import { useStartingArt } from '../lib/brews.ts';
 import { timelineOf } from '../lib/split.ts';
 import { batches, equipment, events, photos as photoStore, reminders, useFeature, usePrefs, useQuery, useSettings } from '../db/store.ts';
 import { hasSampleData, loadSampleData } from '../db/sample.ts';
@@ -58,6 +59,7 @@ export function batchSubtitle(batch: Batch): string {
 
 export function BatchesScreen() {
   const { view, sort, setView, setSort } = usePrefs('batches', 'newest');
+  const startingArt = useStartingArt();
   const sampled = hasSampleData(useSettings());
   const [filter, setFilter] = useListFilter<Filter>('batches', 'active');
   const data = useQuery(async () => ({ batches: await batches.list(), events: await events.list(), equipment: await equipment.list(), reminders: await reminders.list(), photos: await photoStore.list() }));
@@ -132,7 +134,7 @@ export function BatchesScreen() {
       </TopBar>
 
       {counts.all === 0 ? (
-        <EmptyState art={<Carboy icon="traditional" color="#E8A33A" level={0.9} fermenting size={132} />} title="Your shelf is empty">
+        <EmptyState art={<Carboy {...startingArt} level={0.9} fermenting size={132} />} title="Your shelf is empty">
           <p>Start your first batch, or load a few samples to see how BrewHive looks in use.</p>
           <div className="button-row button-row-center">
             <Link to="/batches/new" className="btn btn-primary">

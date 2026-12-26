@@ -15,7 +15,7 @@ import { TypeField } from '../components/TypeField.tsx';
 import { Collection, SortSelect, ViewToggle, byRating, type ShelfEntry } from '../components/Shelf.tsx';
 import { Bottle } from '../components/Vessels.tsx';
 import { ConfirmSheet, EmptyState, Fab, Field, RatingBadge, RatingCard, Segmented, Stat, TopBar, toast } from '../components/ui.tsx';
-import { startingType } from '../lib/brews.ts';
+import { startingType, useStartingArt } from '../lib/brews.ts';
 import { NAME_EXAMPLES, defaultIcon } from '../lib/suggest.ts';
 import { getFlavor, iconsOf } from '../icons/FlavorIcon.tsx';
 import { Icon } from '../icons/Icon.tsx';
@@ -40,6 +40,7 @@ function readiness(entry: CellarEntry): string {
 
 export function CellarScreen() {
   const { view, sort, setView, setSort } = usePrefs('cellar', 'newest');
+  const startingArt = useStartingArt();
   const list = useQuery(() => cellar.list());
   // Opens on what is still in the cellar, and keeps the filter picked after that.
   const [filter, setFilter] = useListFilter<CellarFilter>('cellar', 'in');
@@ -82,7 +83,7 @@ export function CellarScreen() {
     <>
       <TopBar title="Cellar">{list.length > 0 && <ViewToggle value={view} onChange={setView} />}</TopBar>
       {list.length === 0 ? (
-        <EmptyState art={<Bottle icon="traditional" color="#E8A33A" size={132} />} title="Nothing in the cellar yet">
+        <EmptyState art={<Bottle {...startingArt} size={132} />} title="Nothing in the cellar yet">
           <p>Bottle a batch and it lands here automatically. You can also add bottles you already have.</p>
           <div className="button-row button-row-center">
             <Link to="/cellar/new" className="btn btn-primary">

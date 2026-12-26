@@ -32,6 +32,10 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 6000)) => {
     return { p, name, type, says, open, pick, form };
   };
 
+  /** The icon drawn on the vessel, book or bottle of an empty screen. */
+  const drawn = (page, art) => page.locator(`${art} svg svg`).last().innerHTML();
+  const emptyArt = async (page, hash) => { await page.goto(BASE + '/#' + hash); return drawn(page, '.empty-art'); };
+
   // A first visit, for a cider maker
   const a = await visit(true); const { p } = a;
   const asked = p.getByRole('radiogroup', { name: 'What you mostly brew' });
@@ -40,8 +44,13 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 6000)) => {
   ok((await asked.getByRole('radio', { name: 'Mead' }).getAttribute('aria-checked')) === 'true', 'with Mead picked to start');
   await asked.getByRole('radio', { name: 'Cider' }).click();
   await p.screenshot({ path: out + '/startingtype-welcome.png' });
+  const apple = await drawn(p, '.welcome-art');
   await p.getByRole('checkbox', { name: /Show me around/ }).uncheck();
   await p.getByRole('button', { name: 'Start', exact: true }).click(); await asked.waitFor({ state: 'detached' });
+  for (const [hash, what] of [['/', 'shelf'], ['/recipes', 'recipes'], ['/cellar', 'cellar']]) {
+    ok(await until(async () => (await emptyArt(p, hash)) === apple), `the empty ${what} shows the apple from the welcome`);
+    await p.screenshot({ path: `${out}/startingtype-empty-${what}.png` });
+  }
   for (const hash of ['/batches/new', '/recipes/new', '/cellar/new']) {
     await a.open(hash);
     ok(await a.says('|Green apple|cider|Choose a style'), `${hash} starts as a cider with an apple, and no name or style`);
@@ -82,9 +91,11 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 6000)) => {
   await p.locator('.topbar').getByRole('link', { name: /back/i }).first().click();
   ok(await until(async () => /· Freestyle ·/.test(await row.innerText().catch(() => ''))), 'back goes to More, which says so');
   await a.open('/batches/new'); ok(await until(async () => /^\|Splash\|other\|/.test(await a.form())), 'and new batches start as that');
+  ok(await until(async () => /#6FB4D6/i.test(await emptyArt(p, '/'))), 'and the empty shelf shows a Splash');
 
   // Never asked: by the batches there are, not counting samples
   const c = await visit(false);
+  ok(await until(async () => /#F2A93B/i.test(await emptyArt(c.p, '/'))), 'never asked, with no batches: a drop of honey on the empty shelf');
   await c.p.getByRole('button', { name: 'Load sample data' }).click(); await c.p.getByText('Sample data added').waitFor();
   await c.open('/batches/new'); ok(await c.says('|Traditional|mead|Choose a style'), 'someone never asked starts with mead');
   await c.name.fill('House red'); await c.type.selectOption('wine');

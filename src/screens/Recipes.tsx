@@ -24,7 +24,7 @@ import { cleanIngredients } from '../lib/stages.ts';
 import { Collection, SortSelect, ViewToggle, byRating, type ShelfEntry } from '../components/Shelf.tsx';
 import { Book } from '../components/Vessels.tsx';
 import { ConfirmSheet, EmptyState, Fab, Field, RatingBadge, RatingCard, Stat, TopBar, UnitField, VOLUME_UNITS, toast } from '../components/ui.tsx';
-import { startingType } from '../lib/brews.ts';
+import { startingType, useStartingArt } from '../lib/brews.ts';
 import { NAME_EXAMPLES, defaultIcon } from '../lib/suggest.ts';
 import { getFlavor, iconsOf } from '../icons/FlavorIcon.tsx';
 import { Icon } from '../icons/Icon.tsx';
@@ -50,6 +50,7 @@ const estimatedAbv = (recipe: Recipe) =>
 
 export function RecipesScreen() {
   const { view, sort, setView, setSort } = usePrefs('recipes', 'name');
+  const startingArt = useStartingArt();
   const list = useQuery(() => recipes.list());
   const allPhotos = useQuery(() => photos.list());
   // With the photos too, or covers would show their icons first.
@@ -81,7 +82,7 @@ export function RecipesScreen() {
     <>
       <TopBar title="Recipes">{list.length > 0 && <ViewToggle value={view} onChange={setView} />}</TopBar>
       {list.length === 0 ? (
-        <EmptyState art={<Book icon="traditional" color="#E8A33A" size={132} />} title="No recipes yet">
+        <EmptyState art={<Book {...startingArt} size={132} />} title="No recipes yet">
           <p>Save a recipe once, then start a new batch from it with one tap.</p>
           <div className="button-row button-row-center">
             <Link to="/recipes/new" className="btn btn-primary">
