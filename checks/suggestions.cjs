@@ -71,7 +71,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     await p.keyboard.press('Escape'); await p.keyboard.press('Escape');
 
     // Off in More, under Customize: no prompts
-    await p.goto(BASE + '/#/more');
+    await p.goto(BASE + '/#/settings');
     await p.getByRole('button', { name: /^Customize/ }).click();
     const suggestSwitch = p.getByRole('switch', { name: 'Suggested reminders' });
     ok((await suggestSwitch.getAttribute('aria-checked')) === 'true', 'Customize has Suggested reminders, on');

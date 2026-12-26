@@ -32,7 +32,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => (await p.getByText('Nothing to count yet.').count()) === 1), 'with no batches, Statistics says so');
   await p.goto(BASE + '/'); await p.getByRole('button', { name: 'Load sample data' }).click(); await p.waitForSelector('.shelf-item');
   await p.goto(BASE + '/#/more'); await row('Statistics').waitFor();
-  ok((await p.locator('a.more-link[href^="#/"] strong').allTextContents()).join() === 'Shopping list,Ingredients,Equipment,Reminders,Calculators,Statistics', 'in More, Statistics comes last, after what you brew with');
+  ok((await p.locator('a.more-link[href^="#/"] strong').allTextContents()).join() === 'Settings,Shopping list,Ingredients,Equipment,Reminders,Calculators,Statistics', 'in More, Settings comes first and Statistics comes last, after what you brew with');
   await p.screenshot({ path: out + '/statistics-more.png', fullPage: true });
   await row('Statistics').click(); await title('Statistics');
   ok(await until(async () => (await stats()) === '8|14.5 gal|13'), 'the totals: a planned batch is left out, and a split one counts once');
@@ -91,7 +91,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => (await stats()) === '1|3|7'), 'and renaming changes both gifts and tastings');
 
   // Units, and a year of its own
-  await p.goto(BASE + '/#/more'); await p.getByRole('button', { name: 'Metric', exact: true }).click();
+  await p.goto(BASE + '/#/settings'); await p.getByRole('button', { name: 'Metric', exact: true }).click();
   await go('/statistics', 'Statistics');
   ok(await until(async () => (await stats()).includes('54.9 L') && /Honey9(\.\d)? kg/.test(await flat(card('Most used to ferment')))), 'in metric, liters and kilograms');
   ok((await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)), 'nothing runs off the side');

@@ -15,7 +15,9 @@ import { TypeField } from '../components/TypeField.tsx';
 import { Collection, SortSelect, ViewToggle, byRating, type ShelfEntry } from '../components/Shelf.tsx';
 import { Bottle } from '../components/Vessels.tsx';
 import { ConfirmSheet, EmptyState, Fab, Field, RatingBadge, RatingCard, Segmented, Stat, TopBar, toast } from '../components/ui.tsx';
-import { DEFAULT_FLAVOR, getFlavor, iconsOf } from '../icons/FlavorIcon.tsx';
+import { startingType } from '../lib/brews.ts';
+import { NAME_EXAMPLES, defaultIcon } from '../lib/suggest.ts';
+import { getFlavor, iconsOf } from '../icons/FlavorIcon.tsx';
 import { Icon } from '../icons/Icon.tsx';
 import { fmtBottle, fmtDate, fmtDateShort, fmtPercent, parseNum, plural, today } from '../lib/format.ts';
 import { goBack, Link, navigate } from '../lib/router.tsx';
@@ -319,11 +321,12 @@ interface Draft {
 export function CellarFormScreen({ id }: { id?: string }) {
   const loaded = useQuery<{ draft: Draft; existing: CellarEntry | null } | null>(async () => {
     if (!id) {
+      const brews = await startingType();
       return {
         existing: null,
         draft: {
           name: '',
-          beverageType: 'mead',
+          beverageType: brews,
           style: '',
           count: '6',
           bottleSizeMl: '750',
@@ -331,9 +334,9 @@ export function CellarFormScreen({ id }: { id?: string }) {
           bestAfter: '',
           location: '',
           abv: '',
-          icon: DEFAULT_FLAVOR,
+          icon: defaultIcon(brews),
           extraIcons: [],
-          color: getFlavor(DEFAULT_FLAVOR).color,
+          color: getFlavor(defaultIcon(brews)).color,
           notes: '',
           carbonation: 'still',
         },
@@ -427,7 +430,7 @@ function CellarForm({ draft: initial, existing, back, title }: { draft: Draft; e
         }}
       >
         <Field label="Name">
-          <input type="text" value={draft.name} placeholder="Bramble Melomel 2026" autoFocus={!existing} onChange={(e) => set({ name: e.target.value })} />
+          <input type="text" value={draft.name} placeholder={draft.beverageType === 'mead' ? 'Bramble Melomel 2026' : NAME_EXAMPLES[draft.beverageType]} autoFocus={!existing} onChange={(e) => set({ name: e.target.value })} />
         </Field>
 
         <IconPicker icon={draft.icon} extraIcons={draft.extraIcons} color={draft.color} onChange={set} />

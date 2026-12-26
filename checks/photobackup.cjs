@@ -83,7 +83,7 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 5000)) => {
   ok(!('photos' in JSON.parse(fs.readFileSync(jsonFile, 'utf8')).data), 'and leaves photos out');
 
   // Erase, restore the zip: photos come back byte for byte, with thumbnails made again
-  await p.getByRole('button', { name: 'Erase everything' }).click();
+  await p.goto(BASE + '/#/settings'); await p.getByRole('button', { name: 'Erase everything' }).click();
   await p.getByRole('dialog').getByRole('button', { name: 'Erase everything' }).click(); await p.waitForTimeout(800);
   await p.goto(BASE + '/#/more'); await p.locator('input[type=file]').setInputFiles(zipFile);
   await p.locator('.sheet').getByRole('button', { name: 'Restore', exact: true }).click();
@@ -119,7 +119,7 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 5000)) => {
   ok(await until(async () => (await p.getByRole('note').filter({ hasText: 'This backup is large' }).count()) === 1), 'past 50 MB, a note says the backup is large: ' + await text(save));
 
   // An old JSON backup still restores
-  await p.getByRole('button', { name: 'Erase everything' }).click();
+  await p.goto(BASE + '/#/settings'); await p.getByRole('button', { name: 'Erase everything' }).click();
   await p.getByRole('dialog').getByRole('button', { name: 'Erase everything' }).click(); await p.waitForTimeout(800);
   await p.goto(BASE + '/#/more'); await p.locator('input[type=file]').setInputFiles(jsonFile);
   await p.locator('.sheet').getByRole('button', { name: 'Restore', exact: true }).click();

@@ -1,5 +1,5 @@
 // "Find on Amazon" links by what's low, out or on the shopping list, with Amazon's disclosure. They
-// show only where the build offers them (see lib/amazon.ts) and the setting in More is on.
+// show only where the build offers them (see lib/amazon.ts) and the setting is on.
 
 import { useFeature, useSettings } from '../db/store.ts';
 import { AMAZON_DISCLOSURE, AMAZON_NO_EXTRA, amazonLinksOn, amazonOffered, amazonSearchUrl, buildConfig, type AmazonConfig } from '../lib/amazon.ts';
@@ -16,7 +16,7 @@ export function useAmazon(): AmazonConfig | null {
   return shopping && amazonLinksOn(CONFIG, here(), settings) ? CONFIG : null;
 }
 
-/** Whether this copy of BrewHive offers the links at all, set on or off: for the switch in More. */
+/** Whether this copy of BrewHive offers the links at all, set on or off: for the switch in Settings. */
 export const amazonHere = () => amazonOffered(CONFIG, here());
 
 /** A search on Amazon for one thing. Opens outside BrewHive; never printed. */

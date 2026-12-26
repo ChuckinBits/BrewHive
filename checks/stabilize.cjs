@@ -179,7 +179,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await sheet().getByRole('button', { name: /^Close/ }).first().click(); await sheet().waitFor({ state: 'detached' }).catch(() => {});
 
   // 10. Simple mode, without stock: no amounts on hand, and sugars used recently instead
-  await p.goto(BASE + '/#/more'); await p.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Simple' }).click();
+  await p.goto(BASE + '/#/settings'); await p.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Simple' }).click();
   ok(await until(async () => (await all('settings')).some((x) => x.mode === 'simple')), 'Mode: Simple');
   await p.goto(BASE + '/'); await p.locator('.shelf-item', { hasText: 'Orange Blossom Traditional' }).first().click(); await p.waitForSelector('.hero');
   await addEntry('Sugar added');

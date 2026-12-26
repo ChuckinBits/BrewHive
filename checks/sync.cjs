@@ -263,7 +263,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => (await fresh.locator('.shelf-item').count()) === 3), 'then the shelf opens with all of it');
 
   // Erasing one device doesn't empty the others
-  await fresh.go('/more'); await fresh.tap(/Erase everything/);
+  await fresh.go('/settings'); await fresh.tap(/Erase everything/);
   sure = fresh.getByRole('dialog');
   ok(/This device stops syncing first, so your other devices and the synced copy keep everything/.test(await flat(sure)), 'erasing says the other devices keep everything');
   await sure.getByRole('button', { name: /Erase/ }).last().click();
@@ -281,8 +281,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok((await server.store.size(id)).records === 0 && (await third.rows('batches')).filter((x) => !x.deletedAt).length === 3, 'the server has nothing left, and the device has it all');
 
   // Simple mode has it too
-  await third.go('/more'); await third.tap('Simple');
-  ok((await third.card.count()) === 1, 'it’s in Simple too');
+  await third.go('/settings'); await third.tap('Simple'); await third.go('/more');
+  ok(await until(async () => (await third.card.count()) === 1), 'it’s in Simple too');
 
   ok(errors.length === 0, 'no errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await b.close();

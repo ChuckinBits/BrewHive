@@ -201,17 +201,18 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 8000)) => {
   ok(await until(async () => (await sheet.getByRole('button', { name: 'Add photo', exact: true }).count()) === 1), 'and only the other one would be added');
   await sheet.getByRole('button', { name: 'Close' }).click();
 
-  // More: the backup counts it
+  // More: the backup counts it, and Settings has where new photos start
   await p.goto(BASE + '/#/more');
   ok(await until(async () => /1 photo\b/.test(await text(p.getByRole('button', { name: /^Save a backup file/ })))), 'the backup counts 1 photo');
-  ok((await p.getByRole('group', { name: 'New photos start at' }).getByRole('button', { name: 'Sharp' }).getAttribute('aria-pressed')) === 'true', 'More: new photos start at Sharp');
-  ok(/Photos use [\d.]+ (KB|MB) on this device \(1 photo\): Sharp [\d.]+ (KB|MB)\./.test(await text(p.locator('section', { has: p.getByRole('heading', { name: 'Photos' }) }))), 'and says how much space photos use, by quality');
+  await p.goto(BASE + '/#/settings');
+  ok((await p.getByRole('group', { name: 'New photos start at' }).getByRole('button', { name: 'Sharp' }).getAttribute('aria-pressed')) === 'true', 'Settings: new photos start at Sharp');
+  ok(await until(async () => /Photos use [\d.]+ (KB|MB) on this device \(1 photo\): Sharp [\d.]+ (KB|MB)\./.test(await text(p.locator('section', { has: p.getByRole('heading', { name: 'Photos' }) })))), 'and says how much space photos use, by quality');
   await p.getByRole('group', { name: 'New photos start at' }).getByRole('button', { name: 'Standard' }).click();
   ok(await until(async () => (await p.getByRole('group', { name: 'New photos start at' }).getByRole('button', { name: 'Standard' }).getAttribute('aria-pressed')) === 'true'), 'set back to Standard');
   await p.goto(BASE + '/'); await p.locator('.shelf-item', { hasText: 'Winter Spice' }).first().click(); await p.waitForSelector('.hero');
   const [chooser3] = await Promise.all([p.waitForEvent('filechooser'), p.getByRole('button', { name: 'Add photos' }).click()]);
   await chooser3.setFiles([landscape]); await sheet.waitFor();
-  ok(await until(async () => /^Standard · \d+ KB/.test(await text(line))), 'set back to Standard in More, the next photo starts there');
+  ok(await until(async () => /^Standard · \d+ KB/.test(await text(line))), 'set back to Standard in Settings, the next photo starts there');
   ok((await sheet.getByRole('checkbox').count()) === 0 && (await sheet.getByRole('button', { name: 'Add photo', exact: true }).count()) === 1, 'one photo: no "use for all", and Add photo');
   await sheet.getByRole('button', { name: 'Close' }).click(); await sheet.waitFor({ state: 'detached' });
 

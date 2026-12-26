@@ -39,7 +39,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => (await note.count() === 0)), 'an ingredient not in the list has no note');
   await d.getByRole('button', { name: 'Close', exact: true }).click();
   // Timeline entry, on a sample batch
-  await p.goto(BASE + '/#/more'); await p.getByRole('button', { name: 'Add sample data' }).click(); await p.waitForTimeout(900);
+  await p.goto(BASE + '/#/settings'); await p.getByRole('button', { name: 'Add sample data' }).click(); await p.waitForTimeout(900);
   await p.goto(BASE + '/#/batches'); await p.getByRole('link', { name: /Winter Spice/ }).first().click(); await p.waitForSelector('.hero');
   await p.getByRole('button', { name: 'Add entry' }).click(); await d.getByRole('radiogroup', { name: 'What happened?' }).getByRole('radio', { name: entryLabel('ingredient'), exact: true }).click(); await sugarAs(p, 'ingredient');
   await d.getByRole('combobox', { name: 'Ingredient', exact: true }).fill('star an');

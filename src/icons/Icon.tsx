@@ -29,6 +29,13 @@ const PATHS = {
       <path d="M3 21.5h5.5M15.5 21.5H21" />
     </>
   ),
+  sliders: (
+    <>
+      <path d="M4 7h9M18.5 7H20M4 17h1.5M11 17h9" />
+      <circle cx="15.75" cy="7" r="2.75" />
+      <circle cx="8.25" cy="17" r="2.75" />
+    </>
+  ),
   more: (
     <>
       <rect x="4" y="4" width="6.5" height="6.5" rx="1.5" />

@@ -46,9 +46,10 @@ const DISCLOSURE = 'As an Amazon Associate I earn from qualifying purchases.';
   ok((await p.locator('.stock-card .amazon-note').textContent()).startsWith(DISCLOSURE), 'and the disclosure beside it');
   await p.screenshot({ path: `${out}/amazon-ingredient.png` });
 
-  // More: the setting sits under Shopping list in Customize, and About carries the disclosure
-  await p.goto(BASE + '/#/more');
+  // About, in More, carries the disclosure, and Settings has the switch, under Shopping list in Customize
+  await p.goto(BASE + '/#/more'); await p.waitForSelector('footer.about');
   ok((await p.locator('footer.about').textContent()).includes(DISCLOSURE), 'About carries the disclosure');
+  await p.goto(BASE + '/#/settings');
   await p.getByRole('button', { name: /^Customize/ }).click();
   const sw = p.getByRole('switch', { name: 'Shopping links' });
   ok(await until(async () => (await sw.getAttribute('aria-checked')) === 'true'), 'Customize has Shopping links, on to start');
@@ -58,7 +59,7 @@ const DISCLOSURE = 'As an Amazon Associate I earn from qualifying purchases.';
   ok(await until(async () => (await sw.getAttribute('aria-checked')) === 'false'), 'it switches off');
   await p.goto(BASE + '/#/shopping'); await p.waitForSelector('.shop-row');
   ok(await until(async () => (await p.locator('a.amazon-link').count()) === 0 && (await p.locator('.amazon-note').count()) === 0), 'off, the list has no links and no disclosure');
-  await p.goto(BASE + '/#/more'); await p.getByRole('button', { name: /^Customize/ }).click();
+  await p.goto(BASE + '/#/settings'); await p.getByRole('button', { name: /^Customize/ }).click();
   await p.getByRole('switch', { name: 'Shopping links' }).click();
 
   // Shopping list off: the setting goes with it, and so do the links on a low ingredient

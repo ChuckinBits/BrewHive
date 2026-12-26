@@ -98,9 +98,9 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await toggle.click();
   ok(await until(async () => /On ?Links you copy.*Only a recipe you copy or share a link for is sent\. Everything else stays on this device/.test(await flat(card))), 'on, it says only recipes you copy or share a link for are sent');
   ok(await has(p, /short links don’t back it up/), 'and Backups says links aren’t a backup');
-  await p.getByRole('button', { name: 'Simple' }).click();
+  await p.goto(BASE + '/#/settings'); await p.getByRole('button', { name: 'Simple' }).click(); await more();
   ok((await toggle.count()) === 1, 'it’s in Simple too');
-  await p.getByRole('button', { name: 'Advanced' }).click();
+  await p.goto(BASE + '/#/settings'); await p.getByRole('button', { name: 'Advanced' }).click(); await more();
 
   // Making one
   await openBramble(); await share();
@@ -423,7 +423,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok((await w.locator('.books.list li').count()) === 5 && (await w.context().cookies()).length === 0, 'opened again it’s a list, and it keeps no cookies');
   await w.getByRole('searchbox').fill('lemon'); await w.getByRole('searchbox').press('Enter');
   ok(await until(async () => (await w.locator('.books.list li').count()) === 1), 'searching keeps the view');
-  ok((await w.getByRole('navigation', { name: 'Kind' }).getByRole('link').allTextContents()).join() === 'All,Mead,Cider,Wine,Other', 'the kinds are the ones a batch can be');
+  ok((await w.getByRole('navigation', { name: 'Kind' }).getByRole('link').allTextContents()).join() === 'All,Mead,Cider,Wine,Freestyle', 'the kinds are the ones a batch can be');
   await w.goto(publicAddress + '/recipes'); await w.getByRole('link', { name: 'Cider', exact: true }).click();
   ok(await until(async () => (await w.locator('.books li').count()) === 1), 'a kind shows only those');
   await w.setViewportSize({ width: 1100, height: 800 }); await w.goto(publicAddress + '/recipes'); await w.screenshot({ path: `${out}/cloudlinks-public-recipes-wide.png` }); await w.setViewportSize({ width: 390, height: 844 });
@@ -431,7 +431,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   // In the app
   await p.goto(BASE + '/#/recipes'); await p.getByRole('link', { name: 'Public recipes' }).click();
   ok(await until(async () => (await p.locator('.item-list li').count()) === 5), 'the app starts with a list too');
-  ok((await p.getByRole('group', { name: 'Kind' }).getByRole('button').allTextContents()).join() === 'All,Mead,Cider,Wine,Other', 'with the same kinds');
+  ok((await p.getByRole('group', { name: 'Kind' }).getByRole('button').allTextContents()).join() === 'All,Mead,Cider,Wine,Freestyle', 'with the same kinds');
   await p.screenshot({ path: `${out}/cloudlinks-app-public.png` });
   const sort = p.getByLabel('Sort');
   const [find, order, first] = await Promise.all([p.getByRole('searchbox'), sort, p.locator('.item-list li').first()].map((l) => l.boundingBox()));

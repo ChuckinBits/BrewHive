@@ -111,7 +111,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => (await p.locator('.empty').count()) === 1), 'all cleared');
 
   // 2. Sample data: short for batches, and the badges
-  await open('#/more'); await p.getByRole('button', { name: 'Add sample data' }).click(); await p.waitForTimeout(900);
+  await open('#/settings'); await p.getByRole('button', { name: 'Add sample data' }).click(); await p.waitForTimeout(900);
   await open('#/more');
   ok(await until(async () => JSON.stringify(await badges()) === JSON.stringify({ urgent: '2', low: '' })), 'More shows a red 2 (two short for batches) and no yellow');
   await ingredientPage('Lalvin 71B');

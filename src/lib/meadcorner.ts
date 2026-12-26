@@ -35,7 +35,8 @@ export function nameFromFile(fileName: string): string {
 
 /** The flavor icon a name or an ingredient suggests: "Blueberry melomel" or "Blueberries" give Blueberry. */
 export function flavorFor(texts: string[]): string | null {
-  const flavors = FLAVORS.filter((f) => f.id !== DEFAULT_FLAVOR);
+  // One without a style of its own (sugar, bubbles) says nothing of the flavor, and brown sugar is in many a batch.
+  const flavors = FLAVORS.filter((f) => f.id !== DEFAULT_FLAVOR && f.style);
   for (const text of texts) {
     const words = text.toLowerCase().split(/[^a-z]+/).filter(Boolean).map((w) => looseName(w));
     const found = flavors.find((f) => words.includes(looseName(f.label)));

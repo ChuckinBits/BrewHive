@@ -72,7 +72,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => (await big()) === '8 on hand'), 'capsules: 8 on hand');
 
   // 4. Bottling takes them, and keeps their price per bottle
-  await open('#/more'); await p.getByRole('button', { name: 'Add sample data' }).click(); await p.waitForTimeout(900);
+  await open('#/settings'); await p.getByRole('button', { name: 'Add sample data' }).click(); await p.waitForTimeout(900);
   await open('#/equipment');
   ok((await section().locator('.library-row').count()) === 8, 'sample data adds no bottles when you have your own');
   await open('#/'); await p.getByRole('link', { name: /Winter Spice/ }).first().click(); await p.waitForSelector('.hero');

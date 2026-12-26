@@ -14,10 +14,10 @@ export const BEVERAGE_TYPES: { id: BeverageType; label: string }[] = [
   { id: 'wine', label: 'Wine' },
   { id: 'beer', label: 'Beer' },
   { id: 'kombucha', label: 'Kombucha' },
-  { id: 'other', label: 'Other' },
+  { id: 'other', label: 'Freestyle' },
 ];
 
-export const typeLabel = (type: BeverageType): string => BEVERAGE_TYPES.find((t) => t.id === type)?.label ?? 'Other';
+export const typeLabel = (type: BeverageType): string => BEVERAGE_TYPES.find((t) => t.id === type)?.label ?? 'Freestyle';
 
 const NOT_OFFERED: BeverageType[] = ['beer', 'kombucha'];
 /**
@@ -960,6 +960,8 @@ export interface Settings {
   mode?: 'simple' | 'advanced';
   /** Set once the welcome has been seen, so it shows only on a first visit. */
   welcomed?: boolean;
+  /** What the person mostly brews: what new batches, recipes and bottles start as. Missing goes by their batches (see lib/brews.ts). */
+  brews?: BeverageType;
   /** Lessons: those done, and the one going on and its step. */
   lessons?: { done: string[]; active: { id: string; step: number } | null } | null;
   /** The sample data loaded, by store, so Clear the sample data takes away just that. */

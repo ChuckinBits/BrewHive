@@ -3,7 +3,7 @@
 export interface Flavor {
   id: string;
   label: string;
-  /** Mead style this flavor usually implies. */
+  /** Mead style this flavor usually implies. Empty for one that says nothing of the style, such as bubbles. */
   style: string;
   /** Default liquid color for carboys, books and bottles. */
   color: string;
@@ -51,6 +51,14 @@ export const FLAVORS: Flavor[] = [
     "color": "#5B4B9A",
     "strokeWidth": 2.0,
     "body": "<circle cx=\"24\" cy=\"27\" r=\"15\" fill=\"#4A6FC2\"></circle><path d=\"M19 14l2.5 2.5L24 13l2.5 3.5L29 14l-1 4.5h-8z\" fill=\"#22335E\"></path><path d=\"M14 25a10 10 0 0 1 5-8\" fill=\"none\" stroke=\"#C9D7F5\" stroke-width=\"2.5\"></path>"
+  },
+  {
+    "id": "bubbles",
+    "label": "Bubbles",
+    "style": "",
+    "color": "#EFD27A",
+    "strokeWidth": 2.0,
+    "body": "<circle cx=\"18\" cy=\"31\" r=\"10\" fill=\"#FFFFFF\"></circle><path d=\"M12.5 30a6 6 0 0 1 4.5-5\" fill=\"none\" stroke=\"#C9D6DC\" stroke-width=\"2.2\"></path><circle cx=\"34\" cy=\"22\" r=\"6.5\" fill=\"#FFFFFF\"></circle><path d=\"M30.43 21.35a3.9 3.9 0 0 1 2.93-3.25\" fill=\"none\" stroke=\"#C9D6DC\" stroke-width=\"1.43\"></path><circle cx=\"20\" cy=\"11\" r=\"5\" fill=\"#FFFFFF\"></circle><path d=\"M17.25 10.5a3 3 0 0 1 2.25-2.5\" fill=\"none\" stroke=\"#C9D6DC\" stroke-width=\"1.2\"></path><circle cx=\"36\" cy=\"37\" r=\"4\" fill=\"#FFFFFF\"></circle><path d=\"M33.8 36.6a2.4 2.4 0 0 1 1.8-2\" fill=\"none\" stroke=\"#C9D6DC\" stroke-width=\"1.2\"></path><circle cx=\"33\" cy=\"8\" r=\"2.6\" fill=\"#FFFFFF\"></circle><path d=\"M31.57 7.74a1.56 1.56 0 0 1 1.17-1.3\" fill=\"none\" stroke=\"#C9D6DC\" stroke-width=\"1.2\"></path>"
   },
   {
     "id": "cherry",
@@ -101,12 +109,28 @@ export const FLAVORS: Flavor[] = [
     "body": "<path d=\"M31 5C28 9 25.5 13 24 18M24 18L17 21M24 18L31 19M24 18v11\" fill=\"none\" stroke=\"#4A6B2E\" stroke-width=\"2\"></path><path d=\"M28.5 9.5c1.5-4.5 5.5-7 10-6.5-1 4.5-5 7.5-10 6.5z\" fill=\"#4CA35A\"></path><circle cx=\"16\" cy=\"28\" r=\"7.5\" fill=\"#A3122B\"></circle><circle cx=\"32\" cy=\"26\" r=\"7.5\" fill=\"#A3122B\"></circle><circle cx=\"24\" cy=\"36\" r=\"7.5\" fill=\"#B81A33\"></circle><path d=\"M12 27a4.5 4.5 0 0 1 3-4M28 25a4.5 4.5 0 0 1 3-4M20 35a4.5 4.5 0 0 1 3-4\" fill=\"none\" stroke=\"#F4A3AC\" stroke-width=\"2\"></path>"
   },
   {
+    "id": "elderflower",
+    "label": "Elderflower",
+    "style": "Metheglin",
+    "color": "#EFE3A0",
+    "strokeWidth": 1.5,
+    "body": "<path d=\"M24 45V30M24 38L10.5 21M24 38l13.5-17M24 33V12\" fill=\"none\"></path><path d=\"M24 43c4-5 9-5 12-3-3 4-8 5.5-12 3z\" fill=\"#4CA35A\"></path><g transform=\"translate(10.5 19) scale(1)\"><circle cx=\"0\" cy=\"-3.9\" r=\"3\" transform=\"rotate(0)\" fill=\"#FFF8E6\"></circle><circle cx=\"0\" cy=\"-3.9\" r=\"3\" transform=\"rotate(72)\" fill=\"#FFF8E6\"></circle><circle cx=\"0\" cy=\"-3.9\" r=\"3\" transform=\"rotate(144)\" fill=\"#FFF8E6\"></circle><circle cx=\"0\" cy=\"-3.9\" r=\"3\" transform=\"rotate(216)\" fill=\"#FFF8E6\"></circle><circle cx=\"0\" cy=\"-3.9\" r=\"3\" transform=\"rotate(288)\" fill=\"#FFF8E6\"></circle><circle r=\"2.1\" fill=\"#F2C230\"></circle></g><g transform=\"translate(37.5 19) scale(1)\"><circle cx=\"0\" cy=\"-3.9\" r=\"3\" transform=\"rotate(0)\" fill=\"#FFF8E6\"></circle><circle cx=\"0\" cy=\"-3.9\" r=\"3\" transform=\"rotate(72)\" fill=\"#FFF8E6\"></circle><circle cx=\"0\" cy=\"-3.9\" r=\"3\" transform=\"rotate(144)\" fill=\"#FFF8E6\"></circle><circle cx=\"0\" cy=\"-3.9\" r=\"3\" transform=\"rotate(216)\" fill=\"#FFF8E6\"></circle><circle cx=\"0\" cy=\"-3.9\" r=\"3\" transform=\"rotate(288)\" fill=\"#FFF8E6\"></circle><circle r=\"2.1\" fill=\"#F2C230\"></circle></g><g transform=\"translate(24 24.5) scale(1)\"><circle cx=\"0\" cy=\"-3.9\" r=\"3\" transform=\"rotate(0)\" fill=\"#FFF8E6\"></circle><circle cx=\"0\" cy=\"-3.9\" r=\"3\" transform=\"rotate(72)\" fill=\"#FFF8E6\"></circle><circle cx=\"0\" cy=\"-3.9\" r=\"3\" transform=\"rotate(144)\" fill=\"#FFF8E6\"></circle><circle cx=\"0\" cy=\"-3.9\" r=\"3\" transform=\"rotate(216)\" fill=\"#FFF8E6\"></circle><circle cx=\"0\" cy=\"-3.9\" r=\"3\" transform=\"rotate(288)\" fill=\"#FFF8E6\"></circle><circle r=\"2.1\" fill=\"#F2C230\"></circle></g><g transform=\"translate(17.3 9.5) scale(1)\"><circle cx=\"0\" cy=\"-3.9\" r=\"3\" transform=\"rotate(0)\" fill=\"#FFF8E6\"></circle><circle cx=\"0\" cy=\"-3.9\" r=\"3\" transform=\"rotate(72)\" fill=\"#FFF8E6\"></circle><circle cx=\"0\" cy=\"-3.9\" r=\"3\" transform=\"rotate(144)\" fill=\"#FFF8E6\"></circle><circle cx=\"0\" cy=\"-3.9\" r=\"3\" transform=\"rotate(216)\" fill=\"#FFF8E6\"></circle><circle cx=\"0\" cy=\"-3.9\" r=\"3\" transform=\"rotate(288)\" fill=\"#FFF8E6\"></circle><circle r=\"2.1\" fill=\"#F2C230\"></circle></g><g transform=\"translate(30.7 9.5) scale(1)\"><circle cx=\"0\" cy=\"-3.9\" r=\"3\" transform=\"rotate(0)\" fill=\"#FFF8E6\"></circle><circle cx=\"0\" cy=\"-3.9\" r=\"3\" transform=\"rotate(72)\" fill=\"#FFF8E6\"></circle><circle cx=\"0\" cy=\"-3.9\" r=\"3\" transform=\"rotate(144)\" fill=\"#FFF8E6\"></circle><circle cx=\"0\" cy=\"-3.9\" r=\"3\" transform=\"rotate(216)\" fill=\"#FFF8E6\"></circle><circle cx=\"0\" cy=\"-3.9\" r=\"3\" transform=\"rotate(288)\" fill=\"#FFF8E6\"></circle><circle r=\"2.1\" fill=\"#F2C230\"></circle></g>"
+  },
+  {
     "id": "ginger",
     "label": "Ginger",
     "style": "Metheglin",
     "color": "#E3B76A",
     "strokeWidth": 2.0,
     "body": "<path d=\"M7 30c0-4 4-6 8-5 1-4 5-6 9-4 3-3 8-2 10 2 4 0 7 4 5 7-1 3-5 4-8 3-3 3-8 3-11 0-4 2-10 1-13-3z\" fill=\"#E3B76A\"></path><path d=\"M15 25c1 2 1 4 0 6M24 21c1 2 1 5 0 7M34 23c-1 2-1 4 0 6\" fill=\"none\" stroke=\"#A97B32\" stroke-width=\"1.5\"></path>"
+  },
+  {
+    "id": "grain",
+    "label": "Grain",
+    "style": "Braggot",
+    "color": "#C77A12",
+    "strokeWidth": 1.8,
+    "body": "<path d=\"M24 45V13\" fill=\"none\"></path><path transform=\"translate(18.3 34) rotate(-38)\" d=\"M0 5.2c-3.6-2.6-3.6-7.4 0-10.4 3.6 3 3.6 7.8 0 10.4z\" fill=\"#E0A93F\"></path><path transform=\"translate(29.7 34) rotate(38)\" d=\"M0 5.2c-3.6-2.6-3.6-7.4 0-10.4 3.6 3 3.6 7.8 0 10.4z\" fill=\"#E0A93F\"></path><path transform=\"translate(18.3 26.5) rotate(-38)\" d=\"M0 5.2c-3.6-2.6-3.6-7.4 0-10.4 3.6 3 3.6 7.8 0 10.4z\" fill=\"#E0A93F\"></path><path transform=\"translate(29.7 26.5) rotate(38)\" d=\"M0 5.2c-3.6-2.6-3.6-7.4 0-10.4 3.6 3 3.6 7.8 0 10.4z\" fill=\"#E0A93F\"></path><path transform=\"translate(18.3 19) rotate(-38)\" d=\"M0 5.2c-3.6-2.6-3.6-7.4 0-10.4 3.6 3 3.6 7.8 0 10.4z\" fill=\"#E0A93F\"></path><path transform=\"translate(29.7 19) rotate(38)\" d=\"M0 5.2c-3.6-2.6-3.6-7.4 0-10.4 3.6 3 3.6 7.8 0 10.4z\" fill=\"#E0A93F\"></path><path transform=\"translate(24 9.5) rotate(0)\" d=\"M0 5.2c-3.6-2.6-3.6-7.4 0-10.4 3.6 3 3.6 7.8 0 10.4z\" fill=\"#E0A93F\"></path><path d=\"M24 4.2V2M15.7 13.1l-2.3-5M32.3 13.1l2.3-5\" fill=\"none\" stroke-width=\"1.6\"></path>"
   },
   {
     "id": "grape",
@@ -135,7 +159,7 @@ export const FLAVORS: Flavor[] = [
   {
     "id": "hops",
     "label": "Hops",
-    "style": "Braggot",
+    "style": "Metheglin",
     "color": "#D8C24A",
     "strokeWidth": 2.0,
     "body": "<defs><clipPath id=\"hops-clip\"><path d=\"M24 9c8 4 12 11 12 18s-5 13-12 16c-7-3-12-9-12-16s4-14 12-18z\"></path></clipPath></defs><path d=\"M24 9c0-2 1-4 3-5\" fill=\"none\"></path><path d=\"M26.5 5.5c3-3.5 8.5-3.5 12 0-3.5 3.5-9 3.5-12 0z\" fill=\"#4CA35A\"></path><path d=\"M24 9c8 4 12 11 12 18s-5 13-12 16c-7-3-12-9-12-16s4-14 12-18z\" fill=\"#7FB43F\" stroke=\"none\"></path><g stroke-width=\"1.5\" clip-path=\"url(#hops-clip)\"><path d=\"M18 29.5C18 37.95 22.5 40.55 24 42.5C25.5 40.55 30 37.95 30 29.5Q24 26.5 18 29.5z\" fill=\"#7FB43F\"></path><path d=\"M24 31V39.5\" fill=\"none\" stroke=\"#5E8C2E\" stroke-width=\"1\"></path><path d=\"M12.5 23C12.5 32.1 17 34.9 18.5 37C20 34.9 24.5 32.1 24.5 23Q18.5 20 12.5 23z\" fill=\"#8BC34A\"></path><path d=\"M18.5 24.5V34\" fill=\"none\" stroke=\"#5E8C2E\" stroke-width=\"1\"></path><path d=\"M23.5 23C23.5 32.1 28 34.9 29.5 37C31 34.9 35.5 32.1 35.5 23Q29.5 20 23.5 23z\" fill=\"#8BC34A\"></path><path d=\"M29.5 24.5V34\" fill=\"none\" stroke=\"#5E8C2E\" stroke-width=\"1\"></path><path d=\"M7.5 17C7.5 26.1 12 28.9 13.5 31C15 28.9 19.5 26.1 19.5 17Q13.5 14 7.5 17z\" fill=\"#97CB55\"></path><path d=\"M13.5 18.5V28\" fill=\"none\" stroke=\"#5E8C2E\" stroke-width=\"1\"></path><path d=\"M18 17C18 26.1 22.5 28.9 24 31C25.5 28.9 30 26.1 30 17Q24 14 18 17z\" fill=\"#97CB55\"></path><path d=\"M24 18.5V28\" fill=\"none\" stroke=\"#5E8C2E\" stroke-width=\"1\"></path><path d=\"M28.5 17C28.5 26.1 33 28.9 34.5 31C36 28.9 40.5 26.1 40.5 17Q34.5 14 28.5 17z\" fill=\"#97CB55\"></path><path d=\"M34.5 18.5V28\" fill=\"none\" stroke=\"#5E8C2E\" stroke-width=\"1\"></path><path d=\"M12.5 11.5C12.5 19.95 17 22.55 18.5 24.5C20 22.55 24.5 19.95 24.5 11.5Q18.5 8.5 12.5 11.5z\" fill=\"#A3D262\"></path><path d=\"M18.5 13V21.5\" fill=\"none\" stroke=\"#5E8C2E\" stroke-width=\"1\"></path><path d=\"M23.5 11.5C23.5 19.95 28 22.55 29.5 24.5C31 22.55 35.5 19.95 35.5 11.5Q29.5 8.5 23.5 11.5z\" fill=\"#A3D262\"></path><path d=\"M29.5 13V21.5\" fill=\"none\" stroke=\"#5E8C2E\" stroke-width=\"1\"></path><path d=\"M18 6C18 13.8 22.5 16.2 24 18C25.5 16.2 30 13.8 30 6Q24 3 18 6z\" fill=\"#AFD970\"></path><path d=\"M24 7.5V15\" fill=\"none\" stroke=\"#5E8C2E\" stroke-width=\"1\"></path></g><path d=\"M24 9c8 4 12 11 12 18s-5 13-12 16c-7-3-12-9-12-16s4-14 12-18z\" fill=\"none\"></path>"
@@ -261,6 +285,14 @@ export const FLAVORS: Flavor[] = [
     "body": "<path d=\"M22 36c-5-1-10 1-13 6 5 1 10-1 13-6zM26 36c5-1 10 1 13 6-5 1-10-1-13-6z\" fill=\"#4CA35A\"></path><g fill=\"#E0457B\"><circle cx=\"24\" cy=\"15\" r=\"8.5\"></circle><circle cx=\"33\" cy=\"21.5\" r=\"8.5\"></circle><circle cx=\"29.5\" cy=\"32\" r=\"8.5\"></circle><circle cx=\"18.5\" cy=\"32\" r=\"8.5\"></circle><circle cx=\"15\" cy=\"21.5\" r=\"8.5\"></circle></g><g fill=\"#C42F66\" stroke-width=\"1.6\"><circle cx=\"26.8\" cy=\"20.5\" r=\"5\"></circle><circle cx=\"28.6\" cy=\"26\" r=\"5\"></circle><circle cx=\"24\" cy=\"29.4\" r=\"5\"></circle><circle cx=\"19.4\" cy=\"26\" r=\"5\"></circle><circle cx=\"21.2\" cy=\"20.5\" r=\"5\"></circle></g><circle cx=\"24\" cy=\"24.5\" r=\"3.6\" fill=\"#8E1E4A\" stroke-width=\"1.6\"></circle><path d=\"M24 22.6a1.9 1.9 0 1 1-1.6 2.9\" fill=\"none\" stroke=\"#F7B5CF\" stroke-width=\"1.3\"></path>"
   },
   {
+    "id": "snowflake",
+    "label": "Snowflake",
+    "style": "",
+    "color": "#EFD27A",
+    "strokeWidth": 2.0,
+    "body": "<g stroke-width=\"5.6\"><g transform=\"rotate(0 24 24)\"><path d=\"M24 24V5M24 11.5l-5-4M24 11.5l5-4M24 17.5l-4-3.2M24 17.5l4-3.2\" fill=\"none\"></path></g><g transform=\"rotate(60 24 24)\"><path d=\"M24 24V5M24 11.5l-5-4M24 11.5l5-4M24 17.5l-4-3.2M24 17.5l4-3.2\" fill=\"none\"></path></g><g transform=\"rotate(120 24 24)\"><path d=\"M24 24V5M24 11.5l-5-4M24 11.5l5-4M24 17.5l-4-3.2M24 17.5l4-3.2\" fill=\"none\"></path></g><g transform=\"rotate(180 24 24)\"><path d=\"M24 24V5M24 11.5l-5-4M24 11.5l5-4M24 17.5l-4-3.2M24 17.5l4-3.2\" fill=\"none\"></path></g><g transform=\"rotate(240 24 24)\"><path d=\"M24 24V5M24 11.5l-5-4M24 11.5l5-4M24 17.5l-4-3.2M24 17.5l4-3.2\" fill=\"none\"></path></g><g transform=\"rotate(300 24 24)\"><path d=\"M24 24V5M24 11.5l-5-4M24 11.5l5-4M24 17.5l-4-3.2M24 17.5l4-3.2\" fill=\"none\"></path></g></g><g stroke=\"#A9DDF2\" stroke-width=\"2.4\"><g transform=\"rotate(0 24 24)\"><path d=\"M24 24V5M24 11.5l-5-4M24 11.5l5-4M24 17.5l-4-3.2M24 17.5l4-3.2\" fill=\"none\"></path></g><g transform=\"rotate(60 24 24)\"><path d=\"M24 24V5M24 11.5l-5-4M24 11.5l5-4M24 17.5l-4-3.2M24 17.5l4-3.2\" fill=\"none\"></path></g><g transform=\"rotate(120 24 24)\"><path d=\"M24 24V5M24 11.5l-5-4M24 11.5l5-4M24 17.5l-4-3.2M24 17.5l4-3.2\" fill=\"none\"></path></g><g transform=\"rotate(180 24 24)\"><path d=\"M24 24V5M24 11.5l-5-4M24 11.5l5-4M24 17.5l-4-3.2M24 17.5l4-3.2\" fill=\"none\"></path></g><g transform=\"rotate(240 24 24)\"><path d=\"M24 24V5M24 11.5l-5-4M24 11.5l5-4M24 17.5l-4-3.2M24 17.5l4-3.2\" fill=\"none\"></path></g><g transform=\"rotate(300 24 24)\"><path d=\"M24 24V5M24 11.5l-5-4M24 11.5l5-4M24 17.5l-4-3.2M24 17.5l4-3.2\" fill=\"none\"></path></g></g>"
+  },
+  {
     "id": "spice-mix",
     "label": "Spice mix",
     "style": "Metheglin",
@@ -275,6 +307,14 @@ export const FLAVORS: Flavor[] = [
     "color": "#E5646A",
     "strokeWidth": 2.0,
     "body": "<path d=\"M24 42c-8-2-14-11-14-19 0-4 3-6 7-6 2.5 0 4.5 1 7 1s4.5-1 7-1c4 0 7 2 7 6 0 8-6 17-14 19z\" fill=\"#E5484D\"></path><path d=\"M24 15V8\" fill=\"none\"></path><path d=\"M14 18c2-3 6-4 10-2 4-2 8-1 10 2-3 1.5-6 2-10 1-4 1-7 .5-10-1z\" fill=\"#4CA35A\"></path><g fill=\"#FFE08A\" stroke=\"none\"><ellipse cx=\"18\" cy=\"25\" rx=\"1\" ry=\"1.4\"></ellipse><ellipse cx=\"24\" cy=\"23.5\" rx=\"1\" ry=\"1.4\"></ellipse><ellipse cx=\"30\" cy=\"25\" rx=\"1\" ry=\"1.4\"></ellipse><ellipse cx=\"21\" cy=\"31\" rx=\"1\" ry=\"1.4\"></ellipse><ellipse cx=\"27\" cy=\"31\" rx=\"1\" ry=\"1.4\"></ellipse><ellipse cx=\"24\" cy=\"37\" rx=\"1\" ry=\"1.4\"></ellipse></g>"
+  },
+  {
+    "id": "sugar",
+    "label": "Sugar",
+    "style": "",
+    "color": "#EFD27A",
+    "strokeWidth": 1.8,
+    "body": "<g transform=\"translate(15 31)\"><path d=\"M0-9l9 4.5v9L0 9l-9-4.5v-9z\" fill=\"#FFFDF6\"></path><path d=\"M0 0l9-4.5v9L0 9z\" fill=\"#E9E2D2\"></path><path d=\"M-9-4.5L0 0l9-4.5M0 0v9\" fill=\"none\"></path></g><g transform=\"translate(33 31)\"><path d=\"M0-9l9 4.5v9L0 9l-9-4.5v-9z\" fill=\"#FFFDF6\"></path><path d=\"M0 0l9-4.5v9L0 9z\" fill=\"#E9E2D2\"></path><path d=\"M-9-4.5L0 0l9-4.5M0 0v9\" fill=\"none\"></path></g><g transform=\"translate(24 17.5)\"><path d=\"M0-9l9 4.5v9L0 9l-9-4.5v-9z\" fill=\"#FFFDF6\"></path><path d=\"M0 0l9-4.5v9L0 9z\" fill=\"#E9E2D2\"></path><path d=\"M-9-4.5L0 0l9-4.5M0 0v9\" fill=\"none\"></path></g>"
   },
   {
     "id": "vanilla",

@@ -43,13 +43,13 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   }
   ok(hidden, 'Hide Add is switched on');
   // Metric units.
-  await p.goto(BASE + '/#/more'); await p.getByRole('radio', { name: 'Metric' }).or(p.getByRole('button', { name: 'Metric' })).first().click();
+  await p.goto(BASE + '/#/settings'); await p.getByRole('radio', { name: 'Metric' }).or(p.getByRole('button', { name: 'Metric' })).first().click();
   await p.waitForTimeout(500);
 
   const first = await backup('roundtrip-1');
   const localToday = await p.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
   ok(first.suggested === `brewhive-backup-${localToday}.json`, `the file is named for today where you are: ${first.suggested}`);
-  await p.goto(BASE + '/#/more'); await p.getByRole('button', { name: 'Erase everything' }).click();
+  await p.goto(BASE + '/#/settings'); await p.getByRole('button', { name: 'Erase everything' }).click();
   await p.getByRole('dialog').getByRole('button', { name: 'Erase everything' }).click(); await p.waitForTimeout(800);
   await p.goto(BASE + '/#/more'); await p.locator('input[type=file]').setInputFiles(first.file);
   await p.locator('.sheet').getByRole('button', { name: 'Restore', exact: true }).click();

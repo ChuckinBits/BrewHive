@@ -180,7 +180,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
 
   // 14. Versions off (Advanced › Customize): quiet. No tag or banner, and starting a batch saves the
   // changes for you: into the current version while nothing points to it, otherwise as a new one.
-  await p.goto(BASE + '/#/more'); await p.getByRole('button', { name: /^Customize/ }).click();
+  await p.goto(BASE + '/#/settings'); await p.getByRole('button', { name: /^Customize/ }).click();
   await p.getByRole('switch', { name: /^Recipe versions/ }).click();
   await openBramble();
   ok(await until(async () => (await p.locator('.hero-version').count()) === 0 && (await p.locator('.version-banner').count()) === 0), 'with versions off: no version tag, no banner');
@@ -193,7 +193,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await openBramble(); await editAge(12);
   ok((await p.locator('.version-banner').count()) === 0, 'an edit saves quietly');
   await quietBatch('Bramble Melomel #6');
-  await p.goto(BASE + '/#/more'); await p.getByRole('button', { name: /^Customize/ }).click();
+  await p.goto(BASE + '/#/settings'); await p.getByRole('button', { name: /^Customize/ }).click();
   await p.getByRole('switch', { name: /^Recipe versions/ }).click();
   await openBramble();
   ok(await until(async () => (await text('.hero-version')) === 'v5 · 4 versions ›'), 'turned back on: #5 took version 4, unbrewed till then, and #6 a new version 5: ' + (await text('.hero-version')));
@@ -202,7 +202,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok((await p.locator('.version-card').nth(1).textContent()).includes('Bramble Melomel #5'), 'and version 4 lists #5');
 
   // 15. Simple mode is quiet too
-  await p.goto(BASE + '/#/more'); await p.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Simple' }).click();
+  await p.goto(BASE + '/#/settings'); await p.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Simple' }).click();
   await openBramble();
   ok(await until(async () => (await p.locator('.hero-version').count()) === 0), 'Simple mode shows no versions');
 

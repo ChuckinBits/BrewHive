@@ -16,7 +16,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const errors = []; p.on('pageerror', e => errors.push(e.message));
   const out = process.argv[2];
   const d = p.getByRole('dialog').last();
-  await p.goto(BASE + '/#/more'); await p.waitForTimeout(500);
+  await p.goto(BASE + '/#/settings'); await p.waitForTimeout(500);
   ok(await until(async () => (await p.getByRole('combobox', { name: 'Currency' }).inputValue() === 'USD')), 'currency defaults to USD for en-US');
 
   const setCost = async (name, price, qty, unit) => {
@@ -78,7 +78,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
 
   // Currency
   await d.getByRole('button', { name: 'Close', exact: true }).click();
-  await p.goto(BASE + '/#/more'); await p.waitForTimeout(300);
+  await p.goto(BASE + '/#/settings'); await p.waitForTimeout(300);
   await p.getByRole('combobox', { name: 'Currency' }).selectOption('EUR'); await p.waitForTimeout(300);
   await p.goto(batchUrl); await p.waitForSelector('.hero');
   ok(await until(async () => ((await fact('Ingredient cost')).includes('€'))), 'switching to EUR shows euros (' + await fact('Ingredient cost') + ')');

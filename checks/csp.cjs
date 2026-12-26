@@ -34,7 +34,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
       await p.getByRole('button', { name: 'Add entry' }).click(); await p.getByRole('dialog').waitFor();
       await p.getByRole('dialog').getByRole('button', { name: 'Close' }).first().click();
     }
-    for (const route of ['#/recipes', '#/cellar', '#/more', '#/ingredients', '#/batches/new', '#/recipes/new']) {
+    for (const route of ['#/recipes', '#/cellar', '#/more', '#/settings', '#/ingredients', '#/batches/new', '#/recipes/new']) {
       await p.goto(BASE + '/' + route); await p.waitForTimeout(400);
     }
     await p.goto(BASE + '/#/recipes'); await p.locator('.shelf-item, .list-row').first().click(); await p.waitForTimeout(400);

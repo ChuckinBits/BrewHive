@@ -7,7 +7,7 @@ import { recordStatusEntry } from '../db/actions.ts';
 import { withStartDate } from '../lib/nutrients.ts';
 import { parentOf, sharedOg, timelineOf } from '../lib/split.ts';
 import { pinVersion, recipeAt, versionOf } from '../lib/versions.ts';
-import { batches, events, ingredients, loadSettings, recipes, syncOgEntry, useQuery, useSettings } from '../db/store.ts';
+import { batches, events, ingredients, loadSettings, recipes, syncOgEntry, useFeature, useQuery, useSettings } from '../db/store.ts';
 import { BATCH_STATUSES, type Batch, type BatchEvent, type BatchStatus, type BeverageType, type IngredientLine, type Settings, type TargetMode, type VesselFill, type VolumeUnit } from '../db/types.ts';
 import { IconPicker } from '../components/IconPicker.tsx';
 import { EditableIngredients, IngredientSheet } from '../components/StagedIngredients.tsx';
@@ -15,7 +15,9 @@ import { Icon } from '../icons/Icon.tsx';
 import { StyleField, useNameAndStyle } from '../components/StyleField.tsx';
 import { TypeField } from '../components/TypeField.tsx';
 import { Field, TopBar, UnitField, VOLUME_UNITS, toast } from '../components/ui.tsx';
-import { DEFAULT_FLAVOR, getFlavor } from '../icons/FlavorIcon.tsx';
+import { startingType } from '../lib/brews.ts';
+import { NAME_EXAMPLES, defaultIcon } from '../lib/suggest.ts';
+import { getFlavor } from '../icons/FlavorIcon.tsx';
 import { cleanIngredients, entryFromLine } from '../lib/stages.ts';
 import { currentCost } from '../components/CostCard.tsx';
 import { TargetField, ogSuggestion, suggestedOg, targetError, targetValues } from '../components/TargetField.tsx';
@@ -70,6 +72,7 @@ interface Loaded {
 export function BatchFormScreen({ id, recipeId, version, section }: { id?: string; recipeId?: string; version?: number; section?: string }) {
   const settings = useSettings();
   const loaded = useQuery<Loaded | null>(async () => {
+    const brews = await startingType();
     const volumeUnit = volumeUnitOf(await loadSettings());
     if (id) {
       const batch = await batches.get(id);
@@ -128,7 +131,7 @@ export function BatchFormScreen({ id, recipeId, version, section }: { id?: strin
       draft: {
         name: recipe?.name ?? '',
         recipeId: recipe?.id ?? null,
-        beverageType: recipe?.beverageType ?? 'mead',
+        beverageType: recipe?.beverageType ?? brews,
         style: recipe?.style ?? '',
         status: 'primary',
         startDate: today(),
@@ -141,9 +144,9 @@ export function BatchFormScreen({ id, recipeId, version, section }: { id?: strin
         targetAbv: recipe?.targetAbv != null ? String(recipe.targetAbv) : '',
         // Fresh ids, so editing the batch never changes the recipe's own lines.
         ingredients: (recipe?.ingredients ?? []).map((line) => ({ ...line, id: newId() })),
-        icon: recipe?.icon ?? DEFAULT_FLAVOR,
+        icon: recipe?.icon ?? defaultIcon(brews),
         extraIcons: recipe?.extraIcons ?? [],
-        color: recipe?.color ?? getFlavor(DEFAULT_FLAVOR).color,
+        color: recipe?.color ?? getFlavor(defaultIcon(brews)).color,
         notes: '',
         vessels: [],
       },
@@ -183,6 +186,7 @@ function BatchForm({ loaded, settings, back, title, section }: { loaded: Loaded;
   const loggedFor = (lineId: string) => loaded.timeline.filter((e) => e.type === 'ingredient' && e.ingredientLineId === lineId);
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
   const naming = useNameAndStyle(draft, set);
+  const targets = useFeature('targets');
   const isNew = !loaded.existing;
 
   // Scaling the ingredients to a new volume: offered when the volume changes from the one they're for
@@ -352,7 +356,7 @@ function BatchForm({ loaded, settings, back, title, section }: { loaded: Loaded;
         }}
       >
         <Field label="Name">
-          <input type="text" value={draft.name} placeholder="Blackberry Melomel" autoFocus={isNew} onChange={(e) => naming.onName(e.target.value)} />
+          <input type="text" value={draft.name} placeholder={NAME_EXAMPLES[draft.beverageType]} autoFocus={isNew} onChange={(e) => naming.onName(e.target.value)} />
         </Field>
 
         <IconPicker icon={draft.icon} extraIcons={draft.extraIcons} color={draft.color} onChange={naming.onIcon} />
@@ -433,6 +437,8 @@ function BatchForm({ loaded, settings, back, title, section }: { loaded: Loaded;
           hint={isNew ? 'What it ferments in. Racking it later asks where it goes next.' : 'Racking logs a move on the timeline; this just corrects it.'}
         />
 
+        {/* With targets switched off (Simple), there may be nothing to put in it. */}
+        {(targets || asksFinal || abvLine) && (
         <div className="gravity-group">
           <TargetField value={draft} onChange={set} og={effectiveOg} />
           {asksFinal && (
@@ -455,6 +461,7 @@ function BatchForm({ loaded, settings, back, title, section }: { loaded: Loaded;
           )}
           {abvLine && <p className="projection" aria-live="polite">{abvLine}</p>}
         </div>
+        )}
 
         <fieldset className="ingredient-editor" ref={ingredientsRef}>
           <legend className="field-label">Ingredients</legend>

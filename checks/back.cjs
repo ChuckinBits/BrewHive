@@ -22,7 +22,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const hash = () => new URL(p.url()).hash.replace(/\?.*$/, '');
   const back = async () => { await p.getByRole('link', { name: 'Back' }).click(); await p.waitForTimeout(300); };
   const at = (h) => until(async () => hash() === h);
-  await p.goto(BASE + '/#/more'); await p.getByRole('button', { name: 'Add sample data' }).click(); await p.waitForTimeout(900);
+  await p.goto(BASE + '/#/settings'); await p.getByRole('button', { name: 'Add sample data' }).click(); await p.waitForTimeout(900);
 
   // 1. Cellar → bottles → their batch → Back → the bottles
   await p.goto(BASE + '/#/cellar'); await p.waitForTimeout(500);

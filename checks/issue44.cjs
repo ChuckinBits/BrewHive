@@ -98,7 +98,7 @@ const day = (offset) => { const d = new Date(); d.setDate(d.getDate() + offset);
   ok(await until(async () => (await stat('OG') === '–' && await ogRow().count() === 0)), 'and the OG is gone');
 
   // Older data: batches with an OG but no entry get one at start
-  await p.goto(BASE + '/#/more');
+  await p.goto(BASE + '/#/settings');
   const batchesWithOg = () => p.evaluate(async () => {
     const db = await new Promise((r) => { const q = indexedDB.open('brewhive'); q.onsuccess = () => r(q.result); });
     return new Promise((r) => { const q = db.transaction('batches').objectStore('batches').getAll(); q.onsuccess = () => { r(q.result.filter((b) => b.og != null && !b.deletedAt && !b.parentId).length); db.close(); }; });

@@ -22,7 +22,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     return new Promise((r) => { const q = db.transaction('settings').objectStore('settings').get('app'); q.onsuccess = () => r(q.result); });
   });
   // A device from v0.2.0: settings saved with volumeUnit 'L'
-  await p.goto(BASE + '/#/more'); await p.waitForTimeout(600);
+  await p.goto(BASE + '/#/settings'); await p.waitForTimeout(600);
   await p.goto(BASE + '/manifest.webmanifest');
   await p.evaluate(async () => {
     const db = await new Promise((r) => { const q = indexedDB.open('brewhive'); q.onsuccess = () => r(q.result); });
@@ -32,7 +32,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     await new Promise((r) => (tx.oncomplete = r));
   });
   ok(await until(async () => ((await stored()).volumeUnit === 'L' && (await stored()).units === undefined)), 'set up: an older device with volumeUnit "L"');
-  await p.goto(BASE + '/#/more'); await p.waitForTimeout(600);
+  await p.goto(BASE + '/#/settings'); await p.waitForTimeout(600);
   ok(await until(async () => (await pressed() === 'Metric')), 'it opens as Metric');
   const upgraded = await stored();
   ok(upgraded.units === 'metric' && !('volumeUnit' in upgraded) && upgraded.tempUnit === 'C', 'and the saved setting is converted to units: "metric", keeping the rest');
@@ -40,12 +40,13 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => (await p.getByRole('button', { name: 'Liters' }).getAttribute('aria-pressed') === 'true')), 'new batches start in liters');
 
   // Changing the setting saves it the new way
-  await p.goto(BASE + '/#/more'); await p.waitForTimeout(400);
+  await p.goto(BASE + '/#/settings'); await p.waitForTimeout(400);
   await p.getByRole('group', { name: 'Volume and weight units' }).getByRole('button', { name: 'US' }).click(); await p.waitForTimeout(300);
   let s = await stored();
   ok(s.units === 'us' && !('volumeUnit' in s), 'switching to US saves units: "us" and drops volumeUnit');
 
   // A backup says units
+  await p.goto(BASE + '/#/more');
   const [download] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Save a backup file' }).click()]);
   const file = out + '/units-backup.json'; await download.saveAs(file);
   const backup = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -62,8 +63,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.waitForTimeout(300);
   s = await stored();
   ok(s.units === 'metric' && !('volumeUnit' in s), 'restoring an older backup with volumeUnit "L" stores units: "metric"');
-  await p.goto(BASE + '/#/batches'); await p.goto(BASE + '/#/more'); await p.waitForTimeout(400);
-  ok(await until(async () => (await pressed() === 'Metric')), 'and More shows Metric');
+  await p.goto(BASE + '/#/batches'); await p.goto(BASE + '/#/settings'); await p.waitForTimeout(400);
+  ok(await until(async () => (await pressed() === 'Metric')), 'and Settings shows Metric');
   ok(errors.length === 0, 'no page errors ' + errors.join(' | '));
   await b.close();
 })().catch(e => { console.error(e.message); process.exit(1); });

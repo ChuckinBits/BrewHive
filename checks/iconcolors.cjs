@@ -25,7 +25,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
 
   // 1. Traditional's colors: a bochet darkens the mead and suggests the Bochet style
   await p.locator('.icon-picker-button').click();
-  ok(await until(async () => (await d.getByRole('radiogroup', { name: 'Color of the main icon' }).getByRole('radio').count()) === 4), 'Traditional comes in 4 colors');
+  ok(await until(async () => (await d.getByRole('radiogroup', { name: 'Color of the main icon' }).getByRole('radio').count()) === 5), 'Traditional comes in 5 colors');
   await color('Bochet');
   ok(await until(async () => (await slotNames()) === 'Bochet · Main'), 'picking Bochet makes the main icon a bochet');
   await d.getByRole('button', { name: 'Done' }).click();

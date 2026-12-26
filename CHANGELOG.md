@@ -7,6 +7,32 @@ versions are releases within a milestone.
 
 ## Unreleased
 
+### What you mostly brew
+
+- **BrewHive asks what you mostly brew on a first visit:** mead, cider, wine or Freestyle. New
+  batches, recipes and bottles start as that, with its icon: a drop of honey, an apple, grapes
+  or a blue drop called Splash. If you already use BrewHive, it goes by what most of your
+  batches are. Change it in Settings.
+- **Freestyle** is the new name for Other, for ginger beer, tepache and anything else.
+- **Icons suggest a style for cider and wine too,** as they do for mead: a pear is a Perry,
+  berries make a Fruit cider, and green grapes a White wine. A name or style you typed stays.
+- **Five new icons:** Grain, for a braggot; Sugar in white or brown, for an applewine or a New
+  England cider; Snowflake, for ice cider and ice wine; Bubbles in white, gold or pink, for
+  sparkling wine; and Elderflower. Grapes also come in pink, for a rosé.
+- Hops on a mead now suggest a Metheglin, as a braggot needs malt.
+- Changing the type of a new batch changes its icon with it, until you've picked one.
+
+### Settings
+
+- **Settings have a page of their own, at the top of More:** what you mostly brew, Simple or
+  Advanced, units, the theme, photos, and the sample data and erasing. More is about a third
+  shorter.
+- The Getting around lesson shows you Settings, and what you mostly brew.
+
+### Fixed
+
+- In Simple, a new batch no longer has an empty box under Volume.
+
 ## v0.4.4 – 2026-12-26
 
 ### Statistics
