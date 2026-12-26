@@ -4,7 +4,7 @@
 // A batch that was split counts once, as the brew it was. What its sub-batches came to (rating, ABV,
 // days) is averaged, so splitting one into six doesn't outweigh the rest.
 
-import { BEVERAGE_TYPES, type Batch, type BatchEvent, type CellarEntry, type IngredientLine, type LibraryIngredient, type Photo, type Pour } from '../db/types.ts';
+import { typeLabel, type Batch, type BatchEvent, type BeverageType, type CellarEntry, type IngredientLine, type LibraryIngredient, type Photo, type Pour } from '../db/types.ts';
 import { attenuation, batchAbv, effectiveOG, finalReading, projectedAbv, stabilizedBefore } from './batch.ts';
 import { batchStats } from './batchStats.ts';
 import { convert } from './cost.ts';
@@ -140,23 +140,39 @@ export interface Overview {
   rating: number | null;
   abv: number | null;
   days: number | null;
-  /** How many of each style, the most first. */
-  styles: { style: string; count: number }[];
+  /** How many of each kind of drink that was brewed, with its styles, the most first. */
+  kinds: { kind: string; count: number; styles: { style: string; count: number }[] }[];
   records: { rated: Best | null; strongest: Best | null; fastest: Best | null; biggest: Best | null };
 }
 
-const kindOf = (batch: Batch) => BEVERAGE_TYPES.find((t) => t.id === batch.beverageType)?.label ?? 'Other';
+/** Mead, cider and wine. Everything else is Other. */
+const KINDS: BeverageType[] = ['mead', 'cider', 'wine'];
 
-export function overview(brews: Brew[]): Overview {
-  const volumes = brews.flatMap((b) => (b.batch.volumeL ? [b.batch.volumeL] : []));
-  const volumeL = volumes.reduce((a, b) => a + b, 0);
-  const styles = new Map<string, { style: string; count: number }>();
+function kindsOf(brews: Brew[]): Overview['kinds'] {
+  const kinds = new Map<string, Map<string, { style: string; count: number }>>();
   for (const { batch } of brews) {
-    const style = batch.style.trim() || kindOf(batch);
+    const listed = KINDS.includes(batch.beverageType);
+    const kind = listed ? typeLabel(batch.beverageType) : 'Other';
+    // A beer among the others says so.
+    const style = batch.style.trim() || (listed || batch.beverageType === 'other' ? 'No style' : typeLabel(batch.beverageType));
+    const styles = kinds.get(kind) ?? new Map<string, { style: string; count: number }>();
+    kinds.set(kind, styles);
     const seen = styles.get(clean(style));
     if (seen) seen.count++;
     else styles.set(clean(style), { style, count: 1 });
   }
+  const last = (s: string) => Number(s === 'No style' || s === 'Other');
+  return [...kinds]
+    .map(([kind, styles]) => {
+      const list = [...styles.values()].sort((a, b) => last(a.style) - last(b.style) || b.count - a.count || a.style.localeCompare(b.style));
+      return { kind, count: list.reduce((n, s) => n + s.count, 0), styles: list };
+    })
+    .sort((a, b) => last(a.kind) - last(b.kind) || b.count - a.count || a.kind.localeCompare(b.kind));
+}
+
+export function overview(brews: Brew[]): Overview {
+  const volumes = brews.flatMap((b) => (b.batch.volumeL ? [b.batch.volumeL] : []));
+  const volumeL = volumes.reduce((a, b) => a + b, 0);
   // The best of all, and between equals the latest (brews come latest first).
   const parts = brews.flatMap((b) => b.parts);
   const best = (of: Measure, low = false): Best | null =>
@@ -168,7 +184,7 @@ export function overview(brews: Brew[]): Overview {
     rating: mean(brews.map((b) => brewValue(b, 'rating'))),
     abv: mean(brews.map((b) => brewValue(b, 'abv'))),
     days: mean(brews.map((b) => brewValue(b, 'days'))),
-    styles: [...styles.values()].sort((a, b) => b.count - a.count || a.style.localeCompare(b.style)),
+    kinds: kindsOf(brews),
     records: {
       rated: best('rating'),
       strongest: best('abv'),

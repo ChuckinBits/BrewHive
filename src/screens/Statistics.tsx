@@ -1,7 +1,7 @@
 // Statistics (More, Statistics): your brewing in numbers, with pages for your yeasts and the people
 // you share with. Bottles are the cellar's own stats.
 
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useId, useState, type ReactNode } from 'react';
 import { linkOwners } from '../components/CloudLinks.tsx';
 import { Stat, TopBar } from '../components/ui.tsx';
 import { batches, cellar, events, ingredients, photos, pours, useFeature, useQuery, useSettings } from '../db/store.ts';
@@ -18,6 +18,7 @@ import {
   usedToFerment,
   yeastStats,
   type Best,
+  type Overview,
   type Used,
   type YeastMeasure,
   type YeastStats,
@@ -79,7 +80,46 @@ function Facts({ title, rows }: { title: string; rows: ([string, ReactNode] | fa
   );
 }
 
-const STYLES_SHOWN = 6;
+/** How many of each kind of drink. A tap on one shows its styles. */
+function WhatYouBrew({ kinds }: { kinds: Overview['kinds'] }) {
+  const id = useId();
+  const [tapped, setTapped] = useState<ReadonlyMap<string, boolean>>(new Map());
+  if (kinds.length === 0) return null;
+  return (
+    <section className="card">
+      <h2>What you brew</h2>
+      <ul className="kind-list">
+        {kinds.map(({ kind, count, styles }) => {
+          // With only one kind, its styles are all there is to see.
+          const open = tapped.get(kind) ?? kinds.length === 1;
+          const most = Math.max(...styles.map((s) => s.count));
+          return (
+            <li key={kind}>
+              <button type="button" className="kind-toggle" aria-expanded={open} aria-controls={open ? `${id}-${kind}` : undefined} onClick={() => setTapped(new Map(tapped).set(kind, !open))}>
+                <Icon name="chevron" size={18} />
+                <span>{kind}</span>
+                <strong>{count}</strong>
+              </button>
+              {open && (
+                <ul className="style-bars" id={`${id}-${kind}`}>
+                  {styles.map((s) => (
+                    <li key={s.style}>
+                      <span>{s.style}</span>
+                      <span className="style-bar" aria-hidden="true">
+                        <span style={{ width: `${(s.count / most) * 100}%` }} />
+                      </span>
+                      <strong>{s.count}</strong>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
 
 export function StatisticsScreen({ year }: { year: string | null }) {
   const data = useBrews();
@@ -118,7 +158,6 @@ export function StatisticsScreen({ year }: { year: string | null }) {
     .map((u): [string, string | null] => [u.name, fmtUsed(u, settings.units)])
     .filter((u): u is [string, string] => u[1] != null)
     .slice(0, 3);
-  const styles = o.styles.length > STYLES_SHOWN ? [...o.styles.slice(0, STYLES_SHOWN - 1), { style: 'Others', count: o.styles.slice(STYLES_SHOWN - 1).reduce((n, s) => n + s.count, 0) }] : o.styles;
   const best = (label: string, record: Best | null, value: (n: number) => string): [string, ReactNode] | null =>
     record && [
       label,
@@ -158,22 +197,7 @@ export function StatisticsScreen({ year }: { year: string | null }) {
           taken > 0 && o.brews > 0 && ['Photos per batch', rounded(taken / o.brews)],
         ]}
       />
-      {styles.length > 0 && (
-        <section className="card">
-          <h2>What you brew</h2>
-          <ul className="style-bars">
-            {styles.map((s) => (
-              <li key={s.style}>
-                <span>{s.style}</span>
-                <span className="style-bar" aria-hidden="true">
-                  <span style={{ width: `${(s.count / Math.max(...styles.map((x) => x.count))) * 100}%` }} />
-                </span>
-                <strong>{s.count}</strong>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <WhatYouBrew kinds={o.kinds} />
       <Facts title="Most used to ferment" rows={used} />
       <Facts
         title="Records"
