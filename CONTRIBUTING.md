@@ -36,8 +36,9 @@ VITE_AMAZON_HOST='*' npm run build:site     # as CI builds it
 OLD_SW_FILE=scripts/fixtures/old-root-sw.js node scripts/check-site.cjs checks/.shots
 ```
 
-New features get a browser check in `checks/`, in the same style as the others, and a line in the
-**Unreleased** section of `CHANGELOG.md`.
+New features and bug fixes get a browser check in `checks/`, added to an existing one where it fits
+(see [checks/README.md](checks/README.md#adding-one)), and a line in the **Unreleased** section of
+`CHANGELOG.md`.
 
 The short link server is in `server/`. It has its own `package.json`, needed only to run it as
 Cloudflare would; its types, unit tests and browser check run with the app's. See

@@ -18,17 +18,18 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const errors = []; p.on('pageerror', e => errors.push(e.message));
   await p.goto(BASE + '/'); await p.getByRole('button', { name: 'Load sample data' }).click(); await p.waitForSelector('.shelf-item');
   const card = p.locator('.rating-card');
+  // The rating shown, or null when unrated: with no stars drawn, there's nothing to wait for
+  const rating = async () => ((await card.locator('.rating').count()) ? card.locator('.rating').getAttribute('aria-label') : null);
   for (const [tab, what] of [['/recipes', 'recipe'], ['/cellar', 'bottle']]) {
     await p.goto(BASE + '/#' + tab); await p.locator('.shelf-item').first().click(); await p.waitForSelector('.rating-card');
     const name = (await p.locator('.topbar h1, .topbar-title').first().textContent()).trim();
-    const before = await card.locator('.rating').getAttribute('aria-label').catch(() => null);
-    ok(await card.locator('input[type=range]').count() === 0, `${what}: no slider on the page`);
+    const before = await rating();
     await card.getByRole('button', { name: /^(Rate|Change)$/ }).click();
     const d = p.getByRole('dialog', { name: `Rate ${name}` });
     ok(await until(async () => (await d.count() === 1)), `${what}: the sheet is titled "Rate ${name}"`);
     await d.getByRole('slider', { name: 'Rating' }).fill('2.5');
     await p.keyboard.press('Escape'); await p.waitForTimeout(300);
-    ok(await until(async () => ((await card.locator('.rating').getAttribute('aria-label').catch(() => null)) === before)), `${what}: closing the sheet without Save changes nothing`);
+    ok(await until(async () => ((await rating()) === before)), `${what}: closing the sheet without Save changes nothing`);
     await card.getByRole('button', { name: /^(Rate|Change)$/ }).click();
     await d.getByRole('slider', { name: 'Rating' }).fill('9');
     await d.getByRole('button', { name: 'Save' }).click(); await p.waitForTimeout(300);

@@ -17,7 +17,12 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const b = await chromium.launch();
   const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-US' })).newPage();
   const errors = []; p.on('pageerror', e => errors.push(e.message));
-  const cardRating = async () => (await p.locator('.rating-card .rating').getAttribute('aria-label').catch(() => null)) ?? 'unrated';
+  // An unrated card has no stars, so once the card is there it's read as it is
+  const cardRating = async () => {
+    await p.waitForSelector('.rating-card');
+    const stars = p.locator('.rating-card .rating');
+    return (await stars.count()) ? stars.getAttribute('aria-label') : 'unrated';
+  };
   const rate = async (v) => {
     await p.locator('.rating-card').getByRole('button', { name: /^(Rate|Change)$/ }).click();
     await p.getByRole('dialog').getByRole('slider', { name: 'Rating' }).fill(String(v));

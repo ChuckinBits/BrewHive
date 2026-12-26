@@ -26,7 +26,9 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const names = async (name) => (await section(name).locator('.shop-name').allTextContents().catch(() => [])).map((t) => t.replace(/\s+/g, ' ').trim());
   const badges = async () => {
     const link = p.locator('.more-link', { hasText: 'Shopping list' });
-    return { urgent: await text(link.locator('.shop-badge:not(.shop-badge-low)')), low: await text(link.locator('.shop-badge-low')) };
+    // Read as they are now: a badge that isn't there is '', not something to wait for
+    const badge = async (selector) => (await link.locator(selector).allTextContents()).join(' ').trim();
+    return { urgent: await badge('.shop-badge:not(.shop-badge-low)'), low: await badge('.shop-badge-low') };
   };
   const ingredientPage = async (name) => { await open('#/ingredients'); await p.locator('.library-row', { has: p.locator('.library-name', { hasText: new RegExp('^' + name + '$') }) }).click(); await p.getByRole('region', { name: 'Stock' }).waitFor(); };
 

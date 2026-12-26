@@ -49,6 +49,13 @@ versions are releases within a milestone.
   straight forward again.
 - In a lesson, the arrow to something off screen no longer stays for the next step.
 
+### For contributors
+
+- **The browser checks finish sooner:** six of them waited 30 seconds or more for something that
+  isn't on the page. The four machines that share them now each get about as much to do.
+- A check that waits over 20 seconds on one step is named at the end of the run, and as a
+  warning on the pull request.
+
 ## v0.4.4 – 2026-12-26
 
 ### Statistics

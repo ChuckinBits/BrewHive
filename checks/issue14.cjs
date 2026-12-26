@@ -19,9 +19,6 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const b = await chromium.launch(); const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'en-US' })).newPage();
   const errors = []; p.on('pageerror', e => errors.push(e.message));
   await p.goto(BASE + '/'); await p.getByRole('button', { name: 'Load sample data' }).click(); await p.waitForSelector('.chips');
-  // Make sure defaults are gal and °F
-  await p.goto(BASE + '/#/settings'); await p.waitForTimeout(300);
-  await p.getByRole('button', { name: /gal/i }).first().click().catch(() => {}); await p.getByRole('button', { name: /°F|Fahrenheit/ }).first().click().catch(() => {});
   await p.goto(BASE + '/#/batches'); await p.waitForSelector('.chips');
   await p.getByRole('link', { name: /Winter Spice/ }).click(); await p.waitForSelector('.hero');
   await p.getByRole('button', { name: 'Add entry' }).click(); await p.getByRole('radiogroup', { name: 'What happened?' }).getByRole('radio', { name: entryLabel('temperature'), exact: true }).click(); await sugarAs(p, 'temperature');
