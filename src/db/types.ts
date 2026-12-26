@@ -956,6 +956,8 @@ export interface Settings {
   shareBy?: boolean;
   /** BrewHive Cloud Sharing: short links and QR codes in Share, and listing in Public Recipes. Off until turned on. Looking through Public Recipes doesn't need it. */
   cloudSharing?: boolean;
+  /** The public recipes liked here: for each, its link and the code the like was sent with (see lib/likes.ts). */
+  likes?: Like[];
   /** Simple or Advanced (see lib/features.ts). Missing means Advanced, for people who used BrewHive before. */
   mode?: 'simple' | 'advanced';
   /** Set once the welcome has been seen, so it shows only on a first visit. */
@@ -968,6 +970,14 @@ export interface Settings {
   sample?: { loadedAt: string; ids: Record<string, string[]> } | null;
   /** In Advanced, features switched off under Customize. Missing means on. */
   features?: Partial<Record<'costs' | 'versions' | 'stock' | 'shopping' | 'equipment' | 'nutrients' | 'splitting' | 'targets' | 'calculators' | 'suggestReminders', boolean>>;
+}
+
+/** A public recipe's like. Its code is random and only for that recipe, so likes can't be tied to each other. */
+export interface Like {
+  id: string;
+  code: string;
+  /** Taken back. The code is kept, so liking it again is the same like. */
+  off?: true;
 }
 
 /** What a reminder is for. Each but Other matches an entry that ticks it off when it's logged. */

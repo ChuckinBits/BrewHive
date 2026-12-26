@@ -18,7 +18,7 @@ export function placeOf(key: SyncKey): { store: StoreName; id: string } {
 }
 
 /** The settings every device shares. The theme, list views, lessons and what's switched on for sharing stay as each device has them. */
-const SHARED = ['units', 'tempUnit', 'currency', 'ingredientCategories', 'brews', 'mode', 'features', 'hideIngredientAdd', 'suggestReminders', 'photoQuality', 'shoppingLinks', 'vesselSort', 'shareName', 'shareBy'] as const satisfies (keyof Settings)[];
+const SHARED = ['units', 'tempUnit', 'currency', 'ingredientCategories', 'brews', 'mode', 'features', 'hideIngredientAdd', 'suggestReminders', 'photoQuality', 'shoppingLinks', 'vesselSort', 'shareName', 'shareBy', 'likes'] as const satisfies (keyof Settings)[];
 
 export function sharedSettings(settings: Settings): SyncRecord {
   return { id: 'app', ...Object.fromEntries(SHARED.flatMap((f) => (settings[f] === undefined ? [] : [[f, settings[f]]]))) };

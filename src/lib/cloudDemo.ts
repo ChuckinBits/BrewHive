@@ -9,6 +9,7 @@ import { decodeShared, encodeShared, type SharedRecipe } from './recipeShare.ts'
 const KEY = 'brewhive-demo-links';
 const LISTED = 'brewhive-demo-listed';
 const VIEWS = 'brewhive-demo-views';
+const LIKES = 'brewhive-demo-likes';
 const memory: Record<string, Record<string, string>> = {};
 
 function read(key: string): Record<string, string> {
@@ -50,6 +51,10 @@ async function dataOf(id: string): Promise<string | undefined> {
   return Object.hasOwn(made, id) ? encodeShared(made[id]) : read(KEY)[id];
 }
 
+/** The examples have some to start with. Yours is counted on top. */
+const EXAMPLE_LIKES: Record<string, number> = { exampLeA: 4, exampLeB: 17, exampLeC: 1, exampLeD: 9 };
+const likesOf = (id: string) => (EXAMPLE_LIKES[id] ?? 0) + (id in read(LIKES) ? 1 : 0);
+
 /** Everything that's listed, newest first. */
 async function listed(): Promise<[string, SharedRecipe][]> {
   const own = Object.keys(read(LISTED)).filter((id) => read(KEY)[id]);
@@ -63,7 +68,8 @@ async function search(query: URLSearchParams): Promise<Response> {
     .filter(([, r]) => !query.get('type') || r.type === query.get('type'))
     .filter(([, r]) => words.every((w) => searchable([r.name, r.by, r.style, ...r.ingredients.map((l) => l.name)].join(' ')).includes(w)));
   if (query.get('sort') === 'name') found.sort(([, a], [, b]) => a.name.localeCompare(b.name));
-  const recipes = found.map(([id, r]): PublicRecipe => ({ id, name: r.name, by: r.by ?? '', type: r.type, style: r.style ?? '', abv: abvOf(r), icons: [r.icon ?? '', ...(r.extraIcons ?? [])].filter(Boolean), color: r.color ?? '' }));
+  if (query.get('sort') === 'liked') found.sort(([a], [b]) => likesOf(b) - likesOf(a));
+  const recipes = found.map(([id, r]): PublicRecipe => ({ id, name: r.name, by: r.by ?? '', type: r.type, style: r.style ?? '', abv: abvOf(r), icons: [r.icon ?? '', ...(r.extraIcons ?? [])].filter(Boolean), color: r.color ?? '', likes: likesOf(id) }));
   return Response.json({ recipes, more: false });
 }
 
@@ -80,12 +86,20 @@ async function listing(id: string, method = 'GET'): Promise<Response> {
   }
   save(LISTED);
   // Nobody else can open a preview's links, and your own recipe can't be added, so adds stay at 0.
-  return Response.json({ listed: id in read(LISTED), state: 'ok', views: Number(read(VIEWS)[id] ?? 0), added: 0 });
+  return Response.json({ listed: id in read(LISTED), state: 'ok', views: Number(read(VIEWS)[id] ?? 0), added: 0, likes: likesOf(id) });
 }
 
 export async function demoFetch(path: string, options: RequestInit): Promise<Response> {
   if (path.startsWith('/recipes.json')) return search(new URLSearchParams(path.split('?')[1]));
   const id = path.split('/').at(-1)!;
+  const liked = /^\/links\/([^/]+)\/like$/.exec(path)?.[1];
+  if (liked) {
+    if (!(await listed()).some(([listedId]) => listedId === liked)) return Response.json({ error: 'missing' }, { status: 404 });
+    if (options.method === 'POST') read(LIKES)[liked] = '1';
+    if (options.method === 'DELETE') delete read(LIKES)[liked];
+    save(LIKES);
+    return Response.json({ likes: likesOf(liked) });
+  }
   if (path.endsWith('/added')) return Response.json({});
   if (path.startsWith('/list/')) return listing(id, options.method);
   if (options.method === 'POST') {
@@ -99,7 +113,7 @@ export async function demoFetch(path: string, options: RequestInit): Promise<Res
   if (options.method !== 'DELETE') {
     if (id in read(LISTED)) read(VIEWS)[id] = String(Number(read(VIEWS)[id] ?? 0) + 1);
     save(VIEWS);
-    return Response.json({ data });
+    return Response.json({ data, ...((await listed()).some(([listedId]) => listedId === id) ? { likes: likesOf(id) } : {}) });
   }
   delete read(KEY)[id];
   save(KEY);

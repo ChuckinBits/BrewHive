@@ -6,6 +6,7 @@ import { FlavorIcons } from '../icons/FlavorIcon.tsx';
 import { Icon } from '../icons/Icon.tsx';
 import { Link } from '../lib/router.tsx';
 import type { Photo, ViewMode } from '../db/types.ts';
+import { LikeCount } from './Likes.tsx';
 import { FramedPhoto } from './PhotoImg.tsx';
 import { RatingBadge, Segmented, useWidth } from './ui.tsx';
 
@@ -21,6 +22,8 @@ export interface ShelfEntry {
   /** Extra text at the right of a list row, such as "x 6". */
   meta?: string;
   rating: number | null;
+  /** For a public recipe: how many like it. */
+  likes?: number;
   /** Soft glow, used for bottles that are ready to drink. */
   glow?: boolean;
   /** Something that needs doing, shown as a badge: "Nutrients due". */
@@ -43,7 +46,7 @@ export function Shelf({ items }: { items: ShelfEntry[] }) {
         <div className="shelf-row" key={index} style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
           {row.map((item) => (
             <Link key={item.key} to={item.to} className="shelf-item">
-              <RatingBadge rating={item.rating} reserve />
+              {item.likes ? <LikeCount likes={item.likes} /> : <RatingBadge rating={item.rating} reserve />}
               <span className={item.glow ? 'shelf-visual shelf-glow' : 'shelf-visual'}>{item.visual}</span>
               <span className="shelf-plank" />
               <span className="shelf-label">
@@ -82,7 +85,7 @@ export function ItemList({ items }: { items: ShelfEntry[] }) {
               {item.flag && <span className="due-badge">{item.flag}</span>}
             </span>
             {item.meta && <span className="item-meta">{item.meta}</span>}
-            <RatingBadge rating={item.rating} />
+            {item.likes ? <LikeCount likes={item.likes} /> : <RatingBadge rating={item.rating} />}
             <span className="item-chevron">
               <Icon name="chevron" size={18} />
             </span>

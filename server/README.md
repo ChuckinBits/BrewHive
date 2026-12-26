@@ -14,15 +14,17 @@ has the details. A public one looks like `https://cloud.brewhive.app/r/k7Qm2xV9`
 | --- | --- |
 | `POST /links` with `{ id, data, deleteHash }` | Keeps an encrypted recipe |
 | `POST /public` with `{ id, recipe, deleteHash }` | Keeps a public one, if it really is a recipe |
-| `GET /links/:id` | Gives either back: `{ data }` |
+| `GET /links/:id` | Gives either back: `{ data }`, and how many `likes` one in Public Recipes has |
 | `DELETE /links/:id` with `Authorization: Bearer <delete code>` | Erases it. Its id can't be used again |
 | `POST /links/:id/added` | Counts that someone added a public recipe to their own |
+| `GET /links/:id/like` | How many like a recipe in Public Recipes: `{ likes }` |
+| `POST` and `DELETE /links/:id/like` with `Authorization: Bearer <like code>` | Likes it, or takes that back. The code is 22 random characters the device made for that recipe |
 | `GET /r/:id` | A public recipe as a page, with what chats need for a preview |
 | `GET` and `POST /r/:id/report` | A form to report it, and sending that form |
-| `GET /recipes` | Public Recipes, as a page: `q`, `type`, `sort=name`, `view=list` and `page` |
+| `GET /recipes` | Public Recipes, as a page: `q`, `type`, `sort=name` or `sort=liked`, `view=list` and `page` |
 | `GET /recipes.json` | The same for the app: `{ recipes, more }` |
-| `GET`, `POST` and `DELETE /list/:id` with `Authorization: Bearer <delete code>` | Whether a public recipe is in Public Recipes and how often it was viewed and added, listing it, and taking it off |
-| `GET` and `POST /look/:id/:code` | The private page for its reports. Only the server can make its address |
+| `GET`, `POST` and `DELETE /list/:id` with `Authorization: Bearer <delete code>` | Whether a public recipe is in Public Recipes and how often it was viewed, added and liked, listing it, and taking it off |
+| `GET` and `POST /look/:id/:code` | The private page for its reports and likes. Only the server can make its address |
 | `GET /book/:icon/:color.png` | The picture chats show for a recipe with that icon and color |
 
 A recipe can be up to 32 KB as it's kept. One visitor can make about 5 links a minute, and everyone
@@ -32,7 +34,7 @@ is logged, and no IP address is stored. Public Recipes takes 200 new recipes a d
 | File | What's in it |
 | --- | --- |
 | `src/links.ts` | The requests, with the web's own `Request` and `Response` |
-| `src/page.ts` | The pages: a public recipe, reporting it, Public Recipes, and the private page for reports |
+| `src/page.ts` | The pages: a public recipe, reporting it, Public Recipes, and the private page for reports and likes |
 | `src/filter.ts` | What a recipe needs to be in Public Recipes |
 | `src/book.ts`, `src/covers.ts` | A recipe's book, with its icon and color, on its page and as a picture for chats |
 | `src/store.ts` | The SQLite tables |
@@ -169,6 +171,23 @@ how often someone adds it. The `counts` table has those two totals for each reci
 Only whoever has the link's delete code can read them. Chat previews and other programs that say what they are
 aren't counted, so the numbers are close, not exact. Deleting a link deletes its totals. An older database gets
 the table by itself.
+
+## Likes
+
+People can like a recipe in Public Recipes from the app, with no account. Their device makes a random code
+for each recipe it likes, and the server counts each code once. The `likes` table has the recipe, that code and
+the day. The web page shows the likes, but can't take any: without cookies or scripts it can't know who already did.
+
+One connection can give a recipe 10 likes in 30 days (`LIKES_EACH` in `src/links.ts`), as a phone network or a
+club's Wi-Fi puts many people behind one address. For that the server keeps a scrambled code of the connection, made as it is
+for reports (see below) but not matching those, and deletes it after 30 days. It needs `REPORT_WEBHOOK` too, and a
+server that can tell visitors apart, so on your own machine there's no such limit.
+
+This stops people liking a recipe twice without thinking, not someone set on cheating: a cleared browser or
+another device is a new person, and a VPN is a new connection. So 30 likes of a recipe in a day send you one message, with
+**Look at the likes**. It opens the recipe's private page, with how many likes came each day and from how many connections.
+There you can remove a day's likes, or those from connections that gave 5 or more, put them back, and stop new ones. To
+get to that page any other time, report the recipe yourself.
 
 ## Reports, and taking a link down
 

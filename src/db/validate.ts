@@ -3,6 +3,7 @@
 // skipped, and loose ends (a missing note, a number saved as text) are tidied up, rather than
 // letting one bad record break a page.
 
+import { cleanLikes, joinLikes } from '../lib/likes.ts';
 import { FEATURES } from '../lib/features.ts';
 import { PUBLIC_ID } from '../lib/shortLink.ts';
 import { BATCH_STATUSES, BEVERAGE_TYPES, CARB_LEVELS, CLOSURE_KINDS, CARB_METHODS, EVENT_TYPES, INGREDIENT_STAGES, GEAR_ICONS, POUR_TYPES, VESSEL_TYPES, MAX_FRAME_ZOOM, type Settings } from './types.ts';
@@ -412,6 +413,8 @@ export function cleanSettings(incoming: unknown, current: Settings): Settings {
   if (oneOf(incoming.shareTab, ['link', 'post'])) out.shareTab = incoming.shareTab as Settings['shareTab'];
   if (isText(incoming.shareName)) out.shareName = incoming.shareName.slice(0, 40);
   if (typeof incoming.shareBy === 'boolean') out.shareBy = incoming.shareBy;
+  const likes = joinLikes(current.likes, cleanLikes(incoming.likes));
+  if (likes.length) out.likes = likes;
   if (oneOf(incoming.vesselSort, ['type', 'size', 'name', 'free'])) out.vesselSort = incoming.vesselSort as Settings['vesselSort'];
   return out;
 }

@@ -10,6 +10,7 @@
   --muted: #6b5b48;
   --line: #eadfcb;
   --accent: #f2a93b;
+  --heart: #c0402b;
   --accent-ink: #8a5000;
   --accent-soft: #ffefd1;
   --on-accent: #2a1f14;
@@ -41,6 +42,7 @@
     --muted: #b8a68e;
     --line: #3a2d20;
     --accent-ink: #f7c46c;
+    --heart: #f0806c;
     --accent-soft: #3b2a10;
     --stage-1: #ffe0a3;
     --stage-2: #f2a93b;
@@ -67,6 +69,7 @@
   --muted: #b8a68e;
   --line: #3a2d20;
   --accent-ink: #f7c46c;
+  --heart: #f0806c;
   --accent-soft: #3b2a10;
   --stage-1: #ffe0a3;
   --stage-2: #f2a93b;
@@ -6805,6 +6808,7 @@ button.cloud-row {
   flex: 1;
   min-width: 0;
   margin: 0;
+  padding-inline: 12px;
   text-overflow: ellipsis;
 }
 
@@ -6817,7 +6821,54 @@ button.cloud-row {
 .search-sort .sort-select select {
   height: 100%;
   /* room for the search box's whole hint on a 360px phone */
-  padding-right: 20px;
+  padding-right: 14px;
+  padding-left: 8px;
+}
+
+/* Likes on public recipes. The heart's color isn't the accent, which is for ratings. */
+.like-count,
+.like-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.like-count svg,
+.like-btn-on svg {
+  fill: var(--heart);
+  stroke: var(--heart);
+}
+
+.item-row .like-count {
+  min-width: 42px;
+  justify-content: flex-end;
+}
+
+.shelf-item .like-count {
+  height: 38px;
+}
+
+.like-btn {
+  min-height: 44px;
+  padding: 4px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.like-btn:hover {
+  background: var(--surface-2);
+}
+
+.like-btn-on {
+  border-color: var(--heart);
 }
 
 .public-status {

@@ -22,6 +22,7 @@ interface Counted {
   hidden: boolean;
   views: number;
   added: number;
+  likes: number;
 }
 
 /** One row for each recipe, however many links it has had. The ones never listed are left out. */
@@ -38,19 +39,20 @@ async function countAll(): Promise<Counted[]> {
   );
   const rows = new Map<string, Counted>();
   for (const { owner, status } of all) {
-    if (!status || (!status.listed && !status.views && !status.added)) continue;
-    const row = rows.get(owner.id) ?? { owner, listed: 0, hidden: false, views: 0, added: 0 };
+    if (!status || (!status.listed && !status.views && !status.added && !status.likes)) continue;
+    const row = rows.get(owner.id) ?? { owner, listed: 0, hidden: false, views: 0, added: 0, likes: 0 };
     const hidden = status.state === 'hidden' || status.state === 'off';
     if (status.listed && !hidden) row.listed++;
     if (status.listed && hidden) row.hidden = true;
     row.views += status.views;
     row.added += status.added;
+    row.likes += status.likes;
     rows.set(owner.id, row);
   }
   return [...rows.values()].sort((a, b) => b.views - a.views || b.added - a.added || a.owner.name.localeCompare(b.owner.name));
 }
 
-const about = (r: Counted) => [r.added ? `Added to BrewHive ${plural(r.added, 'time')}` : 'Not added by anyone yet', !r.listed && (r.hidden ? 'hidden after reports' : 'off the list now')].filter(Boolean).join(' · ');
+const about = (r: Counted) => [r.added ? `Added to BrewHive ${plural(r.added, 'time')}` : 'Not added by anyone yet', r.likes > 0 && plural(r.likes, 'like'), !r.listed && (r.hidden ? 'hidden after reports' : 'off the list now')].filter(Boolean).join(' · ');
 
 export function PublicStatsScreen() {
   const [rows, setRows] = useState<Counted[] | null>(null);
@@ -72,7 +74,7 @@ export function PublicStatsScreen() {
     };
   }, [tries]);
 
-  const total = (of: 'views' | 'added') => (rows ?? []).reduce((n, r) => n + r[of], 0).toLocaleString();
+  const total = (of: 'views' | 'added' | 'likes') => (rows ?? []).reduce((n, r) => n + r[of], 0).toLocaleString();
   return (
     <>
       <TopBar title="Your public recipes" back={BACK} />
@@ -92,10 +94,11 @@ export function PublicStatsScreen() {
       {!error && rows?.length === 0 && <p className="muted list-empty">None of your recipes are in Public Recipes. To list one, share it and pick Public recipe.</p>}
       {!error && rows && rows.length > 0 && (
         <>
-          <div className="stats stats-3">
+          <div className="stats">
             <Stat label="Listed" value={rows.filter((r) => r.listed).length} />
             <Stat label="Views" value={total('views')} />
             <Stat label="Times added" value={total('added')} />
+            <Stat label="Likes" value={total('likes')} />
           </div>
           <section className="card">
             <h2>Most viewed</h2>
@@ -117,7 +120,7 @@ export function PublicStatsScreen() {
             </ul>
           </section>
           <p className="muted stats-total">
-            Counted while a recipe is in Public Recipes, from when BrewHive started counting. Only totals are kept, never who looked, and only you see them. They’re close, not exact: your own views count too, and so do some programs.
+            Counted while a recipe is in Public Recipes, from when BrewHive started counting. Only totals are kept, never who looked, and only you see them. Likes are public. The numbers are close, not exact: your own views count too, and so do some programs.
           </p>
         </>
       )}

@@ -25,6 +25,7 @@ export interface Listed {
   abv: number | null;
   icons: string[];
   color: string;
+  likes: number;
 }
 
 /**
@@ -43,13 +44,30 @@ export interface Listing {
 export interface Counts {
   views: number;
   added: number;
+  likes: number;
+}
+
+/** One day's likes of a recipe. How many connections they came from is only known for 30 days. */
+export interface LikeDay {
+  day: string;
+  likes: number;
+  connections: number;
+}
+/** A recipe's likes, for whoever runs the server. */
+export interface LikeReport {
+  /** The newest 30 days that have any. */
+  days: LikeDay[];
+  /** Ones from connections that gave at least `at` of them, and how many connections that is. */
+  busy: { at: number; likes: number; connections: number };
+  removed: number;
+  stopped: boolean;
 }
 
 export interface Search {
   /** Words that all have to be in the recipe, lower case with no accents. */
   words: string[];
   type?: string;
-  sort: 'newest' | 'name';
+  sort: 'newest' | 'name' | 'liked';
   /** From 0. */
   page: number;
 }
@@ -74,13 +92,30 @@ export interface LinkStore {
 
   listing(id: string): Promise<Listing | null>;
   /** 'copy' when the same recipe is listed under another link, or was taken off the list there. `print` is what tells. */
-  list(recipe: Listed & { words: string; print: string }, day: string, most: number): Promise<'listed' | 'copy' | 'full'>;
+  list(recipe: Omit<Listed, 'likes'> & { words: string; print: string }, day: string, most: number): Promise<'listed' | 'copy' | 'full'>;
   /** The owner takes it off the list. */
   unlist(id: string): Promise<void>;
   setState(id: string, state: ListingState): Promise<void>;
   /** One more, if the recipe is in Public Recipes now. */
-  countOne(id: string, what: keyof Counts): Promise<void>;
+  countOne(id: string, what: 'views' | 'added'): Promise<void>;
   counts(id: string): Promise<Counts>;
+  /** How many like it, or null when it isn't in Public Recipes now. */
+  likesOf(id: string): Promise<number | null>;
+  /**
+   * Counts a like once for each code. `connection` is a code too, or blank when there's no telling.
+   * 'many' when `most` came from that connection already, 'stopped' when the recipe takes no more.
+   */
+  like(like: { link: string; code: string; connection: string }, day: string, most: number): Promise<'liked' | 'had' | 'many' | 'stopped'>;
+  unlike(link: string, code: string): Promise<void>;
+  /** The likes from `day`, the first time that day there are `most` or more. */
+  manyLikes(link: string, day: string, most: number): Promise<LikeDay | null>;
+  likeReport(link: string, busyAt: number): Promise<LikeReport>;
+  /** Leaves out the likes from a day, or from the busy connections. They're kept, so the same ones can't be given again. */
+  removeLikes(link: string, which: { day: string } | { busyAt: number }): Promise<void>;
+  putLikesBack(link: string): Promise<void>;
+  stopLikes(link: string, stopped: boolean): Promise<void>;
+  /** Deletes which connection the likes from `day` and before came from. The likes stay. */
+  forgetConnections(day: string): Promise<void>;
   /** A page of Public Recipes, and whether there's another. */
   search(search: Search): Promise<{ recipes: Listed[]; more: boolean }>;
 }
@@ -100,6 +135,12 @@ const TABLES = [
   // One for each connection that reported a recipe: a code that says neither who nor which, gone after 30 days.
   'CREATE TABLE IF NOT EXISTS reporters (code TEXT PRIMARY KEY, day TEXT NOT NULL) WITHOUT ROWID',
   'CREATE TABLE IF NOT EXISTS counts (id TEXT PRIMARY KEY, views INTEGER NOT NULL, added INTEGER NOT NULL) WITHOUT ROWID',
+  // One for each like: a random code only the device that gave it knows, and for 30 days a scrambled one for its connection.
+  'CREATE TABLE IF NOT EXISTS likes (link TEXT NOT NULL, code TEXT NOT NULL, day TEXT NOT NULL, connection TEXT NOT NULL, removed INTEGER NOT NULL, PRIMARY KEY (link, code)) WITHOUT ROWID',
+  'CREATE INDEX IF NOT EXISTS like_connections ON likes (link, connection)',
+  'CREATE INDEX IF NOT EXISTS like_days ON likes (link, day)',
+  // How many each recipe has, whether it takes more, and the last day whoever runs the server was told of many.
+  "CREATE TABLE IF NOT EXISTS like_counts (id TEXT PRIMARY KEY, likes INTEGER NOT NULL, stopped INTEGER NOT NULL DEFAULT 0, told TEXT NOT NULL DEFAULT '') WITHOUT ROWID",
 ];
 
 /** Makes the tables the first time they're missed, so a new database needs no setting up. */
@@ -115,11 +156,19 @@ export const withTables =
     }
   };
 
+const ORDERS: Record<Search['sort'], string> = { newest: 'l.rowid DESC', name: 'l.name COLLATE NOCASE, l.rowid', liked: 'COALESCE(c.likes, 0) DESC, l.rowid DESC' };
+
 export function sqlStore(run: Sql): LinkStore {
   const sql = withTables(run, TABLES);
   /** One more for the day's count, unless it's full. */
   const count = async (day: string, most: number) =>
     (await sql('INSERT INTO days (day, made) VALUES (?, 1) ON CONFLICT (day) DO UPDATE SET made = made + 1 WHERE made < ? RETURNING made', day, most)).length > 0;
+  /** Counted again, after some were left out or put back. */
+  const recount = (link: string) =>
+    sql('INSERT INTO like_counts (id, likes) SELECT ?, COUNT(*) FROM likes WHERE link = ? AND removed = 0 ON CONFLICT (id) DO UPDATE SET likes = excluded.likes', link, link);
+  const BUSY = "link = ? AND removed = 0 AND connection IN (SELECT connection FROM likes WHERE link = ? AND removed = 0 AND connection <> '' GROUP BY connection HAVING COUNT(*) >= ?)";
+  const DAY = "day, COUNT(*) AS likes, COUNT(DISTINCT NULLIF(connection, '')) AS connections";
+  const dayOf = (r: Record<string, unknown>): LikeDay => ({ day: String(r.day), likes: Number(r.likes), connections: Number(r.connections) });
   return {
     async get(id) {
       const [row] = await sql('SELECT data, delete_hash FROM links WHERE id = ?', id);
@@ -141,6 +190,8 @@ export function sqlStore(run: Sql): LinkStore {
         id,
       );
       await sql('DELETE FROM counts WHERE id = ?', id);
+      await sql('DELETE FROM likes WHERE link = ?', id);
+      await sql('DELETE FROM like_counts WHERE id = ?', id);
     },
     async report({ link, reason, note }, day, most) {
       if (!(await count(`${day} reports`, most))) return false;
@@ -196,18 +247,67 @@ export function sqlStore(run: Sql): LinkStore {
     },
     async counts(id) {
       const [row] = await sql('SELECT views, added FROM counts WHERE id = ?', id);
-      return { views: Number(row?.views ?? 0), added: Number(row?.added ?? 0) };
+      const [liked] = await sql('SELECT likes FROM like_counts WHERE id = ?', id);
+      return { views: Number(row?.views ?? 0), added: Number(row?.added ?? 0), likes: Number(liked?.likes ?? 0) };
+    },
+    async likesOf(id) {
+      const [row] = await sql("SELECT COALESCE(c.likes, 0) AS likes FROM listings l LEFT JOIN like_counts c ON c.id = l.id WHERE l.id = ? AND l.wanted = 1 AND l.state IN ('ok', 'cleared')", id);
+      return row ? Number(row.likes) : null;
+    },
+    async like({ link, code, connection }, day, most) {
+      if ((await sql('SELECT code FROM likes WHERE link = ? AND code = ?', link, code)).length) return 'had';
+      const [now] = await sql('SELECT stopped FROM like_counts WHERE id = ?', link);
+      if (Number(now?.stopped ?? 0)) return 'stopped';
+      if (connection) {
+        const [from] = await sql('SELECT COUNT(*) AS n FROM likes WHERE link = ? AND connection = ?', link, connection);
+        if (Number(from.n) >= most) return 'many';
+      }
+      if (!(await sql('INSERT INTO likes (link, code, day, connection, removed) VALUES (?, ?, ?, ?, 0) ON CONFLICT (link, code) DO NOTHING RETURNING code', link, code, day, connection)).length) return 'had';
+      await sql('INSERT INTO like_counts (id, likes) VALUES (?, 1) ON CONFLICT (id) DO UPDATE SET likes = likes + 1', link);
+      return 'liked';
+    },
+    async unlike(link, code) {
+      // One that was left out stays, or taking it back and giving it again would count it after all.
+      const gone = await sql('DELETE FROM likes WHERE link = ? AND code = ? AND removed = 0 RETURNING code', link, code);
+      if (gone.length) await sql('UPDATE like_counts SET likes = MAX(0, likes - 1) WHERE id = ?', link);
+    },
+    async manyLikes(link, day, most) {
+      const [row] = await sql(`SELECT ${DAY} FROM likes WHERE link = ? AND day = ? AND removed = 0 GROUP BY day`, link, day);
+      if (!row || Number(row.likes) < most) return null;
+      return (await sql('UPDATE like_counts SET told = ? WHERE id = ? AND told <> ? RETURNING id', day, link, day)).length ? dayOf(row) : null;
+    },
+    async likeReport(link, busyAt) {
+      const days = await sql(`SELECT ${DAY} FROM likes WHERE link = ? AND removed = 0 GROUP BY day ORDER BY day DESC LIMIT 30`, link);
+      const [busy] = await sql(`SELECT COUNT(*) AS likes, COUNT(DISTINCT connection) AS connections FROM likes WHERE ${BUSY}`, link, link, busyAt);
+      const [removed] = await sql('SELECT COUNT(*) AS n FROM likes WHERE link = ? AND removed = 1', link);
+      const [now] = await sql('SELECT stopped FROM like_counts WHERE id = ?', link);
+      return { days: days.map(dayOf), busy: { at: busyAt, likes: Number(busy.likes), connections: Number(busy.connections) }, removed: Number(removed.n), stopped: Number(now?.stopped ?? 0) === 1 };
+    },
+    async removeLikes(link, which) {
+      if ('day' in which) await sql('UPDATE likes SET removed = 1 WHERE link = ? AND day = ?', link, which.day);
+      else await sql(`UPDATE likes SET removed = 1 WHERE ${BUSY}`, link, link, which.busyAt);
+      await recount(link);
+    },
+    async putLikesBack(link) {
+      await sql('UPDATE likes SET removed = 0 WHERE link = ? AND removed = 1', link);
+      await recount(link);
+    },
+    async stopLikes(link, stopped) {
+      await sql('INSERT INTO like_counts (id, likes, stopped) VALUES (?, 0, ?) ON CONFLICT (id) DO UPDATE SET stopped = excluded.stopped', link, stopped ? 1 : 0);
+    },
+    async forgetConnections(day) {
+      await sql("UPDATE likes SET connection = '' WHERE day <= ? AND connection <> ''", day);
     },
     async search({ words, type, sort, page }) {
       // instr, as D1 takes only short patterns for LIKE.
       const where = ["l.wanted = 1 AND l.state IN ('ok', 'cleared') AND k.data <> ''", ...(type ? ['l.type = ?'] : []), ...words.map(() => 'instr(l.words, ?) > 0')];
       const rows = await sql(
-        `SELECT l.id, l.name, l.by_name, l.type, l.style, l.abv, l.icons, l.color FROM listings l JOIN links k ON k.id = l.id WHERE ${where.join(' AND ')} ORDER BY ${sort === 'name' ? 'l.name COLLATE NOCASE, l.rowid' : 'l.rowid DESC'} LIMIT ? OFFSET ?`,
+        `SELECT l.id, l.name, l.by_name, l.type, l.style, l.abv, l.icons, l.color, COALESCE(c.likes, 0) AS likes FROM listings l JOIN links k ON k.id = l.id LEFT JOIN like_counts c ON c.id = l.id WHERE ${where.join(' AND ')} ORDER BY ${ORDERS[sort]} LIMIT ? OFFSET ?`,
         ...[...(type ? [type] : []), ...words, PAGE_SIZE + 1, page * PAGE_SIZE],
       );
       const recipes = rows.slice(0, PAGE_SIZE).map((r) => ({
         ...{ id: String(r.id), name: String(r.name), by: String(r.by_name), type: String(r.type), style: String(r.style) },
-        ...{ abv: Number(r.abv) < 0 ? null : Number(r.abv), icons: String(r.icons).split(' ').filter(Boolean), color: String(r.color) },
+        ...{ abv: Number(r.abv) < 0 ? null : Number(r.abv), icons: String(r.icons).split(' ').filter(Boolean), color: String(r.color), likes: Number(r.likes) },
       }));
       return { recipes, more: rows.length > PAGE_SIZE };
     },

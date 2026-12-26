@@ -7,6 +7,17 @@ versions are releases within a milestone.
 
 ## Unreleased
 
+- **Like public recipes:** a heart on each recipe in Public Recipes, with how many like it. Tap
+  again to take it back. **Most liked** is a new way to sort, in the app and on
+  [the web page](https://cloud.brewhive.app/recipes), and Statistics shows the likes your own
+  recipes got. There's no account: your device makes a random code for each recipe you like, so
+  it counts once and nobody can see what else you liked.
+- In the list of public recipes, the ABV is under the name, so long names have more room.
+- A shared recipe's version is on the line under its book, so more of the recipe fits on the screen.
+- **For your own server:** one connection can give a recipe 10 likes in 30 days, and 30 likes in a
+  day send an alert. The private page shows where likes came from, and can leave some out, put them
+  back or stop new ones.
+
 ## v0.4.5 – 2026-12-26
 
 ### What you mostly brew

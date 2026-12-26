@@ -41,4 +41,6 @@ test('gives an address to open: a button on Telegram, a link with no preview on 
   await teller('https://discord.com/api/webhooks/1/abc')('Reported', 'https://links.example.com/look/x');
   assert.deepEqual((sent[0].body as { reply_markup: unknown }).reply_markup, { inline_keyboard: [[{ text: 'Look at the reports', url: 'https://links.example.com/look/x' }]] });
   assert.equal((sent[1].body as { content: string }).content, 'Reported\nLook at the reports: <https://links.example.com/look/x>');
+  await teller('https://api.telegram.org/bot1:abc/sendMessage?chat_id=1')('30 likes', 'https://links.example.com/look/x', 'Look at the likes');
+  assert.match(JSON.stringify(sent[2].body), /"text":"Look at the likes"/);
 });
