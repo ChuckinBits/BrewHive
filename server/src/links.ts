@@ -237,7 +237,7 @@ async function publicRecipes(request: Request, server: LinkServer): Promise<Resp
   };
   const found = await server.store.search(search);
   if (pathname === '/recipes.json') return json(200, found);
-  const view: ListView = searchParams.get('view') === 'list' ? 'list' : 'grid';
+  const view: ListView = searchParams.get('view') === 'grid' ? 'grid' : 'list';
   return page(200, listPage(found, { ...search, q, view }));
 }
 

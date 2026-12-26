@@ -18,8 +18,8 @@ export function livePours(pours: Pour[], entries: CellarEntry[]): PourOf[] {
   });
 }
 
-/** The years with pours, the latest first. */
-export const pourYears = (list: PourOf[]): string[] => [...new Set(list.map((x) => x.pour.date.slice(0, 4)))].sort().reverse();
+/** The years with pours, the latest first. Those with no date are in none. */
+export const pourYears = (list: PourOf[]): string[] => [...new Set(list.map((x) => x.pour.date.slice(0, 4)).filter(Boolean))].sort().reverse();
 
 /** Only one year's pours, or all of them for null. */
 export const inYear = (list: PourOf[], year: string | null): PourOf[] => (year ? list.filter((x) => x.pour.date.startsWith(year)) : list);
@@ -29,7 +29,7 @@ export const ofType = (list: PourOf[], type: PourType): PourOf[] => list.filter(
 export const bottles = (list: PourOf[]): number => list.reduce((sum, x) => sum + x.pour.count, 0);
 
 export function countByType(list: PourOf[]): Record<PourType, number> {
-  return { drank: bottles(ofType(list, 'drank')), gifted: bottles(ofType(list, 'gifted')), competition: bottles(ofType(list, 'competition')) };
+  return { drank: bottles(ofType(list, 'drank')), gifted: bottles(ofType(list, 'gifted')), competition: bottles(ofType(list, 'competition')), unsaid: bottles(ofType(list, 'unsaid')) };
 }
 
 /** Bottles of one batch are one brew, whatever their sizes. Bottles added on their own are each their own. */
@@ -83,9 +83,9 @@ export function people(list: PourOf[]): Person[] {
   return found.sort((a, b) => Number(!a.name) - Number(!b.name) || bottles(b.gifts) - bottles(a.gifts));
 }
 
-/** Competitions entered: the same name in another year is another one, and without a name, each date is. */
+/** Competitions entered: the same name in another year is another one, and without a name, each date is, or each brew when there's no date. */
 export function competitionCount(list: PourOf[]): number {
-  return new Set(ofType(list, 'competition').map(({ pour }) => (pour.competition?.trim() ? `${pour.competition.trim().toLocaleLowerCase()}|${pour.date.slice(0, 4)}` : pour.date))).size;
+  return new Set(ofType(list, 'competition').map(({ pour, entry }) => (pour.competition?.trim() ? `${pour.competition.trim().toLocaleLowerCase()}|${pour.date.slice(0, 4)}` : pour.date || brewKey(entry)))).size;
 }
 
 /** Whether a result, in someone's own words, reads as an award: a place from first to third, a medal, a mention… */

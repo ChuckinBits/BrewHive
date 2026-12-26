@@ -23,14 +23,14 @@ import {
   type YeastStats,
 } from '../lib/brewStats.ts';
 import { litersToGallons } from '../lib/calc.ts';
-import { bottles, brewCount, countByType, inYear, ofType, people, pourYears } from '../lib/cellarStats.ts';
+import { bottles, countByType, inYear, ofType, people, pourYears } from '../lib/cellarStats.ts';
 import { convert } from '../lib/cost.ts';
 import { fmtDateShort, fmtPercent, fmtVolume, plural, today } from '../lib/format.ts';
 import { averageTasting, peopleCount, tastedCount, tasters, tastingsByOthers } from '../lib/people.ts';
 import { Link, navigate } from '../lib/router.tsx';
 import { volumeUnitOf } from '../lib/units.ts';
 import { publicLinks } from './PublicStats.tsx';
-import { average, MenuRow, PersonScreen, usePours, withYear, YearChips } from './CellarStats.tsx';
+import { average, giftsText, MenuRow, PersonScreen, usePours, withYear, YearChips } from './CellarStats.tsx';
 
 const HOME = '/statistics';
 export const yeastPage = (key: string) => `${HOME}/yeast?of=${encodeURIComponent(key)}`;
@@ -398,7 +398,7 @@ export function PeopleScreen({ year }: { year: string | null }) {
         <section className="card">
           <h2>Most bottles gifted</h2>
           <ul className="library-list">
-            {people(gifts).map((p) => row(p.name.toLocaleLowerCase(), p.name, p.name ? `${plural(brewCount(p.gifts), 'brew')}, last on ${fmtDateShort(p.gifts[0].pour.date)}` : 'Tap to add who got them', bottles(p.gifts)))}
+            {people(gifts).map((p) => row(p.name.toLocaleLowerCase(), p.name, p.name ? giftsText(p.gifts) : 'Tap to add who got them', bottles(p.gifts)))}
           </ul>
         </section>
       )}

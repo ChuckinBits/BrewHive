@@ -22,6 +22,7 @@ import {
   pourYears,
   type PourOf,
 } from '../lib/cellarStats.ts';
+import { pourDay } from '../lib/cellar.ts';
 import { fmtDate, fmtDateShort, fmtRating, plural } from '../lib/format.ts';
 import { averageTasting, tastingsBy, tastingsByOthers } from '../lib/people.ts';
 import { Link, navigate } from '../lib/router.tsx';
@@ -36,6 +37,9 @@ export const average = (rating: number) => fmtRating(Math.round(rating * 10) / 1
 export function usePours(): PourOf[] | undefined {
   return useQuery(async () => livePours(await pours.list(), await cellar.list()));
 }
+
+/** "2 brews, last on Nov 16". */
+export const giftsText = (gifts: PourOf[]) => plural(brewCount(gifts), 'brew') + (gifts[0].pour.date ? `, last on ${fmtDateShort(gifts[0].pour.date)}` : '');
 
 /** All time, or one year: kept in the address, so it carries from page to page. */
 export function YearChips({ years, year, to }: { years: string[]; year: string | null; to: string }) {
@@ -64,7 +68,7 @@ function PourList({ list, icon, title }: { list: PourOf[]; icon: IconName; title
           const heading = title(x);
           return (
             <li key={pour.id} className="timeline-row">
-              <button type="button" className="timeline-entry" onClick={() => setEditing(pour.id)} aria-label={`Edit ${heading}, ${fmtDate(pour.date)}`}>
+              <button type="button" className="timeline-entry" onClick={() => setEditing(pour.id)} aria-label={`Edit ${heading}, ${fmtDate(pour.date) || 'no date'}`}>
                 <span className="timeline-icon">
                   <Icon name={icon} size={20} />
                 </span>
@@ -74,7 +78,7 @@ function PourList({ list, icon, title }: { list: PourOf[]; icon: IconName; title
                       <span>{heading}</span>
                       <RatingBadge rating={pour.rating} small />
                     </strong>
-                    <time dateTime={pour.date}>{fmtDateShort(pour.date)}</time>
+                    <time dateTime={pour.date || undefined}>{pourDay(pour)}</time>
                   </span>
                   {pour.result && <span className="timeline-note pour-result">{pour.result}</span>}
                   {pour.type === 'competition' && (
@@ -146,6 +150,8 @@ export function CellarStatsScreen({ year }: { year: string | null }) {
         about={say(count.competition > 0 && plural(competitionCount(list), 'competition'), awards > 0 && plural(awards, 'award'))}
       />
       <p className="muted stats-total">{total === 0 ? 'No bottles have left the cellar yet.' : `${plural(total, 'bottle')} ${total === 1 ? 'has' : 'have'} left the cellar${year ? ` in ${year}` : ''}.`}</p>
+      {count.unsaid > 0 && <p className="muted stats-total">{count.unsaid} of them {count.unsaid === 1 ? "doesn't" : "don't"} say where. You can add it under Pours on their page in the Cellar.</p>}
+      {!year && list.some((x) => !x.pour.date) && <p className="muted stats-total">Bottles gone before you imported them have no date, so they count under All time, not in a year.</p>}
     </>
   );
 }
@@ -232,7 +238,7 @@ export function GiftedScreen({ year }: { year: string | null }) {
                 <Link to={personPage(p.name)} className="library-row equipment-row">
                   <span className="equipment-text">
                     <span className={p.name ? 'library-name' : 'library-name muted'}>{p.name || 'No name'}</span>
-                    <span className="muted">{p.name ? `${plural(brewCount(p.gifts), 'brew')}, last on ${fmtDateShort(p.gifts[0].pour.date)}` : 'Tap to add who got them'}</span>
+                    <span className="muted">{p.name ? giftsText(p.gifts) : 'Tap to add who got them'}</span>
                   </span>
                   <strong>{bottles(p.gifts)}</strong>
                   <Icon name="chevron" size={18} />
@@ -273,7 +279,7 @@ export function PersonScreen({ who, back, page }: { who: string; back: string; p
             ) : (
               <>
                 <Stat label={brewCount(list) === 1 ? 'Brew' : 'Brews'} value={brewCount(list)} />
-                <Stat label="Last gift" value={fmtDateShort(list[0].pour.date)} />
+                <Stat label="Last gift" value={pourDay(list[0].pour)} />
               </>
             )}
           </div>

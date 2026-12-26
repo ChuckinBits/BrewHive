@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import type { LibraryIngredient } from '../db/types.ts';
 import { parseCsv } from './csv.ts';
 import { bottleMl, carbFor, flavorFor, nameFromFile, readMeadCorner, unitFor } from './meadcorner.ts';
-import { buildImport, looseName, matchIngredient, type ImportChoices, type ImportPlan } from './importing.ts';
+import { batchAbv } from './batch.ts';
+import { buildImport, looseName, matchIngredient, stageFor, type ImportChoices, type ImportPlan } from './importing.ts';
 
 const csv = readFileSync(new URL('./fixtures/meadcorner-journal.csv', import.meta.url), 'utf8');
 const FILE = 'Blueberry melomel journal 2026-12-17.csv';
@@ -29,6 +30,8 @@ test('units, bottle sizes, carbonation and flavors', () => {
   assert.equal(unitFor('ML'), 'mL');
   assert.equal(unitFor('each'), '');
   assert.equal(unitFor('handful'), 'handful');
+  assert.equal(unitFor('pc'), '', 'MeadCorner\'s piece is a plain count');
+  assert.equal(unitFor('other'), '');
   assert.equal(bottleMl('750', 'ml'), 750);
   assert.equal(Math.round(bottleMl('12', 'oz')!), 355);
   assert.equal(bottleMl('1', 'L'), 1000);
@@ -137,6 +140,7 @@ const choose = (plan: ImportPlan, patch: Partial<ImportChoices> = {}): ImportCho
   volumeUnit: 'gal',
   entryKeys: new Set(plan.entries.map((e) => e.key)),
   lines: plan.lines,
+  racked: new Set(plan.racked),
   ...patch,
 });
 
@@ -204,4 +208,89 @@ test('buildImport: unticked entries and deleted lines stay out', () => {
 
   const archived = buildImport(plan, choose(plan, { status: 'archived' }), LIB, '2026-12-17T19:00:00.000Z', ids);
   assert.equal(archived.batch.statusBeforeArchive, 'bottled');
+});
+
+// Rows as MeadCorner's own export writes them: the journal in time order, then every hydrometer reading.
+const COLUMNS = csv.replace(/^\uFEFF/, '').split(/\r?\n/)[0].split(',');
+const journal = (rows: Record<string, string | number>[]) => [COLUMNS.join(','), ...rows.map((r) => COLUMNS.map((c) => r[c] ?? '').join(','))].join('\r\n');
+const at = (day: string, time = '10:00') => ({ local_time: `2026-03-${day} ${time}:00` });
+const all = (plan: ImportPlan, patch: Partial<ImportChoices> = {}) => buildImport(plan, choose(plan, patch), LIB, '2026-12-17T19:00:00.000Z', ids);
+const tilt = (day: string, time: string, gravity: number) => ({ ...at(day, time), type: 'hydrometer', gravity, temperature: 20, temperature_unit: 'C', device: 'Tilt', battery: 90 });
+
+test('hydrometer rows: the first reading is the OG, then the last of each day', () => {
+  const plan = readMeadCorner(
+    journal([{ ...at('09'), type: 'tasting', rating: 4 }, tilt('01', '10:00', 1.1), tilt('01', '18:00', 1.098), tilt('01', '23:00', 1.096), tilt('02', '09:00', 1.09), tilt('02', '22:00', 1.08), tilt('08', '22:00', 1.0)]),
+    'Tilted journal.csv',
+    'F',
+  );
+  const gravity = plan.entries.filter((e) => e.kind === 'gravity');
+  assert.deepEqual(gravity.map((e) => [e.date.slice(8), e.value, !!e.og]), [
+    ['01T10:00', 1.1, true],
+    ['01T23:00', 1.096, false],
+    ['02T22:00', 1.08, false],
+    ['08T22:00', 1.0, false],
+  ]);
+  assert.equal(gravity[1].note, '68 °F · From Tilt');
+  assert.equal(plan.thinned, 2);
+  assert.equal(plan.skipped, 0);
+  assert.equal(plan.startDate, '2026-03-01', 'hydrometer rows come last in the file, but not in time');
+  assert.equal(all(plan).batch.og, 1.1);
+});
+
+test('hydrometer rows: an OG typed in within a day of the first reading wins', () => {
+  const early = tilt('01', '10:00', 1.02);
+  const typed = (day: string) => readMeadCorner(journal([{ ...at(day, '12:00'), type: 'gravity', gravity: 1.105 }, early, tilt('05', '10:00', 1.05)]), 'x.csv');
+  assert.equal(typed('01').entries.find((e) => e.og)!.value, 1.105);
+  assert.equal(typed('03').entries.find((e) => e.og)!.value, 1.02);
+});
+
+test('step feeds: a reading before and a step feeding after, so the ABV counts all of it', () => {
+  const rows = [
+    { ...at('01'), type: 'gravity', gravity: 1.1 },
+    { ...at('10'), type: 'step_feed', gravity_before: 1.01, gravity_after: 1.04, volume_change: 0.1, volume_change_unit: 'gal', ingredient: '1 lb honey' },
+    { ...at('20'), type: 'gravity', gravity: 1.0, final_reading: 'yes' },
+  ];
+  const { events, batch } = all(readMeadCorner(journal(rows), 'x.csv'));
+  assert.deepEqual(events.map((e) => [e.type, e.value]), [['gravity', 1.1], ['gravity', 1.01], ['feeding', 1.04], ['gravity', 1.0]]);
+  assert.equal(events[2].note, '1 lb honey\nVolume up 0.1 gal');
+  // 90 points, then 40: 0.13 x 131.25.
+  assert.equal(batchAbv(batch, events)!.toFixed(1), '17.1');
+
+  const bare = readMeadCorner(journal([rows[0], { ...at('10'), type: 'step_feed', gravity_before: 1.01, gravity_after: 1.04 }]), 'x.csv');
+  assert.equal(bare.skipped, 0, 'one with no volume or notes comes in too');
+  const first = readMeadCorner(journal([rows[1], rows[2]]), 'x.csv');
+  assert.ok(!first.entries.some((e) => e.og), 'a batch first measured at a step feed has no OG');
+});
+
+test('a magnum is a bottle, and a half gallon jar a racking', () => {
+  const sized = (size: number, unit: string) => readMeadCorner(journal([{ ...at('10'), type: 'bottling', bottle_count: 1, bottle_size: size, bottle_size_unit: unit }]), 'x.csv').racked.length;
+  assert.deepEqual([sized(1500, 'ml'), sized(1.5, 'l'), sized(57, 'oz'), sized(64, 'oz')], [0, 0, 1, 1]);
+});
+
+test('bottlings over 1.5 liters start as rackings, and can be changed', () => {
+  const jug = { ...at('10'), type: 'bottling', bottle_count: 2, bottle_size: 1, bottle_size_unit: 'gal', carbonation: 'Still', notes: 'Onto fruit' };
+  const plan = readMeadCorner(journal([{ ...at('01'), type: 'gravity', gravity: 1.1 }, { ...at('09'), type: 'gravity', gravity: 1.0, final_reading: 'yes' }, jug]), 'x.csv');
+  assert.equal(plan.status, 'aging', 'no bottles yet');
+  const racked = all(plan);
+  assert.equal(racked.cellar.length, 0);
+  assert.equal(racked.events[2].type, 'rack');
+  assert.equal(racked.events[2].note, 'Into 2 × 1 gal\nOnto fruit');
+
+  const none = new Set<string>();
+  assert.equal(stageFor(plan.entries, none).status, 'bottled');
+  const kept = all(plan, { racked: none });
+  assert.deepEqual(kept.cellar.map((c) => [c.count, c.bottleSizeMl, c.notes]), [[2, 3785, 'Onto fruit']]);
+
+  // One moment with both: a racking and a bottling, each with its own note.
+  const both = readMeadCorner(journal([jug, { ...at('10'), type: 'bottling', bottle_count: 3, bottle_size: 750, bottle_size_unit: 'ml', notes: 'Dry' }]), 'x.csv');
+  const { events, cellar, byKey } = all(both);
+  assert.deepEqual(events.map((e) => [e.type, e.note]), [['rack', 'Into 2 × 1 gal\nOnto fruit'], ['status', '3 × 750 mL\nDry']]);
+  assert.equal(cellar.length, 1);
+  assert.equal(byKey.get(both.entries[0].key)!.length, 2);
+  assert.equal(new Set(events.map((e) => e.id)).size, 2);
+});
+
+test("the ' MeadCorner writes before =, +, - and @ is taken off", () => {
+  const plan = readMeadCorner(journal([{ ...at('01'), type: 'note', notes: "'- racked early" }, { ...at('02'), type: 'note', notes: "'Tis the season" }]), 'x.csv');
+  assert.deepEqual(plan.entries.map((e) => e.note), ['- racked early', "'Tis the season"]);
 });

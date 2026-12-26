@@ -1,5 +1,5 @@
-// The first visit to an empty BrewHive: Simple or Advanced, and whether to take the Get started
-// checklist with the sample batches. Shown once; both can be changed later in More.
+// The first visit to an empty BrewHive: Simple or Advanced, and whether to be shown
+// around, with the sample batches. Shown once; both can be changed later in More.
 
 import { useRef, useState } from 'react';
 import { loadSampleData } from '../db/sample.ts';

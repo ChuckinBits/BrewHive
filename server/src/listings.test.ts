@@ -90,8 +90,22 @@ test('searches names and ingredients, by kind, in order, a page at a time', asyn
   assert.deepEqual(await names(server, '?page=2'), ['Açaí Mead', 'Zesty Cider']);
   const html = async (query = '') => (await ask(server, `/recipes${query}`)).text();
   assert.match(await html('?type=mead'), /href="\/recipes\?type=mead&amp;page=2">Next/);
-  assert.match(await html('?page=2&view=list'), /class="books list"[^]*href="\/recipes\?view=list">Previous/);
+  assert.match(await html('?page=2&view=list'), /class="books list"[^]*href="\/recipes">Previous/);
+  assert.match(await html('?page=2&view=grid'), /class="books grid"[^]*href="\/recipes\?view=grid">Previous/);
   assert.match(await html('?q=nothing'), /No recipes match/);
+});
+
+test('the page is a list unless its address says otherwise, and sets no cookies', async () => {
+  const { server } = setUp();
+  await publish(server);
+  await listing(server, 'POST');
+  assert.match(await (await ask(server, '/recipes')).text(), /class="books list"/);
+  const got = await ask(server, '/recipes?view=grid');
+  const html = await got.text();
+  assert.match(html, /class="books grid"/);
+  assert.match(html, /href="\/recipes\?type=mead&amp;view=grid"/);
+  assert.match(html, /href="\/recipes"[^>]*>List</);
+  assert.equal(got.headers.get('set-cookie'), null);
 });
 
 test('the page has no scripts, whatever people search for or list', async () => {

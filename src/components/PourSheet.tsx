@@ -100,13 +100,16 @@ export function PourSheet({
   // The most this pour can be: what is left, plus what it already took.
   const available = entry.count + (existing?.count ?? 0);
 
+  // Bottles that were gone before an import have no date, and can stay that way.
+  const undated = !!existing && !existing.date;
+
   const save = async () => {
     const bottles = parseNum(count);
     if (bottles == null || bottles < 1 || !Number.isInteger(bottles)) return setError('Enter how many bottles.');
     if (bottles > available) return setError(`Only ${plural(available, 'bottle')} ${existing ? 'available for this pour' : 'left'}.`);
     const fields = {
       cellarEntryId: entry.id,
-      date: date || today(),
+      date: date || (undated ? '' : today()),
       count: bottles,
       type,
       givenTo: (type === 'gifted' && givenTo.trim()) || undefined,
@@ -120,14 +123,17 @@ export function PourSheet({
     if (bottle) {
       const keptNow = packs?.entries.find((e) => e.kind === 'returned' && e.pourId === pour.id);
       if (keep)
-        await packaging.save({ ...(keptNow ?? {}), equipmentId: bottle.id, kind: 'returned', date: `${fields.date}T23:59`, quantity: bottles, note: entry.name, cellarEntryId: entry.id, pourId: pour.id });
+        await packaging.save({ ...(keptNow ?? {}), equipmentId: bottle.id, kind: 'returned', date: `${fields.date || today()}T23:59`, quantity: bottles, note: entry.name, cellarEntryId: entry.id, pourId: pour.id });
       else if (keptNow) await packaging.remove(keptNow.id);
     }
     const left = available - bottles;
     await cellar.save({ ...entry, count: left });
     onClose();
+    // Saying more about bottles gone long ago isn't the last bottle going.
+    const known = undated && left === entry.count;
     // The archive prompt says it was the last bottle, so no toast on top of it.
-    if (!(await afterCountChange())) toast(left === 0 ? 'That was the last bottle' : existing ? 'Pour updated' : 'Pour logged');
+    if (known) toast('Pour updated');
+    else if (!(await afterCountChange())) toast(left === 0 ? 'That was the last bottle' : existing ? 'Pour updated' : 'Pour logged');
   };
 
   // Ask to archive once a batch's last bottle is gone; forget "Not now" once bottles come back.
@@ -166,7 +172,7 @@ export function PourSheet({
           <Field label="Bottles">
             <input type="text" inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value)} />
           </Field>
-          <Field label="Date">
+          <Field label="Date" hint={undated ? "Leave empty if you don't know." : undefined}>
             <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </Field>
         </div>
@@ -192,7 +198,7 @@ export function PourSheet({
             </span>
           </label>
         )}
-        <Field label={{ drank: 'Tasting note (optional)', gifted: 'Note (optional)', competition: "Judges' notes (optional)" }[type]}>
+        <Field label={{ drank: 'Tasting note (optional)', gifted: 'Note (optional)', competition: "Judges' notes (optional)", unsaid: 'Note (optional)' }[type]}>
           <textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
         <RatingInput value={rating} onChange={setRating} />

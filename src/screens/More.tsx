@@ -154,17 +154,6 @@ export function MoreScreen({ sync, toSharing }: { sync?: { code?: string }; toSh
       </Link>
       )}
 
-      <Link to="/statistics" className="card more-link">
-        <span className="timeline-icon">
-          <Icon name="chart" size={20} />
-        </span>
-        <span className="more-link-text">
-          <strong>Statistics</strong>
-          <span className="muted">Your brewing in numbers: batches, bottles, yeasts, people and records.</span>
-        </span>
-        <Icon name="chevron" size={18} />
-      </Link>
-
       <Link to="/ingredients" className="card more-link">
         <span className="timeline-icon">
           <Icon name="honey" size={20} />
@@ -211,6 +200,17 @@ export function MoreScreen({ sync, toSharing }: { sync?: { code?: string }; toSh
               ? `ABV, honey and sugar, ${features.nutrients ? 'TOSNA nutrients, ' : ''}backsweetening, priming sugar, fortification, hydrometer temperature and refractometer readings.`
               : `ABV, honey and sugar${features.nutrients ? ', TOSNA nutrients' : ''} and backsweetening.`}
           </span>
+        </span>
+        <Icon name="chevron" size={18} />
+      </Link>
+
+      <Link to="/statistics" className="card more-link">
+        <span className="timeline-icon">
+          <Icon name="chart" size={20} />
+        </span>
+        <span className="more-link-text">
+          <strong>Statistics</strong>
+          <span className="muted">Your brewing in numbers: batches, bottles, yeasts, people and records.</span>
         </span>
         <Icon name="chevron" size={18} />
       </Link>
@@ -357,13 +357,6 @@ export function MoreScreen({ sync, toSharing }: { sync?: { code?: string }; toSh
           <div id="lessons-list">
             <p className="field-hint">Short guided lessons, using sample batches. Take them in any order, as often as you like.</p>
             <LessonList />
-            {settings.lessons?.closed && (
-              <div className="button-row">
-                <button type="button" className="btn" onClick={() => void saveSettings({ lessons: { ...settings.lessons!, closed: false } })}>
-                  Show Get started on Batches
-                </button>
-              </div>
-            )}
           </div>
         )}
       </section>

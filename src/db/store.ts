@@ -533,10 +533,10 @@ export function useFeature(id: FeatureId): boolean {
 }
 
 /** The remembered List / Shelf view and sort order for one screen. */
-export function usePrefs(screen: string, defaultSort: string) {
+export function usePrefs(screen: string, defaultSort: string, defaultView: ViewMode = 'shelf') {
   const settings = useSettings();
   return {
-    view: settings.views[screen] ?? ('shelf' as ViewMode),
+    view: settings.views[screen] ?? defaultView,
     sort: settings.sorts[screen] ?? defaultSort,
     setView: (view: ViewMode) => saveSettings({ views: { ...settings.views, [screen]: view } }),
     setSort: (sort: string) => saveSettings({ sorts: { ...settings.sorts, [screen]: sort } }),

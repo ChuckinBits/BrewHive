@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "exportedAt": "2026-04-02T10:00:00.000Z",
+  "profile": { "id": "someone", "email": "someone@example.com", "preferredVolumeUnit": "gal" },
+  "customIngredients": [
+    { "id": 901, "name": "Heather Honey", "category": "Honey", "description": "From the farm stand" },
+    { "id": 902, "name": "Malolactic acid mix", "category": "Other", "description": "" },
+    { "id": 903, "name": "Honey", "category": "Honey", "description": "" }
+  ],
+  "tagSets": [],
+  "tags": [
+    { "id": 1, "tagSetId": 1, "assignedBatchId": 11, "recipientName": "Robin", "personalNote": "Enjoy", "reviewText": "Lovely and floral", "reviewCreatedAt": "2026-03-30T18:00:00.000Z", "createdAt": "2026-03-01T18:00:00.000Z" },
+    { "id": 2, "tagSetId": 1, "assignedBatchId": 11, "recipientName": "Kit", "reviewText": null, "createdAt": "2026-03-01T18:00:00.000Z" }
+  ],
+  "comments": [],
+  "likes": [],
+  "batches": [
+    {
+      "id": 11, "name": "Heather Traditional", "description": "For the solstice", "gallons": 1.0566887074319558, "preferredVolumeUnit": "l",
+      "startDate": "2026-01-05T18:00:00.000Z", "createdAt": "2026-01-05T18:00:00.000Z", "fermentationCompleted": true, "recipeInstructions": "Warm the honey first.",
+      "ingredients": [
+        { "id": 1, "ingredientId": 5, "ingredient": "Fermaid O", "category": "Nutrient", "amount": 4, "unit": "g", "notes": "In four doses" },
+        { "id": 2, "ingredientId": 6, "ingredient": "Oak cubes", "category": "Other", "amount": 10, "unit": "g", "notes": "" }
+      ],
+      "gravityReadings": [
+        { "id": 1, "date": "2026-01-05T18:00:00.000Z", "specificGravity": 1.1, "isFinal": false, "notes": "" },
+        { "id": 2, "date": "2026-02-20T18:00:00.000Z", "specificGravity": 1, "isFinal": true, "notes": null }
+      ],
+      "temperatureReadings": [{ "id": 1, "date": "2026-01-06T18:00:00.000Z", "temperature": 68, "unit": "F", "notes": "" }],
+      "phReadings": [{ "id": 1, "date": "2026-01-06T18:00:00.000Z", "ph": 3.5, "notes": "" }],
+      "stepFeeds": [{ "id": 1, "date": "2026-01-25T18:00:00.000Z", "gravityBefore": 1.01, "gravityAfter": 1.04, "volumeChange": null, "volumeChangeUnit": null, "ingredientsNote": "1 lb honey", "notes": null }],
+      "additions": [
+        { "id": 1, "date": "2026-01-05T18:00:00.000Z", "ingredientId": 901, "ingredient": "Heather Honey", "category": "Honey", "amount": 3, "unit": "lb", "note": "" },
+        { "id": 2, "date": "2026-01-06T18:00:00.000Z", "ingredientId": 5, "ingredient": "Fermaid O", "category": "Nutrient", "amount": 1, "unit": "g", "note": "" }
+      ],
+      "tastingNotes": [{ "id": 1, "date": "2026-02-20T18:00:00.000Z", "rating": 4, "notes": "Dry" }],
+      "notes": [{ "id": 1, "date": "2026-02-20T18:00:00.000Z", "title": "Cold crash", "content": "" }],
+      "bottlings": [
+        { "id": 1, "date": "2026-02-21T18:00:00.000Z", "bottleCount": 1, "bottleSize": 1, "bottleSizeUnit": "gal", "carbonation": "Still", "notes": "Resting" },
+        { "id": 2, "date": "2026-03-01T18:00:00.000Z", "bottleCount": 4, "bottleSize": 750, "bottleSizeUnit": "ml", "carbonation": "Forced Carbonation", "notes": "" }
+      ],
+      "photos": [{ "id": 1, "date": null, "createdAt": "2026-01-07T18:00:00.000Z", "url": "https://example.com/photo.jpg?token=secret", "caption": "Bubbling" }],
+      "reminders": [
+        { "id": 1, "remindDate": "2026-06-01T18:00:00.000Z", "message": "Taste it again", "isComplete": false },
+        { "id": 2, "remindDate": "2026-02-01T18:00:00.000Z", "message": "Rack", "isComplete": true }
+      ],
+      "hydrometerAttachments": []
+    },
+    {
+      "id": 12, "name": "Orchard Cyser", "description": "", "gallons": 5, "preferredVolumeUnit": "gal",
+      "startDate": "2026-03-10T18:00:00.000Z", "createdAt": "2026-03-10T18:00:00.000Z", "fermentationCompleted": false, "recipeInstructions": null,
+      "ingredients": [], "gravityReadings": [], "temperatureReadings": [], "phReadings": [], "stepFeeds": [], "additions": [], "tastingNotes": [], "notes": [], "bottlings": [], "photos": [], "reminders": [],
+      "hydrometerAttachments": [
+        {
+          "id": 1, "hydrometerId": 1, "hydrometerName": "Pill", "readings": [
+            { "recordedAt": "2026-03-10T19:00:00.000Z", "specificGravity": 1.09, "specificGravityRaw": 1.09, "temperatureC": 20, "battery": 90, "rssi": -60 },
+            { "recordedAt": "2026-03-14T17:00:00.000Z", "specificGravity": 1.06, "specificGravityRaw": 1.06, "temperatureC": 20, "battery": 89, "rssi": -60 },
+            { "recordedAt": "2026-03-14T18:00:00.000Z", "specificGravity": 1.059, "specificGravityRaw": 1.059, "temperatureC": 20, "battery": 89, "rssi": -60 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 13, "name": "Just an idea", "description": null, "gallons": 1, "preferredVolumeUnit": "gal",
+      "startDate": "2026-04-01T18:00:00.000Z", "createdAt": "2026-04-01T18:00:00.000Z", "fermentationCompleted": false, "recipeInstructions": null,
+      "ingredients": [], "gravityReadings": [], "temperatureReadings": [], "phReadings": [], "stepFeeds": [], "additions": [], "tastingNotes": [], "notes": [], "bottlings": [], "photos": [], "reminders": [], "hydrometerAttachments": []
+    }
+  ],
+  "hydrometers": []
+}

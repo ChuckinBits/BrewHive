@@ -28,7 +28,7 @@ const journal = (...later) => [head, honey('2025-10-01', '3', 'lb'), row('2025-1
     p.setDefaultTimeout(10000);
     p.on('pageerror', (e) => errors.push(e.message));
     await p.goto(BASE + '/#/batches/new');
-    await p.getByRole('link', { name: 'Import batch from CSV' }).click();
+    await p.getByRole('link', { name: 'Import from MeadCorner' }).click();
     await p.locator('input[name=import-file]').setInputFiles({ name: 'Clover.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
     await p.waitForSelector('.import-form');
     await p.getByRole('button', { name: /^Import/ }).last().click();

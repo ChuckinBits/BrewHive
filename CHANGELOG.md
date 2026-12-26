@@ -9,8 +9,8 @@ versions are releases within a milestone.
 
 ### Statistics
 
-- **Statistics in More: your brewing in numbers**, for all time or one year. How many
-  batches, how much you've brewed and how many bottles you've filled; averages, with
+- **Statistics in More, below Calculators: your brewing in numbers**, for all time or one
+  year. How many batches, how much you've brewed and how many bottles you've filled; averages, with
   photos per batch; which styles you brew most; and records, such as your strongest and
   fastest batch. A batch you split counts once.
 - **Your yeasts, side by side:** by your ratings, speed, ABV or attenuation. One with a
@@ -30,6 +30,63 @@ versions are releases within a milestone.
   [privacy page](https://brewhive.app/privacy.html) says how it works.
 - **Given to and Taster suggest the same names,** so one person isn't listed twice.
 
+### Importing from MeadCorner
+
+- **Bring in your whole MeadCorner account at once,** from the one JSON file its account
+  export makes: every batch with its volume, timeline, bottles, notes and reminders. Tick
+  the batches you want, and tap one to check or change it. One you already have starts
+  unticked, and Undo takes it all back out.
+- **Say how many bottles you still have,** for each size in a batch, and where the
+  others went if you remember: drank, gifted or entered in a competition. If they're all
+  gone, one switch on the list says so.
+- **Bottles that are gone still count as filled** in Statistics, and are in the Cellar under
+  Empty. They have no date, so where they went counts under All time and not in a year. Tap
+  one to add who got it, the competition, or a date. Editing the bottling later keeps the
+  full count.
+- **Split batches come in as splits.** When a batch was racked into several vessels and your
+  notes name them (A2, B2, Jar 3), each becomes a batch of its own, with the entries that
+  name it. The ones that don't are listed for you to check. Without names it's only offered.
+- Your own MeadCorner ingredients can join your list. The button at the bottom of a new
+  batch is now called Import from MeadCorner.
+- **Smart hydrometer readings come in** from a batch's CSV. They were all skipped. The
+  first reading is the OG, unless you typed one in within a day of it, and after that the
+  last reading of each day is kept, with its temperature.
+- **Step feeds keep their gravities and what was fed,** so the ABV counts them. They came in
+  as a note, or not at all.
+- **Jugs and carboys no longer land in your Cellar.** A bottling into anything over 1.5 liters
+  starts as Racked. A new Bottlings list in the preview lets you change any of them.
+- Notes on a bottling go on its bottles too, ingredients counted in pieces have a plain
+  count, and files with a year of hydrometer readings fit.
+- The import preview lists the latest entries on top, like a batch's timeline.
+- Taster names suggested for a new tasting always start with the latest, also when two were
+  logged in the same minute.
+
+### Bottling
+
+- **A bottling goes on the timeline on its Bottled on date.** It was always put on today,
+  even with an earlier date picked. The final reading and carbonation logged with it go on
+  that day too, and changing the date later moves them all.
+- **To fix a bottling already on the wrong day,** tap it in the timeline and save.
+- **Adding bottles to a batch marked as bottled earlier** starts at the day it was marked,
+  not today.
+- **The tip for a closer bottle size says what's left in whole mL,** also after you change a
+  count. It could say 392.70399999999995 mL.
+- **Auto-calculate no longer sets a size to -1 bottles** when the count you type fills the
+  batch exactly, such as 4 quarts in a 1 gallon batch.
+
+### Public Recipes
+
+- **More room for the recipes.** Sort is beside the search box, and the text above it is
+  gone.
+- **It opens as a list,** and remembers if you pick the shelf instead. The web page at
+  [cloud.brewhive.app/recipes](https://cloud.brewhive.app/recipes) opens as a list every
+  time, as it uses no cookies.
+
+### Lessons
+
+- **No more Get started card on Batches.** If you say no to Show me around, or stop a lesson,
+  BrewHive doesn't ask again. Lessons are in More whenever you want one.
+
 ### Your own server
 
 - **Run BrewHive with Docker:** put your address and a sync code in one file, and one
@@ -47,9 +104,10 @@ versions are releases within a milestone.
 - **Screenshots from a failed check are kept** on GitHub, as they were meant to be.
 - **The bottling check waits for all of the sample data,** so it no longer fails now and
   then on a busy computer.
-- **Four more checks no longer fail now and then:** the sharing check waits for the
-  card's picture to load, two bottling checks wait for your bottles to be listed, and the
-  nutrient check allows for the clock moving on a minute.
+- **Five more checks no longer fail now and then:** the sharing check waits for the
+  card's picture to load, the short links check waits for More's card to fold, two
+  bottling checks wait for your bottles to be listed, and the nutrient check allows for
+  the clock moving on a minute.
 
 ## v0.4.3 – 2026-12-25
 

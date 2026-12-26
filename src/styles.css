@@ -5085,19 +5085,7 @@ input[readonly] {
   margin: 0;
 }
 
-/* Get started, at the top of Batches, and the lessons (also in More). */
-.get-started {
-  padding-top: 10px;
-}
-.checklist-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.checklist-done {
-  margin: 4px 0 12px;
-}
+/* The list of lessons, in More. */
 .lesson-list {
   list-style: none;
   margin: 6px 0 4px;
@@ -5514,6 +5502,200 @@ body.coaching .app {
 .import-line select {
   min-height: 40px;
   padding: 6px 8px;
+}
+
+/* A whole account: a tick for each batch, and the rest of the line opens it. */
+.import-batches .field-hint {
+  margin: 0 0 6px;
+}
+
+.import-batches ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.import-batch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.import-batch input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.import-batch-link {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.import-batch-link .icon-tile {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+}
+
+.import-batch-link > svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.import-batch-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+}
+
+.import-batch-text .muted,
+.import-batch-left {
+  font-size: 13px;
+}
+
+.import-batch-left {
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+/* Bottlings have no delete button, and their notes can be long. */
+.import-bottlings .import-line {
+  grid-template-columns: minmax(0, 1fr) 118px;
+}
+
+.import-bottlings .field-hint {
+  margin: 0 0 6px;
+}
+
+/* The parts of a split: what its notes call it, its name, and what goes there. */
+.import-parts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.import-parts li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 10px;
+  align-items: center;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.import-parts .muted {
+  grid-column: 2;
+  font-size: 13px;
+}
+
+.import-part-tag {
+  min-width: 34px;
+  padding: 3px 6px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.import-split-why {
+  color: var(--accent-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* How many are left, on a line of its own under the size. */
+.import-left {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 6px;
+}
+
+.import-left > span:first-child {
+  margin-right: 4px;
+}
+
+.import-left button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.import-left button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.import-left output {
+  min-width: 28px;
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.import-went {
+  grid-column: 1 / -1;
+  padding: 4px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.import-went p {
+  margin: 0;
+  padding: 8px 0;
+  font-weight: 600;
+}
+
+.import-went .import-left {
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+}
+
+.import-went .import-left > span:first-child {
+  flex: 1;
+}
+
+.import-went small {
+  display: block;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.import-bottles-total {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-weight: 600;
+}
+
+.import-bottling-note {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 
 .import-delete {
@@ -6486,8 +6668,34 @@ button.cloud-row {
   margin-top: 10px;
 }
 
-.public-about {
-  margin: 0 0 12px;
+/* Public recipes: search and sort share a line, to leave more room for the recipes. */
+.search-sort {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.search-sort .search {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  text-overflow: ellipsis;
+}
+
+.search-sort .sort-select {
+  position: relative;
+  flex: none;
+  gap: 0;
+}
+
+.search-sort .sort-select select {
+  height: 100%;
+  /* room for the search box's whole hint on a 360px phone */
+  padding-right: 20px;
+}
+
+.public-status {
+  margin: 0 0 6px;
 }
 
 .shared-report {

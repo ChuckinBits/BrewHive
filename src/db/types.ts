@@ -860,8 +860,10 @@ export interface CellarPackaging {
   parts: { name: string; each: number | null }[];
 }
 
-export type PourType = 'drank' | 'gifted' | 'competition';
+/** 'unsaid' is for bottles that were gone before an import, when nobody said where they went. */
+export type PourType = 'drank' | 'gifted' | 'competition' | 'unsaid';
 
+/** The ones to pick from. */
 export const POUR_TYPES: { id: PourType; label: string }[] = [
   { id: 'drank', label: 'Drank' },
   { id: 'gifted', label: 'Gifted' },
@@ -870,7 +872,7 @@ export const POUR_TYPES: { id: PourType; label: string }[] = [
 
 export interface Pour extends Base {
   cellarEntryId: string;
-  /** yyyy-mm-dd */
+  /** yyyy-mm-dd, or '' when it isn't known: gone before the bottles were imported. */
   date: string;
   count: number;
   type: PourType;
@@ -929,8 +931,8 @@ export interface Settings {
   mode?: 'simple' | 'advanced';
   /** Set once the welcome has been seen, so it shows only on a first visit. */
   welcomed?: boolean;
-  /** Lessons: those done, the one going on and its step, and whether Get started was closed on Batches. */
-  lessons?: { done: string[]; active: { id: string; step: number } | null; closed?: boolean } | null;
+  /** Lessons: those done, and the one going on and its step. */
+  lessons?: { done: string[]; active: { id: string; step: number } | null } | null;
   /** The sample data loaded, by store, so Clear the sample data takes away just that. */
   sample?: { loadedAt: string; ids: Record<string, string[]> } | null;
   /** In Advanced, features switched off under Customize. Missing means on. */

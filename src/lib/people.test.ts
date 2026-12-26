@@ -25,3 +25,11 @@ test('someone gifted who also tasted is one person', () => {
   assert.deepEqual(knownPeople(pours, events.slice(0, 4), 'gifts'), ['Ray', 'SAM', 'Priya']);
   assert.deepEqual(knownPeople(pours, events.slice(0, 4), 'tasters'), ['Priya', 'sam', 'Ray']);
 });
+
+test('two tastings in the same minute: the last one saved comes first', () => {
+  const at = (taster: string, createdAt: string) => ({ ...tasting('a', '2026-01-01T12:00', taster), createdAt });
+  const sam = at('Sam', '2026-01-01T19:00:05.000Z');
+  const ana = at('Ana', '2026-01-01T19:00:09.000Z');
+  assert.deepEqual(knownPeople([], [sam, ana], 'tasters'), ['Ana', 'Sam']);
+  assert.deepEqual(knownPeople([], [ana, sam], 'tasters'), ['Ana', 'Sam']);
+});

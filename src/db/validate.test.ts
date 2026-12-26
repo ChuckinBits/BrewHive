@@ -18,6 +18,12 @@ test('cleanRecord skips what it cannot use', () => {
   assert.equal(cleanRecord('ingredients', { id: 'i1', name: 42 }), null);
 });
 
+test('pours: ones with no date, gone before an import, are kept', () => {
+  const gone = { id: 'p', cellarEntryId: 'c', date: '', count: 2, type: 'unsaid', note: '', rating: null, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z', deletedAt: null };
+  assert.deepEqual(cleanRecord('pours', { ...gone }), gone);
+  assert.equal(cleanRecord('pours', { ...gone, date: undefined }), null);
+});
+
 test('pours: who a gift went to, the competition and its result are text, or left out', () => {
   const ok = { id: 'p1', cellarEntryId: 'c1', date: '2026-01-01', count: 1, type: 'gifted', givenTo: 'Sam', note: '', rating: null, ...stamp };
   assert.deepEqual(cleanRecord('pours', { ...ok }), ok);
