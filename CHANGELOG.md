@@ -7,6 +7,8 @@ versions are releases within a milestone.
 
 ## Unreleased
 
+## v0.4.4 – 2026-12-26
+
 ### Statistics
 
 - **Statistics in More, below Calculators: your brewing in numbers**, for all time or one
@@ -96,6 +98,8 @@ versions are releases within a milestone.
 - **Run BrewHive with Docker:** put your address and a sync code in one file, and one
   command starts the app, short links, sync and HTTPS. Your data is in one folder you can
   back up. [How to set it up](server/README.md#with-docker).
+- **Not tried yet:** a real domain with a public certificate, a Raspberry Pi, or Docker on
+  Windows or Mac. If you run it on one, an issue saying how it went helps.
 
 ### For contributors
 
@@ -112,6 +116,13 @@ versions are releases within a milestone.
   card's picture to load, the short links check waits for More's card to fold, two
   bottling checks wait for your bottles to be listed, and the nutrient check allows for
   the clock moving on a minute.
+
+**Updating from v0.4.3:** nothing to do. Your brew log, recipes and photos carry over as
+they are, and Statistics is worked out from what you've already logged. Batches you imported
+from MeadCorner before stay as they came in. To get what was missed, import one again and
+delete the old copy, along with anything you added to it since. A bottling on the wrong day
+moves once you tap it in the timeline and save. Sync is still being tested on brewhive.app and
+takes a code there.
 
 ## v0.4.3 – 2026-12-25
 
