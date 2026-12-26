@@ -365,7 +365,9 @@ const TAGS: Record<string, string[]> = {
 /** Hashtags for what it is: "#mead #meadmaking #homebrew #melomel #brewhive". */
 export function hashtags(facts: ShareFacts): string[] {
   const tags = [...(TAGS[facts.beverage] ?? ['#homebrew'])];
-  const style = facts.style.toLowerCase().replace(/[^a-z0-9]/g, '');
+  let style = facts.style.toLowerCase().replace(/[^a-z0-9]/g, '');
+  // "#english" alone wouldn't be about cider.
+  if (style && facts.beverage === 'cider' && !/cider|wine|perry/.test(style)) style += 'cider';
   if (style.length >= 3 && style.length <= 24 && !tags.includes(`#${style}`) && style !== facts.beverage) tags.push(`#${style}`);
   tags.push('#brewhive');
   return tags;

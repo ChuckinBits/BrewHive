@@ -17,7 +17,7 @@ import { PhotoStrip, photosNewestFirst } from '../components/PhotoStrip.tsx';
 import { AddPhotoButton } from '../components/PhotoSheet.tsx';
 import { PhotoImg } from '../components/PhotoImg.tsx';
 import { PhotoViewer } from '../components/PhotoViewer.tsx';
-import { BATCH_STATUSES, eventTitle, statusLabel, type Batch, type BatchEvent, type Equipment, type BatchStatus, type Photo, type IngredientLine, type IngredientStage, type Reminder, type EventType, type VesselFill, type VolumeUnit } from '../db/types.ts';
+import { BATCH_STATUSES, eventTitle, statusLabel, styleOrType, type Batch, type BatchEvent, type Equipment, type BatchStatus, type Photo, type IngredientLine, type IngredientStage, type Reminder, type EventType, type VesselFill, type VolumeUnit } from '../db/types.ts';
 import { DueList } from '../components/DueList.tsx';
 import { CollapsibleCard } from '../components/CollapsibleCard.tsx';
 import { ReminderSheet } from './ReminderSheet.tsx';
@@ -487,7 +487,7 @@ export function BatchDetailScreen({ id, openEntry }: { id: string; openEntry?: s
           <BatchArt batch={batch} size={168} equipment={data.equipment} timeline={data.events} photo={cover} />
         </button>
         <p className="hero-sub">
-          {batch.style || 'Mead'} · {batchSubtitle(batch)}
+          {styleOrType(batch)} · {batchSubtitle(batch)}
         </p>
       </section>
 

@@ -2397,6 +2397,43 @@ button.staged-row:hover {
 }
 
 /* Statistics: how many of each style, and yeasts side by side. One bar color, as each bar has its number. */
+.kind-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kind-list > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.kind-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.kind-toggle > span {
+  flex: 1;
+}
+
+.kind-toggle[aria-expanded='true'] > svg {
+  transform: rotate(90deg);
+}
+
+.kind-list .style-bars {
+  padding: 0 0 14px 26px;
+}
+
 .style-bars {
   display: grid;
   grid-template-columns: fit-content(45%) 1fr auto;

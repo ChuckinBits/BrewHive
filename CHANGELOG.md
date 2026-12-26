@@ -13,8 +13,9 @@ versions are releases within a milestone.
 
 - **Statistics in More, below Calculators: your brewing in numbers**, for all time or one
   year. How many batches, how much you've brewed and how many bottles you've filled; averages, with
-  photos per batch; which styles you brew most; and records, such as your strongest and
-  fastest batch. A batch you split counts once.
+  photos per batch; how much of it is mead, cider, wine or something else, and the styles of
+  each with a tap; and records, such as your strongest and fastest batch. A batch you split
+  counts once.
 - **Your yeasts, side by side:** by your ratings, speed, ABV or attenuation. One with a
   single batch to go by is kept apart. Each yeast has a page with its averages and
   batches, and a batch with two yeasts isn't counted, as there's no telling which did the
@@ -66,6 +67,15 @@ versions are releases within a milestone.
 - The import preview lists the latest entries on top, like a batch's timeline.
 - Taster names suggested for a new tasting always start with the latest, also when two were
   logged in the same minute.
+
+### Styles
+
+- **Cider has styles to pick from,** such as Modern, English, Fruit and Ice cider, each with a
+  line on what it is, and Something else for your own.
+- **Something else works.** Typing your own style and tapping Use this style did nothing, on
+  batches, recipes, imports and bottles.
+- **A cider or wine without a style no longer says Mead.** It says what it is.
+- Bottles have a Type, taken from their batch, so a cider's bottles get the cider styles.
 
 ### Bottling
 
