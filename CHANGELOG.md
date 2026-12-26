@@ -77,7 +77,11 @@ versions are releases within a milestone.
 ### Public Recipes
 
 - **More room for the recipes.** Sort is beside the search box, and the text above it is
-  gone, so two full shelves fit on most phones.
+  gone.
+- **It opens as a list,** and remembers if you pick the shelf instead. The web page at
+  [cloud.brewhive.app/recipes](https://cloud.brewhive.app/recipes) does the same with List
+  and Grid. It keeps that one word in a cookie, set only when you pick, and the
+  [privacy page](https://brewhive.app/privacy.html) says so.
 
 ### Lessons
 

@@ -84,7 +84,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const adds = () => seen.filter((x) => x.what === `POST /links/${id}/added`);
   ok((await until(() => adds().length === 1)) && !adds()[0].body, 'adding it from its page says so to the server, with only which recipe it was');
   const app = await visitor();
-  await app.goto(BASE + '/#/recipes/public'); await app.locator('.shelf a.shelf-item').click();
+  await app.goto(BASE + '/#/recipes/public'); await app.locator('.item-list a').click();
   down = true; // the count can't arrive
   await app.getByRole('button', { name: 'Add to my recipes' }).click(); await app.getByRole('button', { name: 'Make it mine' }).waitFor();
   ok(await until(() => adds().length === 2), 'with the server gone, a recipe is still added');

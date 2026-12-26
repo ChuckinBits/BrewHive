@@ -27,7 +27,7 @@ const addressOf = (q: string, type: string) => {
 /** The search is in the address, so Back from a recipe returns to it. */
 export function PublicRecipesScreen({ q, type }: { q: string; type: string }) {
   const { cloudSharing } = useSettings();
-  const { view, sort, setView, setSort } = usePrefs('public', 'newest');
+  const { view, sort, setView, setSort } = usePrefs('public', 'newest', 'list');
   const [typed, setTyped] = useState(q);
   const [found, setFound] = useState<{ recipes: PublicRecipe[]; more: boolean; page: number } | null>(null);
   const [error, setError] = useState('');

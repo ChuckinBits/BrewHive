@@ -84,13 +84,13 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.getByLabel('Or paste a link').fill(`https://${open}`); await p.getByRole('button', { name: 'Open the recipe' }).click();
   await p.getByText('This is your own recipe').waitFor();
   ok(/^cloud\.brewhive\.app\/r\/\w{8}$/.test(open), 'and so does a public one');
-  await p.goto(url + '#/recipes/public'); await p.locator('.shelf a.shelf-item').first().waitFor();
-  const shown = await p.locator('.shelf a.shelf-item').count();
+  await p.goto(url + '#/recipes/public'); await p.locator('.item-list li').first().waitFor();
+  const shown = await p.locator('.item-list li').count();
   await p.goto(url + '#/recipes'); await p.locator('.shelf-item').first().click();
   await p.getByRole('button', { name: 'Share recipe' }).click();
   await p.getByRole('radio', { name: 'Public recipe' }).click(); await p.getByRole('button', { name: 'List it and copy the link' }).click();
   await p.getByText('It’s in Public Recipes, where anyone can find it').waitFor(); await p.waitForTimeout(300);
-  await p.goto(url + '#/recipes/public'); await p.locator('.shelf a.shelf-item').nth(shown).waitFor();
+  await p.goto(url + '#/recipes/public'); await p.locator('.item-list li').nth(shown).waitFor();
   ok(shown === 4, 'Public Recipes has examples there, and lists yours');
   ok(elsewhere.every((u) => u.startsWith('https://fonts.googleapis.com/') || u.startsWith('https://fonts.gstatic.com/')), `it loads nothing from elsewhere but Google Fonts (${elsewhere.length} requests)`);
   await p.screenshot({ path: `${out}/preview.png` });
