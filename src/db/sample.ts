@@ -395,7 +395,7 @@ async function writeSampleData(): Promise<void> {
     name: 'Heirloom Cider',
     recipeId: null,
     beverageType: 'cider',
-    style: 'Farmhouse',
+    style: 'Heirloom',
     status: 'secondary',
     startDate: daysFromToday(-50),
     volumeL: 6 * L_PER_GAL,

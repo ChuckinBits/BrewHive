@@ -1,5 +1,5 @@
-// Picks a style for the type: mead, beer and wine each have their own list,
-// Other is free text, and cider and kombucha have no Style field. Each listed
+// Picks a style for the type: mead, cider, wine and beer each have their own list,
+// Other is free text, and kombucha has no Style field. Each listed
 // style comes with a one-line explanation: shown under the field for the chosen
 // style, beside every option in the picker, and as a hover tip on computers.
 // A custom style can be typed in too.
@@ -19,7 +19,7 @@ interface Props {
   type?: BeverageType;
 }
 
-const CUSTOM_PLACEHOLDER: Partial<Record<BeverageType, string>> = { mead: 'Session cyser', beer: 'Hazy IPA', wine: 'Orange wine' };
+const CUSTOM_PLACEHOLDER: Partial<Record<BeverageType, string>> = { mead: 'Session cyser', cider: 'Farmhouse', beer: 'Hazy IPA', wine: 'Orange wine' };
 
 export function StyleField({ value, onChange, type = 'mead' }: Props) {
   const styles = stylesFor(type);
@@ -44,6 +44,9 @@ function StyleList({ value, onChange, type, styles }: Required<Props> & { styles
   const pick = (style: string) => {
     onChange(style);
     setOpen(false);
+  };
+  const useCustom = () => {
+    if (custom.trim()) pick(custom.trim());
   };
 
   return (
@@ -75,21 +78,28 @@ function StyleList({ value, onChange, type, styles }: Required<Props> & { styles
               );
             })}
           </ul>
-          <form
-            className="style-custom"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (custom.trim()) pick(custom.trim());
-            }}
-          >
+          {/* Not a form: this is already inside one, and the browser never tells React that an inner form was sent. */}
+          <div className="style-custom">
             <label className="field">
               <span className="field-label">Something else</span>
-              <input name="custom-style" type="text" value={custom} placeholder={CUSTOM_PLACEHOLDER[type]} onChange={(e) => setCustom(e.target.value)} />
+              <input
+                name="custom-style"
+                type="text"
+                value={custom}
+                placeholder={CUSTOM_PLACEHOLDER[type]}
+                onChange={(e) => setCustom(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+                  // Enter would save the whole batch or recipe.
+                  e.preventDefault();
+                  useCustom();
+                }}
+              />
             </label>
-            <button type="submit" className="btn" disabled={!custom.trim()}>
+            <button type="button" className="btn" disabled={!custom.trim()} onClick={useCustom}>
               Use this style
             </button>
-          </form>
+          </div>
           {value && (
             <button type="button" className="btn btn-quiet btn-block" onClick={() => pick('')}>
               Clear style

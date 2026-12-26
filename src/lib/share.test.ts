@@ -122,6 +122,8 @@ test('the image file is named after the recipe', () => {
 test('hashtags follow what it is, with its style', () => {
   assert.deepEqual(hashtags(recipeFacts(bramble, '1 gal')), ['#mead', '#meadmaking', '#homebrew', '#melomel', '#brewhive']);
   assert.deepEqual(hashtags(recipeFacts({ ...bramble, beverageType: 'cider', style: 'Cider' } as Recipe, '1 gal')), ['#cider', '#cidermaking', '#homebrew', '#brewhive']);
+  const cider = (style: string) => hashtags(recipeFacts({ ...bramble, beverageType: 'cider', style } as Recipe, '1 gal'))[3];
+  assert.deepEqual(['English', 'Ice cider', 'Applewine', 'Perry'].map(cider), ['#englishcider', '#icecider', '#applewine', '#perry']);
 });
 
 test('Reddit keeps each line apart, with bold headings and a small link', () => {

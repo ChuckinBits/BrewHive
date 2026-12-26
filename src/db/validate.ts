@@ -216,6 +216,7 @@ const CHECKS: Record<string, (r: Rec) => boolean> = {
   cellar: (r) => {
     if (!hasText(r, 'name') || !hasText(r, 'bottledDate') || !isNumber(r.count) || !isNumber(r.bottleSizeMl)) return false;
     if (!isText(r.batchId)) r.batchId = null;
+    if ('beverageType' in r && !oneOf(r.beverageType, BEVERAGE_IDS)) delete r.beverageType;
     text(r, 'style');
     text(r, 'location');
     numberOrNull(r, 'abv');

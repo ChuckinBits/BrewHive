@@ -5,12 +5,13 @@ import { batches, cellar, photos, pours, releasePhotos, usePrefs, useQuery } fro
 import { labelPhoto } from '../lib/photoLinks.ts';
 import { LabelSheet } from '../components/LabelSheet.tsx';
 import { LastBottleSheet, PourSheet } from '../components/PourSheet.tsx';
-import { CARB_LEVELS, type Batch, type CarbLevel, type CellarEntry, type Pour } from '../db/types.ts';
+import { CARB_LEVELS, entryType, styleForType, styleOrType, type Batch, type BeverageType, type CarbLevel, type CellarEntry, type Pour } from '../db/types.ts';
 import { carbLevelLabel } from '../lib/carbonation.ts';
 import { CELLAR_FILTERS, inCellarFilter, pourDay, pourTitle, type CellarFilter } from '../lib/cellar.ts';
 import { countByType, livePours } from '../lib/cellarStats.ts';
 import { IconPicker } from '../components/IconPicker.tsx';
 import { StyleField } from '../components/StyleField.tsx';
+import { TypeField } from '../components/TypeField.tsx';
 import { Collection, SortSelect, ViewToggle, byRating, type ShelfEntry } from '../components/Shelf.tsx';
 import { Bottle } from '../components/Vessels.tsx';
 import { ConfirmSheet, EmptyState, Fab, Field, RatingBadge, RatingCard, Segmented, Stat, TopBar, toast } from '../components/ui.tsx';
@@ -184,7 +185,7 @@ export function CellarDetailScreen({ id }: { id: string }) {
           <Bottle icon={entry.icon} extraIcons={entry.extraIcons} color={entry.color} empty={entry.count === 0} carbonation={entry.carbonation} size={168} photo={data.label} />
         </button>
         <p className="hero-sub">
-          {entry.style || 'Mead'} · {readiness(entry)}
+          {styleOrType({ style: entry.style, beverageType: entryType(entry, data.batch) })} · {readiness(entry)}
         </p>
         <button type="button" className="btn btn-primary" disabled={entry.count === 0} onClick={() => setPouring(true)}>
           <Icon name="glass" size={20} />
@@ -299,6 +300,7 @@ export function CellarDetailScreen({ id }: { id: string }) {
 
 interface Draft {
   name: string;
+  beverageType: BeverageType;
   style: string;
   count: string;
   bottleSizeMl: string;
@@ -321,6 +323,7 @@ export function CellarFormScreen({ id }: { id?: string }) {
         existing: null,
         draft: {
           name: '',
+          beverageType: 'mead',
           style: '',
           count: '6',
           bottleSizeMl: '750',
@@ -342,6 +345,7 @@ export function CellarFormScreen({ id }: { id?: string }) {
       existing: entry,
       draft: {
         name: entry.name,
+        beverageType: entryType(entry, entry.batchId ? await batches.get(entry.batchId) : null),
         style: entry.style,
         count: String(entry.count),
         bottleSizeMl: String(entry.bottleSizeMl),
@@ -390,6 +394,7 @@ function CellarForm({ draft: initial, existing, back, title }: { draft: Draft; e
     const saved = await cellar.save({
       ...(existing ?? { batchId: null, rating: null }),
       name,
+      beverageType: draft.beverageType,
       style: draft.style.trim(),
       count,
       bottleSizeMl: size,
@@ -427,7 +432,10 @@ function CellarForm({ draft: initial, existing, back, title }: { draft: Draft; e
 
         <IconPicker icon={draft.icon} extraIcons={draft.extraIcons} color={draft.color} onChange={set} />
 
-        <StyleField value={draft.style} onChange={(style) => set({ style })} />
+        <div className="form-pair">
+          <TypeField value={draft.beverageType} onChange={(beverageType) => set({ beverageType, style: styleForType(draft.style, beverageType) })} />
+          <StyleField value={draft.style} type={draft.beverageType} onChange={(style) => set({ style })} />
+        </div>
 
         <div className="form-pair">
           <Field label="Bottles">

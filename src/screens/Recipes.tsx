@@ -7,7 +7,7 @@ import { ChangesBanner, SaveFirstSheet, VersionTag } from '../components/Version
 import { currentOf, hasUnsavedChanges, markShared, pinVersion } from '../lib/versions.ts';
 import { coverChoices, coverPhoto } from '../lib/photoLinks.ts';
 import { CoverSheet } from '../components/CoverSheet.tsx';
-import { type AgeUnit, type BeverageType, type IngredientLine, type Recipe, type Settings, type TargetMode, type VolumeUnit } from '../db/types.ts';
+import { styleOrType, type AgeUnit, type BeverageType, type IngredientLine, type Recipe, type Settings, type TargetMode, type VolumeUnit } from '../db/types.ts';
 import { IconPicker } from '../components/IconPicker.tsx';
 import { TargetField, ogSuggestion, suggestedOg, targetError, targetValues } from '../components/TargetField.tsx';
 import { StyleField, useNameAndStyle } from '../components/StyleField.tsx';
@@ -69,7 +69,7 @@ export function RecipesScreen() {
       photo: cover,
       icons: iconsOf(recipe),
       title: recipe.name,
-      subtitle: recipe.style || 'Mead',
+      subtitle: styleOrType(recipe),
       meta: est != null ? `~${fmtPercent(est, 0)}` : undefined,
       rating: recipe.rating,
     };
@@ -187,7 +187,7 @@ export function RecipeDetailScreen({ id }: { id: string }) {
           <Book icon={recipe.icon} extraIcons={recipe.extraIcons} color={recipe.color} size={168} photo={coverPhoto(recipe, data.photos)} />
         </button>
         <p className="hero-sub">
-          {recipe.style || 'Mead'}
+          {styleOrType(recipe)}
           {recipe.batchSizeL != null && ` · ${fmtVolumeBoth(recipe.batchSizeL, recipe.volumeUnit, volumeUnitOf(settings))}`}
           {recipe.ageFor && ` · Age ${fmtAgeFor(recipe.ageFor)}`}
         </p>

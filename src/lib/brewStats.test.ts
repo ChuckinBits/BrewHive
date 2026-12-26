@@ -54,9 +54,20 @@ test('without a final reading there is no ABV or speed yet', () => {
   assert.deepEqual([o.abv, o.days, o.rating, o.records.strongest], [null, null, null, null]);
 });
 
-test('styles are counted by name, and a batch without one by its kind', () => {
-  const o = overview(brews([batch('a', { style: 'Melomel' }), batch('b', { style: 'melomel ' }), batch('c', { style: '', beverageType: 'cider' })]));
-  assert.deepEqual(o.styles, [{ style: 'Melomel', count: 2 }, { style: 'Cider', count: 1 }]);
+test('brews are counted by kind, with the styles of each: only kinds that were brewed, Other last', () => {
+  const list = [
+    batch('a', { style: 'Melomel' }),
+    batch('b', { style: 'melomel ' }),
+    batch('c', { style: '' }),
+    batch('d', { style: '', beverageType: 'cider' }),
+    batch('e', { style: 'Ginger beer', beverageType: 'other' }),
+    batch('f', { style: '', beverageType: 'beer' }),
+  ];
+  assert.deepEqual(overview(brews(list)).kinds, [
+    { kind: 'Mead', count: 3, styles: [{ style: 'Melomel', count: 2 }, { style: 'No style', count: 1 }] },
+    { kind: 'Cider', count: 1, styles: [{ style: 'No style', count: 1 }] },
+    { kind: 'Other', count: 2, styles: [{ style: 'Beer', count: 1 }, { style: 'Ginger beer', count: 1 }] },
+  ]);
 });
 
 test('yeasts are found by link, by name or from the timeline, and a nutrient is not one', () => {

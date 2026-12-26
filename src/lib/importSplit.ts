@@ -32,9 +32,9 @@ export interface ImportSorted {
   to: string[];
   /**
    * Why: it names them, it was logged in the same minute as one that does, each other part has one like it
-   * from then, or nothing says.
+   * from then, everything else that day that names a part names this one, or nothing says.
    */
-  why: 'named' | 'minute' | 'rest' | 'unsaid';
+  why: 'named' | 'minute' | 'rest' | 'day' | 'unsaid';
 }
 
 export interface ImportSplit {
@@ -153,12 +153,24 @@ export function findSplit(entries: ImportEntry[], racked: Set<string>): ImportSp
     // A vessel filled later than the first counts too, such as for a photo of it.
     const beside = new Set([...then.flatMap((y) => y.to), ...(named ? parts.filter((p) => p.date === x.entry.date && p.date > at).map((p) => p.key) : [])]);
     if (beside.size === 1) return { ...x, to: [...beside], why: 'minute' };
+    // Not on the day of the split, when they were all being worked on.
+    const day = x.entry.date.slice(0, 10);
+    const thatDay = new Set(day === at.slice(0, 10) ? [] : later.filter((y) => y.entry.date.slice(0, 10) === day).flatMap((y) => y.to));
+    if (thatDay.size === 1) return { ...x, to: [...thatDay], why: 'day' };
     // Bottles came out of one vessel; anything else could be about them all.
     return { ...x, to: x.entry.bottles ? [parts[0].key] : parts.map((p) => p.key), why: 'unsaid' };
   });
 
   const bare = (b: ImportBottles): ImportBottles => ({ ...b, note: '' });
   return { at, parts, named, before, after, bottleKeys, racking: { ...vessels[0].entry, date: at, note: '', bottles: vessels.map((v) => bare(v.bottles)) } };
+}
+
+/** The entries of a batch's timeline, set apart by its split: what came after, the racking into its vessels, and what came before. */
+export function timelineOfSplit(entries: ImportEntry[], split: ImportSplit): { after: ImportEntry[]; racked: ImportEntry[]; before: ImportEntry[] } {
+  const later = new Set(split.after.map((x) => x.entry.key));
+  const isRacking = (e: ImportEntry) => !!e.bottles?.some((b) => split.bottleKeys.includes(b.key));
+  const rest = entries.filter((e) => !isRacking(e));
+  return { after: rest.filter((e) => later.has(e.key)), racked: entries.filter(isRacking), before: rest.filter((e) => !later.has(e.key)) };
 }
 
 /** The parts an entry goes to: as moved, or as suggested. */

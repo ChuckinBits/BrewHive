@@ -35,7 +35,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const kinds = () => p.getByRole('combobox', { name: 'Type' }).locator('option').allTextContents();
   ok((await kinds()).join() === 'Mead,Cider,Wine,Other', 'a new batch can be mead, cider, wine or other: beer and kombucha aren’t offered for now');
   await type('cider');
-  ok(await until(async () => (await p.locator('.select-button').count() === 0 && await name() === 'Maple Cider')), 'cider has no Style field');
+  ok(await until(async () => ((await style()).includes('Choose a style') && await name() === 'Maple Cider')), 'on a cider, the mead style is cleared');
   await type('other');
   ok(await until(async () => (await p.getByRole('textbox', { name: 'Style' }).count() === 1)), 'Other has a free-text style');
   await type('wine'); await pickIcon('Raspberry');

@@ -17,6 +17,8 @@ export const BEVERAGE_TYPES: { id: BeverageType; label: string }[] = [
   { id: 'other', label: 'Other' },
 ];
 
+export const typeLabel = (type: BeverageType): string => BEVERAGE_TYPES.find((t) => t.id === type)?.label ?? 'Other';
+
 const NOT_OFFERED: BeverageType[] = ['beer', 'kombucha'];
 /**
  * The kinds to choose from. Beer and kombucha aren't offered for now, but everything that's already one
@@ -38,6 +40,23 @@ export const MEAD_STYLES: { name: string; about: string }[] = [
   { name: 'Rhodomel', about: 'Mead made with roses or rose petals.' },
   { name: 'Hydromel', about: 'A light, lower-alcohol mead, often called a session mead.' },
   { name: 'Sack mead', about: 'A strong, rich mead made with extra honey. Usually sweet.' },
+];
+
+/** Common cider styles. Ice and fire cider keep the word: "Ice" alone says little. */
+export const CIDER_STYLES: { name: string; about: string }[] = [
+  { name: 'Modern', about: 'Made from eating apples or store-bought juice. Clean, crisp and fruity.' },
+  { name: 'Heirloom', about: 'Made with cider or heirloom apples, for more tannin and depth.' },
+  { name: 'English', about: 'Dry and full-bodied, from bittersweet apples with plenty of tannin.' },
+  { name: 'French', about: 'Rich and on the sweet side, with sweetness to balance the tannin.' },
+  { name: 'Spanish', about: 'Dry, tart and rustic, fermented with wild yeast. Also called sidra.' },
+  { name: 'New England', about: 'Strong and full-bodied, with brown sugar, molasses or raisins added.' },
+  { name: 'Applewine', about: 'Raised to wine strength with plain sugar. Usually dry and light in body.' },
+  { name: 'Ice cider', about: 'A sweet dessert cider, from juice concentrated by freezing.' },
+  { name: 'Fire cider', about: 'A sweet, dark cider, from juice boiled down until it caramelizes.' },
+  { name: 'Fruit', about: 'Cider with other fruit added, such as berries or cherries.' },
+  { name: 'Spiced', about: 'Cider with spices or herbs, such as cinnamon or ginger.' },
+  { name: 'Hopped', about: 'Cider with hops added for aroma, usually dry-hopped.' },
+  { name: 'Perry', about: 'Made like cider, but from pears.' },
 ];
 
 export const BEER_STYLES: { name: string; about: string }[] = [
@@ -70,6 +89,8 @@ export function stylesFor(type: BeverageType): { name: string; about: string }[]
   switch (type) {
     case 'mead':
       return MEAD_STYLES;
+    case 'cider':
+      return CIDER_STYLES;
     case 'beer':
       return BEER_STYLES;
     case 'wine':
@@ -81,7 +102,7 @@ export function stylesFor(type: BeverageType): { name: string; about: string }[]
   }
 }
 
-const ALL_LISTED = [...MEAD_STYLES, ...BEER_STYLES, ...WINE_STYLES];
+const ALL_LISTED = [...MEAD_STYLES, ...CIDER_STYLES, ...BEER_STYLES, ...WINE_STYLES];
 
 /** After switching type: the style to keep. Styles from another type's list are cleared; custom ones stay. */
 export function styleForType(style: string, type: BeverageType): string {
@@ -98,6 +119,9 @@ export function styleAbout(style: string, type: BeverageType = 'mead'): string |
   const styles = stylesFor(type);
   return (Array.isArray(styles) ? styles : MEAD_STYLES).find((s) => s.name.toLowerCase() === wanted)?.about;
 }
+
+/** What a batch or recipe is, in a word: its style, or its type when it has none. */
+export const styleOrType = (of: { style: string; beverageType: BeverageType }): string => of.style.trim() || typeLabel(of.beverageType);
 
 export type BatchStatus = 'planned' | 'primary' | 'secondary' | 'aging' | 'bottled' | 'archived' | 'split';
 
@@ -824,6 +848,8 @@ export interface BatchEvent extends Base {
 export interface CellarEntry extends Base {
   batchId: string | null;
   name: string;
+  /** What kind of drink it is, once picked here. Missing: the same as its batch. */
+  beverageType?: BeverageType;
   style: string;
   bottleSizeMl: number;
   /** Bottles left. */
@@ -861,6 +887,9 @@ export interface CellarPackaging {
 }
 
 /** 'unsaid' is for bottles that were gone before an import, when nobody said where they went. */
+/** What kind of drink these bottles are: as picked, or their batch's. Bottles with neither are mead. */
+export const entryType = (entry: Pick<CellarEntry, 'beverageType'>, batch: Pick<Batch, 'beverageType'> | null | undefined): BeverageType => entry.beverageType ?? batch?.beverageType ?? 'mead';
+
 export type PourType = 'drank' | 'gifted' | 'competition' | 'unsaid';
 
 /** The ones to pick from. */
