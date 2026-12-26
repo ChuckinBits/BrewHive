@@ -7,6 +7,8 @@ versions are releases within a milestone.
 
 ## Unreleased
 
+## v0.4.5 – 2026-12-26
+
 ### What you mostly brew
 
 - **BrewHive asks what you mostly brew on a first visit:** mead, cider, wine or Freestyle. New
@@ -43,12 +45,19 @@ versions are releases within a milestone.
 - Shelf and List are one step: try both, keep the one you like and tap Next.
 - On Recipes and Cellar nothing is ringed, so you can look at the page itself.
 
+### Privacy page
+
+- **It says where data is stored:** short links and synced copies in Cloudflare's Western North
+  America region, and the mailing list with PikaPods in the United States. It also says how
+  sending data there from Europe is covered.
+
 ### Fixed
 
 - In Simple, a new batch no longer has an empty box under Volume.
 - Back in a lesson works from every step. After a step that had you tap something, it jumped
   straight forward again.
 - In a lesson, the arrow to something off screen no longer stays for the next step.
+- The README, privacy page and terms say where Customize is now: under Settings, in More.
 
 ### For contributors
 
@@ -56,6 +65,11 @@ versions are releases within a milestone.
   isn't on the page. The four machines that share them now each get about as much to do.
 - A check that waits over 20 seconds on one step is named at the end of the run, and as a
   warning on the pull request.
+
+**Updating from v0.4.4:** nothing to do. Your brew log, recipes and photos carry over as they
+are, icons included. Batches, recipes and bottles marked Other now say Freestyle. BrewHive works
+out what you mostly brew from your batches, and you can change it in Settings, now a page of its
+own at the top of More. Sync is still being tested on brewhive.app and takes a code there.
 
 ## v0.4.4 – 2026-12-26
 
