@@ -1,6 +1,7 @@
 // Staggered nutrients, TOSNA 3.0: Fermaid-O only, worked out from the must's sugar (its Brix), its
 // volume and the yeast's nitrogen need, then given in four equal doses at 24, 48 and 72 hours after
-// pitching and at the 1/3 sugar break, or day 7 if that comes first.
+// pitching and at the 1/3 sugar break, or day 7 if that comes first. Wine and cider can have Fermaid K
+// and DAP in two doses instead (lib/wine.ts has the amounts).
 
 import type { Batch, BatchEvent, IngredientLine, LibraryIngredient, NitrogenNeed } from '../db/types.ts';
 import { sgToBrix } from './calc.ts';
@@ -44,14 +45,17 @@ export function addHours(local: string, hours: number): string {
 export interface Dose {
   /** 0 to 3 for the Fermaid-O doses; -1 for Go-Ferm, at pitching. */
   index: number;
+  /** Its line; of Fermaid K and DAP, the first one not logged yet. */
   line: IngredientLine;
+  /** Everything that goes in with this dose, each with the entry it was logged by. */
+  parts: { line: IngredientLine; logged: BatchEvent | null }[];
   /** When it's due: a time, the sugar break's reading, or day 7 for the last. */
   dueAt: string;
   /** The last dose: due at this gravity, if it gets there before day 7. */
   atGravity: number | null;
   /** The last dose: the sugar break was reached, by this reading. */
   breakReading: BatchEvent | null;
-  /** Logged on the timeline, by this entry. */
+  /** Logged on the timeline, by this entry (all of it, when it has two parts). */
   logged: BatchEvent | null;
   state: 'logged' | 'due' | 'upcoming';
 }
@@ -73,20 +77,31 @@ export function dosesOf(batch: Batch, timeline: BatchEvent[], now: string): Dose
   const goFermLine = plan.goFermLineId ? batch.ingredients.find((l) => l.id === plan.goFermLineId) : undefined;
   if (goFermLine) {
     const logged = loggedFor(goFermLine.id);
-    doses.push({ index: -1, line: goFermLine, dueAt: plan.pitchedAt, atGravity: null, breakReading: null, logged, state: logged ? 'logged' : plan.pitchedAt <= now ? 'due' : 'upcoming' });
+    doses.push({ index: -1, line: goFermLine, parts: [{ line: goFermLine, logged }], dueAt: plan.pitchedAt, atGravity: null, breakReading: null, logged, state: logged ? 'logged' : plan.pitchedAt <= now ? 'due' : 'upcoming' });
   }
   plan.lineIds.forEach((id, index) => {
-    const line = batch.ingredients.find((l) => l.id === id);
-    if (!line) return;
+    // Fermaid K and its DAP are one dose. A line taken off the list is left out.
+    const parts = [id, plan.dapLineIds?.[index]].flatMap((lineId) => {
+      const line = lineId ? batch.ingredients.find((l) => l.id === lineId) : undefined;
+      return line ? [{ line, logged: loggedFor(line.id) }] : [];
+    });
+    if (parts.length === 0) return;
     const last = index === plan.lineIds.length - 1;
-    const byTime = addHours(plan.pitchedAt, DOSE_HOURS[Math.min(index, DOSE_HOURS.length - 1)]);
+    const byTime = addHours(plan.pitchedAt, DOSE_HOURS[last && plan.mix === 'kdap' ? DOSE_HOURS.length - 1 : Math.min(index, DOSE_HOURS.length - 1)]);
     const dueAt = last && breakReading && breakReading.date < byTime ? breakReading.date : byTime;
-    const logged = loggedFor(id);
+    const open = parts.find((p) => !p.logged);
+    const logged = open ? null : parts[parts.length - 1].logged;
     const state = logged ? 'logged' : dueAt <= now ? 'due' : 'upcoming';
-    doses.push({ index, line, dueAt, atGravity: last ? breakSg : null, breakReading: last ? breakReading : null, logged, state });
+    doses.push({ index, line: (open ?? parts[0]).line, parts, dueAt, atGravity: last ? breakSg : null, breakReading: last ? breakReading : null, logged, state });
   });
   return doses;
 }
+
+/** The dose a line is part of, if any. */
+export const doseWith = (doses: Dose[], lineId: string): Dose | undefined => doses.find((d) => d.parts.some((p) => p.line.id === lineId));
+
+/** What's still to go in for a dose: "4.7 g Fermaid K and 3 g DAP". */
+export const doseText = (d: Dose): string => (d.parts.filter((p) => !p.logged).length ? d.parts.filter((p) => !p.logged) : d.parts).map((p) => `${p.line.amount} ${p.line.name}`).join(' and ');
 
 /** When a dose is due, or went in: "Due Dec 24, 5:08 PM", or "At 1.070 or below, or Dec 29, 5:08 PM" for the last. */
 export function doseWhen(d: Dose): string {

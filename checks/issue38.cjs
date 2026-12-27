@@ -30,7 +30,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   });
   await p.goto(BASE + '/#/ingredients'); await p.waitForTimeout(900);
   const names = await p.locator('.library-row .library-name').allTextContents();
-  ok(names.length === 100, 'the new starters were added: 100 in all (' + names.length + ')');
+  ok(names.length === 122, 'the new starters were added: 122 in all (' + names.length + ')');
   ok(names.filter((n) => n.toLowerCase() === 'hibiscus').length === 1, 'but not a second Hibiscus next to mine');
   ok(names.includes('Meadowfoam honey') && names.includes("Fleischmann's") && names.includes('Oak, French'), 'new ones like Meadowfoam honey, Fleischmann\'s and Oak, French are there');
   const tannins = p.locator('section', { has: p.locator('h3', { hasText: /^Tannins$/ }) });
@@ -46,7 +46,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(notes.clover.startsWith('Light and mild'), 'an unedited older starter gets its note: ' + notes.clover);
   ok(notes.bentonite === '' && notes.mine === 'Mine', 'an edited starter and my own keep their notes');
   await p.reload(); await p.waitForTimeout(700);
-  ok(await until(async () => ((await p.locator('.library-row .library-name').allTextContents()).length === 100)), 'reopening adds nothing more');
+  ok(await until(async () => ((await p.locator('.library-row .library-name').allTextContents()).length === 122)), 'reopening adds nothing more');
   ok(errors.length === 0, 'no page errors ' + errors.join(' | '));
   await b.close();
 })().catch(e => { console.error(e.message); process.exit(1); });

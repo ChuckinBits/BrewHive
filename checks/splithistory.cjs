@@ -130,7 +130,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await go(parentUrl, 'Cranberry Apple'); await p.getByRole('button', { name: 'Add entry' }).click();
   const kinds = p.getByRole('radiogroup', { name: 'What happened?' });
   ok((await kinds.getByRole('radio', { name: 'Racked', exact: true }).count()) === 0 && (await kinds.getByRole('radio', { name: 'Stage change', exact: true }).count()) === 0, 'no racking or stage changes on a batch that was split');
-  await kinds.getByRole('radio', { name: 'pH', exact: true }).click();
+  await kinds.getByRole('radio', { name: 'pH and acid', exact: true }).click();
   await sheet().getByRole('textbox', { name: /pH/ }).first().fill('3.4');
   await sheet().locator('input[type=datetime-local]').fill('2027-06-01T12:00'); await sheet().getByRole('button', { name: 'Save entry' }).click();
   ok(await until(async () => /after the split/.test((await sheet().getByRole('alert').textContent().catch(() => '')) ?? '')), 'a later date is sent to the splits');

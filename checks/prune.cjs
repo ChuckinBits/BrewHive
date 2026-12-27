@@ -31,7 +31,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await open('#/settings'); await p.getByRole('button', { name: 'Add sample data' }).click(); await p.waitForTimeout(800);
   await open('#/ingredients');
   const before = await names();
-  ok(before.length === 103, '103 ingredients: 100 starters, 2 from the samples, 1 of mine');
+  ok(before.length === 125, '125 ingredients: 122 starters, 2 from the samples, 1 of mine');
 
   // Remove unused
   await p.getByRole('button', { name: 'Remove unused ingredients' }).click();
@@ -44,7 +44,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(after, `the list drops to ${before.length - shown}`);
   const kept = ['Grandma\'s spice blend', 'Hibiscus', 'Spring water', 'Oranges', 'Wildflower honey', 'Clover honey', 'Lalvin 71B', 'Oak cubes', 'Blackberries'];
   ok(kept.every((n) => after.includes(n)), 'kept: mine, an edited starter, the samples\' own, and starters with prices, stock or uses');
-  ok(!after.includes('Fermaid K') && !after.includes('Buckwheat honey'), 'gone: untouched starters nobody uses (Fermaid K, Buckwheat honey)');
+  ok(!after.includes('Kieselsol') && !after.includes('Buckwheat honey'), 'gone: untouched starters nobody uses (Kieselsol, Buckwheat honey)');
   await p.screenshot({ path: out + '/prune-after.png', fullPage: true });
 
   // Nothing left to remove

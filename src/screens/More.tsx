@@ -154,8 +154,8 @@ export function MoreScreen({ sync, toSharing }: { sync?: { code?: string }; toSh
           <strong>Calculators</strong>
           <span className="muted">
             {features.calculators
-              ? `ABV, honey and sugar, ${features.nutrients ? 'TOSNA nutrients, ' : ''}backsweetening, priming sugar, fortification, hydrometer temperature and refractometer readings.`
-              : `ABV, honey and sugar${features.nutrients ? ', TOSNA nutrients' : ''} and backsweetening.`}
+              ? `ABV, honey and sugar, ${features.nutrients ? 'nutrients, ' : ''}backsweetening, sulfite, acid, priming sugar, fortification, hydrometer temperature and refractometer readings.`
+              : `ABV, honey and sugar${features.nutrients ? ', nutrients' : ''} and backsweetening.`}
           </span>
         </span>
         <Icon name="chevron" size={18} />

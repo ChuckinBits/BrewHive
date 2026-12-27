@@ -7,6 +7,28 @@ versions are releases within a milestone.
 
 ## Unreleased
 
+### Wine and cider
+
+- **Fermaid K and DAP:** the Nutrients calculator plans them in two doses, at 24 hours and at the
+  1/3 sugar break, and takes off the nitrogen (YAN) your juice already has. Wine and cider start on
+  it; mead stays on Fermaid O. **Log it** on a dose logs both.
+- **Sulfite calculator:** the free SO₂ your pH needs, and the grams of K-meta or the Campden tablets
+  to get there.
+- **Acid calculator:** tartaric or malic acid to raise the acidity, potassium bicarbonate to lower it.
+- **pH and acid:** a pH entry can also have your acid (TA) and free SO₂, and the calculators start
+  from your last one.
+- **Malolactic,** started or finished, on wine and cider. While it's going, Stabilized and the Sulfite
+  calculator say to hold the sulfite, and once there's been one, to leave the sorbate out.
+- **Pressed,** on wine, for the day it comes off the skins.
+- **Daily reminders,** for punching down.
+- **22 more starter ingredients,** like wine grapes, sweet cider, pears, elderflower, cider and red
+  wine yeasts, malolactic bacteria, kieselsol and oak chips. They're added to your list by themselves.
+- **A wine in the sample data:** Backyard Merlot, six weeks in. If you have the sample data already,
+  clear it and add it again to see it.
+- Campden in Stabilized now gives the same sulfite as K-meta: 4 tablets for 5 gallons, where it said 5.
+
+### Public recipes
+
 - **Like public recipes:** a heart on each recipe in Public Recipes, with how many like it. Tap
   again to take it back. **Most liked** is a new way to sort, in the app and on
   [the web page](https://cloud.brewhive.app/recipes), and Statistics shows the likes your own
@@ -17,6 +39,9 @@ versions are releases within a milestone.
 - **For your own server:** one connection can give a recipe 10 likes in 30 days, and 30 likes in a
   day send an alert. The private page shows where likes came from, and can leave some out, put them
   back or stop new ones.
+
+### README
+
 - **A shorter README,** with moving pictures of the shelf, a batch and the cellar. Hosting a copy of
   your own is now in [docs/hosting.md](docs/hosting.md), and how the code is organized is in
   [CONTRIBUTING.md](CONTRIBUTING.md#how-the-code-is-organized).

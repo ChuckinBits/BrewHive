@@ -25,7 +25,7 @@ function logDateFor(line: IngredientLine, batch: Batch): string {
 }
 
 /** Logs one of a batch's ingredients on the timeline, asking when it went in. */
-export function LogIngredientSheet({ batch, line, when, onClose, onLogged }: { batch: Batch; line: IngredientLine; /** When to start at, such as now for a nutrient dose. */ when?: string; onClose: () => void; onLogged?: (saved: Partial<BatchEvent>, before: null) => void }) {
+export function LogIngredientSheet({ batch, line, also = [], when, onClose, onLogged }: { batch: Batch; line: IngredientLine; /** Logged with it at the same time: the DAP of a Fermaid K dose. */ also?: IngredientLine[]; /** When to start at, such as now for a nutrient dose. */ when?: string; onClose: () => void; onLogged?: (saved: Partial<BatchEvent>, before: null) => void }) {
   const [date, setDate] = useState(() => when ?? logDateFor(line, batch));
   const [error, setError] = useState('');
   const allBatches = useQuery(() => batches.list());
@@ -33,15 +33,19 @@ export function LogIngredientSheet({ batch, line, when, onClose, onLogged }: { b
   // What it costs, from stock or its own price, and whether there's enough on hand.
   const stockView = useStock();
   const costsOn = useFeature('costs');
-  const { quantity, unit } = splitAmount(line);
-  const amount = parseNum(quantity);
-  const ledger = line.notFromStock ? undefined : stockView?.ledgerForLine(line);
-  const price = stockView?.stockCost(line) ?? line.cost ?? null;
-  const cost = price && amount != null ? costOf(amount, unit, price) : null;
-  const need = ledger && amount != null && amount > 0 ? needFor(ledger, amount, unit) : null;
+  const all = [line, ...also].map((l) => {
+    const { quantity, unit } = splitAmount(l);
+    const amount = parseNum(quantity);
+    const ledger = l.notFromStock ? undefined : stockView?.ledgerForLine(l);
+    const price = stockView?.stockCost(l) ?? l.cost ?? null;
+    return { line: l, ledger, cost: price && amount != null ? costOf(amount, unit, price) : null, need: ledger && amount != null && amount > 0 ? needFor(ledger, amount, unit) : null };
+  });
+  const costs = all.flatMap((x) => x.cost ?? []);
+  const cost = costs.length ? costs.reduce((a, b) => a + b, 0) : null;
+  const names = all.map((x) => x.line.name).join(' and ');
   // Already on the timeline, perhaps, and not matched to this line: it can be ticked off with that entry.
   const entries = useQuery(() => events.list());
-  const matches = loggedMatches(line, batch.ingredients, (entries ?? []).filter((e) => e.batchId === batch.id)).slice(0, 3);
+  const matches = also.length ? [] : loggedMatches(line, batch.ingredients, (entries ?? []).filter((e) => e.batchId === batch.id)).slice(0, 3);
   const matchTo = async (m: LoggedMatch) => {
     const change = matchEntry(line, m, batch.ingredients);
     for (const e of change.events) await events.save(e);
@@ -53,14 +57,14 @@ export function LogIngredientSheet({ batch, line, when, onClose, onLogged }: { b
     if (!date) return setError('Enter when it went in.');
     const misplaced = splitDateProblem(batch, allBatches ? parentOf(batch, allBatches) : undefined, date);
     if (misplaced) return setError(misplaced);
-    const entry = { batchId: batch.id, type: 'ingredient' as const, date, value: null, note: '', ...entryFromLine(line), ingredientLineId: line.id };
-    await events.save(entry);
-    toast(`${line.name} logged on the timeline`);
+    const logged = all.map((x) => ({ batchId: batch.id, type: 'ingredient' as const, date, value: null, note: '', ...entryFromLine(x.line), ingredientLineId: x.line.id }));
+    for (const entry of logged) await events.save(entry);
+    toast(`${names} logged on the timeline`);
     onClose();
-    onLogged?.(entry, null);
+    onLogged?.(logged[0], null);
   };
   return (
-    <Sheet title={`Log ${line.name}`} onClose={onClose}>
+    <Sheet title={`Log ${names}`} onClose={onClose}>
       <form
         className="form"
         onSubmit={(e) => {
@@ -69,18 +73,18 @@ export function LogIngredientSheet({ batch, line, when, onClose, onLogged }: { b
         }}
       >
         <p>
-          {line.amount ? `${line.amount} of ${line.name}` : line.name}, from {ingredientStageLabel(line.stage ?? 'primary')} ingredients.
+          {all.map((x) => (x.line.amount ? `${x.line.amount} of ${x.line.name}` : x.line.name)).join(' and ')}, from {ingredientStageLabel(line.stage ?? 'primary')} ingredients.
           {costsOn && cost != null && ` About ${fmtMoney(cost, currency)}.`}
         </p>
-        {ledger && need && (need.kind === 'short' || need.kind === 'out') && (
-          <p className="stock-warning" role="status">
+        {all.map(({ line: l, ledger, need }) => ledger && need && (need.kind === 'short' || need.kind === 'out') && (
+          <p key={l.id} className="stock-warning" role="status">
             <Icon name="info" size={16} />
             <span>
-              {need.kind === 'out' ? `You have no ${line.name} on hand.` : `You have ${fmtAmount(ledger.onHand, ledger.unit)} on hand, ${fmtAmount(need.short, ledger.unit)} short.`} Stock stops at 0
+              {need.kind === 'out' ? `You have no ${l.name} on hand.` : `You have ${fmtAmount(ledger.onHand, ledger.unit)}${all.length > 1 ? ` of ${l.name}` : ''} on hand, ${fmtAmount(need.short, ledger.unit)} short.`} Stock stops at 0
               until you add a purchase.
             </span>
           </p>
-        )}
+        ))}
         {matches.length > 0 && (
           <section className="already-logged" aria-label="Already on the timeline?">
             <strong>Already on the timeline?</strong>

@@ -26,6 +26,7 @@ const SAMPLE_PRICES: Record<string, IngredientCost> = {
   'Clover honey': { price: 19.99, quantity: 12, unit: 'lb' },
   'Orange blossom honey': { price: 29.99, quantity: 12, unit: 'lb' },
   'Apple juice': { price: 6.99, quantity: 1, unit: 'gal' },
+  'Red wine grapes': { price: 1.75, quantity: 1, unit: 'lb' },
   'Lalvin 71B': { price: 1.49, quantity: 1, unit: 'packet' },
   'Lalvin EC-1118': { price: 1.29, quantity: 1, unit: 'packet' },
   'Lalvin D47': { price: 1.49, quantity: 1, unit: 'packet' },
@@ -419,6 +420,31 @@ async function writeSampleData(): Promise<void> {
     notes: 'The first try at this recipe. #2 gets oak.',
   });
 
+  // A red wine, on a finished Fermaid K and DAP schedule for grapes that brought 120 ppm of their own.
+  // Six weeks in, pressed, and in malolactic, so its sulfite waits.
+  const wineDoses = lines(['Fermaid K', '4.7', 'g'], ['Fermaid K', '4.7', 'g'], ['DAP', '1.5', 'g'], ['DAP', '1.5', 'g']);
+  const wine = batch({
+    name: 'Backyard Merlot',
+    recipeId: null,
+    beverageType: 'wine',
+    style: 'Red',
+    status: 'secondary',
+    startDate: daysFromToday(-42),
+    volumeL: 5 * L_PER_GAL,
+    og: 1.095,
+    targetFG: 0.995,
+    ingredients: priced([
+      ...lines(['Red wine grapes', '75', 'lb', 'crushed and destemmed'], ['Potassium metabisulfite', '1.6', 'g', 'at crush'], ['Pectic enzyme', '2.5', 'tsp'], ['Tartaric acid', '19', 'g'], ['Lalvin RC-212', '2', 'packet']),
+      ...wineDoses,
+      ...lines(['Malolactic bacteria', '1', 'packet'], ['Oak, French', '2', 'oz', 'medium toast']).map((l) => ({ ...l, stage: 'secondary' as const })),
+    ]),
+    nutrientPlan: { pitchedAt: at(41, 12).slice(0, 16), og: 1.095, need: 'medium', lineIds: wineDoses.slice(0, 2).map((l) => l.id), goFermLineId: null, mix: 'kdap', dapLineIds: wineDoses.slice(2).map((l) => l.id), juiceYan: 120 },
+    icon: 'grape',
+    color: '#6E1F35',
+    rating: null,
+    notes: 'Merlot from a neighbor\'s vines. Punched down twice a day on the skins.',
+  });
+
   // A 6 gal cider split after primary: 5 gal stays plain in the carboy, a gallon goes on oak to try it.
   // The cider stops at Split, and each part is a sub-batch with its own timeline from then on, made the
   // way the app's split makes them.
@@ -567,6 +593,23 @@ async function writeSampleData(): Promise<void> {
     stage(b0.id, at(40), 'aging', 'bottled', '8 × 375 mL'),
     stage(b0.id, at(38), 'bottled', 'archived'),
 
+    ...logged(wine, at(42, 12), ['Red wine grapes', 'Potassium metabisulfite', 'Pectic enzyme', 'Tartaric acid']),
+    { ...event(wine.id, 'ph', at(42, 11), 3.62, 'Before the tartaric acid'), ta: 5.5 },
+    ...logged(wine, at(41, 12), ['Lalvin RC-212'], 'A day after the sulfite'),
+    ...wineDoses.map((l, i) => ({ ...event(wine.id, 'ingredient', at(i % 2 ? 38 : 40, 12)), ...entryFromLine(l), ingredientLineId: l.id })),
+    event(wine.id, 'temperature', at(38), 27, 'Warm under the cap. Punched down.'),
+    event(wine.id, 'gravity', at(38), 1.06),
+    event(wine.id, 'gravity', at(35), 1.022),
+    event(wine.id, 'press', at(33), null, 'Nine days on the skins. Dark, and a little grippy.'),
+    { ...event(wine.id, 'gravity', at(29), 0.995), final: true },
+    stage(wine.id, at(28, 17), 'primary', 'secondary'),
+    { ...event(wine.id, 'rack', at(28), null, 'Off the heavy sediment'), fromVessels: [{ vesselId: 'sample-crock', volumeL: null }], vessels: [{ vesselId: 'sample-wine-carboy', volumeL: null }] },
+    ...logged(wine, at(27), ['Malolactic bacteria']),
+    { ...event(wine.id, 'malolactic', at(27, 19), null, 'No sulfite until it finishes'), mlf: 'started' as const },
+    ...logged(wine, at(14), ['Oak, French']),
+    { ...event(wine.id, 'ph', at(4), 3.55), ta: 6.1 },
+    { ...event(wine.id, 'tasting', at(3), null, 'Plum and black cherry. Softer than last week.'), rating: 7.5 },
+
     ...logged(ciderSplit, at(50, 17), mustOf(ciderSplit)),
     ...logged(ciderSplit, at(50), yeastOf(ciderSplit)),
     event(ciderSplit.id, 'gravity', at(44), 1.018),
@@ -639,6 +682,7 @@ async function writeSampleData(): Promise<void> {
   b2.vessels = [{ vesselId: 'sample-jug-a', volumeL: null }];
   b3.vessels = [{ vesselId: 'sample-barrel', volumeL: null }];
   b4.vessels = [{ vesselId: 'sample-conical', volumeL: null }];
+  wine.vessels = [{ vesselId: 'sample-wine-carboy', volumeL: null }];
   b6.vessels = [{ vesselId: 'sample-keg', volumeL: null }];
   // The cider's parts are in the carboy and Jar B (the split set them); the cider itself has left its vessels.
   await putMany('equipment', [
@@ -648,6 +692,8 @@ async function writeSampleData(): Promise<void> {
     vessel('sample-jug-c', 'Jar C', 'jar', 1, 7.99),
     vessel('sample-jug-d', 'Jar D', 'jar', 1, 7.99),
     vessel('sample-carboy', '5 gal carboy', 'carboy', 5, 39.99, 'Glass. For the day a batch grows up.'),
+    vessel('sample-wine-carboy', '5 gal carboy B', 'carboy', 5, 39.99, 'Glass. The wine carboy.'),
+    vessel('sample-crock', 'Primary fermenter', 'bucket', 10, 34.99, 'Wide open, for punching down grapes.'),
     vessel('sample-barrel', 'Oak barrel', 'barrel', 1, 64.99, 'Toasted American oak. Small barrels oak fast, so taste every couple of weeks.'),
     vessel('sample-keg', 'Ball lock keg', 'keg', 2.5, 89.99, 'For carbonating and serving on tap.'),
     vessel('sample-conical', 'Conical fermenter', 'tank', 7, 229.99, 'Stainless, with a dump valve for the yeast.'),
@@ -656,7 +702,7 @@ async function writeSampleData(): Promise<void> {
     gear('sample-ph', 'pH meter', 'ph', 24.99, 'Calibrate with the 4.0 and 7.0 buffers'),
     gear('sample-airlocks', 'Airlocks', 'airlock', 1.49, 'Three-piece', 6),
   ]);
-  await putMany('batches', [b0, b1, b2, b3, b4, b5, b6, b7, ciderSplit, ciderA, ciderB]);
+  await putMany('batches', [b0, b1, b2, b3, b4, b5, b6, b7, wine, ciderSplit, ciderA, ciderB]);
   await putMany('events', sampleEvents);
   // A few reminders: a monthly taste that's due, a racking in six days, and one not tied to a batch.
   const reminder = (r: Pick<Reminder, 'batchId' | 'kind' | 'text' | 'dueAt' | 'repeat'>): Reminder => ({ id: newId(), ...stamp(), note: '', doneAt: null, ...r });

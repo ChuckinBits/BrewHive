@@ -35,16 +35,16 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok((await p.locator('a.more-link[href^="#/"] strong').allTextContents()).join() === 'Settings,Shopping list,Ingredients,Equipment,Reminders,Calculators,Statistics', 'in More, Settings comes first and Statistics comes last, after what you brew with');
   await p.screenshot({ path: out + '/statistics-more.png', fullPage: true });
   await row('Statistics').click(); await title('Statistics');
-  ok(await until(async () => (await stats()) === '8|14.5 gal|13'), 'the totals: a planned batch is left out, and a split one counts once');
-  ok(await says(row('Yeasts'), 'Yeasts3 used, Lalvin D47 is rated highest'), 'Yeasts says which is rated highest');
+  ok(await until(async () => (await stats()) === '9|19.5 gal|13'), 'the totals: a planned batch is left out, and a split one counts once');
+  ok(await says(row('Yeasts'), 'Yeasts4 used, Lalvin D47 is rated highest'), 'Yeasts says which is rated highest');
   ok((await says(row('Bottles'), 'Bottles1 drank, 1 gifted, 2 in competitions')) && (await says(row('People'), 'People2 people, The neighbors got the most bottles')), 'Bottles and People have a line each');
-  ok(await says(card('Most used to ferment'), 'Most used to fermentHoney20 lbApple juice7 galBlackberries4 lb'), 'what ferments most, honeys together and juice by volume');
-  ok(await says(card('What you brew'), 'What you brewMead7Cider1'), 'how many of each kind, only those brewed');
+  ok(await says(card('Most used to ferment'), 'Most used to fermentHoney20 lbRed wine grapes75 lbApple juice7 gal'), 'what ferments most, honeys together and juice by volume');
+  ok(await says(card('What you brew'), 'What you brewMead7Cider1Wine1'), 'how many of each kind, only those brewed');
   const kind = (name) => card('What you brew').getByRole('button', { name: new RegExp('^' + name) });
   await kind('Mead').click(); await kind('Cider').click();
-  ok(await says(card('What you brew'), 'What you brewMead7Melomel2Traditional2Cyser1Hydromel1Metheglin1Cider1Heirloom1'), 'a tap shows the styles, the most first');
+  ok(await says(card('What you brew'), 'What you brewMead7Melomel2Traditional2Cyser1Hydromel1Metheglin1Cider1Heirloom1Wine1'), 'a tap shows the styles, the most first');
   await kind('Mead').click();
-  ok(await says(card('What you brew'), 'What you brewMead7Cider1Heirloom1'), 'and another folds them');
+  ok(await says(card('What you brew'), 'What you brewMead7Cider1Heirloom1Wine1'), 'and another folds them');
   ok((await flat(card('Records'))).includes('StrongestBramble Melomel #113.8%'), 'records');
   await p.screenshot({ path: out + '/statistics.png', fullPage: true });
   await card('Records').getByRole('link', { name: 'Winter Spice' }).click(); await title('Winter Spice');
@@ -93,7 +93,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   // Units, and a year of its own
   await p.goto(BASE + '/#/settings'); await p.getByRole('button', { name: 'Metric', exact: true }).click();
   await go('/statistics', 'Statistics');
-  ok(await until(async () => (await stats()).includes('54.9 L') && /Honey9(\.\d)? kg/.test(await flat(card('Most used to ferment')))), 'in metric, liters and kilograms');
+  ok(await until(async () => (await stats()).includes('73.8 L') && /Honey9(\.\d)? kg/.test(await flat(card('Most used to ferment')))), 'in metric, liters and kilograms');
   ok((await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)), 'nothing runs off the side');
   ok(errors.length === 0, 'no page errors ' + errors.join('; '));
   await b.close();

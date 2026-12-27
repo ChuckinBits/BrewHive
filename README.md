@@ -27,7 +27,7 @@ It runs in any modern browser, works offline, and installs like an app on your p
 **📖 Plan**
 - Save recipes, brew them again in one tap, and keep versions as you improve them.
 - Turn a batch you loved into a recipe. BrewHive can write the steps for you from its timeline, which saves you the typing.
-- Work out ABV, honey, backsweetening, priming sugar and TOSNA nutrient schedules with built-in calculators.
+- Work out ABV, honey, backsweetening, priming sugar, nutrients, sulfite and acid with built-in calculators.
 - Keep track of ingredients, bottles and gear, what each batch costs, and what to buy next.
 
 **🍾 Enjoy**

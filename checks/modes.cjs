@@ -46,7 +46,7 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 5000)) => {
   const inMore = async (name) => { await p.goto(BASE + '/#/more'); await p.getByRole('link', { name: /^Settings/ }).waitFor(); return p.getByRole('link', { name }).count(); };
   ok((await inMore(/Shopping list/)) === 1 && (await inMore(/Equipment/)) === 1, 'More has Shopping list and Equipment');
   const advancedCalcs = await calcTitles();
-  ok(['Hydrometer temperature', 'Refractometer', 'Nutrients (TOSNA)', 'Priming sugar', 'Fortification'].every((t) => advancedCalcs.includes(t)), 'all the calculators');
+  ok(['Hydrometer temperature', 'Refractometer', 'Nutrients', 'Sulfite (SO₂)', 'Acid (TA)', 'Priming sugar', 'Fortification'].every((t) => advancedCalcs.includes(t)), 'all the calculators');
   await openBatch('Orange Blossom Traditional');
   ok((await p.getByRole('group', { name: 'Nutrient schedule' }).count()) === 1, 'the batch has its nutrient schedule');
   ok((await p.locator('dt', { hasText: 'Ingredient cost' }).count()) === 1, 'and its cost');
@@ -61,7 +61,7 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 5000)) => {
   ok((await inMore(/Shopping list/)) === 0 && (await inMore(/Equipment/)) === 0, 'More has no Shopping list or Equipment');
   ok((await p.getByRole('switch', { name: /BrewHive Cloud Sharing/ }).count()) === 1, 'but BrewHive Cloud Sharing, which both modes have');
   const simpleCalcs = await calcTitles();
-  ok(['ABV', 'Honey and sugar', 'Backsweetening'].every((t) => simpleCalcs.includes(t)) && !['Hydrometer temperature', 'Refractometer', 'Nutrients (TOSNA)', 'Priming sugar', 'Fortification'].some((t) => simpleCalcs.includes(t)), 'Calculators: ABV, honey and sugar, backsweetening: ' + simpleCalcs.join(', '));
+  ok(['ABV', 'Honey and sugar', 'Backsweetening'].every((t) => simpleCalcs.includes(t)) && !['Hydrometer temperature', 'Refractometer', 'Nutrients', 'Sulfite (SO₂)', 'Acid (TA)', 'Priming sugar', 'Fortification'].some((t) => simpleCalcs.includes(t)), 'Calculators: ABV, honey and sugar, backsweetening: ' + simpleCalcs.join(', '));
   await openBatch('Orange Blossom Traditional');
   ok((await p.getByRole('group', { name: 'Nutrient schedule' }).count()) === 0, 'no nutrient schedule on the batch');
   ok((await p.locator('dt', { hasText: 'Ingredient cost' }).count()) === 0, 'no cost');

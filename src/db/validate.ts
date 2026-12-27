@@ -176,6 +176,10 @@ const CHECKS: Record<string, (r: Rec) => boolean> = {
       else {
         if (!oneOf(n.need, ['low', 'medium', 'high'])) n.need = 'medium';
         if ('goFermLineId' in n && !(isText(n.goFermLineId) && n.goFermLineId)) n.goFermLineId = null;
+        // Fermaid K and DAP: without a list of DAP lines it's just the Fermaid K.
+        if ('mix' in n && n.mix !== 'kdap') delete n.mix;
+        if ('dapLineIds' in n && !(Array.isArray(n.dapLineIds) && n.dapLineIds.every(isText))) delete n.dapLineIds;
+        if ('juiceYan' in n && !(isNumber(n.juiceYan) && n.juiceYan >= 0)) n.juiceYan = null;
       }
     }
     return true;
@@ -195,6 +199,12 @@ const CHECKS: Record<string, (r: Rec) => boolean> = {
     if ('carbLevel' in r && !oneOf(r.carbLevel, CARB_LEVEL_IDS)) delete r.carbLevel;
     for (const key of ['primer', 'primerAmount']) if (key in r && !isText(r[key])) delete r[key];
     if ('psi' in r && !(isNumber(r.psi) && r.psi > 0)) delete r.psi;
+    // A pH entry's acid and SO2; a malolactic entry that doesn't say is one that started.
+    for (const key of ['ta', 'so2']) if (key in r && !(isNumber(r[key]) && (r[key] as number) >= 0)) delete r[key];
+    if (r.type === 'malolactic' ? r.mlf !== 'finished' : 'mlf' in r) {
+      if (r.type === 'malolactic') r.mlf = 'started';
+      else delete r.mlf;
+    }
     if ('cellarEntryIds' in r) {
       if (Array.isArray(r.cellarEntryIds)) r.cellarEntryIds = r.cellarEntryIds.filter((id): id is string => isText(id) && id !== '');
       else delete r.cellarEntryIds;
@@ -319,7 +329,7 @@ const CHECKS: Record<string, (r: Rec) => boolean> = {
   reminders: (r) => {
     if (!isText(r.dueAt) || !r.dueAt) return false;
     if (!['reading', 'rack', 'stabilize', 'bottle', 'taste', 'other'].includes(r.kind as string)) r.kind = 'other';
-    if (r.repeat !== 'weekly' && r.repeat !== 'monthly') r.repeat = 'none';
+    if (r.repeat !== 'daily' && r.repeat !== 'weekly' && r.repeat !== 'monthly') r.repeat = 'none';
     text(r, 'text');
     text(r, 'note');
     if (!isText(r.batchId) || !r.batchId) r.batchId = null;

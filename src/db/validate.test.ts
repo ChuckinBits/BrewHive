@@ -329,3 +329,25 @@ test('cleanRecord keeps short links that can still be shown and deleted', () => 
   const batch = cleanRecord('batches', { id: 'b1', name: 'Plain', status: 'primary', startDate: '2026-01-01', shortLinks: 'junk', ...stamp });
   assert.equal('shortLinks' in batch!, false);
 });
+
+test('events: acid, SO2 and malolactic details are kept only when they make sense', () => {
+  const ph = (extra: object) => cleanRecord('events', { id: 'e', batchId: 'b', type: 'ph', date: '2026-12-01T12:00', value: null, note: '', ...extra });
+  assert.deepEqual([ph({ ta: 6.5, so2: 30 })?.ta, ph({ ta: 6.5, so2: 30 })?.so2], [6.5, 30]);
+  assert.ok(!('ta' in ph({ ta: 'sour' })!) && !('so2' in ph({ so2: -1 })!));
+  assert.ok(!('mlf' in ph({ mlf: 'finished' })!), 'only on a malolactic entry');
+  assert.equal(cleanRecord('events', { id: 'e', batchId: 'b', type: 'malolactic', date: '2026-12-01', mlf: 'finished' })?.mlf, 'finished');
+  assert.equal(cleanRecord('events', { id: 'e', batchId: 'b', type: 'malolactic', date: '2026-12-01', mlf: 'maybe' })?.mlf, 'started');
+  assert.ok(cleanRecord('events', { id: 'e', batchId: 'b', type: 'press', date: '2026-12-01' }));
+});
+
+test('batches: a Fermaid K and DAP schedule keeps its parts, and drops broken ones', () => {
+  const plan = { pitchedAt: '2026-12-01T12:00', og: 1.05, need: 'medium', lineIds: ['k1', 'k2'], mix: 'kdap', dapLineIds: ['d1', 'd2'], juiceYan: 120 };
+  const kept = (p: object) => cleanRecord('batches', { id: 'b', name: 'B', startDate: '2026-12-01', status: 'primary', nutrientPlan: p })?.nutrientPlan as Record<string, unknown>;
+  assert.deepEqual(kept({ ...plan }), plan);
+  const broken = kept({ ...plan, mix: 'x', dapLineIds: [1], juiceYan: 'lots' });
+  assert.ok(!('mix' in broken) && !('dapLineIds' in broken) && broken.juiceYan === null);
+});
+
+test('reminders: daily is a repeat', () => {
+  assert.equal(cleanRecord('reminders', { id: 'r', dueAt: '2026-12-01T18:00', kind: 'other', repeat: 'daily' })?.repeat, 'daily');
+});

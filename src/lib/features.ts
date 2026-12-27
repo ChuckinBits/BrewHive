@@ -17,10 +17,10 @@ export const FEATURES: { id: FeatureId; label: string; hint: string }[] = [
   { id: 'stock', label: 'Ingredient stock', hint: 'How much you have, Have / Short / Out on batches, and low-stock warnings.' },
   { id: 'shopping', label: 'Shopping list', hint: "What batches are short of and what's running low." },
   { id: 'equipment', label: 'Equipment and supplies', hint: 'Vessels and gear, bottles, corks and caps, and planning bottling.' },
-  { id: 'nutrients', label: 'Nutrient schedules', hint: 'TOSNA schedules with Go-Ferm, and Nutrients due.' },
+  { id: 'nutrients', label: 'Nutrient schedules', hint: 'Fermaid O (TOSNA) or Fermaid K and DAP, and Nutrients due.' },
   { id: 'splitting', label: 'Splitting batches', hint: 'Racking a batch into several vessels, or splitting it into sub-batches.' },
   { id: 'targets', label: 'Targets', hint: 'Aiming for a final gravity or an ABV.' },
-  { id: 'calculators', label: 'More calculators', hint: 'Temperature correction, refractometer, priming sugar and fortification.' },
+  { id: 'calculators', label: 'More calculators', hint: 'Temperature correction, refractometer, sulfite, acid, priming sugar and fortification.' },
   { id: 'suggestReminders', label: 'Suggested reminders', hint: 'After you log something, a reminder for what usually comes next.' },
 ];
 

@@ -10,7 +10,7 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 5000)) => {
     await new Promise((r) => setTimeout(r, 100));
   }
 };
-const ENTRY_LABELS = { gravity: 'Gravity reading', ingredient: 'Ingredient', tasting: 'Tasting', note: 'Note', status: 'Stage change', rack: 'Racked', feeding: 'Sugar added', backsweeten: 'Sugar added', stabilize: 'Stabilized', temperature: 'Temperature', ph: 'pH', moved: 'Relocate', estimate: 'Estimated ABV', fining: 'Fining', nutrient: 'Nutrients', pitch: 'Yeast pitched' };
+const ENTRY_LABELS = { gravity: 'Gravity reading', ingredient: 'Ingredient', tasting: 'Tasting', note: 'Note', status: 'Stage change', rack: 'Racked', feeding: 'Sugar added', backsweeten: 'Sugar added', stabilize: 'Stabilized', temperature: 'Temperature', ph: 'pH and acid', moved: 'Relocate', estimate: 'Estimated ABV', fining: 'Fining', nutrient: 'Nutrients', pitch: 'Yeast pitched' };
 // Step feeding and backsweetening are one Sugar added button; its "This will ferment" box picks which.
 const sugarAs = async (p, type) => { if (type !== 'feeding' && type !== 'backsweeten') return; const box = p.getByLabel(/^This will ferment/); if (type === 'feeding') await box.check(); else await box.uncheck(); };
 const entryLabel = (arg) => (typeof arg === 'string' ? (ENTRY_LABELS[arg] ?? arg) : arg.label);
@@ -38,7 +38,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.getByRole('button', { name: 'Add entry' }).click();
   const grid = p.getByRole('radiogroup', { name: 'What happened?' });
   const opts = await grid.getByRole('radio').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
-  ok(JSON.stringify(opts) === JSON.stringify(['Gravity reading', 'Ingredient', 'Tasting', 'Note', 'Stage change', 'Racked', 'Sugar added', 'Stabilized', 'Carbonated', 'Temperature', 'pH', 'Relocate']), '6: the grid starts with the most used: ' + opts.join(', '));
+  ok(JSON.stringify(opts) === JSON.stringify(['Gravity reading', 'Ingredient', 'Tasting', 'Note', 'Stage change', 'Racked', 'Sugar added', 'Stabilized', 'Carbonated', 'Temperature', 'pH and acid', 'Relocate']), '6: the grid starts with the most used: ' + opts.join(', '));
   ok(await until(async () => (await grid.getByRole('radio', { name: 'Gravity reading' }).getAttribute('aria-checked') === 'true')), '6: Gravity reading is the default');
   ok(await until(async () => (await grid.getByRole('radio', { name: /Fining|Nutrients|Yeast pitched/ }).count() === 0)), '6: Fining, Nutrients and Yeast pitched are Ingredient entries now');
   await p.getByLabel('Specific gravity').fill('1.020'); await p.getByRole('button', { name: 'Save entry' }).click(); await p.waitForTimeout(300);

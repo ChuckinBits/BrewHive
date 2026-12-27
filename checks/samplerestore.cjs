@@ -39,13 +39,13 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 6000)) => {
   await add.dblclick(); await toast('Sample data added');
   ok(await until(async () => (await add.count()) === 0 && (await clear.count()) === 1) && (await restore.count()) === 0, 'once added, Add is gone and Clear is there');
   const first = await kept();
-  ok(first.batches.length === 11 && first.recipes.length === 3, 'a double tap adds them once: 11 batches, 3 recipes');
+  ok(first.batches.length === 12 && first.recipes.length === 3, 'a double tap adds them once: 12 batches, 3 recipes');
   await p.screenshot({ path: out + '/samples-added.png' });
 
   await remove('/#/', 'Winter Spice', 'Delete', 'Delete batch', 'Batch deleted');
   await remove('/#/recipes', 'Orchard Cyser', 'Delete', 'Delete recipe', 'Recipe deleted');
   const less = await kept();
-  ok(less.batches.length === 10 && less.recipes.length === 2, 'a sample batch and a sample recipe deleted');
+  ok(less.batches.length === 11 && less.recipes.length === 2, 'a sample batch and a sample recipe deleted');
   await settings();
   ok(await until(async () => (await restore.count()) === 1) && (await add.count()) === 0, 'Settings has Restore sample data, and no Add');
   await restore.scrollIntoViewIfNeeded(); await p.screenshot({ path: out + '/samples-restore.png' });
@@ -71,7 +71,7 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 6000)) => {
   ok(await until(async () => (await add.count()) === 1 && (await restore.count()) === 0 && (await clear.count()) === 0), 'cleared: Add is back, with no Restore');
   await add.click(); await toast('Sample data added');
   const again = await kept();
-  ok(again.batches.length === 11 && again.recipes.length === 3, 'and adds one set again');
+  ok(again.batches.length === 12 && again.recipes.length === 3, 'and adds one set again');
 
   ok(errors.length === 0, 'no page errors ' + errors.join(' | '));
   await b.close();

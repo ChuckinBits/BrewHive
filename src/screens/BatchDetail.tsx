@@ -21,7 +21,7 @@ import { BATCH_STATUSES, eventTitle, statusLabel, styleOrType, type Batch, type 
 import { DueList } from '../components/DueList.tsx';
 import { CollapsibleCard } from '../components/CollapsibleCard.tsx';
 import { ReminderSheet } from './ReminderSheet.tsx';
-import { dosesOf, nextDose } from '../lib/nutrients.ts';
+import { dosesOf, doseWith, nextDose } from '../lib/nutrients.ts';
 import { daysAhead, openReminders, reminderTitle, suggestAfter, type DueItem, type Suggestion } from '../lib/reminders.ts';
 import { takePendingAction, type BatchAction } from '../lib/pendingAction.ts';
 import { GravityChart } from '../components/GravityChart.tsx';
@@ -219,8 +219,8 @@ export function BatchDetailScreen({ id, openEntry }: { id: string; openEntry?: s
   const [finishing, setFinishing] = useState<false | true | 'stabilized'>(false);
   // An ingredient being logged from the Ingredients card.
   const [logging, setLogging] = useState<IngredientLine | null>(null);
-  // A nutrient dose: logged as of now, not the start date.
-  const [loggingDose, setLoggingDose] = useState<IngredientLine | null>(null);
+  // A nutrient dose: logged as of now, not the start date. Fermaid K and its DAP go in together.
+  const [loggingDose, setLoggingDose] = useState<IngredientLine[] | null>(null);
   // Backsweetening ticked to ferment after fermentation ended: offer to go back to Secondary.
   const [restarting, setRestarting] = useState(false);
   // Yeast pitched while Planned: when, to offer the move to Primary as of then.
@@ -348,8 +348,8 @@ export function BatchDetailScreen({ id, openEntry }: { id: string; openEntry?: s
   /** What a reminder's Done opens: the entry it's for, the bottling sheet (or a choice of that or backsweetening), stage moves, or a dose's log. */
   const act = (action: BatchAction) => {
     if (action.kind === 'dose') {
-      const line = batch.ingredients.find((l) => l.id === action.lineId);
-      if (line) setLoggingDose(line);
+      const open = doseWith(doses, action.lineId)?.parts.flatMap((p) => (p.logged ? [] : [p.line]));
+      if (open?.length) setLoggingDose(open);
       return;
     }
     if (action.kind === 'bottle') return setBottling({ entry: null });
@@ -738,10 +738,10 @@ export function BatchDetailScreen({ id, openEntry }: { id: string; openEntry?: s
             logUpTo={logUpTo}
             added={added}
             // A dose starts at now, not at the batch's start date.
-            onLog={(line) => (doses.some((d) => d.line.id === line.id) ? setLoggingDose(line) : setLogging(line))}
+            onLog={(line) => (doseWith(doses, line.id) ? setLoggingDose([line]) : setLogging(line))}
             canAdd={!settings.hideIngredientAdd}
             stockFor={stockFor}
-            schedule={doses.length > 0 ? { doses, going: batch.status !== 'bottled' && batch.status !== 'archived', foot: <ScheduleFoot batch={batch} doses={doses} /> } : null}
+            schedule={doses.length > 0 ? { doses, going: batch.status !== 'bottled' && batch.status !== 'archived', tosna: batch.nutrientPlan?.mix !== 'kdap', foot: <ScheduleFoot batch={batch} doses={doses} /> } : null}
             onMoveTo={batch.status === 'archived' ? undefined : (stage) => void setStatus(STATUS_FOR_STAGE[stage])}
           />
           {shortCount > 0 && <ShoppingLink label={`${plural(shortCount, 'ingredient')} short`} />}
@@ -909,7 +909,7 @@ export function BatchDetailScreen({ id, openEntry }: { id: string; openEntry?: s
         }} onLogged={offerPrimary} onRestart={() => setRestarting(true)} onStabilized={() => setFinishing('stabilized')} onSecondary={() => hasVessels && setRacking(true)} onRacked={(stage, several, date) => void afterRack(stage, several, date)} />
       )}
       {logging && <LogIngredientSheet batch={batch} line={logging} onClose={() => setLogging(null)} onLogged={offerPrimary} />}
-      {loggingDose && <LogIngredientSheet batch={batch} line={loggingDose} when={nowLocal()} onClose={() => setLoggingDose(null)} onLogged={offerPrimary} />}
+      {loggingDose && <LogIngredientSheet batch={batch} line={loggingDose[0]} also={loggingDose.slice(1)} when={nowLocal()} onClose={() => setLoggingDose(null)} onLogged={offerPrimary} />}
       {racking && <RackSheet batch={batch} unit={batch.volumeUnit ?? volumeUnitOf(settings)} onClose={() => setRacking(false)} onSeveral={(fills, date) => setSplitting({ fills, date })} />}
       {splitting && <SplitSheet batch={batch} fills={splitting.fills} date={splitting.date} unit={batch.volumeUnit ?? volumeUnitOf(settings)} onClose={() => setSplitting(null)} />}
       {undoingSplit && (

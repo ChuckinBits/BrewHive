@@ -10,6 +10,7 @@ import { WHEN_PICKS, daysAhead, reminderTitle } from '../lib/reminders.ts';
 
 const REPEATS: { id: ReminderRepeat; label: string }[] = [
   { id: 'none', label: 'Once' },
+  { id: 'daily', label: 'Daily' },
   { id: 'weekly', label: 'Weekly' },
   { id: 'monthly', label: 'Monthly' },
 ];

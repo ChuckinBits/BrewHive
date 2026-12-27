@@ -141,6 +141,8 @@ export type EventType =
   | 'gravity'
   | 'temperature'
   | 'ph'
+  | 'malolactic'
+  | 'press'
   | 'nutrient'
   | 'feeding'
   | 'rack'
@@ -156,7 +158,7 @@ export type EventType =
   | 'estimate'
   | 'note';
 
-type EntryField = 'sg' | 'sg-after' | 'temp' | 'ph' | 'abv' | 'place' | 'ingredient' | 'method' | 'rating' | 'carb';
+type EntryField = 'sg' | 'sg-after' | 'temp' | 'ph' | 'abv' | 'place' | 'ingredient' | 'method' | 'rating' | 'carb' | 'mlf';
 
 /** Event types the user can add by hand: Gravity reading first, as the most common, then A to Z. */
 export const EVENT_TYPES: { id: EventType; label: string; value?: EntryField }[] = [
@@ -171,7 +173,9 @@ export const EVENT_TYPES: { id: EventType; label: string; value?: EntryField }[]
       { id: 'moved', label: 'Relocate', value: 'place' },
       { id: 'note', label: 'Note' },
       { id: 'nutrient', label: 'Nutrients' },
-      { id: 'ph', label: 'pH', value: 'ph' },
+      { id: 'ph', label: 'pH and acid', value: 'ph' },
+      { id: 'malolactic', label: 'Malolactic', value: 'mlf' },
+      { id: 'press', label: 'Pressed' },
       { id: 'rack', label: 'Racked' },
       { id: 'stabilize', label: 'Stabilized', value: 'method' },
       { id: 'feeding', label: 'Step feeding', value: 'sg-after' },
@@ -237,6 +241,11 @@ export function eventTitle(event: BatchEvent, category?: string): string {
   }
   if (event.type === 'tasting') return event.taster ? `Tasting by ${event.taster}` : 'Tasting';
   if (event.type === 'review') return 'Batch rating';
+  if (event.type === 'malolactic') return `Malolactic ${event.mlf ?? 'started'}`;
+  // Any one of them can be all that was tested.
+  if (event.type === 'ph' && event.value == null) return event.ta != null ? 'Acid' : 'Free SO₂';
+  if (event.type === 'ph') return 'pH';
+  if (event.type === 'press') return 'Pressed off the skins';
   return eventLabel(event.type);
 }
 
@@ -390,7 +399,7 @@ export const NITROGEN_NEEDS: { id: NitrogenNeed; label: string }[] = [
 /**
  * A staggered nutrient schedule (TOSNA 3.0): the batch's Fermaid-O in four equal doses, one ingredient
  * line each, at 24, 48 and 72 hours after pitching and at the 1/3 sugar break or day 7, whichever
- * comes first. Logging a dose is logging its line on the timeline.
+ * comes first. Logging a dose is logging its line on the timeline. Or Fermaid K and DAP (see `mix`).
  */
 export interface NutrientPlan {
   /** When the yeast was pitched, yyyy-mm-ddThh:mm local: the doses count from it. */
@@ -402,6 +411,12 @@ export interface NutrientPlan {
   lineIds: string[];
   /** The Go-Ferm line, if it's in the schedule: due when the yeast is pitched. */
   goFermLineId?: string | null;
+  /** 'kdap': Fermaid K and DAP in two doses, at 24 hours and the 1/3 sugar break. Missing: Fermaid O in four. */
+  mix?: 'kdap';
+  /** For 'kdap': the DAP lines, one for each of lineIds (the Fermaid K). Empty when no DAP is needed. */
+  dapLineIds?: string[];
+  /** For 'kdap': the nitrogen (YAN, in ppm) the juice had, as typed. */
+  juiceYan?: number | null;
 }
 
 /**
@@ -767,6 +782,11 @@ export interface BatchEvent extends Base {
    * hand turns this off, so the entry is kept.
    */
   auto?: boolean;
+  /** For pH entries: titratable acidity in g/L (as tartaric), and free SO2 in ppm. Both optional. */
+  ta?: number;
+  so2?: number;
+  /** For "malolactic" entries: whether it started or finished. */
+  mlf?: 'started' | 'finished';
   /** For "moved" entries: where the batch went, such as "Basement". */
   place?: string;
   /**
@@ -990,7 +1010,7 @@ export const REMINDER_KINDS: { id: ReminderKind; label: string; title: string }[
   { id: 'taste', label: 'Taste', title: 'Taste' },
   { id: 'other', label: 'Other', title: 'Reminder' },
 ];
-export type ReminderRepeat = 'none' | 'weekly' | 'monthly';
+export type ReminderRepeat = 'none' | 'daily' | 'weekly' | 'monthly';
 
 /** How big a photo is kept: Standard 1600 px, Sharp 2048 px, Full as taken. */
 export type PhotoQuality = 'standard' | 'sharp' | 'full';
