@@ -27,7 +27,7 @@ export function BringIn({ onMeadCorner, onRestored, onLinked }: Props) {
   return (
     <div className="bring-in">
       <Way icon="archive" title="Restore a BrewHive backup" hint="From a backup file you saved." onClick={restoring.choose} />
-      {!syncs && <Way icon="phone" title="Sync with another device" hint="With a code from that device, or your recovery key." onClick={() => setJoining(true)} />}
+      {!syncs && <Way icon="sync" title="Sync with another device" hint="With a code from that device, or your recovery key." onClick={() => setJoining(true)} />}
       <Way icon="upload" title="Import from MeadCorner" hint="Your whole account, or one batch." onClick={onMeadCorner} />
       {restoring.sheets}
       {joining && (

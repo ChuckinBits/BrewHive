@@ -141,6 +141,7 @@ const PATHS = {
   ),
   download: <path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" />,
   upload: <path d="M12 15.5V4.5M7 9l5-5 5 5M5 20h14" />,
+  sync: <path d="M4.4 9.5a8 8 0 0 1 15.2 0M20 4.5v5h-5M19.6 14.5a8 8 0 0 1-15.2 0M4 19.5v-5h5" />,
   droplet: <path d="M12 3c-3 4-6 7.5-6 11.5a6 6 0 0 0 12 0C18 10.5 15 7 12 3z" />,
   thermometer: (
     <>
