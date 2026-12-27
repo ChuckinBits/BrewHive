@@ -38,7 +38,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => (await p.locator('.library-row').count() === 7)), 'search finds the seven Lalvin yeasts');
   await p.getByRole('searchbox', { name: 'Search ingredients' }).fill('');
   await p.getByRole('group', { name: 'Category' }).getByRole('button', { name: /^Nutrients/ }).click();
-  ok(await until(async () => (await p.locator('.library-row').count() === 4 && await p.getByRole('heading', { name: 'Honey' }).count() === 0)), 'the Nutrients chip shows only nutrients');
+  ok(await until(async () => (await p.locator('.library-row').count() === 5 && await p.getByRole('heading', { name: 'Honey' }).count() === 0)), 'the Nutrients chip shows only nutrients');
 
   // Add one in the selected category
   await p.getByRole('link', { name: 'Add ingredient' }).click(); await p.waitForSelector('form');

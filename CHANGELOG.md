@@ -21,7 +21,7 @@ versions are releases within a milestone.
   calculator say to hold the sulfite, and once there's been one, to leave the sorbate out.
 - **Pressed,** on wine, for the day it comes off the skins.
 - **Daily reminders,** for punching down.
-- **22 more starter ingredients,** like wine grapes, sweet cider, pears, elderflower, cider and red
+- **23 more starter ingredients,** like Fermax, wine grapes, sweet cider, pears, elderflower, cider and red
   wine yeasts, malolactic bacteria, kieselsol and oak chips. They're added to your list by themselves.
 - **A wine in the sample data:** Backyard Merlot, six weeks in. If you have the sample data already,
   clear it and add it again to see it.

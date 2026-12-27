@@ -31,7 +31,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await open('#/settings'); await p.getByRole('button', { name: 'Add sample data' }).click(); await p.waitForTimeout(800);
   await open('#/ingredients');
   const before = await names();
-  ok(before.length === 125, '125 ingredients: 122 starters, 2 from the samples, 1 of mine');
+  ok(before.length === 126, '126 ingredients: 123 starters, 2 from the samples, 1 of mine');
 
   // Remove unused
   await p.getByRole('button', { name: 'Remove unused ingredients' }).click();

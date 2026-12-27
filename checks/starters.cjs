@@ -22,7 +22,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
 
   await open('#/ingredients');
   const starters = (await rows()).length;
-  ok(starters === 122, 'a fresh install has the 122 starter ingredients');
+  ok(starters === 123, 'a fresh install has the 123 starter ingredients');
 
   // Delete a starter, price another, add one of my own
   await p.getByRole('link', { name: /^Wildflower honey/ }).click(); await p.waitForSelector('form');
@@ -55,7 +55,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.getByRole('dialog').getByRole('button', { name: 'Erase everything' }).click(); await p.waitForTimeout(500);
   await open('#/ingredients');
   const after = await rows();
-  ok(after.length === 122 && !after.includes('Butterfly pea'), 'after erasing: the 122 starters, without Butterfly pea');
+  ok(after.length === 123 && !after.includes('Butterfly pea'), 'after erasing: the 123 starters, without Butterfly pea');
   ok(await until(async () => ((await price('Clover honey')).trim() === 'lb')), 'and without the Clover honey price');
 
   // Sample data, after pricing Clover honey myself
@@ -67,7 +67,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.getByRole('button', { name: 'Add sample data' }).click(); await p.waitForTimeout(800);
   await open('#/ingredients');
   const withSamples = await rows();
-  ok(withSamples.length === 124 && ['Spring water', 'Oranges'].every((n) => withSamples.includes(n)), 'sample data adds its 2 own ingredients (124); the rest are starters');
+  ok(withSamples.length === 125 && ['Spring water', 'Oranges'].every((n) => withSamples.includes(n)), 'sample data adds its 2 own ingredients (125); the rest are starters');
   ok(await until(async () => ((await price('Blackberries')).includes('$4.50') && (await price('Spring water')).includes('$1.49'))), 'they have prices');
   ok(await until(async () => ((await price('Wildflower honey')).includes('$2.08') && (await price('Lalvin 71B')).includes('$1.49'))), 'the starters the samples use get prices too (Wildflower honey $2.08 / lb)');
   ok(await until(async () => ((await price('Clover honey')).includes('$2.00'))), 'but a price I set stays: Clover honey $2.00 / lb');
@@ -101,7 +101,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.getByRole('dialog').getByRole('button', { name: 'Clear the sample data' }).click();
   await p.getByRole('button', { name: 'Add sample data' }).click(); await p.waitForTimeout(800);
   await open('#/ingredients');
-  ok(await until(async () => ((await rows()).length === 124)), 'clearing sample data and adding it again adds no duplicate ingredients');
+  ok(await until(async () => ((await rows()).length === 125)), 'clearing sample data and adding it again adds no duplicate ingredients');
   ok(errors.length === 0, 'no page errors ' + errors.join(' | '));
   await b.close();
 })().catch(e => { console.error(e.message); process.exit(1); });

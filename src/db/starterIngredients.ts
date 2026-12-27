@@ -117,6 +117,7 @@ export function starterIngredients(imperial: boolean): Starter[] {
     // Nutrients
     item('Fermaid O', 'nutrient', 'g', "Organic, yeast-derived nutrient used in staggered (TOSNA) schedules. Add in steps over the first third of fermentation."),
     item('Fermaid K', 'nutrient', 'g', "Blended nutrient with DAP and yeast extract. Add in steps early in fermentation."),
+    item('Fermax', 'nutrient', 'tsp', "Blended nutrient with DAP, magnesium and yeast extract. Usually 1 to 1.5 tsp a gallon, early in fermentation."),
     item('Go-Ferm', 'nutrient', 'g', "Yeast rehydration nutrient. Mix into the rehydration water before pitching, not into the must."),
     item('DAP', 'nutrient', 'g', "Diammonium phosphate: inorganic nitrogen. Add early only; yeast can't use it once the alcohol passes about 9%."),
     // Additives
