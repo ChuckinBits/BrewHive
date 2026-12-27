@@ -17,6 +17,9 @@ versions are releases within a milestone.
 - **For your own server:** one connection can give a recipe 10 likes in 30 days, and 30 likes in a
   day send an alert. The private page shows where likes came from, and can leave some out, put them
   back or stop new ones.
+- **A shorter README,** with moving pictures of the shelf, a batch and the cellar. Hosting a copy of
+  your own is now in [docs/hosting.md](docs/hosting.md), and how the code is organized is in
+  [CONTRIBUTING.md](CONTRIBUTING.md#how-the-code-is-organized).
 
 ## v0.4.5 – 2026-12-26
 
