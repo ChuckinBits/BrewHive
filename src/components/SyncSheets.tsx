@@ -289,7 +289,7 @@ export function LinkCodeSheet({ state, onClose }: { state: SyncState; onClose: (
     <Sheet title="Link a device" onClose={onClose}>
       <div className="cloud-sheet">
         <p>
-          On the other device, open BrewHive, tap <strong>I already use BrewHive</strong>, and type this code. Or scan it with the camera. If it’s been used there before, it’s under <strong>More</strong>, <strong>Sync and backup</strong>.
+          On the other device, open BrewHive, tap <strong>Already have a brew log?</strong>, then <strong>Sync with another device</strong>, and type this code. Or scan it with the camera. If it’s been used there before, it’s under <strong>More</strong>, <strong>Sync and backup</strong>.
         </p>
         <Problem text={problem?.text} />
         {link && qr && left > 0 && (

@@ -7032,3 +7032,13 @@ button.cloud-row {
 .brews-choice strong { font-size: 0.9rem; }
 .welcome-q { font-size: 1.05rem; margin: 14px 0 8px; }
 .brews-card .field-hint { margin-bottom: 0; }
+
+/* Bringing in a brew log you already have. */
+.bring-in { display: grid; }
+.bring-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.bring-row .more-link-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.bring-in .bring-row + .bring-row { border-top: 1px solid var(--line); }
+.bring-open { margin-top: 10px; padding: 12px 16px; border: 1.5px solid var(--line); border-radius: 16px; background: var(--surface); }
+.bring-card { width: 100%; text-align: left; padding-bottom: 4px; margin: 8px 0; }
+.bring-card h3 { margin: 0 0 2px; }
+.empty .link-button { display: inline; padding: 0; font-size: inherit; }

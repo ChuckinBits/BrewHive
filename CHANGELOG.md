@@ -7,6 +7,15 @@ versions are releases within a milestone.
 
 ## Unreleased
 
+### Getting started
+
+- **Already have a brew log?** on the welcome screen, in place of "I already use BrewHive", which only
+  worked with sync. Restore a BrewHive backup file, sync with another device, or import from MeadCorner
+  (your whole account, or one batch).
+- A backup or sync brings your settings along. MeadCorner uses what you picked on the welcome screen.
+- **An empty Batches page** has the same three ways in, under Start a batch.
+- In Simple, importing a batch that was split says it comes in as one, and how to bring in its parts.
+
 ### Wine and cider
 
 - **Fermaid K and DAP:** the Nutrients calculator plans them in two doses, at 24 hours and at the

@@ -35,6 +35,10 @@ export function hasFeature(settings: Pick<Settings, 'mode' | 'features' | 'sugge
   return settings.features?.[id] !== false;
 }
 
+/** Why a split from another app comes in as one batch, and what to do about it. */
+export const splitsOffNote = (settings: Pick<Settings, 'mode'>, which: string): string =>
+  `${which} as one batch. To bring in the parts as batches of their own, first ${modeOf(settings) === 'simple' ? 'pick Advanced' : 'turn on Splitting batches'} in Settings, under More, then choose the file again.`;
+
 /** The settings that switch a feature on or off under Customize. */
 export function switchFeature(settings: Pick<Settings, 'features'>, id: FeatureId, on: boolean): Partial<Settings> {
   const features = { ...(settings.features ?? {}), [id]: on };

@@ -1,7 +1,7 @@
 // Restoring a backup: what's in the file and what it would change here, before anything is saved.
 
-import { useEffect, useRef, useState } from 'react';
-import { restoreBackup, type OpenedBackup } from '../db/backup.ts';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { BackupTooBigError, openBackup, restoreBackup, type OpenedBackup } from '../db/backup.ts';
 import { ensureThumbs } from '../db/store.ts';
 import type { StoreName } from '../db/idb.ts';
 import { fmtDateShort, fmtDateTime, plural, toLocalMinute } from '../lib/format.ts';
@@ -9,7 +9,7 @@ import { formatBytes } from '../lib/photos.ts';
 import { countOf, summarize, whatHappensToYours, type ChangeRow } from '../lib/restorePlan.ts';
 import { Sheet, Switch, toast } from './ui.tsx';
 
-export interface PickedBackup {
+interface PickedBackup {
   name: string;
   size: number;
   backup: OpenedBackup;
@@ -33,7 +33,7 @@ const MOST_ROWS = 200;
 
 const dayOf = (iso: string | undefined) => (iso && !Number.isNaN(Date.parse(iso)) ? fmtDateShort(toLocalMinute(iso).slice(0, 10)) : '');
 
-export function RestoreSheet({ picked, onSaveFirst, onClose }: { picked: PickedBackup; onSaveFirst: () => void; onClose: () => void }) {
+function RestoreSheet({ picked, onSaveFirst, onRestored, onClose }: { picked: PickedBackup; onSaveFirst: () => void; onRestored?: () => void; onClose: () => void }) {
   const { name, size, backup } = picked;
   const { plan } = backup;
   const [listing, setListing] = useState(false);
@@ -61,6 +61,7 @@ export function RestoreSheet({ picked, onSaveFirst, onClose }: { picked: PickedB
       // Photos come back without their small copies for lists: make them now, quietly.
       void ensureThumbs();
       onClose();
+      onRestored?.();
     } catch (error) {
       console.error(error);
       toast('The backup could not be restored. This device may be out of space.');
@@ -214,7 +215,7 @@ export function ChangeList({ title, mark, tone, rows }: { title: string; mark: s
 }
 
 /** A file that would unpack to far more than a backup should. */
-export function BackupRefusedSheet({ file, onAnother, onClose }: { file: File; onAnother: () => void; onClose: () => void }) {
+function BackupRefusedSheet({ file, onAnother, onClose }: { file: File; onAnother: () => void; onClose: () => void }) {
   return (
     <Sheet title="This backup can't be restored" onClose={onClose}>
       <div className="restore">
@@ -239,4 +240,47 @@ export function BackupRefusedSheet({ file, onAnother, onClose }: { file: File; o
       </div>
     </Sheet>
   );
+}
+
+interface RestoreOptions {
+  onSaveFirst: () => void;
+  onRestored?: () => void;
+}
+
+/**
+ * Choosing a backup file to restore. `choose` opens the file picker, and `sheets` goes on the page: it shows
+ * what's in the file picked, and nothing is saved until Restore is tapped there.
+ */
+export function useRestoreFile({ onSaveFirst, onRestored }: RestoreOptions): { choose: () => void; sheets: ReactNode } {
+  const input = useRef<HTMLInputElement>(null);
+  const [picked, setPicked] = useState<PickedBackup | null>(null);
+  const [refused, setRefused] = useState<File | null>(null);
+  const choose = () => input.current?.click();
+  const read = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      setPicked({ name: file.name, size: file.size, backup: await openBackup(file) });
+    } catch (error) {
+      if (error instanceof BackupTooBigError) setRefused(file);
+      else toast(error instanceof Error ? error.message : 'The backup could not be read.');
+    }
+    if (input.current) input.current.value = '';
+  };
+  const sheets = (
+    <>
+      <input name="backup-file" ref={input} type="file" accept="application/json,.json,application/zip,.zip" className="visually-hidden" tabIndex={-1} aria-label="Backup file" onChange={(e) => void read(e.target.files?.[0])} />
+      {picked && <RestoreSheet picked={picked} onSaveFirst={onSaveFirst} onRestored={onRestored} onClose={() => setPicked(null)} />}
+      {refused && (
+        <BackupRefusedSheet
+          file={refused}
+          onAnother={() => {
+            setRefused(null);
+            choose();
+          }}
+          onClose={() => setRefused(null)}
+        />
+      )}
+    </>
+  );
+  return { choose, sheets };
 }

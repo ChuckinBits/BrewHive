@@ -1,9 +1,9 @@
 // The first visit to an empty BrewHive: what's mostly brewed, Simple or Advanced, and whether to
-// be shown around, with the sample batches. Shown once; the choices can be changed in Settings.
+// be shown around, with the sample batches. Someone with a brew log already can bring it in instead. Shown once; the choices can be changed in Settings.
 
 import { useRef, useState } from 'react';
 import { loadSampleData } from '../db/sample.ts';
-import { saveSettings } from '../db/store.ts';
+import { loadSettings, saveSettings } from '../db/store.ts';
 import type { Mode } from '../lib/features.ts';
 import { LESSONS } from '../lib/lessons.ts';
 import { backupFile, downloadFile } from '../db/backup.ts';
@@ -13,7 +13,10 @@ import { BrewsPicker } from './BrewsPicker.tsx';
 import { defaultIcon } from '../lib/suggest.ts';
 import { getFlavor } from '../icons/flavorColors.ts';
 import type { BeverageType } from '../db/types.ts';
-import { Toaster } from './ui.tsx';
+import { Sheet, Toaster } from './ui.tsx';
+import { BringIn } from './BringIn.tsx';
+import { Icon } from '../icons/Icon.tsx';
+import { navigate } from '../lib/router.tsx';
 import { Carboy } from './Vessels.tsx';
 
 /** `link` is when it was opened to link a device, with the code from a QR code if there was one. */
@@ -23,12 +26,27 @@ export function Welcome({ link, onDone }: { link?: { code?: string }; onDone: ()
   const [mode, setMode] = useState<Mode>('simple');
   const [brews, setBrews] = useState<BeverageType>('mead');
   const [tour, setTour] = useState(true);
+  const [bringing, setBringing] = useState(false);
   const [starting, setStarting] = useState(false);
 
   const start = async () => {
     setStarting(true);
     if (tour) await loadSampleData();
     await saveSettings({ mode, brews, welcomed: true, lessons: { done: [], active: tour ? { id: LESSONS[0].id, step: 0 } : null } });
+    onDone();
+  };
+
+  /** MeadCorner has no BrewHive settings, so the ones picked here count. */
+  const toMeadCorner = async () => {
+    await saveSettings({ mode, brews, welcomed: true });
+    onDone();
+    navigate('/import');
+  };
+
+  /** A backup brings its settings. What it doesn't have, or was left out, is as picked here. */
+  const restored = async () => {
+    const now = await loadSettings();
+    await saveSettings({ mode: now.mode ?? mode, brews: now.brews ?? brews, welcomed: true });
     onDone();
   };
 
@@ -64,9 +82,19 @@ export function Welcome({ link, onDone }: { link?: { code?: string }; onDone: ()
       <button type="button" className="btn btn-primary btn-block" disabled={starting} onClick={() => void start()}>
         {starting ? 'Getting ready…' : 'Start'}
       </button>
-      <button type="button" className="btn btn-block welcome-linked" disabled={starting} onClick={() => setJoining(true)}>
-        I already use BrewHive
+      <button type="button" className="bring-row bring-open" disabled={starting} onClick={() => setBringing(true)}>
+        <span className="more-link-text">
+          <strong>Already have a brew log?</strong>
+          <span className="muted">Bring it in from BrewHive or MeadCorner.</span>
+        </span>
+        <Icon name="chevron" size={18} />
       </button>
+      {bringing && (
+        <Sheet title="Bring in your brew log" onClose={() => setBringing(false)}>
+          <BringIn onMeadCorner={() => void toMeadCorner()} onRestored={() => void restored()} onLinked={onDone} />
+          <p className="field-hint">You see what's in a file before anything is saved.</p>
+        </Sheet>
+      )}
       {joining && (
         <JoinSheet
           code={link?.code}

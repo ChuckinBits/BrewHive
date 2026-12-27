@@ -53,7 +53,7 @@ let server;
   await p.waitForTimeout(300); await p.card.scrollIntoViewIfNeeded(); await p.screenshot({ path: `${out}/ownserver-on.png` });
   await p.card.getByRole('button', { name: 'Link a device' }).click();
   const code = await flat(p.getByLabel('Link code'));
-  ok(/open BrewHive, tap I already use BrewHive/.test(await flat(p.getByRole('dialog', { name: 'Link a device' }))), 'linking says where to type the code');
+  ok(/open BrewHive, tap Already have a brew log\?, then Sync with another device,/.test(await flat(p.getByRole('dialog', { name: 'Link a device' }))), 'linking says where to type the code');
   const q = await device();
   await q.goto(`${url}/#/sync/${code.replaceAll(' ', '')}`);
   await q.getByRole('dialog', { name: 'Link this device' }).getByRole('button', { name: 'Link', exact: true }).click();
