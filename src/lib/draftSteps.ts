@@ -42,6 +42,10 @@ function action(e: BatchEvent, opts: DraftOptions, listed: boolean): string | nu
       return 'Backsweeten';
     case 'carbonate':
       return 'Carbonate';
+    case 'press':
+      return 'Press off the skins';
+    case 'malolactic':
+      return e.mlf === 'finished' ? null : 'Start malolactic fermentation';
     case 'fining':
       return 'Fine';
     case 'status':

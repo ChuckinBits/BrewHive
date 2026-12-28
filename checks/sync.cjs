@@ -226,12 +226,12 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const third = await device({ welcome: true });
   await third.goto(`${BASE}/#/sync/${link.replaceAll(' ', '')}`);
   s = third.sheet('Link this device'); await s.waitFor();
-  ok((await s.getByLabel('Code from your other device').inputValue()) === link && (await third.getByRole('button', { name: 'I already use BrewHive' }).count()) === 1, 'the QR code opens the welcome with the code filled in');
+  ok((await s.getByLabel('Code from your other device').inputValue()) === link && (await third.getByRole('button', { name: /^Already have a brew log/ }).count()) === 1, 'the QR code opens the welcome with the code filled in');
   await third.shot('11-scanned');
   await s.getByLabel('Name this device').fill('Tablet'); await third.tap('Link', s);
   ok(await until(async () => (await third.locator('.shelf-item').count()) === 3), 'with nothing there, it links without asking and opens the shelf');
   await third.reload(); await third.locator('.shelf-item').first().waitFor();
-  ok((await third.getByRole('button', { name: 'I already use BrewHive' }).count()) === 0, 'and there’s no welcome after that');
+  ok((await third.getByRole('button', { name: /^Already have a brew log/ }).count()) === 0, 'and there’s no welcome after that');
   ok(await until(async () => (await phone.sheet('Link a device').count()) === 0), 'the code closes on the first');
 
   // A new recovery key
@@ -244,7 +244,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
 
   // Getting back in with it
   const fresh = await device({ welcome: true });
-  await fresh.goto(`${BASE}/#/sync`); await fresh.tap('I already use BrewHive');
+  await fresh.goto(`${BASE}/#/sync`); await fresh.getByRole('button', { name: /^Already have a brew log/ }).click();
+  await fresh.getByRole('button', { name: /^Sync with another device/ }).click();
   await fresh.tap('I only have my recovery key', fresh.sheet('Link this device'));
   s = fresh.sheet('Use your recovery key');
   await s.locator('textarea').fill(key.slice(0, -1) + (key.endsWith('A') ? 'B' : 'A')); await fresh.tap('Get my brew log back', s);

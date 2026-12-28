@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Batch, BatchEvent, IngredientLine } from '../db/types.ts';
-import { addHours, dosesDue, doseWhen, dosesOf, fermaidOGrams, goFerm, nextDose, sugarBreak, yanTarget } from './nutrients.ts';
+import { addHours, dosesDue, doseText, doseWhen, doseWith, dosesOf, fermaidOGrams, goFerm, nextDose, sugarBreak, yanTarget } from './nutrients.ts';
 
 test('TOSNA 3.0: Fermaid-O from the Brix, volume and nitrogen need', () => {
   // 1.100 is about 23.8 °Brix: 1 gal at medium is 23.8 × 10 × 1 × 0.9 ÷ 50 ≈ 4.3 g
@@ -67,4 +67,18 @@ test('when a dose is due, or went in', () => {
   assert.match(said[3], /^At 1\.080 or below, or Dec 7/);
   const reached = dosesOf(batch(), [ev({ type: 'gravity', value: 1.079, date: '2026-12-04T09:00' })], '2026-12-04T10:00');
   assert.equal(doseWhen(reached[3]), 'Due: 1.079 reached the 1/3 sugar break');
+});
+
+test('Fermaid K and DAP: two doses of two parts, each logged on its own', () => {
+  const b = { ...batch(), ingredients: [{ ...line('k1'), name: 'Fermaid K' }, { ...line('k2'), name: 'Fermaid K' }, { ...line('p1'), name: 'DAP' }, { ...line('p2'), name: 'DAP' }], nutrientPlan: { ...batch().nutrientPlan!, lineIds: ['k1', 'k2'], mix: 'kdap', dapLineIds: ['p1', 'p2'] } } as Batch;
+  const log = (id: string) => ev({ type: 'ingredient', ingredientLineId: id, date: '2026-12-01T19:00' });
+  const d = dosesOf(b, [], '2026-12-01T20:00');
+  assert.deepEqual(d.map((x) => [x.state, x.dueAt]), [['due', '2026-12-01T18:00'], ['upcoming', '2026-12-07T18:00']]);
+  assert.equal(doseText(d[0]), '1 g Fermaid K and 1 g DAP');
+  assert.equal(doseWith(d, 'p2'), d[1]);
+  const half = dosesOf(b, [log('k1')], '2026-12-01T20:00')[0];
+  assert.deepEqual([half.state, half.line.id, doseText(half)], ['due', 'p1', '1 g DAP'], 'the DAP is still to go in');
+  assert.equal(dosesOf(b, [log('k1'), log('p1')], '2026-12-01T20:00')[0].state, 'logged');
+  assert.equal(dosesOf(b, [ev({ type: 'gravity', value: 1.079, date: '2026-12-03T09:00' })], '2026-12-03T10:00')[1].state, 'due', 'at the 1/3 sugar break');
+  assert.equal(dosesOf({ ...b, ingredients: b.ingredients.slice(1) }, [], '2026-12-01T20:00')[0].line.id, 'p1', 'with its Fermaid K taken off the list');
 });

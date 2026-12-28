@@ -34,15 +34,15 @@ test('a public link is listed only when its owner asks, and comes off again', as
   const { server } = setUp();
   await publish(server);
   assert.deepEqual(await names(server), []);
-  assert.deepEqual(await listing(server, 'GET'), [200, { listed: false, state: 'ok', views: 0, added: 0 }]);
+  assert.deepEqual(await listing(server, 'GET'), [200, { listed: false, state: 'ok', views: 0, added: 0, likes: 0 }]);
   assert.deepEqual(await listing(server, 'POST', A, 'a-guess'), [403, { error: 'code' }]);
-  assert.deepEqual(await listing(server, 'POST'), [200, { listed: true, state: 'ok', views: 0, added: 0 }]);
+  assert.deepEqual(await listing(server, 'POST'), [200, { listed: true, state: 'ok', views: 0, added: 0, likes: 0 }]);
   const got = await ask(server, '/recipes.json');
   assert.equal(got.headers.get('access-control-allow-origin'), '*');
   const { recipes, more } = (await got.json()) as { recipes: { abv: number }[]; more: boolean };
   assert.equal(recipes[0].abv.toFixed(1), '11.9');
-  assert.deepEqual([{ ...recipes[0], abv: 0 }, more], [{ id: A, name: 'Lemon Pyment', by: 'Ash', type: 'mead', style: 'Pyment', abv: 0, icons: ['lemon'], color: '#ecd35a' }, false]);
-  assert.deepEqual(await listing(server, 'DELETE'), [200, { listed: false, state: 'ok', views: 0, added: 0 }]);
+  assert.deepEqual([{ ...recipes[0], abv: 0 }, more], [{ id: A, name: 'Lemon Pyment', by: 'Ash', type: 'mead', style: 'Pyment', abv: 0, icons: ['lemon'], color: '#ecd35a', likes: 0 }, false]);
+  assert.deepEqual(await listing(server, 'DELETE'), [200, { listed: false, state: 'ok', views: 0, added: 0, likes: 0 }]);
   assert.deepEqual(await names(server), []);
   assert.equal((await ask(server, `/r/${A}`)).status, 200);
   await listing(server, 'POST');
@@ -144,8 +144,8 @@ test('one connection counts once for each recipe, and three hide it until someon
   assert.equal(new Set(codes).size, 4);
   assert.ok(codes.every((c) => /^[\w-]{43}$/.test(c)));
   // Taking it off and listing it again, or as another link, doesn't get around it.
-  assert.deepEqual(await listing(server, 'DELETE'), [200, { listed: false, state: 'hidden', views: 0, added: 0 }]);
-  assert.deepEqual(await listing(server, 'POST'), [200, { listed: true, state: 'hidden', views: 0, added: 0 }]);
+  assert.deepEqual(await listing(server, 'DELETE'), [200, { listed: false, state: 'hidden', views: 0, added: 0, likes: 0 }]);
+  assert.deepEqual(await listing(server, 'POST'), [200, { listed: true, state: 'hidden', views: 0, added: 0, likes: 0 }]);
   await publish(server, 'abcdefgh');
   assert.deepEqual(await listing(server, 'POST', 'abcdefgh'), [409, { error: 'copy' }]);
   assert.deepEqual(await names(server), []);
@@ -248,12 +248,12 @@ test('deleting a link deletes its counts, and a count that fails stops nothing',
   await publish(server);
   await listing(server, 'POST');
   await ask(server, `/r/${A}`);
-  assert.deepEqual(await server.store.counts(A), { views: 1, added: 0 });
+  assert.deepEqual(await server.store.counts(A), { views: 1, added: 0, likes: 0 });
   server.store.countOne = async () => Promise.reject(new Error('full'));
   assert.equal((await ask(server, `/r/${A}`)).status, 200);
   assert.equal((await ask(server, `/links/${A}`)).status, 200);
   await server.store.remove(A);
-  assert.deepEqual(await server.store.counts(A), { views: 0, added: 0 });
+  assert.deepEqual(await server.store.counts(A), { views: 0, added: 0, likes: 0 });
 });
 
 test('adds need a public link’s id, and are limited for each visitor', async () => {
@@ -261,4 +261,121 @@ test('adds need a public link’s id, and are limited for each visitor', async (
   assert.equal((await ask(server, `/links/${A}/added`)).status, 405);
   assert.equal((await ask(server, `/links/${'x'.repeat(22)}/added`, { method: 'POST' })).status, 404);
   assert.equal((await ask(server, `/links/${A}/added`, { method: 'POST' }, 'busy')).status, 429);
+});
+
+const code = (n: number) => String(n).padStart(22, 'c');
+const like = async (server: LinkServer, n: number, { visitor = '', method = 'POST', id = A } = {}) => {
+  const got = await ask(server, `/links/${id}/like`, { method, headers: { Authorization: `Bearer ${code(n)}` } }, visitor);
+  return [got.status, await got.json()];
+};
+
+test('a like counts once for each code, can be taken back, and sorts Public Recipes', async () => {
+  const { server } = setUp();
+  await publish(server);
+  assert.deepEqual(await like(server, 1), [404, { error: 'missing' }], 'not while it isn’t listed');
+  assert.ok(!('likes' in ((await (await ask(server, `/links/${A}`)).json()) as object)));
+  await listing(server, 'POST');
+  await publish(server, B, { name: 'Newer' });
+  await listing(server, 'POST', B);
+  assert.deepEqual(await like(server, 1), [200, { likes: 1 }]);
+  assert.deepEqual(await like(server, 1), [200, { likes: 1 }], 'sent twice, it counts once');
+  assert.deepEqual(await like(server, 2), [200, { likes: 2 }]);
+  assert.deepEqual(await like(server, 3, { id: B }), [200, { likes: 1 }]);
+  assert.deepEqual(await names(server), ['Newer', 'Lemon Pyment']);
+  assert.deepEqual(await names(server, '?sort=liked'), ['Lemon Pyment', 'Newer']);
+  assert.equal(((await (await ask(server, `/links/${A}`)).json()) as { likes: number }).likes, 2);
+  const page = async (path: string) => (await ask(server, path)).text();
+  assert.match(await page('/recipes?sort=liked'), /aria-current="true">Most liked<[^]*aria-label="2 likes"[^]*aria-label="1 like"/);
+  assert.match(await page(`/r/${A}`), /2 likes<\/span> · <a href="[^"]*\?public=k7Qm2xV9">Like it in BrewHive/);
+  assert.deepEqual(await like(server, 1, { method: 'DELETE' }), [200, { likes: 1 }]);
+  assert.deepEqual(await like(server, 1, { method: 'DELETE' }), [200, { likes: 1 }]);
+  assert.deepEqual(await like(server, 3, { method: 'DELETE', id: B }), [200, { likes: 0 }]);
+  assert.doesNotMatch(await page(`/r/${B}`), /class="likes"/);
+  assert.equal((await ask(server, `/links/${A}/like`, { method: 'POST', headers: { Authorization: 'Bearer short' } })).status, 400);
+  assert.equal((await ask(server, `/links/${A}/like`, { method: 'PUT' })).status, 405);
+  assert.equal(((await listing(server, 'GET'))[1] as { likes: number }).likes, 1);
+  await listing(server, 'DELETE');
+  assert.equal((await ask(server, `/links/${A}/like`)).status, 404);
+  assert.doesNotMatch(await page(`/r/${A}`), /Like it/);
+  await server.store.remove(A);
+  assert.equal((await server.store.counts(A)).likes, 0);
+});
+
+test('one connection can give a recipe ten likes in 30 days, and only a code of it is kept', async () => {
+  let day = '2026-12-01T10:00:00Z';
+  const kept: string[] = [];
+  const store = sqliteStore();
+  const { server } = setUp({ now: () => new Date(day), store: { ...store, like: (l, ...rest) => (kept.push(l.connection), store.like(l, ...rest)) } as LinkStore });
+  for (const [id, name] of [[A, 'One'], [B, 'Two']]) {
+    await publish(server, id, { name });
+    await listing(server, 'POST', id);
+  }
+  const visitor = '203.0.113.7';
+  for (let n = 0; n < 10; n++) assert.equal((await like(server, n, { visitor }))[0], 200);
+  assert.deepEqual(await like(server, 10, { visitor }), [429, { error: 'manylikes' }]);
+  assert.deepEqual(await like(server, 3, { visitor }), [200, { likes: 10 }], 'one it already gave is fine');
+  assert.equal((await like(server, 10, { visitor: '203.0.113.8' }))[0], 200);
+  assert.equal((await like(server, 11, { visitor, id: B }))[0], 200);
+  assert.equal(new Set(kept).size, 3, 'the code differs for each recipe');
+  assert.ok(kept.every((c) => /^[\w-]{43}$/.test(c)));
+  day = '2026-12-30T10:00:00Z';
+  await forget(server);
+  assert.equal((await like(server, 12, { visitor }))[0], 429);
+  day = '2026-12-31T04:17:00Z';
+  await forget(server);
+  assert.deepEqual(await like(server, 12, { visitor }), [200, { likes: 12 }], 'after 30 days it can again, and the old ones stay');
+  assert.deepEqual(await like(server, 3, { visitor }), [200, { likes: 12 }], 'but never the same one twice');
+  server.allow = async (key) => key !== `like ${A} ${visitor}`;
+  assert.deepEqual(await like(server, 13, { visitor }), [429, { error: 'fastlikes' }]);
+});
+
+test('thirty likes in a day tell whoever runs the server, once', async () => {
+  let day = '2026-12-01T10:00:00Z';
+  const { server, told } = setUp({ now: () => new Date(day) });
+  await publish(server);
+  await listing(server, 'POST');
+  for (let n = 0; n < 29; n++) await like(server, n, { visitor: `203.0.113.${n % 4}` });
+  assert.equal(told.length, 0);
+  await like(server, 29, { visitor: '203.0.113.9' });
+  assert.equal(told.length, 1);
+  assert.equal(told[0].message, `30 likes today, from 5 connections\nLemon Pyment\n${BASE}/r/${A}`);
+  assert.ok(told[0].look!.startsWith(`${BASE}/look/${A}/`));
+  await like(server, 29, { method: 'DELETE' });
+  for (const n of [30, 31]) await like(server, n);
+  assert.equal(told.length, 1);
+  day = '2026-12-02T10:00:00Z';
+  for (let n = 40; n < 71; n++) await like(server, n);
+  assert.deepEqual([told.length, told[1].message.split('\n')[0]], [2, '30 likes today']);
+});
+
+test('the private page shows where likes came from, leaves some out, puts them back and stops new ones', async () => {
+  let day = '2026-12-01T10:00:00Z';
+  const { server, told } = setUp({ now: () => new Date(day) });
+  await publish(server);
+  await listing(server, 'POST');
+  await like(server, 1, { visitor: 'a' });
+  day = '2026-12-02T10:00:00Z';
+  for (let n = 2; n < 8; n++) await like(server, n, { visitor: 'b' });
+  await like(server, 8, { visitor: 'c' });
+  await report(server, 'a');
+  const look = told[0].look!;
+  const page = async () => (await handle(new Request(look), server)).text();
+  const likes = async () => ((await (await ask(server, `/links/${A}/like`)).json()) as { likes: number }).likes;
+  assert.match(await page(), /2026-12-02<\/strong><br>7 likes, from 2 connections[^]*2026-12-01<\/strong><br>1 like, from 1 connection[^]*Remove 6 likes from 1 connection that gave 5 or more[^]*Stop new likes/);
+  assert.equal((await post(server, look, { do: 'dropbusy' })).status, 303);
+  assert.equal(await likes(), 2);
+  assert.deepEqual(await names(server), ['Lemon Pyment']);
+  // Left out, one can't be given again: not as it was, nor taken back first.
+  await like(server, 2, { visitor: 'b', method: 'DELETE' });
+  assert.deepEqual(await like(server, 2, { visitor: 'd' }), [200, { likes: 2 }]);
+  assert.match(await page(), /Put 6 removed likes back/);
+  await post(server, look, { do: 'likesback' });
+  assert.equal(await likes(), 8);
+  await post(server, look, { do: 'dropday', day: '2026-12-02' });
+  assert.equal(await likes(), 1);
+  await post(server, look, { do: 'nolikes' });
+  assert.deepEqual(await like(server, 20), [403, { error: 'nolikes' }]);
+  assert.match(await page(), /takes no new likes/);
+  await post(server, look, { do: 'likes' });
+  assert.deepEqual(await like(server, 20), [200, { likes: 2 }]);
 });

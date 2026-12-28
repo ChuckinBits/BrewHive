@@ -8,6 +8,7 @@
 //   POST   /public      { id, recipe, deleteHash }   keeps a public one (8-character ids)
 //   GET    /links/:id                                gives either back: { data }
 //   POST   /links/:id/added                          counts a public recipe someone added to their own
+//   GET, POST, DELETE /links/:id/like              how many like a public recipe, liking it, taking that back
 //   DELETE /links/:id   Authorization: Bearer <delete code>
 //   GET    /r/:id                                    a public recipe, as a page
 //   GET    /r/:id/report, POST /r/:id/report         says something's wrong with it
@@ -22,7 +23,7 @@ import { BEVERAGE_TYPES } from '../../src/db/types.ts';
 import { bookPng } from './book.ts';
 import { abvOf, gist, refusalOf, searchable } from './filter.ts';
 import { REASONS, deletePage, listPage, lookPage, messagePage, recipePage, reportPage, type ListView } from './page.ts';
-import type { Counts, Link, LinkStore, ListingState, Search } from './store.ts';
+import type { Link, LinkStore, ListingState, Search } from './store.ts';
 
 /** The most an encrypted recipe can be: 32 KB. */
 export const MAX_BYTES = 32 * 1024;
@@ -33,11 +34,19 @@ export const REPORTS_A_DAY = 200;
 export const LISTINGS_A_DAY = 200;
 /** Reports, each from its own connection, that take a recipe out of Public Recipes until someone has looked. */
 export const HIDE_AT = 3;
-/** How long the code that keeps one connection to one report is kept. */
+/** How long the codes that say which connection a report or a like came from are kept. */
 export const REPORTER_DAYS = 30;
+/** Likes one recipe can get from one connection in that time: enough for a phone network or a club's Wi-Fi. */
+export const LIKES_EACH = 10;
+/** Likes in a day that are worth a look. */
+export const MANY_LIKES = 30;
+/** Likes of one recipe from one connection that make it a busy one, on the private page. */
+export const BUSY_AT = 5;
 const NOTE_MAX = 1000;
 
 const ID = /^[A-Za-z0-9_-]{22}$/;
+/** 16 random bytes, as the app makes them. */
+const LIKE_CODE = /^[A-Za-z0-9_-]{22}$/;
 const HASH = /^[A-Za-z0-9_-]{43}$/;
 const DATA = /^[A-Za-z0-9_-]+$/;
 
@@ -49,7 +58,7 @@ export interface LinkServer {
   reportsADay?: number;
   listingsADay?: number;
   /** Tells whoever runs the server that a link was reported. Missing: reports only wait in the database. */
-  tell?: (message: string, look?: string) => Promise<void>;
+  tell?: (message: string, look?: string, button?: string) => Promise<void>;
   /** Only the server knows it. Makes the addresses of the private pages, and the codes that count one report for each connection. Missing: neither, and reports don't hide anything. */
   secret?: string;
   /** Where the Add button opens recipes, for a copy of the app hosted elsewhere: 'https://brew.example.com/#/r/'. */
@@ -80,6 +89,8 @@ async function codeFor(secret: string, text: string): Promise<string> {
 }
 /** Different for each recipe, so it doesn't show that one connection reported two of them. */
 const reporterCode = (secret: string, link: string, visitor: string) => codeFor(secret, `reporter:${link}:${visitor}`);
+/** Its own kind, so a like can't be matched to a report. */
+const likerCode = (secret: string, link: string, visitor: string) => codeFor(secret, `liker:${link}:${visitor}`);
 const lookPath = async (secret: string, link: string) => `/look/${link}/${await codeFor(secret, `look:${link}`)}`;
 
 /** A page. It runs no scripts and loads nothing, whatever is in the recipe, and search engines are asked to leave it out. */
@@ -154,13 +165,17 @@ async function answer(request: Request, server: LinkServer, visitor: string): Pr
   if (pathname.startsWith('/list/')) return listing(request, server, visitor);
   const addedId = /^\/links\/([^/]+)\/added$/.exec(pathname)?.[1];
   if (addedId) return countAdded(addedId, request, server, visitor);
+  const likedId = /^\/links\/([^/]+)\/like$/.exec(pathname)?.[1];
+  if (likedId) return like(likedId, request, server, visitor);
   const id = /^\/links\/([^/]+)$/.exec(pathname)?.[1];
   if (!id || !(ID.test(id) || PUBLIC_ID.test(id))) return no(404, 'missing');
   if (request.method === 'GET') {
     const link = await server.store.get(id);
     if (!link?.data) return no(404, 'missing');
-    if (PUBLIC_ID.test(id)) await countView(id, request, server);
-    return json(200, { data: link.data });
+    if (!PUBLIC_ID.test(id)) return json(200, { data: link.data });
+    await countView(id, request, server);
+    const likes = await likesOf(id, server);
+    return json(200, { data: link.data, ...(likes === null ? {} : { likes }) });
   }
   if (request.method === 'DELETE') {
     const link = await owned(id, request, server);
@@ -175,7 +190,7 @@ async function answer(request: Request, server: LinkServer, visitor: string): Pr
 const PROGRAMS = /bot\b|crawl|spider|slurp|preview|externalhit|embed|whatsapp|curl|wget|python|-user\b/i;
 
 /** Counts are nice to know, so one that fails is no reason to say no to whoever asked. */
-const count = (id: string, what: keyof Counts, server: LinkServer) => server.store.countOne(id, what).catch(() => console.error('A count was not kept'));
+const count = (id: string, what: 'views' | 'added', server: LinkServer) => server.store.countOne(id, what).catch(() => console.error('A count was not kept'));
 
 /** One more view of a public recipe. Which program asked is looked at here, and not kept. */
 async function countView(id: string, request: Request, server: LinkServer): Promise<void> {
@@ -189,6 +204,52 @@ async function countAdded(id: string, request: Request, server: LinkServer, visi
   await count(id, 'added', server);
   // The same answer whether it's listed or not, as that isn't for just anyone to know.
   return new Response(null, { status: 204, headers: HEADERS });
+}
+
+/** Nice to know too: a recipe opens without them. Null when it isn't in Public Recipes. */
+const likesOf = (id: string, server: LinkServer) =>
+  server.store.likesOf(id).catch(() => {
+    console.error('Likes could not be read');
+    return null;
+  });
+
+/**
+ * Likes: how many, one more, or one taken back. Whoever likes sends a random code their device made for
+ * this recipe alone, so it counts once and says nothing about them.
+ */
+async function like(id: string, request: Request, server: LinkServer, visitor: string): Promise<Response> {
+  if (!PUBLIC_ID.test(id)) return no(404, 'missing');
+  if (!['GET', 'POST', 'DELETE'].includes(request.method)) return no(405, 'method');
+  const { store, secret } = server;
+  const likes = await store.likesOf(id);
+  if (likes === null) return no(404, 'missing');
+  if (request.method === 'GET') return json(200, { likes });
+  const code = /^Bearer (\S{1,200})$/.exec(request.headers.get('authorization') ?? '')?.[1] ?? '';
+  if (!LIKE_CODE.test(code)) return no(400, 'bad');
+  if (server.allow && !(await server.allow(`like ${id} ${visitor}`))) return no(429, 'fastlikes');
+  if (request.method === 'DELETE') await store.unlike(id, code);
+  else {
+    const day = today(server);
+    const done = await store.like({ link: id, code, connection: secret && visitor ? await likerCode(secret, id, visitor) : '' }, day, LIKES_EACH);
+    if (done === 'many') return no(429, 'manylikes');
+    if (done === 'stopped') return no(403, 'nolikes');
+    // The like is safely kept by now, so a message that doesn't arrive is no reason to say it failed.
+    if (done === 'liked') await tellManyLikes(id, day, request, server).catch(() => console.error('The likes message was not delivered'));
+  }
+  return json(200, { likes: (await store.likesOf(id)) ?? 0 });
+}
+
+/** Once a day for each recipe. It could be a good day, or someone cheating: the private page shows which. */
+async function tellManyLikes(id: string, day: string, request: Request, server: LinkServer): Promise<void> {
+  const { tell, secret, store } = server;
+  if (!tell || !secret) return;
+  const many = await store.manyLikes(id, day, MANY_LIKES);
+  const link = await store.get(id);
+  if (!many || !link?.data) return;
+  const { origin } = new URL(request.url);
+  const { name } = await decodeShared(link.data);
+  const from = many.connections ? `, from ${many.connections} ${many.connections === 1 ? 'connection' : 'connections'}` : '';
+  await tell([`${many.likes} likes today${from}`, name.replace(/\s+/g, ' '), `${origin}/r/${id}`].join('\n'), origin + (await lookPath(secret, id)), 'Look at the likes');
 }
 
 /** The link, for whoever has its delete code, or the answer that turns them away. */
@@ -232,7 +293,7 @@ async function publicRecipes(request: Request, server: LinkServer): Promise<Resp
   const search: Search = {
     words: searchable(q).split(' ').filter(Boolean).slice(0, 5),
     type: BEVERAGE_TYPES.find((t) => t.id === searchParams.get('type'))?.id,
-    sort: searchParams.get('sort') === 'name' ? 'name' : 'newest',
+    sort: (['name', 'liked'] as const).find((s) => s === searchParams.get('sort')) ?? 'newest',
     page: Math.min(500, Math.max(0, Math.floor(Number(searchParams.get('page')) || 1) - 1)),
   };
   const found = await server.store.search(search);
@@ -241,7 +302,7 @@ async function publicRecipes(request: Request, server: LinkServer): Promise<Resp
   return page(200, listPage(found, { ...search, q, view }));
 }
 
-/** What whoever runs the server opens from a report: what people said, and what to do about it. */
+/** What whoever runs the server opens from a report, or a day with many likes: what's known, and what to do about it. */
 async function look(request: Request, server: LinkServer): Promise<Response> {
   const { pathname } = new URL(request.url);
   const [, id = ''] = /^\/look\/([^/]+)\/[\w-]+$/.exec(pathname) ?? [];
@@ -254,7 +315,12 @@ async function look(request: Request, server: LinkServer): Promise<Response> {
     const form = new URLSearchParams((await readUpTo(request, 200)) ?? '');
     const states: Record<string, ListingState> = { back: 'cleared', off: 'off' };
     const act = form.get('do') ?? '';
+    const day = form.get('day') ?? '';
     if (Object.hasOwn(states, act)) await server.store.setState(id, states[act]);
+    else if (act === 'dropday' && /^\d{4}-\d\d-\d\d$/.test(day)) await server.store.removeLikes(id, { day });
+    else if (act === 'dropbusy') await server.store.removeLikes(id, { busyAt: BUSY_AT });
+    else if (act === 'likesback') await server.store.putLikesBack(id);
+    else if (act === 'nolikes' || act === 'likes') await server.store.stopLikes(id, act === 'nolikes');
     else if (act === 'delete' && !form.has('sure')) return page(200, deletePage(name, pathname));
     else if (act === 'delete') {
       await server.store.remove(id);
@@ -264,13 +330,15 @@ async function look(request: Request, server: LinkServer): Promise<Response> {
     return new Response(null, { status: 303, headers: { Location: pathname, 'Cache-Control': 'no-store' } });
   }
   if (request.method !== 'GET' && request.method !== 'HEAD') return no(405, 'method');
-  return page(200, lookPage({ id, name, icons: [icon ?? '', ...extraIcons], color, listing: await server.store.listing(id), reports: await server.store.reportsOf(id) }));
+  return page(200, lookPage({ id, name, icons: [icon ?? '', ...extraIcons], color, listing: await server.store.listing(id), reports: await server.store.reportsOf(id), likes: await server.store.likeReport(id, BUSY_AT) }));
 }
 
 /** Deletes what's only kept for a while. For running once a day. */
 export async function forget(server: LinkServer): Promise<void> {
   const now = server.now?.() ?? new Date();
-  await server.store.forgetReporters(new Date(now.getTime() - REPORTER_DAYS * 24 * 60 * 60 * 1000).toISOString().slice(0, 10));
+  const day = new Date(now.getTime() - REPORTER_DAYS * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  await server.store.forgetReporters(day);
+  await server.store.forgetConnections(day);
 }
 
 /** What was sent to be kept, or the answer that turns it away. */
@@ -343,7 +411,7 @@ async function publicPage(request: Request, server: LinkServer, visitor: string)
   if (!report) {
     if (!reading) return no(405, 'method');
     await countView(id, request, server);
-    return page(200, recipePage(await decodeShared(link.data), { address, id, code: link.data, addStart: server.addStart }));
+    return page(200, recipePage(await decodeShared(link.data), { address, id, code: link.data, addStart: server.addStart, likes: await likesOf(id, server) }));
   }
   const { name } = await decodeShared(link.data);
   if (reading) return page(200, reportPage(name, id, { counted: !!server.secret }));

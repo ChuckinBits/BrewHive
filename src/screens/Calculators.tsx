@@ -6,6 +6,7 @@ import { Field, Segmented, Stat, TopBar, toast } from '../components/ui.tsx';
 import { batches, events, ingredients, timelineFor, useFeatures, useQuery, useSettings } from '../db/store.ts';
 import { CARB_LEVELS, NITROGEN_NEEDS, PRIMING_SUGARS, type Batch, type CarbLevel, type BatchEvent, type IngredientLine, type IngredientStage, type LibraryIngredient, type NitrogenNeed } from '../db/types.ts';
 import { DOSE_HOURS, addHours, fermaidOGrams, goFerm, nitrogenNeedOf, sugarBreak, yanTarget, yeastGramsOf } from '../lib/nutrients.ts';
+import { CAMPDEN_GRAMS, MOLECULAR_SO2, SO2_BEFORE_YEAST, acidChange, campdenTablets, fermaidKAndDap, freeSo2Needed, kmetaGrams, malolacticOf, type Acid, type Protection } from '../lib/wine.ts';
 import { goBack } from '../lib/router.tsx';
 import { currentCost } from '../components/CostCard.tsx';
 import { measuresFor, smallVolumeMeasures, smallWeightMeasures, volumeMeasures, weightMeasures, type Measure } from '../lib/measure.ts';
@@ -15,7 +16,7 @@ import { Icon, type IconName } from '../icons/Icon.tsx';
 import { L_PER_GAL, abv, attenuation, brixToSg, cToF, fToC, hydrometerCorrection, ogForAbv, refractometerFG, sgToBrix } from '../lib/calc.ts';
 import { batchAbv, countsAsStabilized, currentGravity, originalGravity } from '../lib/batch.ts';
 import { CARB_VOLUMES, SWEETNESS, abvAfterSpirit, primingGrams, residualCO2, spiritToAdd, sweetnessOf } from '../lib/finishing.ts';
-import { fmtDateTime, fmtPercent, fmtSG, newId, nowLocal, parseNum } from '../lib/format.ts';
+import { fmtDateShort, fmtDateTime, fmtPercent, fmtSG, newId, nowLocal, parseNum } from '../lib/format.ts';
 
 /** A gravity typed as 1.050, or as 1050. */
 function parseGravity(text: string): number | null {
@@ -138,6 +139,8 @@ export function CalculatorsScreen({ batchId, show }: { batchId?: string; /** A c
         {features.calculators && <RefractometerCalculator batch={batch} timeline={data?.events ?? []} />}
         <HoneyCalculator batch={batch} timeline={data?.events ?? []} asked={honeyFor} />
         {features.nutrients && <NutrientCalculator batch={batch} timeline={data?.events ?? []} />}
+        {features.calculators && <SulfiteCalculator batch={batch} timeline={data?.events ?? []} />}
+        {features.calculators && <AcidCalculator batch={batch} timeline={data?.events ?? []} />}
         <BacksweetenCalculator batch={batch} timeline={data?.events ?? []} />
         {features.calculators && <PrimingCalculator batch={batch} />}
         {features.calculators && <FortifyCalculator batch={batch} timeline={data?.events ?? []} />}
@@ -381,7 +384,8 @@ function sugarChoices(batch: Batch | null, library: LibraryIngredient[]): SugarC
     const sugar = fermentableOf({ name: line.name, category: item?.category ?? '' });
     if (sugar) add({ key: 'line-' + line.id, name: line.name, ingredientId: line.ingredientId, sugar });
   }
-  for (const item of library) {
+  // Honeys first, so one of them is the starting choice rather than Brown sugar.
+  for (const item of [...library].sort((x, y) => Number(y.category === 'honey') - Number(x.category === 'honey'))) {
     const sugar = fermentableOf(item);
     if (sugar) add({ key: item.id, name: item.name, ingredientId: item.id, sugar });
   }
@@ -563,7 +567,7 @@ function HoneyCalculator({ batch, timeline, asked }: { batch: Batch | null; time
 
 const DOSE_WHEN = ['24 hours after pitching', '48 hours after pitching', '72 hours after pitching'];
 
-/** TOSNA 3.0: Fermaid-O in four doses, and Go-Ferm to rehydrate the yeast. */
+/** TOSNA 3.0 (Fermaid-O in four doses), or Fermaid K and DAP in two, and Go-Ferm to rehydrate the yeast. */
 function NutrientCalculator({ batch, timeline }: { batch: Batch | null; timeline: BatchEvent[] }) {
   const settings = useSettings();
   const us = settings.units !== 'metric';
@@ -585,27 +589,35 @@ function NutrientCalculator({ batch, timeline }: { batch: Batch | null; timeline
   const v = parseNum(volume);
   const gallons = v == null || v <= 0 ? null : us ? v : v / L_PER_GAL;
   const o = parseGravity(og);
+  // Meads start on Fermaid O, and wine and cider on Fermaid K and DAP, as their recipes usually do.
+  const [mix, setMix] = useState<'o' | 'kdap'>(batch?.nutrientPlan ? (batch.nutrientPlan.mix ?? 'o') : batch?.beverageType === 'wine' || batch?.beverageType === 'cider' ? 'kdap' : 'o');
+  const [juice, setJuice] = useState(batch?.nutrientPlan?.juiceYan != null ? String(batch.nutrientPlan.juiceYan) : '');
   const total = gallons != null && o != null && o > 1 ? fermaidOGrams(o, gallons, need) : null;
   const dose = total == null ? null : Math.round((total / 4) * 10) / 10;
+  const kdap = gallons != null && o != null && o > 1 ? fermaidKAndDap(o, gallons * L_PER_GAL, need, parseNum(juice) ?? 0) : null;
+  const half = (grams: number) => Math.round((grams / 2) * 10) / 10;
   const rehydrate = yeastG != null && yeastG > 0 ? goFerm(yeastG) : null;
   const fermaid = library.find((i) => /fermaid[\s-]*o\b/i.test(i.name));
   const goFermItem = library.find((i) => /go[\s-]*ferm/i.test(i.name));
-  const canPlan = !!batch && batch.status !== 'bottled' && batch.status !== 'archived' && dose != null && dose > 0 && o != null;
+  const canPlan = !!batch && batch.status !== 'bottled' && batch.status !== 'archived' && o != null && (mix === 'kdap' ? kdap != null && half(kdap.fermaidK) > 0 : dose != null && dose > 0);
   const [withGoFerm, setWithGoFerm] = useState(() => !batch?.nutrientPlan || !!batch.nutrientPlan.goFermLineId);
   const hasGoFerm = !!batch?.ingredients.some((l) => /go[\s-]*ferm/i.test(l.name));
 
   const addPlan = async () => {
-    if (!batch || dose == null || o == null || !pitchedAt) return;
+    if (!batch || dose == null || kdap == null || o == null || !pitchedAt) return;
     const old = batch.nutrientPlan;
     const loggedLines = new Set(timeline.filter((e) => e.type === 'ingredient' && !e.deletedAt && e.ingredientLineId).map((e) => e.ingredientLineId));
     // A new schedule replaces the old one's doses that aren't logged yet.
-    const kept = batch.ingredients.filter((l) => !old?.lineIds.includes(l.id) || loggedLines.has(l.id));
-    const quantity = String(dose);
-    const doses: IngredientLine[] = [0, 1, 2, 3].map(() => {
-      const line: IngredientLine = { id: newId(), name: fermaid?.name ?? 'Fermaid O', quantity, unit: 'g', amount: joinAmount(quantity, 'g'), stage: 'primary', ...(fermaid ? { ingredientId: fermaid.id } : {}) };
-      const cost = currentCost(line, library);
-      return cost ? { ...line, cost } : line;
-    });
+    const kept = batch.ingredients.filter((l) => ![...(old?.lineIds ?? []), ...(old?.dapLineIds ?? [])].includes(l.id) || loggedLines.has(l.id));
+    const dosesOf = (count: number, name: string, item: LibraryIngredient | undefined, grams: number): IngredientLine[] =>
+      Array.from({ length: grams > 0 ? count : 0 }, () => {
+        const quantity = String(grams);
+        const line: IngredientLine = { id: newId(), name: item?.name ?? name, quantity, unit: 'g', amount: joinAmount(quantity, 'g'), stage: 'primary', ...(item ? { ingredientId: item.id } : {}) };
+        const cost = currentCost(line, library);
+        return cost ? { ...line, cost } : line;
+      });
+    const doses = mix === 'kdap' ? dosesOf(2, 'Fermaid K', library.find((i) => /fermaid[\s-]*k\b/i.test(i.name)), half(kdap.fermaidK)) : dosesOf(4, 'Fermaid O', fermaid, dose);
+    const dap = mix === 'kdap' ? dosesOf(2, 'DAP', library.find((i) => /\bdap\b|diammonium/i.test(i.name)), half(kdap.dap)) : [];
     // Go-Ferm, due at pitching: the batch's own Go-Ferm line if it has one, set to this amount, or a new one.
     let ingredientsNow = kept;
     let goFermLineId: string | null = null;
@@ -623,13 +635,17 @@ function NutrientCalculator({ batch, timeline }: { batch: Batch | null; timeline
         ingredientsNow = [...kept, cost ? { ...line, cost } : line];
       }
     }
-    await batches.save({ ...batch, ingredients: [...ingredientsNow, ...doses], nutrientPlan: { pitchedAt, og: o, need, lineIds: doses.map((d) => d.id), goFermLineId } });
+    await batches.save({ ...batch, ingredients: [...ingredientsNow, ...doses, ...dap], nutrientPlan: { pitchedAt, og: o, need, lineIds: doses.map((d) => d.id), goFermLineId, ...(mix === 'kdap' ? { mix, dapLineIds: dap.map((d) => d.id), juiceYan: parseNum(juice) } : {}) } });
     toast(old ? 'Nutrient schedule updated' : `Nutrient schedule added to ${batch.name}`);
     goBack(`/batches/${batch.id}`);
   };
 
   return (
-    <CalcCard id="nutrients" icon="nutrient" title="Nutrients (TOSNA)" summary="A TOSNA Fermaid-O schedule, with Go-Ferm." detail="Fermaid-O in four equal doses: 24, 48 and 72 hours after pitching, and at the 1/3 sugar break or day 7, whichever comes first.">
+    <CalcCard id="nutrients" icon="nutrient" title="Nutrients" summary="A schedule for Fermaid O (TOSNA), or Fermaid K and DAP." detail={mix === 'o' ? 'TOSNA: Fermaid-O in four equal doses, 24, 48 and 72 hours after pitching, and at the 1/3 sugar break or day 7, whichever comes first.' : 'Two equal doses: 24 hours after pitching, once fermentation gets going, and at the 1/3 sugar break or day 7, whichever comes first.'}>
+      <div className="field">
+        <span className="field-label">Nutrients</span>
+        <Segmented label="Nutrients" value={mix} onChange={setMix} options={[{ id: 'o', label: 'Fermaid O' }, { id: 'kdap', label: 'Fermaid K + DAP' }]} />
+      </div>
       <div className="form-pair">
         <Field label={`Volume (${volUnit})`}>
           <input type="text" inputMode="decimal" placeholder={us ? '1' : '4'} value={volume} onChange={(e) => setVolume(e.target.value)} />
@@ -643,12 +659,26 @@ function NutrientCalculator({ batch, timeline }: { batch: Batch | null; timeline
         <Segmented label="Yeast's nitrogen need" value={need} onChange={setNeed} options={NITROGEN_NEEDS} />
         <span className="field-hint">{needPicked == null && yeast ? `From ${yeast.name} in your ingredients.` : "From the yeast's data sheet; medium if you don't know."}</span>
       </div>
+      {mix === 'kdap' && (
+        <Field label="Already in the juice (YAN, ppm)" hint="Grapes and apples bring some of their own. Leave it empty if you haven't had it tested.">
+          <input name="juice-yan" type="text" inputMode="decimal" placeholder="0" value={juice} onChange={(e) => setJuice(e.target.value)} />
+        </Field>
+      )}
+      {mix === 'kdap' ? (
+      <div className="stats stats-3" aria-live="polite">
+        <Stat label="Fermaid K" value={kdap == null ? '–' : `${kdap.fermaidK.toFixed(1)} g`} highlight />
+        <Stat label="DAP" value={kdap == null ? '–' : `${kdap.dap.toFixed(1)} g`} highlight />
+        <Stat label="YAN to add" value={kdap == null ? '–' : `${Math.round(kdap.yan)} ppm`} />
+      </div>
+      ) : (
       <div className="stats stats-3" aria-live="polite">
         <Stat label="Fermaid-O" value={total == null ? '–' : `${(Math.round(total * 10) / 10).toFixed(1)} g`} highlight />
         <Stat label="Each dose" value={dose == null ? '–' : `${dose.toFixed(1)} g`} />
         <Stat label="YAN target" value={o == null || o <= 1 ? '–' : `${Math.round(yanTarget(o, need))} ppm`} />
       </div>
-      {o != null && o > 1 && (
+      )}
+      {mix === 'kdap' && kdap?.yan === 0 && <p className="field-hint">The juice has enough of its own: nothing to add.</p>}
+      {o != null && o > 1 && !(mix === 'kdap' && !kdap?.yan) && (
         <ol className="dose-plan" aria-label="Doses">
           {withGoFerm && rehydrate && (
             <li>
@@ -656,18 +686,33 @@ function NutrientCalculator({ batch, timeline }: { batch: Batch | null; timeline
               {batch && pitchedAt && <span className="muted"> · {fmtDateTime(pitchedAt)}</span>}
             </li>
           )}
-          {DOSE_WHEN.map((when, i) => (
+          {mix === 'kdap' && kdap && (
+            <>
+              <li>
+                <strong>Dose 1:</strong> {DOSE_WHEN[0]}, {half(kdap.fermaidK).toFixed(1)} g Fermaid K{half(kdap.dap) > 0 && ` and ${half(kdap.dap).toFixed(1)} g DAP`}
+                {batch && pitchedAt && <span className="muted"> · {fmtDateTime(addHours(pitchedAt, DOSE_HOURS[0]))}</span>}
+              </li>
+              <li>
+                <strong>Dose 2:</strong> the same again at {fmtSG(sugarBreak(o))} or below, or day 7
+                {batch && pitchedAt && <span className="muted"> · {fmtDateTime(addHours(pitchedAt, DOSE_HOURS[3]))} at the latest</span>}
+              </li>
+            </>
+          )}
+          {mix === 'o' && DOSE_WHEN.map((when, i) => (
             <li key={when}>
               <strong>Dose {i + 1}:</strong> {when}
               {batch && pitchedAt && <span className="muted"> · {fmtDateTime(addHours(pitchedAt, DOSE_HOURS[i]))}</span>}
             </li>
           ))}
-          <li>
-            <strong>Dose 4:</strong> at {fmtSG(sugarBreak(o))} or below, or day 7
-            {batch && pitchedAt && <span className="muted"> · {fmtDateTime(addHours(pitchedAt, DOSE_HOURS[3]))} at the latest</span>}
-          </li>
+          {mix === 'o' && (
+            <li>
+              <strong>Dose 4:</strong> at {fmtSG(sugarBreak(o))} or below, or day 7
+              {batch && pitchedAt && <span className="muted"> · {fmtDateTime(addHours(pitchedAt, DOSE_HOURS[3]))} at the latest</span>}
+            </li>
+          )}
         </ol>
       )}
+      {mix === 'kdap' && <p className="field-hint">No DAP after about 9% ABV: yeast can't use it by then. Stir each dose into a little water first, as dry powder can foam over.</p>}
       <Field label="Yeast (g)" hint={rehydrate ? `Go-Ferm: ${(Math.round(rehydrate.grams * 10) / 10).toFixed(1)} g in ${Math.round(rehydrate.waterMl)} mL of warm water, to rehydrate the yeast in before pitching. Check the packet for the temperature.` : 'For Go-Ferm: a packet is usually 5 g.'}>
         <input type="text" inputMode="decimal" value={yeastText ?? String(yeastGramsOf(batch, library) ?? 5)} onChange={(e) => setYeastText(e.target.value)} />
       </Field>
@@ -688,6 +733,143 @@ function NutrientCalculator({ batch, timeline }: { batch: Batch | null; timeline
           </button>
           <p className="field-hint">Each dose goes in the ingredients, and the batch shows when it's due.</p>
         </>
+      )}
+    </CalcCard>
+  );
+}
+
+/** The newest pH entry with this reading (pH, acid or free SO2), for a calculator to start from. */
+function lastTested(timeline: BatchEvent[], read: (e: BatchEvent) => number | null | undefined): { value: number; date: string } | null {
+  const e = timeline.filter((x) => x.type === 'ph' && !x.deletedAt && read(x) != null).sort((a, b) => b.date.localeCompare(a.date))[0];
+  return e ? { value: read(e)!, date: e.date } : null;
+}
+
+/** Sulfite: the K-meta or Campden for a must, or for the free SO2 its pH calls for later on. */
+function SulfiteCalculator({ batch, timeline }: { batch: Batch | null; timeline: BatchEvent[] }) {
+  const us = useSettings().units !== 'metric';
+  const library = useQuery(() => ingredients.list()) ?? [];
+  const lastPh = lastTested(timeline, (e) => e.value);
+  const lastFree = lastTested(timeline, (e) => e.so2);
+  const [when, setWhen] = useState<'before' | 'later'>(batch?.status === 'planned' ? 'before' : 'later');
+  const [protection, setProtection] = useState<Protection>(batch?.beverageType === 'wine' && batch.style === 'Red' ? 'red' : 'white');
+  const [volume, setVolume] = useState(() => (batch?.volumeL ? String(Number((us ? batch.volumeL / L_PER_GAL : batch.volumeL).toFixed(2))) : ''));
+  const [ph, setPh] = useState(lastPh ? lastPh.value.toFixed(2) : '');
+  const [free, setFree] = useState(lastFree ? String(lastFree.value) : '');
+  const v = parseNum(volume);
+  const liters = v == null || v <= 0 ? null : us ? v * L_PER_GAL : v;
+  const p = parseNum(ph);
+  const reach = when === 'before' ? SO2_BEFORE_YEAST : p == null || p < 2 || p > 5 ? null : freeSo2Needed(p, MOLECULAR_SO2[protection]);
+  const add = reach == null ? null : Math.max(0, reach - (when === 'later' ? (parseNum(free) ?? 0) : 0));
+  const grams = add == null || liters == null ? null : kmetaGrams(add, liters);
+  const tablets = grams == null ? null : campdenTablets(grams);
+  const rounded = grams == null ? 0 : Math.round(grams * 10) / 10;
+  const kmeta = library.find((i) => /metabisulfite|k-?meta\b/i.test(i.name));
+  const going = when === 'later' && malolacticOf(timeline) === 'started';
+
+  return (
+    <CalcCard id="sulfite" icon="flask" title="Sulfite (SO₂)" summary="K-meta or Campden tablets, for your pH." detail="How much sulfite protects a wine, cider or mead. The higher the pH, the more it takes.">
+      <div className="field">
+        <span className="field-label">When</span>
+        <Segmented label="When" value={when} onChange={setWhen} options={[{ id: 'before', label: 'Before the yeast' }, { id: 'later', label: 'Aging or bottling' }]} />
+        {when === 'before' && <span className="field-hint">It holds back wild yeast and bacteria. Wait a day before pitching yours.</span>}
+      </div>
+      {when === 'later' && (
+        <div className="field">
+          <span className="field-label">For</span>
+          <Segmented label="For" value={protection} onChange={setProtection} options={[{ id: 'red', label: 'Red wine' }, { id: 'white', label: 'White, rosé, cider' }]} />
+        </div>
+      )}
+      <Field label={`Volume (${us ? 'gal' : 'L'})`}>
+        <input type="text" inputMode="decimal" placeholder={us ? '5' : '20'} value={volume} onChange={(e) => setVolume(e.target.value)} />
+      </Field>
+      {when === 'later' && (
+        <div className="form-pair">
+          <Field label="pH" hint={lastPh ? `Tested ${fmtDateShort(lastPh.date)}.` : undefined}>
+            <input name="ph" type="text" inputMode="decimal" placeholder="3.5" value={ph} onChange={(e) => setPh(e.target.value)} />
+          </Field>
+          <Field label="Free SO₂ now (ppm)" hint={lastFree ? `Tested ${fmtDateShort(lastFree.date)}.` : 'Empty counts as none.'}>
+            <input name="free-so2" type="text" inputMode="decimal" placeholder="0" value={free} onChange={(e) => setFree(e.target.value)} />
+          </Field>
+        </div>
+      )}
+      <div className="stats stats-3" aria-live="polite">
+        <Stat label="K-meta" value={grams == null ? '–' : `${grams.toFixed(1)} g`} highlight />
+        <Stat label="Or Campden" value={tablets == null ? '–' : `${tablets} ${tablets === 1 ? 'tablet' : 'tablets'}`} />
+        <Stat label="Free SO₂ to reach" value={reach == null ? '–' : `${Math.round(reach)} ppm`} />
+      </div>
+      {add === 0 && <p className="field-hint">It has enough already.</p>}
+      <p className="field-hint">A Campden tablet counts as {CAMPDEN_GRAMS} g. Some sulfite binds up and stops working, so test again if you can.</p>
+      {when === 'later' && reach != null && reach > 50 && (
+        <p className="warning" role="note">
+          At this pH it takes enough sulfite to taste. Lowering the pH with acid first means less.
+        </p>
+      )}
+      {going && (
+        <p className="warning" role="note">
+          {batch?.name ?? 'It'} is still in malolactic. Sulfite would stop it, so wait until it finishes.
+        </p>
+      )}
+      {batch && !going && rounded > 0 && (
+        <button type="button" className="btn btn-block" onClick={() => void addLine(batch, library, kmeta?.name ?? 'Potassium metabisulfite', kmeta?.id, String(rounded), 'g')}>
+          <Icon name="plus" size={20} />
+          Add {rounded} g K-meta to the ingredients
+        </button>
+      )}
+    </CalcCard>
+  );
+}
+
+const ACID_NAMES = { tartaric: 'Tartaric acid', malic: 'Malic acid', bicarbonate: 'Potassium bicarbonate' };
+
+/** Acid: what raises the titratable acidity to where you want it, or brings it down. */
+function AcidCalculator({ batch, timeline }: { batch: Batch | null; timeline: BatchEvent[] }) {
+  const us = useSettings().units !== 'metric';
+  const library = useQuery(() => ingredients.list()) ?? [];
+  const last = lastTested(timeline, (e) => e.ta);
+  const cider = batch?.beverageType === 'cider';
+  const [acid, setAcid] = useState<Acid>(cider ? 'malic' : 'tartaric');
+  const [volume, setVolume] = useState(() => (batch?.volumeL ? String(Number((us ? batch.volumeL / L_PER_GAL : batch.volumeL).toFixed(2))) : ''));
+  const [now, setNow] = useState(last ? String(last.value) : '');
+  const [wanted, setWanted] = useState('6.5');
+  const v = parseNum(volume);
+  const liters = v == null || v <= 0 ? null : us ? v * L_PER_GAL : v;
+  const from = parseNum(now);
+  const to = parseNum(wanted);
+  const change = from == null || to == null || liters == null ? null : acidChange(from, to, liters, acid);
+  const name = ACID_NAMES[change?.add ?? acid];
+  const rounded = change ? Math.round(change.grams * 10) / 10 : 0;
+  const item = library.find((i) => i.name.trim().toLowerCase() === name.toLowerCase());
+  const diff = from == null || to == null ? null : to - from;
+
+  return (
+    <CalcCard id="acid" icon="droplet" title="Acid (TA)" summary="Raise or lower the acidity." detail="From an acid test kit's reading to the acidity you want.">
+      <div className="field">
+        <span className="field-label">Acid to add</span>
+        <Segmented label="Acid to add" value={acid} onChange={setAcid} options={[{ id: 'tartaric', label: 'Tartaric' }, { id: 'malic', label: 'Malic' }]} />
+        <span className="field-hint">Tartaric is the main acid in grapes, and malic in apples.</span>
+      </div>
+      <Field label={`Volume (${us ? 'gal' : 'L'})`}>
+        <input type="text" inputMode="decimal" placeholder={us ? '5' : '20'} value={volume} onChange={(e) => setVolume(e.target.value)} />
+      </Field>
+      <div className="form-pair">
+        <Field label="Acid now (g/L)" hint={last ? `Tested ${fmtDateShort(last.date)}.` : undefined}>
+          <input name="ta-now" type="text" inputMode="decimal" placeholder="5.5" value={now} onChange={(e) => setNow(e.target.value)} />
+        </Field>
+        <Field label="Acid wanted (g/L)">
+          <input name="ta-wanted" type="text" inputMode="decimal" placeholder="6.5" value={wanted} onChange={(e) => setWanted(e.target.value)} />
+        </Field>
+      </div>
+      <p className="field-hint">As tartaric, often 6 to 8 for red wine, 7 to 9 for white, and 5.5 to 8 for cider.</p>
+      <div className="stats stats-3" aria-live="polite">
+        <Stat label={name} value={change ? `${change.grams.toFixed(1)} g` : '–'} highlight />
+        <Stat label="Change" value={diff == null ? '–' : `${diff > 0 ? '+' : diff < 0 ? '−' : ''}${Math.abs(diff).toFixed(1)} g/L`} />
+      </div>
+      <p className="field-hint">Add half, stir, then taste and test again.</p>
+      {batch && rounded > 0 && (
+        <button type="button" className="btn btn-block" onClick={() => void addLine(batch, library, name, item?.id, String(rounded), 'g')}>
+          <Icon name="plus" size={20} />
+          Add {rounded} g to the ingredients
+        </button>
       )}
     </CalcCard>
   );

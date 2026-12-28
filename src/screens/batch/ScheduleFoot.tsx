@@ -18,8 +18,8 @@ export function ScheduleFoot({ batch, doses }: { batch: Batch; doses: Dose[] }) 
 
   const remove = async () => {
     // The doses not logged yet go with it; logged ones stay, as they're on the timeline.
-    const logged = new Set(doses.filter((d) => d.logged).map((d) => d.line.id));
-    const planned = new Set([...plan.lineIds, ...(plan.goFermLineId ? [plan.goFermLineId] : [])]);
+    const logged = new Set(doses.flatMap((d) => d.parts.flatMap((p) => (p.logged ? [p.line.id] : []))));
+    const planned = new Set([...plan.lineIds, ...(plan.dapLineIds ?? []), ...(plan.goFermLineId ? [plan.goFermLineId] : [])]);
     await batches.save({ ...batch, nutrientPlan: null, ingredients: batch.ingredients.filter((l) => !planned.has(l.id) || logged.has(l.id)) });
     toast('Nutrient schedule removed');
     setRemoving(false);

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FEATURES, hasFeature, modeOf, switchFeature } from './features.ts';
+import { FEATURES, hasFeature, modeOf, splitsOffNote, switchFeature } from './features.ts';
 
 test('no mode yet means Advanced, with everything on', () => {
   assert.equal(modeOf({}), 'advanced');
@@ -23,4 +23,9 @@ test("suggested reminders keep their old switch", () => {
   const on = switchFeature({}, 'suggestReminders', true);
   assert.deepEqual(on, { features: { suggestReminders: true }, suggestReminders: true });
   assert.equal(hasFeature({ ...{ suggestReminders: false }, ...on }, 'suggestReminders'), true, 'switched back on under Customize');
+});
+
+test('a split that comes in whole says how to get its parts, by mode', () => {
+  assert.match(splitsOffNote({ mode: 'simple' }, 'It comes in'), /^It comes in as one batch\..* first pick Advanced in Settings/);
+  assert.match(splitsOffNote({ mode: 'advanced' }, 'It comes in'), /first turn on Splitting batches in Settings/);
 });

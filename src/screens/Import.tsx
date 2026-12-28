@@ -4,6 +4,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
+import { splitsOffNote } from '../lib/features.ts';
 import { batches, categoriesOf, ingredients, useFeature, useQuery, useSettings } from '../db/store.ts';
 import { saveImport, undoImport } from '../db/importBatch.ts';
 import { BATCH_STATUSES, INGREDIENT_STAGES, POUR_TYPES, eventTitle, type BatchStatus, type IngredientStage } from '../db/types.ts';
@@ -466,6 +467,8 @@ function ImportPreview({ plan, start, toCellar = true, submit, onSubmit, onCance
       </details>
 
       {splittingOn && plan.split && <SplitCards plan={plan} split={plan.split} draft={draft} onChange={(patch) => set({ split: { ...draft.split, ...patch }, ...(patch.on ? { racked: new Set([...racked, ...plan.split!.bottleKeys]) } : {}) })} titleOf={titleOf} detailOf={detailOf} onMove={onMove} onShow={show} />}
+
+      {!splittingOn && plan.split && <p className="field-hint import-split-off">{splitsOffNote(settings, 'This looks like a batch that was split. It comes in')}</p>}
 
       <ImportTimeline
         plan={plan}

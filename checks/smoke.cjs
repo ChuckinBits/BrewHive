@@ -58,7 +58,7 @@ const assert = (cond, msg) => { if (!cond) throw new Error('ASSERT: ' + msg); co
   const file = `${shots}/backup.json`;
   await download.saveAs(file);
   const backup = JSON.parse(fs.readFileSync(file, 'utf8'));
-  assert(backup.app === 'brewhive' && backup.data.batches.length === 11 && backup.data.recipes.length === 3, `backup holds 11 batches and 3 recipes (${download.suggestedFilename()})`);
+  assert(backup.app === 'brewhive' && backup.data.batches.length === 12 && backup.data.recipes.length === 3, `backup holds 12 batches and 3 recipes (${download.suggestedFilename()})`);
   await page.goto(base + '#/settings');
   await page.getByRole('button', { name: 'Erase everything' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Erase everything' }).click();
@@ -73,7 +73,7 @@ const assert = (cond, msg) => { if (!cond) throw new Error('ASSERT: ' + msg); co
   await page.goto(base + '#/');
   await page.waitForSelector('.shelf-item');
   await page.getByRole('button', { name: /^All/ }).click();
-  assert(await until(async () => (await page.locator('a.shelf-item').count() === 11)), 'restore brings back all 11 batches');
+  assert(await until(async () => (await page.locator('a.shelf-item').count() === 12)), 'restore brings back all 12 batches');
   assert(await until(async () => ((await page.getByLabel('Sort').inputValue()) === 'rating')), 'restore brings back settings (sort order)');
 
   // A bad file is refused politely

@@ -6,7 +6,7 @@ import { DEFAULT_CATEGORIES, INGREDIENT_UNITS } from './types.ts';
 for (const imperial of [true, false]) {
   test(`starter ingredients are well formed (${imperial ? 'US' : 'metric'} units)`, () => {
     const list = starterIngredients(imperial);
-    assert.equal(list.length, 100);
+    assert.equal(list.length, 123);
     for (const item of list) assert.ok(item.notes.length > 20, `${item.name} has a note`);
     assert.equal(new Set(list.map((i) => i.id)).size, list.length, 'ids are unique');
     assert.equal(new Set(list.map((i) => i.name.toLowerCase())).size, list.length, 'names are unique');
@@ -28,6 +28,9 @@ test('new starters in their categories', () => {
   const find = (name: string) => starterIngredients(true).find((i) => i.name === name);
   assert.equal(find('Wine tannin')?.category, 'oak', 'Wine tannin is in Tannins (id oak)');
   assert.equal(find('Meadowfoam honey')?.category, 'honey');
+  assert.equal(find('Malolactic bacteria')?.category, 'additive');
+  assert.equal(find('Fermax')?.category, 'nutrient');
+  assert.equal(find('Sweet cider')?.category, 'juice');
   assert.equal(find('Coffee')?.category, 'spice', 'Coffee is a spice');
   assert.equal(find('Cacao nibs')?.category, 'spice');
   assert.equal(find("Fleischmann's")?.category, 'yeast');

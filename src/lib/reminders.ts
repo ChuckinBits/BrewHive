@@ -42,8 +42,10 @@ export const WHEN_PICKS: { id: string; label: string; days: number }[] = [
   { id: '1m', label: '1 month', days: 30 },
 ];
 
-/** A repeat's next time after this one: a week on, or the same day next month (the last day, if that month is shorter). */
+/** A repeat's next time after this one: the next day, a week on, or the same day next month (the last day, if that month is shorter). */
 export function nextTime(dueAt: string, repeat: ReminderRepeat): string {
+  // By the calendar, so it keeps its time of day when the clocks change.
+  if (repeat === 'daily') return `${addHours(`${dueAt.slice(0, 10)}T12:00`, 24).slice(0, 10)}${dueAt.slice(10)}`;
   if (repeat === 'weekly') return addHours(dueAt, 24 * 7);
   if (repeat !== 'monthly') return dueAt;
   const [y, m, d] = dueAt.slice(0, 10).split('-').map(Number);

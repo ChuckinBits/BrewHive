@@ -13,6 +13,67 @@ npx playwright install chromium     # once, for the browser checks
 npm run dev                         # the app at http://localhost:5173
 ```
 
+Two more commands help while you work: `npm run build` builds the app into `dist/`, and
+`npm run preview` serves that build locally, with offline support switched on.
+
+## How the code is organized
+
+```
+src/
+  main.tsx          Starts the app and registers the offline service worker
+  App.tsx           Picks the screen for the current address, draws the tab bar
+  styles.css        All styles; colors are tokens with light and dark values
+  db/
+    types.ts        The data model (recipes, batches, events, cellar, pours, ingredients)
+    idb.ts          Small wrapper around the browser's IndexedDB
+    store.ts        The data API the screens use, plus live-updating hooks
+    actions.ts      Changes that touch several records (stage changes, archiving)
+    backup.ts       JSON backup and restore
+    importBatch.ts  Saving an imported batch, and undoing it
+    sample.ts       Sample data
+    starterIngredients.ts  The ingredients a new library starts with
+  lib/              Logic with no screen, each with unit tests beside it
+    calc.ts         Brewing math (ABV, Brix, unit conversions)
+    batch.ts        Numbers derived from a batch and its timeline (ABV, targets)
+    stages.ts       Ingredient stages and the timeline sections
+    bottling.ts     Bottle sizes and counts
+    cellar.ts       Cellar filters and the archive prompt
+    cost.ts         Ingredient costs and currencies
+    library.ts      Ingredient library search and categories
+    recipeFromBatch.ts  Saving a batch as a recipe
+    versions.ts     Recipe versions: saving, comparing, restoring
+    recipeShare.ts  Recipes that travel: the link, the file and adding one
+    shortLink.ts    Short links: the encryption, public ones, and what's in one
+    cloud.ts        Talking to BrewHive Cloud (the only place that does)
+    qr.ts           Drawing QR codes
+    draftSteps.ts   A recipe's steps drafted from a batch's timeline
+    csv.ts          Reading CSV files
+    importing.ts    Importing a batch from another app: what a file becomes
+    importSplit.ts  Importing a batch that was split: its parts, and what goes to each
+    meadcornerAccount.ts  Reading a whole MeadCorner account (JSON)
+    meadcorner.ts   Reading a MeadCorner journal (CSV)
+    suggest.ts      Name and style suggestions from icons
+    format.ts       Dates, units and number formatting
+    htmlCard.ts     The share card as HTML, for a website or an email
+    pngText.ts      The recipe kept inside a card image
+    router.tsx      Tiny hash router
+    theme.ts        Applies the light / dark theme
+    demo.ts         Demo mode switch for hosted previews
+    version.ts      The app version
+  icons/            Flavor icons and interface icons, all inline SVG
+  components/       Shelf, carboy / book / bottle artwork, forms, sheets, chart, cost card
+  screens/          Batches, Recipes, Cellar, Ingredients, More
+public/
+  sw.js             Service worker for offline use
+  manifest.webmanifest, icons
+server/             BrewHive Cloud: the server for short links and sync, for Cloudflare or your own machine
+```
+
+The app has only two runtime dependencies, React and React DOM. Volumes are stored in liters, temperatures in °C and gravity as SG; the screens convert to the units chosen in Settings, or on each batch.
+
+Two parts have a page of their own: the [recipe format](docs/recipe-format.md), which is open to other
+apps, and [how sync works](docs/sync.md).
+
 ## Before you open a pull request
 
 Every pull request runs these in CI (`.github/workflows/ci.yml`). Run them first:
@@ -94,4 +155,5 @@ browser Playwright downloads.
 ## Releases
 
 Releases are cut by the maintainer: the version in `package.json`, `package-lock.json` and
-`src/lib/version.ts`, a dated `CHANGELOG.md` section with notes on updating, and the README.
+`src/lib/version.ts`, and a dated `CHANGELOG.md` section with notes on updating. The README has no
+version numbers, so it changes only when what it says does.

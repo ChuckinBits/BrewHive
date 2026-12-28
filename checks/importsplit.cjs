@@ -89,6 +89,19 @@ const until = async (test, ms = 8000) => { for (const end = Date.now() + ms; Dat
   await p.goto(BASE + '/#/');
   ok(await until(async () => (await p.locator('.shelf-item').count()) === 0), 'Undo takes the batch and its parts back out');
 
+  // In Simple there are no splits: they come in as one batch, and it says so.
+  await p.goto(BASE + '/#/settings');
+  await p.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Simple' }).click();
+  await p.goto(BASE + '/#/import');
+  await p.locator('input[name=import-file]').setInputFiles({ name: 'export.json', mimeType: 'application/json', buffer: FILE });
+  await p.waitForSelector('.import-batches');
+  await p.getByRole('button', { name: /^(Uns|S)elect all$/ }).click();
+  if (await p.getByRole('button', { name: 'Select all' }).count()) await p.getByRole('button', { name: 'Select all' }).click();
+  ok(/2 batches look like they were split\. Each comes in as one batch\..*pick Advanced in Settings/.test(await text('.import-split-off')), 'in Simple, the list says splits come in as one batch');
+  await p.screenshot({ path: out + '/importsplit-simple.png' });
+  await row('Meadow Base').locator('a').click();
+  ok(await until(async () => /This looks like a batch that was split/.test(await text('.import-split-off'))) && (await p.locator('.import-split').count()) === 0, 'and so does the batch');
+
   ok(errors.length === 0, 'no page errors ' + errors.join(' | '));
   await b.close();
 })().catch((e) => { console.error(e.message); process.exit(1); });

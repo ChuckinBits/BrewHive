@@ -23,7 +23,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const list = d.getByRole('listbox', { name: 'Your ingredients' });
   ok(await until(async () => (await list.isVisible() && await list.getByRole('option').count() >= 25)), 'opening the sheet shows the full ingredient list (' + await list.getByRole('option').count() + ')');
   await d.getByRole('group', { name: 'Category' }).getByRole('button', { name: 'Yeast', exact: true }).click();
-  ok(await until(async () => (await list.getByRole('option').count() === 12)), 'the Yeast chip narrows it to the twelve yeasts');
+  ok(await until(async () => (await list.getByRole('option').count() === 17)), 'the Yeast chip narrows it to the seventeen yeasts');
   await d.getByRole('group', { name: 'Category' }).getByRole('button', { name: 'All', exact: true }).click();
   await field.fill('clov');
   ok(await until(async () => ((await list.getByRole('option').allTextContents()).map((t) => t.replace(/(Honey|Spices)$/, '')).sort().join() === 'Clove,Clover honey')), 'typing "clov" leaves Clove and Clover honey');
@@ -64,10 +64,10 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await d.getByRole('button', { name: 'Add ingredient' }).click(); await p.waitForTimeout(300);
   // Cancelling New ingredient goes back with the name as typed
   await p.getByRole('button', { name: /Add ingredient/ }).first().click();
-  await field.fill('Elderflower');
-  await d.getByRole('button', { name: 'Save "Elderflower" as a new ingredient' }).click();
+  await field.fill('Woodruff');
+  await d.getByRole('button', { name: 'Save "Woodruff" as a new ingredient' }).click();
   await nf.getByRole('button', { name: 'Close' }).click(); await nf.waitFor({ state: 'detached' });
-  ok(await until(async () => (await field.inputValue() === 'Elderflower')), 'closing New ingredient goes back with the name as typed');
+  ok(await until(async () => (await field.inputValue() === 'Woodruff')), 'closing New ingredient goes back with the name as typed');
   await d.getByRole('button', { name: 'Close', exact: true }).click(); await p.waitForTimeout(300);
   await p.getByRole('button', { name: 'Start batch' }).click(); await p.waitForURL(/#\/batches\/[^n]/); await p.waitForSelector('.hero');
   const batchUrl = p.url();
@@ -75,7 +75,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.goto(BASE + '/#/ingredients'); await p.waitForTimeout(400);
   ok(await until(async () => (await p.getByRole('region', { name: 'Fruit' }).getByRole('link', { name: /Boysenberries/ }).count() === 1)), 'Boysenberries was saved under Fruit');
   ok(await until(async () => (await p.getByRole('link', { name: /Boysenberries\s*\$3\.00 \/ lb/ }).count() === 1)), 'with its price, $3.00 / lb');
-  ok(await until(async () => (await p.getByRole('link', { name: /Grandma secret spice|Elderflower/ }).count() === 0)), 'names that weren\'t saved stay out of the list');
+  ok(await until(async () => (await p.getByRole('link', { name: /Grandma secret spice|Woodruff/ }).count() === 0)), 'names that weren\'t saved stay out of the list');
   // Linked lines count in Used in, even after renaming the library item
   await p.getByRole('link', { name: /Clover honey/ }).click(); await p.waitForSelector('form');
   await p.getByRole('textbox', { name: 'Name' }).fill('Clover honey (local)'); await p.getByRole('button', { name: 'Save ingredient' }).click(); await p.waitForURL(/#\/ingredients$/);

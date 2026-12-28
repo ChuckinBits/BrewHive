@@ -28,6 +28,7 @@ test('entries that tick reminders off', () => {
 
 test('times: 6 pm a few days on, repeats, snoozing', () => {
   assert.equal(daysAhead('2026-12-02T09:30', 3), '2026-12-05T18:00');
+  assert.equal(nextTime('2026-12-31T18:00', 'daily'), '2027-01-01T18:00');
   assert.equal(nextTime('2026-12-02T18:00', 'weekly'), '2026-12-09T18:00');
   assert.equal(nextTime('2026-01-31T18:00', 'monthly'), '2026-02-28T18:00');
   assert.equal(nextTime('2026-12-15T18:00', 'monthly'), '2027-01-15T18:00');

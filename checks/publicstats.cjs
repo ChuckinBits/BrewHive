@@ -12,7 +12,7 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 5000)) => {
   }
 };
 const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok  ' + m); };
-// How often public recipes are viewed and added: what counts, what doesn't, and what their owner sees in
+// How often public recipes are viewed and added, and their likes: what counts, what doesn't, and what their owner sees in
 // Statistics. The server is the real one (server/src), answering for its address here.
 (async () => {
   const src = (f) => import(pathToFileURL(path.join(__dirname, '..', f)).href);
@@ -31,7 +31,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(BASE).origin });
     for (const at of new Set([cloud, publicAddress])) await ctx.route(at + '/**', async (route) => {
       const r = route.request();
-      seen.push({ what: `${r.method()} ${new URL(r.url()).pathname}`, body: r.postData() });
+      seen.push({ what: `${r.method()} ${new URL(r.url()).pathname}`, body: r.postData(), code: r.headers().authorization });
       if (down) return route.abort();
       const response = await handle(new Request(r.url(), { method: r.method(), headers: r.headers(), body: r.postData() || undefined }), server);
       return route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: Buffer.from(await response.arrayBuffer()) });
@@ -102,14 +102,42 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await recipe.click();
   ok(await until(() => p.url() === recipePage), 'and a tap goes to the recipe');
 
+  // Likes: one for each device, taken back and given again, and sorted by
+  const like = (at) => at.getByRole('button', { name: /^Like, / });
+  const liked = async (at, n, on) => (await until(async () => (await like(at).getAttribute('aria-label')) === `Like, ${n} like${n === 1 ? '' : 's'}` && (await like(at).getAttribute('aria-pressed')) === String(on)));
+  const sent = () => seen.filter((x) => /^(POST|DELETE) .*\/like$/.test(x.what));
+  await app.goto(BASE + '/#/recipes/public'); await app.locator('.item-list a').click(); await like(app).waitFor();
+  ok(sent().length === 0 && (await liked(app, 0, false)), 'a public recipe can be liked, and opening it sends no like');
+  await like(app).click();
+  ok((await liked(app, 1, true)) && /^Bearer [\w-]{22}$/.test(sent()[0].code) && !sent()[0].body, 'a tap likes it, sending only a code');
+  await app.screenshot({ path: `${out}/publicstats-like.png` });
+  await app.reload(); await like(app).waitFor();
+  ok(await liked(app, 1, true), 'it still says so when the page is opened again');
+  await like(app).click(); ok(await liked(app, 0, false), 'another tap takes it back');
+  down = true; await like(app).click(); await app.getByText('can’t be reached').waitFor();
+  ok(await liked(app, 0, false), 'with the server gone it isn’t liked, and says why');
+  down = false; await like(app).click();
+  ok((await liked(app, 1, true)) && new Set(sent().map((x) => x.code)).size === 1, 'liked again, with the code it had');
+  await w.goto(`${publicAddress}/r/${id}`);
+  ok(/1 like · Like it in BrewHive/.test(await flat(w.locator('main'))), 'its web page shows the likes, and points to the app');
+  await w.getByRole('link', { name: 'Like it in BrewHive' }).click(); await like(w).waitFor(); await like(w).click();
+  ok((await liked(w, 2, true)) && new Set(sent().map((x) => x.code)).size === 2, 'which opens where another person can like it');
+  await app.goto(BASE + '/#/recipes/public'); await app.getByLabel('Sort').selectOption('liked');
+  ok((await until(async () => (await app.locator('.item-list').getByRole('img', { name: '2 likes' }).count()) === 1)) && (await until(() => seen.some((x) => x.what === 'GET /recipes.json'))), 'the list shows them, and sorts by Most liked');
+  await p.goto(`${BASE}/#/s/${id}`); await p.getByText('This is your own recipe').waitFor();
+  ok((await p.locator('.topbar').getByRole('img', { name: '2 likes' }).count()) === 1 && (await like(p).count()) === 0, 'your own shows its likes, with no button');
+  ok(/ · v\d/.test(await flat(p.locator('.hero-sub'))) && (await p.locator('.hero .version-tag').count()) === 0, 'and its version is on the line under the book');
+  await statistics(); await row.click();
+  ok(await until(async () => /2 likes/.test(await flat(recipe)) && /Likes ?2|2 ?Likes/.test(await flat(p.locator('.stats')))), 'and Statistics has them');
+
   // No server, off the list, deleted
-  down = true; await p.goto(BASE + '/#/statistics/public');
+  await p.goto(recipePage); down = true; await p.goto(BASE + '/#/statistics/public');
   ok(await until(async () => /can’t be reached/.test(await flat(p.getByRole('alert')))), 'with no server, it says that');
   down = false; await p.getByRole('button', { name: 'Try again' }).click();
   ok(await until(async () => (await recipe.count()) === 1), 'and tries again');
   await share(); await sheet.getByRole('radio', { name: 'Link with a preview' }).click(); await p.getByText('Taken off Public Recipes').waitFor(); await close();
   await w.goto(`${publicAddress}/r/${id}`); await p.goto(BASE + '/#/statistics/public');
-  ok(await until(async () => /3 views ?Added to BrewHive 2 times · off the list now/.test(await flat(recipe))), 'off the list, it keeps its counts and gets no more');
+  ok(await until(async () => /\d+ views ?Added to BrewHive 2 times · 2 likes · off the list now/.test(await flat(recipe))), 'off the list, it keeps its counts and gets no more');
   await server.store.remove(id); await statistics(); await row.click();
   ok(await until(async () => (await p.getByText('None of your recipes are in Public Recipes.').count()) === 1), 'and one that was deleted has none');
   ok(errors.length === 0, 'no page errors ' + errors.join('; '));

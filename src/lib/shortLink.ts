@@ -34,6 +34,8 @@ export function newPublicId(): string {
 const random = (bytes: number) => toBase64Url(crypto.getRandomValues(new Uint8Array(bytes)));
 export const newSecret = (): string => random(16);
 /** Shows whoever has it made the link. Not worked out from the link, as anyone it's sent to has that. */
+/** A like's code (likes.ts). */
+export const newLikeCode = (): string => random(16);
 export const newDeleteCode = (): string => random(24);
 
 export const sha256 = async (text: string): Promise<string> => toBase64Url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))));

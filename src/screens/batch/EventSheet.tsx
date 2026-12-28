@@ -4,13 +4,14 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { batches, cellar, events, ingredients, photos as photoStore, pours, reminders, syncOgEntry, useFeature, useQuery } from '../../db/store.ts';
 import { AddPhotoButton, savePhotos, type ReadyPhoto } from '../../components/PhotoSheet.tsx';
 import { PhotoImg, useBlobUrl } from '../../components/PhotoImg.tsx';
-import { BATCH_STATUSES, CARB_LEVELS, CARB_METHODS, EVENT_TYPES, PRIMING_SUGARS, type CarbLevel, type CarbMethod, eventLabel, INGREDIENT_STAGES, STABILIZE_METHODS, statusLabel, type Batch, type BatchEvent, type BatchStatus, type EventType, type IngredientLine, type IngredientStage, type Photo, type Settings, type StabilizerPlan, type TempUnit, type VesselFill } from '../../db/types.ts';
+import { BATCH_STATUSES, CARB_LEVELS, CARB_METHODS, EVENT_TYPES, PRIMING_SUGARS, type CarbLevel, type CarbMethod, eventLabel, INGREDIENT_STAGES, STABILIZE_METHODS, statusLabel, type Batch, type BatchEvent, type BeverageType, type BatchStatus, type EventType, type IngredientLine, type IngredientStage, type Photo, type Settings, type StabilizerPlan, type TempUnit, type VesselFill } from '../../db/types.ts';
 import { useIngredientFields, type IngredientValue, type QuickGroup, type QuickItem } from '../../components/StagedIngredients.tsx';
 import { AdditionField, additionError, logAdditions, type AdditionHandle, type AdditionStart } from './Additions.tsx';
 import { currentCost } from '../../components/CostCard.tsx';
 import { ConfirmSheet, Field, RatingInput, Segmented, Sheet, TEMP_UNITS, UnitField, toast } from '../../components/ui.tsx';
 import { Icon } from '../../icons/Icon.tsx';
 import { batchAbv, currentGravity, finalReading, markedFinals, pendingStabilizeStep, sweetnessOf, isFermentationComplete } from '../../lib/batch.ts';
+import { malolacticOf } from '../../lib/wine.ts';
 import { USUAL_UNIT, stabilizerOf, usualHint, usualQuantity, type Stabilizer } from '../../lib/stabilizers.ts';
 import { fermentableOf, gravityAfterAddingAll, poundsOf } from '../../lib/sugar.ts';
 import { parentOf, splitDateProblem, timelineOf } from '../../lib/split.ts';
@@ -94,7 +95,9 @@ function isLaterStage(to: BatchStatus, from: BatchStatus): boolean {
  * those types keep their own.
  */
 // An Estimated ABV entry is made from Gravity ("No reading? Enter an estimated ABV"), so it has no button of its own.
-const ENTRY_ORDER: EventType[] = ['gravity', 'ingredient', 'tasting', 'note', 'status', 'rack', 'feeding', 'stabilize', 'carbonate', 'temperature', 'ph', 'moved'];
+const ENTRY_ORDER: EventType[] = ['gravity', 'ingredient', 'tasting', 'note', 'status', 'rack', 'feeding', 'stabilize', 'carbonate', 'temperature', 'ph', 'moved', 'press', 'malolactic'];
+/** Entries only some kinds of drink have. An entry of one keeps its button on any batch. */
+const ONLY_FOR: Partial<Record<EventType, BeverageType[]>> = { press: ['wine'], malolactic: ['wine', 'cider'] };
 const SHORT_LABELS: Partial<Record<EventType, string>> = { gravity: 'Gravity', status: 'Stage change' };
 /**
  * The grid button an entry type is under: an Estimated ABV is a kind of gravity entry, and step feeding
@@ -117,6 +120,10 @@ export function EventSheet({ batch, settings, existing, startType, startStage, o
   // The OG's entry: its value is the batch's OG, so it stays a gravity reading and is never the final one.
   const isOg = existing?.type === 'gravity' && existing.og === true;
   const [type, setType] = useState<EventType>(existing?.type ?? startType ?? 'gravity');
+  const [mlf, setMlf] = useState<'started' | 'finished'>(existing?.mlf ?? 'started');
+  // A pH entry's other two: titratable acidity and free SO2.
+  const [ta, setTa] = useState(existing?.ta != null ? String(existing.ta) : '');
+  const [so2, setSo2] = useState(existing?.so2 != null ? String(existing.so2) : '');
   const [reminding, setReminding] = useState(false);
   // A new stage change starts on the stage after the timeline's latest (see below), unless one is picked.
   const [pickedStage, setStage] = useState<BatchStatus | null>(existing ? (existing.toStatus ?? stageFromNote(existing.note ?? '') ?? batch.status) : (startStage?.stage ?? null));
@@ -194,6 +201,7 @@ export function EventSheet({ batch, settings, existing, startType, startStage, o
   // split too, so its gravity now is the last reading before the split, not the OG it carried over.
   const timeline = allBatches && batch.parentId ? timelineOf(batch, allBatches, allEntries ?? []).events : batchEntries;
   const stageEntries = batchEntries.filter((e) => e.type === 'status' && e.toStatus && e.id !== existing?.id);
+  const mlfNow = malolacticOf(timeline);
   // The timeline's latest stage: its newest stage change, or Primary (where its first entries are)
   // when it has none. A new stage change starts on the one after it.
   const latestOnTimeline =
@@ -312,7 +320,8 @@ export function EventSheet({ batch, settings, existing, startType, startStage, o
         })
       : [
           { key: newId(), start: stabilizerStart('kmeta'), later: false },
-          { key: newId(), start: stabilizerStart('sorbate'), later: mode === 'two' },
+          // After malolactic, sorbate can turn into a geranium smell, so it isn't suggested.
+          ...(mlfNow ? [] : [{ key: newId(), start: stabilizerStart('sorbate'), later: mode === 'two' }]),
         ];
   // The lines start once your ingredients have loaded, so they can be picked from them.
   useEffect(() => {
@@ -455,8 +464,13 @@ export function EventSheet({ batch, settings, existing, startType, startStage, o
       parsed = tempFromInput(value, tempUnit);
       if (parsed == null) return setError('Enter a temperature.');
     } else if (kind === 'ph') {
-      parsed = parseNum(value);
-      if (parsed == null || parsed < 0 || parsed > 14) return setError('Enter a pH between 0 and 14.');
+      if (![value, ta, so2].some((v) => v.trim())) return setError('Enter a pH, an acid reading or free SO₂.');
+      if (value.trim()) {
+        parsed = parseNum(value);
+        if (parsed == null || parsed < 0 || parsed > 14) return setError('Enter a pH between 0 and 14.');
+      }
+      if (ta.trim() && !((parseNum(ta) ?? -1) >= 0 && (parseNum(ta) ?? 99) <= 30)) return setError('Enter the acid in grams a liter, between 0 and 30, such as 6.5.');
+      if (so2.trim() && !((parseNum(so2) ?? -1) >= 0 && (parseNum(so2) ?? 999) <= 500)) return setError('Enter the free SO₂ in ppm, between 0 and 500, such as 30.');
     } else if (kind === 'abv') {
       parsed = parseNum(value.replace('%', ''));
       if (parsed == null || parsed < 0 || parsed > 25) return setError('Enter an ABV between 0 and 25, such as 12.');
@@ -538,6 +552,9 @@ export function EventSheet({ batch, settings, existing, startType, startStage, o
       date: date || nowLocal(),
       note: note.trim(),
       value: parsed,
+      mlf: kind === 'mlf' ? mlf : undefined,
+      ta: kind === 'ph' && ta.trim() ? (parseNum(ta) ?? undefined) : undefined,
+      so2: kind === 'ph' && so2.trim() ? (parseNum(so2) ?? undefined) : undefined,
       place: kind === 'place' ? place.trim() : undefined,
       ferments: type === 'backsweeten' && ferments ? true : undefined,
       ingredient: picked?.name,
@@ -731,7 +748,7 @@ export function EventSheet({ batch, settings, existing, startType, startStage, o
             <legend className="field-label">What happened?</legend>
             <div className="entry-grid" role="radiogroup" aria-label="What happened?">
               {/* An older Fining, Nutrients or Yeast pitched entry keeps its own type. */}
-              {[...ENTRY_CHOICES.filter((t) => batch.status !== 'split' || !NOT_ON_SPLIT.includes(t.id) || t.id === type), ...(ENTRY_CHOICES.some((t) => t.id === gridChoice(type)) ? [] : [{ id: type, label: eventLabel(type) }])].map((t) => (
+              {[...ENTRY_CHOICES.filter((t) => t.id === type || (ONLY_FOR[t.id]?.includes(batch.beverageType) ?? true)).filter((t) => batch.status !== 'split' || !NOT_ON_SPLIT.includes(t.id) || t.id === type), ...(ENTRY_CHOICES.some((t) => t.id === gridChoice(type)) ? [] : [{ id: type, label: eventLabel(type) }])].map((t) => (
                 <button
                   key={t.id}
                   type="button"
@@ -841,10 +858,32 @@ export function EventSheet({ batch, settings, existing, startType, startStage, o
             hint={tempUnit !== settings.tempUnit && tempFromInput(value, tempUnit) != null ? `= ${fmtTemp(tempFromInput(value, tempUnit), settings.tempUnit)}` : undefined}
           />
         )}
+        {kind === 'mlf' && (
+          <div className="field">
+            <span className="field-label">Malolactic fermentation</span>
+            <Segmented label="Malolactic fermentation" value={mlf} onChange={setMlf} options={[{ id: 'started', label: 'Started' }, { id: 'finished', label: 'Finished' }]} />
+            <span className="field-hint">
+              {mlf === 'started'
+                ? 'Bacteria turn sharp malic acid into softer lactic acid, often over about a month. Hold the sulfite until it finishes.'
+                : 'A test shows no malic acid left. Sulfite can go in now. Skip potassium sorbate: with these bacteria it can smell of geraniums.'}
+            </span>
+          </div>
+        )}
         {kind === 'ph' && (
-          <Field label="pH">
-            <input type="text" inputMode="decimal" value={value} placeholder="3.6" onChange={(e) => setValue(e.target.value)} />
-          </Field>
+          <>
+            <Field label="pH">
+              <input type="text" inputMode="decimal" value={value} placeholder="3.6" onChange={(e) => setValue(e.target.value)} />
+            </Field>
+            <div className="form-pair">
+              <Field label="Acid, TA (g/L)" hint="From an acid test kit.">
+                <input name="ta" type="text" inputMode="decimal" placeholder="6.5" value={ta} onChange={(e) => setTa(e.target.value)} />
+              </Field>
+              <Field label="Free SO₂ (ppm)" hint="From a sulfite test.">
+                <input name="so2" type="text" inputMode="decimal" placeholder="30" value={so2} onChange={(e) => setSo2(e.target.value)} />
+              </Field>
+            </div>
+            <p className="field-hint">Fill in what you tested. Any one of them is enough.</p>
+          </>
         )}
         {kind === 'sg-after' && (
           <>
@@ -978,6 +1017,13 @@ export function EventSheet({ batch, settings, existing, startType, startStage, o
               ))}
             </select>
           </Field>
+        )}
+        {kind === 'method' && method === 'Chemical' && !existing && mlfNow && (
+          <p className="warning" role="note">
+            {mlfNow === 'finished'
+              ? `${batch.name} has been through malolactic. Leave sorbate out: with these bacteria it can smell of geraniums.`
+              : `${batch.name} is still in malolactic. Sulfite would stop it, so wait until it finishes.`}
+          </p>
         )}
         {kind === 'method' && (
           <Field label="Method">

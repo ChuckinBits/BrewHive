@@ -3,7 +3,8 @@
 // on both, the newer record's is used, and the other is reported.
 
 import type { StoreName } from '../db/idb.ts';
-import type { Recipe, RecipeVersion } from '../db/types.ts';
+import type { Like, Recipe, RecipeVersion } from '../db/types.ts';
+import { joinLikes } from './likes.ts';
 import { canonical } from './restorePlan.ts';
 import { snapshotOf } from './versions.ts';
 
@@ -56,7 +57,7 @@ const TOGETHER: Partial<Record<StoreName, string[][]>> = {
   photos: [['batchId', 'eventId', 'cellarId', 'recipeId']],
 };
 /** Lists whose items are told apart by one of their fields, so each item can be changed on its own. */
-const LISTS: Record<string, string> = { ingredients: 'id', versions: 'number', shortLinks: 'secret', ingredientCategories: 'id' };
+const LISTS: Record<string, string> = { ingredients: 'id', versions: 'number', shortLinks: 'secret', ingredientCategories: 'id', likes: 'id' };
 /** Not compared: they follow from the rest. */
 const STAMPS = new Set(['id', 'createdAt', 'updatedAt', 'deletedAt']);
 
@@ -71,7 +72,11 @@ export function mergeRecords(store: StoreName, base: SyncRecord | undefined, min
   if (same(mine, theirs)) return { record: theirs, ...none };
   // Settings have no date, and then the synced copy is used.
   const mineNewer = (mine.updatedAt ?? '') > (theirs.updatedAt ?? '');
-  if (!base) return { record: mineNewer ? mine : theirs, ...none };
+  if (!base) {
+    const record = mineNewer ? mine : theirs;
+    // A device that links brings its likes, or the same person could like a recipe again.
+    return { record: store === 'settings' && mine.likes ? { ...record, likes: joinLikes(theirs.likes as Like[] | undefined, mine.likes as Like[]) } : record, ...none };
+  }
 
   // Deleted on one device: it stays deleted, unless the other changed something in it.
   if (!!mine.deletedAt !== !!theirs.deletedAt) {
@@ -87,6 +92,8 @@ export function mergeRecords(store: StoreName, base: SyncRecord | undefined, min
   const clash = (field: string, used: Record<string, unknown>, other: Record<string, unknown>, item?: unknown) => {
     // Where a photo belongs is an id, which says nothing to anyone.
     if (store === 'photos' && field !== 'caption') return;
+    // Nor does a like's code. Liked on both, either will do.
+    if (field === 'likes') return;
     clashes.push({ store, id: mine.id, field, used, other, ...(item === undefined ? {} : { item }), mine: mineNewer, usedAt: newer.updatedAt, otherAt: older.updatedAt });
   };
   const out: SyncRecord = { ...theirs };

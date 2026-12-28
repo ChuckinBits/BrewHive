@@ -455,7 +455,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.waitForTimeout(300); await p.reload();
   ok(await until(async () => (await p.locator('.shelf a.shelf-item').count()) === 5), 'which it remembers');
   await p.getByRole('button', { name: 'List view' }).click();
-  ok(await until(async () => (await p.locator('.item-list li').count()) === 5 && /Lemon Pyment ?[^·]+ · by Ash ?13/.test(await flat(p.locator('.item-list li', { hasText: 'Lemon' })))), 'or as a list, with who shared it and the ABV');
+  ok(await until(async () => (await p.locator('.item-list li').count()) === 5 && /Lemon Pyment ?13[^·]+ · [^·]+ · by Ash/.test(await flat(p.locator('.item-list li', { hasText: 'Lemon' })))), 'or as a list, with who shared it and the ABV');
   await p.screenshot({ path: `${out}/cloudlinks-app-public-list.png` });
   await p.getByRole('searchbox').fill('blackberr cyser');
   ok(await until(async () => (await p.locator('.item-list li').count()) === 1), 'searching looks at names and ingredients');

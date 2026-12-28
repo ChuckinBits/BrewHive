@@ -17,10 +17,10 @@ export const FEATURES: { id: FeatureId; label: string; hint: string }[] = [
   { id: 'stock', label: 'Ingredient stock', hint: 'How much you have, Have / Short / Out on batches, and low-stock warnings.' },
   { id: 'shopping', label: 'Shopping list', hint: "What batches are short of and what's running low." },
   { id: 'equipment', label: 'Equipment and supplies', hint: 'Vessels and gear, bottles, corks and caps, and planning bottling.' },
-  { id: 'nutrients', label: 'Nutrient schedules', hint: 'TOSNA schedules with Go-Ferm, and Nutrients due.' },
+  { id: 'nutrients', label: 'Nutrient schedules', hint: 'Fermaid O (TOSNA) or Fermaid K and DAP, and Nutrients due.' },
   { id: 'splitting', label: 'Splitting batches', hint: 'Racking a batch into several vessels, or splitting it into sub-batches.' },
   { id: 'targets', label: 'Targets', hint: 'Aiming for a final gravity or an ABV.' },
-  { id: 'calculators', label: 'More calculators', hint: 'Temperature correction, refractometer, priming sugar and fortification.' },
+  { id: 'calculators', label: 'More calculators', hint: 'Temperature correction, refractometer, sulfite, acid, priming sugar and fortification.' },
   { id: 'suggestReminders', label: 'Suggested reminders', hint: 'After you log something, a reminder for what usually comes next.' },
 ];
 
@@ -34,6 +34,10 @@ export function hasFeature(settings: Pick<Settings, 'mode' | 'features' | 'sugge
   if (id === 'suggestReminders' && settings.suggestReminders === false) return false;
   return settings.features?.[id] !== false;
 }
+
+/** Why a split from another app comes in as one batch, and what to do about it. */
+export const splitsOffNote = (settings: Pick<Settings, 'mode'>, which: string): string =>
+  `${which} as one batch. To bring in the parts as batches of their own, first ${modeOf(settings) === 'simple' ? 'pick Advanced' : 'turn on Splitting batches'} in Settings, under More, then choose the file again.`;
 
 /** The settings that switch a feature on or off under Customize. */
 export function switchFeature(settings: Pick<Settings, 'features'>, id: FeatureId, on: boolean): Partial<Settings> {

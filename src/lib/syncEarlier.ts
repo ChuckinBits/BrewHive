@@ -103,6 +103,8 @@ function goneBack(key: SyncKey, before: SyncRecord, now: SyncRecord | undefined,
     const added = since.filter((x) => !then.some((t) => t[by] === x[by]));
     if (added.length) next[field] = [...then, ...added];
   }
+  // Going back doesn't change what BrewHive Cloud has counted.
+  if (store === 'settings' && now?.likes) next.likes = now.likes;
   if (store === 'recipes' && Array.isArray(next.versions) && next.versions.length) {
     const versions = (next.versions as Item[]).slice().sort((a, b) => Number(a.number) - Number(b.number));
     next.versions = versions;

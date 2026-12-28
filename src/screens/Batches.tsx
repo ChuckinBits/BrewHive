@@ -18,6 +18,8 @@ import { dueBadge, dueFor, dueItems, type DueItem } from '../lib/reminders.ts';
 import { setPendingAction, type BatchAction } from '../lib/pendingAction.ts';
 import { DueBell, DueDrop } from '../components/DueSection.tsx';
 import { ReminderSheet } from './ReminderSheet.tsx';
+import { BringIn } from '../components/BringIn.tsx';
+import { Icon } from '../icons/Icon.tsx';
 import { iconsOf } from '../icons/FlavorIcon.tsx';
 import { Link, navigate } from '../lib/router.tsx';
 import { useListFilter } from '../lib/useListFilter.ts';
@@ -135,14 +137,20 @@ export function BatchesScreen() {
 
       {counts.all === 0 ? (
         <EmptyState art={<Carboy {...startingArt} level={0.9} fermenting size={132} />} title="Your shelf is empty">
-          <p>Start your first batch, or load a few samples to see how BrewHive looks in use.</p>
-          <div className="button-row button-row-center">
-            <Link to="/batches/new" className="btn btn-primary">
-              Start a batch
-            </Link>
+          <p>Start your first batch and it shows up here.</p>
+          <Link to="/batches/new" className="btn btn-primary btn-block">
+            <Icon name="plus" size={20} />
+            Start a batch
+          </Link>
+          <section className="card bring-card">
+            <h3>Already have a brew log?</h3>
+            <BringIn onMeadCorner={() => navigate('/import')} />
+          </section>
+          <p>
+            Just looking?{' '}
             <button
               type="button"
-              className="btn"
+              className="link-button"
               onClick={async () => {
                 await loadSampleData();
                 toast(sampled ? 'Sample data restored' : 'Sample data added');
@@ -150,7 +158,7 @@ export function BatchesScreen() {
             >
               {sampled ? 'Restore sample data' : 'Load sample data'}
             </button>
-          </div>
+          </p>
         </EmptyState>
       ) : (
         <>

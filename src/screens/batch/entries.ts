@@ -9,6 +9,8 @@ export const EVENT_ICONS: Record<EventType, IconName> = {
   gravity: 'droplet',
   temperature: 'thermometer',
   ph: 'flask',
+  malolactic: 'sparkle',
+  press: 'gear-strainer',
   nutrient: 'nutrient',
   feeding: 'honey',
   rack: 'rack',
@@ -37,12 +39,15 @@ export function eventValue(event: BatchEvent, settings: Settings): string {
     const step = event.stabilizeStep ? `step ${event.stabilizeStep} of 2` : '';
     return [event.method ?? '', step, held].filter(Boolean).join(' · ');
   }
+  if (event.type === 'ph') {
+    // The title already says the first of them (pH, or what else was tested), so only its number.
+    const parts = [event.value != null ? event.value.toFixed(2) : '', event.ta != null ? `${event.ta} g/L${event.value != null ? ' acid' : ''}` : '', event.so2 != null ? `${event.so2} ppm${event.value != null || event.ta != null ? ' SO₂' : ''}` : ''];
+    return parts.filter(Boolean).join(' · ');
+  }
   if (event.value == null) return '';
   if (event.type === 'gravity') return fmtSG(event.value);
   if (event.type === 'feeding' || event.type === 'backsweeten') return `→ ${fmtSG(event.value)}`;
   if (event.type === 'temperature') return fmtTempBoth(event.value, event.tempUnit, settings.tempUnit);
-  // The title already says pH, so only the number.
-  if (event.type === 'ph') return event.value.toFixed(2);
   if (event.type === 'estimate') return `≈ ${fmtPercent(event.value)}`;
   return String(event.value);
 }

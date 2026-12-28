@@ -92,6 +92,9 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.getByText('It’s in Public Recipes, where anyone can find it').waitFor(); await p.waitForTimeout(300);
   await p.goto(url + '#/recipes/public'); await p.locator('.item-list li').nth(shown).waitFor();
   ok(shown === 4, 'Public Recipes has examples there, and lists yours');
+  await p.locator('.item-list a', { hasText: 'Orchard Cyser' }).click();
+  await p.getByRole('button', { name: 'Like, 4 likes' }).click(); await p.getByRole('button', { name: 'Like, 5 likes', pressed: true }).waitFor();
+  ok(true, 'and an example can be liked');
   ok(elsewhere.every((u) => u.startsWith('https://fonts.googleapis.com/') || u.startsWith('https://fonts.gstatic.com/')), `it loads nothing from elsewhere but Google Fonts (${elsewhere.length} requests)`);
   await p.screenshot({ path: `${out}/preview.png` });
   ok(errors.length === 0, 'no page errors: ' + errors.join(' | '));

@@ -7,7 +7,7 @@ import { reminders } from '../db/store.ts';
 import type { Reminder } from '../db/types.ts';
 import { Icon, type IconName } from '../icons/Icon.tsx';
 import { fmtDateTime, nowLocal } from '../lib/format.ts';
-import { doseWhen } from '../lib/nutrients.ts';
+import { doseText, doseWhen } from '../lib/nutrients.ts';
 import { actionFor, canSnooze, doneNow, reminderTitle, snoozed, type DueItem } from '../lib/reminders.ts';
 import type { BatchAction } from '../lib/pendingAction.ts';
 
@@ -38,7 +38,7 @@ export function DueList({
     <>
       <ul className="due-list" aria-label={label}>
         {items.map((item) => {
-          const title = item.kind === 'dose' ? `${item.dose.index < 0 ? item.dose.line.name : `Dose ${item.dose.index + 1}`}: ${item.dose.line.amount}${item.dose.index < 0 ? '' : ` ${item.dose.line.name}`}` : reminderTitle(item.reminder);
+          const title = item.kind === 'dose' ? `${item.dose.index < 0 ? `${item.dose.line.name}: ${item.dose.line.amount}` : `Dose ${item.dose.index + 1}: ${doseText(item.dose)}`}` : reminderTitle(item.reminder);
           const due = item.dueAt <= now;
           // On the batch's own page a dose says what it's waiting for; across batches, just when.
           const where = !showBatch && item.kind === 'dose' ? doseWhen(item.dose) : [showBatch ? item.batch?.name : null, item.kind === 'dose' && item.dose.atGravity != null && !due ? `At ${item.dose.atGravity.toFixed(3)} or ${fmtDateTime(item.dueAt)}` : fmtDateTime(item.dueAt), item.kind === 'reminder' && item.reminder.repeat !== 'none' ? item.reminder.repeat : null].filter(Boolean).join(' · ');

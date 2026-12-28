@@ -9,7 +9,7 @@ import { linkFor, recipeFromShared, type SharedRecipe } from '../../src/lib/reci
 import { recipeFacts, statsLine, type ShareFacts } from '../../src/lib/share.ts';
 import { COVER_SIZE } from './covers.ts';
 import { bookBody, picturePath } from './book.ts';
-import type { Listed, Listing, Search } from './store.ts';
+import type { LikeReport, Listed, Listing, Search } from './store.ts';
 
 export const REASONS = [
   { id: 'spam', label: 'It’s spam, or not a recipe' },
@@ -22,8 +22,8 @@ export const REASONS = [
 const ICON =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2l12 7v14l-12 7-12-7V9z' fill='%23f0a83a' stroke='%232a1f14' stroke-width='2'/%3E%3C/svg%3E";
 
-const STYLE = `:root{color-scheme:light dark;--bg:#f6ead6;--card:#fffcf5;--ink:#2a1f14;--muted:#6b5b48;--line:#e6d8c0;--head:#8a5000}
-@media(prefers-color-scheme:dark){:root{--bg:#17110b;--card:#221a12;--ink:#f6ebda;--muted:#b8a68e;--line:#3a2d20;--head:#f2b95e}}
+const STYLE = `:root{color-scheme:light dark;--bg:#f6ead6;--card:#fffcf5;--ink:#2a1f14;--muted:#6b5b48;--line:#e6d8c0;--head:#8a5000;--heart:#c0402b}
+@media(prefers-color-scheme:dark){:root{--bg:#17110b;--card:#221a12;--ink:#f6ebda;--muted:#b8a68e;--line:#3a2d20;--head:#f2b95e;--heart:#f0806c}}
 *{box-sizing:border-box}body{margin:0;padding:16px;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;overflow-wrap:anywhere}
 main{max-width:560px;margin:0 auto;padding:20px;background:var(--card);border:1px solid var(--line);border-top:8px solid var(--band,#f0a83a);border-radius:18px}
 h1{margin:0;font-size:1.7rem;line-height:1.2}h2{margin:24px 0 6px;font-size:1.05rem;color:var(--head)}h3{margin:12px 0 4px;font-size:1rem}p{margin:6px 0}
@@ -33,7 +33,8 @@ ul,ol{margin:0;padding-left:24px}li{margin:4px 0}.muted,footer{color:var(--muted
 a{color:var(--head)}:focus-visible{outline:3px solid var(--head);outline-offset:2px}footer{max-width:560px;margin:16px auto;font-size:.9rem;text-align:center}
 form label{display:flex;gap:10px;align-items:flex-start;padding:8px 0}input[type=radio]{width:20px;height:20px;margin:3px 0;flex:none;accent-color:#c47f17}fieldset{margin:12px 0;padding:0;border:0}legend{padding:0;font-weight:700}
 .note{display:block}textarea{display:block;width:100%;margin-top:6px;padding:10px;border:1px solid var(--muted);border-radius:12px;background:var(--card);color:inherit;font:inherit}.error{font-weight:700;color:var(--head)}
-.plain{background:none;border:2px solid var(--line);color:inherit}.danger{background:#a13a1c;color:#fff}`;
+.plain{background:none;border:2px solid var(--line);color:inherit}.danger{background:#a13a1c;color:#fff}
+.likes{white-space:nowrap;font-weight:700}main .likes svg{width:18px;height:18px;margin-right:4px;vertical-align:-3px;fill:var(--heart)}.row{display:flex;gap:12px;align-items:center;justify-content:space-between}.row form{flex:none}.row .btn{width:auto;margin:4px 0;padding:8px 14px}`;
 
 /** Public Recipes is wider than a recipe, and has no card around it. */
 const LIST_STYLE = `main{max-width:920px;padding:4px 0;background:none;border:0;border-radius:0}h1{font-size:2rem}
@@ -42,7 +43,8 @@ nav{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.push{margin-left:auto}nav
 .books{display:grid;gap:12px;margin:16px 0;padding:0;list-style:none}.books li{margin:0}.books a{display:flex;height:100%;padding:16px 12px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:inherit;text-decoration:none}
 .books strong,.books span span{display:block}.books span span{font-size:.92rem}.books svg{flex:none}
 .grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.grid a{flex-direction:column;align-items:center;gap:10px;text-align:center}.grid svg{width:78px;height:122px}
-.list{gap:8px}.list a{align-items:center;gap:14px;padding:10px 14px}.list svg{width:34px;height:53px}.pages{justify-content:center}`;
+.list{gap:8px}.list a{align-items:center;gap:14px;padding:10px 14px}.list svg{width:34px;height:53px}.pages{justify-content:center}
+.list .likes{margin-left:auto}@media(max-width:480px){.order{gap:5px}.order a{padding:7px 9px}}`;
 
 const SITE = '<a href="https://brewhive.app">BrewHive</a>';
 
@@ -70,6 +72,9 @@ ${main}
 /** The book, cropped: the app's canvas leaves room around it for a shelf. */
 const book = (icons: string[], color: string) => `<svg viewBox="13 17 70 108" aria-hidden="true">${bookBody(icons, color)}</svg>`;
 
+const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3l-1.3-1.2C6 14.9 3 12.1 3 8.7 3 6 5.1 4 7.7 4c1.5 0 3 .7 4.3 2.1C13.3 4.7 14.8 4 16.3 4 18.9 4 21 6 21 8.7c0 3.4-3 6.2-7.7 10.4z"/></svg>';
+const plural = (n: number, word: string) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`;
+
 /** The recipe worded as Share words it. */
 function factsOf(shared: SharedRecipe): ShareFacts {
   const at = new Date(0).toISOString();
@@ -78,7 +83,7 @@ function factsOf(shared: SharedRecipe): ShareFacts {
   return recipeFacts(recipe, shared.batchSizeL === undefined ? '' : fmtVolume(shared.batchSizeL, shared.volumeUnit ?? 'gal'));
 }
 
-export function recipePage(shared: SharedRecipe, { address, id, code, addStart }: { address: string; id: string; code: string; addStart?: string }): string {
+export function recipePage(shared: SharedRecipe, { address, id, code, addStart, likes = null }: { address: string; id: string; code: string; addStart?: string; likes?: number | null }): string {
   const facts = factsOf(shared);
   const stats = statsLine(facts.stats.filter((s) => s.label !== 'ABV'));
   const abv = facts.stats.find((s) => s.label === 'ABV')?.value;
@@ -100,13 +105,16 @@ export function recipePage(shared: SharedRecipe, { address, id, code, addStart }
     meta('og:image:height', String(COVER_SIZE)),
     meta('og:image:alt', 'The recipe’s book, with its icon and color'),
   ].join('');
+  const add = e(`${addStart ? addStart + code : linkFor(code)}?public=${id}`);
   const list = (tag: 'ul' | 'ol', items: string[]) => `<${tag}>${items.map((i) => `<li>${e(i)}</li>`).join('')}</${tag}>`;
   const main = [
     `<div class="top">${book([shared.icon ?? '', ...(shared.extraIcons ?? [])], color)}<div><h1>${e(facts.name)}</h1>${facts.subtitle ? `<p class="muted">${e(facts.subtitle)}</p>` : ''}${abv ? `<p class="stats">${e(abv)} ABV</p>` : ''}</div></div>`,
     stats && `<p class="stats">${e(stats)}</p>`,
     shared.by && `<p class="muted">Shared by ${e(shared.by)}</p>`,
     shared.basedOn && `<p class="muted">Based on ${e(shared.basedOn.name)}${shared.basedOn.by ? ` by ${e(shared.basedOn.by)}` : ''}</p>`,
-    `<a class="btn" href="${e(`${addStart ? addStart + code : linkFor(code)}?public=${id}`)}">Add to BrewHive</a>`,
+    // Liking is in the app: without cookies or scripts, this page can't know who already did.
+    likes !== null && `<p>${likes ? `<span class="likes">${HEART}${plural(likes, 'like')}</span> · ` : ''}<a href="${add}">Like it in BrewHive</a></p>`,
+    `<a class="btn" href="${add}">Add to BrewHive</a>`,
     '<p class="muted">BrewHive is a free brew log for mead, cider and wine. It opens in your browser, with no account.</p>',
     facts.ingredients.length && `<h2>Ingredients</h2>${facts.ingredientStages.length ? facts.ingredientStages.map((s) => `<h3>${e(s.label)}</h3>${list('ul', s.items)}`).join('') : list('ul', facts.ingredients)}`,
     facts.steps.length && `<h2>Steps</h2>${list('ol', facts.steps)}`,
@@ -156,14 +164,14 @@ export function listPage({ recipes, more }: { recipes: Listed[]; more: boolean }
   const items = recipes.map((r) => {
     const kind = BEVERAGE_TYPES.find((t) => t.id === r.type)?.label;
     const about = [r.abv !== null && `${fmtPercent(r.abv)} ABV`, kind, now.view === 'list' && r.style !== kind && r.style].filter(Boolean).join(' · ');
-    return `<li><a href="/r/${r.id}">${book(r.icons, r.color)}<span><strong>${e(r.name)}</strong><span>${e(about)}</span>${r.by && `<span class="muted">by ${e(r.by)}</span>`}</span></a></li>`;
+    return `<li><a href="/r/${r.id}">${book(r.icons, r.color)}<span><strong>${e(r.name)}</strong><span>${e(about)}</span>${r.by && `<span class="muted">by ${e(r.by)}</span>`}</span>${r.likes ? `<span class="likes" role="img" aria-label="${plural(r.likes, 'like')}">${HEART}${r.likes.toLocaleString('en-US')}</span>` : ''}</a></li>`;
   });
   const none = now.q || now.type || now.page ? '<p>No recipes match. Try fewer words, or another kind.</p>' : '<p>Nothing is listed yet. In BrewHive, share a recipe and pick <strong>Public recipe</strong>.</p>';
   const main = [
     '<h1>Public recipes</h1>',
     `<form action="/recipes" role="search"><input type="search" name="q" value="${e(now.q)}" maxlength="60" placeholder="Search a name or ingredient" aria-label="Search a name or ingredient">${hidden('type', now.type ?? '')}${hidden('sort', now.sort, 'newest')}${hidden('view', now.view, 'list')}</form>`,
     `<nav aria-label="Kind">${link({ type: '' }, 'All', !now.type)}${OFFERED_TYPES.map((t) => link({ type: t.id }, t.label, now.type === t.id)).join('')}</nav>`,
-    `<nav aria-label="Order and view">${link({ sort: 'newest' }, 'Newest', now.sort === 'newest')}${link({ sort: 'name' }, 'Name', now.sort === 'name')}${link({ view: 'grid', page: now.page + 1 }, 'Grid', now.view === 'grid', 'push')}${link({ view: 'list', page: now.page + 1 }, 'List', now.view === 'list')}</nav>`,
+    `<nav class="order" aria-label="Order and view">${link({ sort: 'newest' }, 'Newest', now.sort === 'newest')}${link({ sort: 'liked' }, 'Most liked', now.sort === 'liked')}${link({ sort: 'name' }, 'Name', now.sort === 'name')}${link({ view: 'grid', page: now.page + 1 }, 'Grid', now.view === 'grid', 'push')}${link({ view: 'list', page: now.page + 1 }, 'List', now.view === 'list')}</nav>`,
     items.length ? `<ul class="books ${now.view}">${items.join('\n')}</ul>` : none,
     (now.page > 0 || more) && `<nav class="pages" aria-label="Pages">${now.page > 0 ? link({ page: now.page }, 'Previous') : ''}${more ? link({ page: now.page + 2 }, 'Next') : ''}</nav>`,
   ];
@@ -172,8 +180,8 @@ export function listPage({ recipes, more }: { recipes: Listed[]; more: boolean }
 
 const REASON_WORDS: Record<string, string> = { spam: 'Spam', harmful: 'Harmful', private: 'Personal information', rights: 'Shared without permission', other: 'Something else' };
 
-/** Only for whoever runs the server: it's the one place that shows what people wrote in their reports. */
-export function lookPage({ id, name, icons, color, listing, reports }: { id: string; name: string; icons: string[]; color: string; listing: Listing | null; reports: { reason: string; note: string; day: string }[] }): string {
+/** Only for whoever runs the server: it's the one place that shows what people wrote in their reports, and where likes came from. */
+export function lookPage({ id, name, icons, color, listing, reports, likes }: { id: string; name: string; icons: string[]; color: string; listing: Listing | null; reports: { reason: string; note: string; day: string }[]; likes: LikeReport }): string {
   const state = listing?.state ?? 'ok';
   const status = {
     hidden: 'Hidden from Public Recipes by reports',
@@ -181,13 +189,25 @@ export function lookPage({ id, name, icons, color, listing, reports }: { id: str
     cleared: `${listing?.wanted ? 'In Public Recipes' : 'Its owner took it off Public Recipes'}. You put it back, so reports can’t hide it again`,
     ok: listing?.wanted ? 'In Public Recipes' : 'Not in Public Recipes. Only people with the link find it',
   }[state];
-  const button = (act: string, label: string, cls = '') => `<form method="post"><input type="hidden" name="do" value="${act}"><button class="btn ${cls}">${label}</button></form>`;
+  const button = (act: string, label: string, cls = '', more = '') => `<form method="post"><input type="hidden" name="do" value="${act}">${more}<button class="btn ${cls}">${label}</button></form>`;
+  const { days, busy, removed, stopped } = likes;
+  const day = (d: LikeReport['days'][number]) =>
+    `<div class="row"><p><strong>${e(d.day)}</strong><br>${plural(d.likes, 'like')}${d.connections ? `, from ${plural(d.connections, 'connection')}` : ''}</p>${button('dropday', 'Remove', 'plain', `<input type="hidden" name="day" value="${e(d.day)}">`).replace('<button ', `<button aria-label="Remove the likes from ${e(d.day)}" `)}</div>`;
+  const aboutLikes = [
+    '<h2>Likes</h2>',
+    days.length ? days.map(day).join('') : '<p>No likes.</p>',
+    days.some((d) => d.connections) && '<p class="muted">Many likes from few connections can be one person. Which connection a like came from is forgotten after 30 days.</p>',
+    busy.likes > 0 && button('dropbusy', `Remove ${plural(busy.likes, 'like')} from ${plural(busy.connections, 'connection')} that gave ${busy.at} or more`, 'plain'),
+    removed > 0 && button('likesback', `Put ${plural(removed, 'removed like')} back`, 'plain'),
+    stopped ? `<p>This recipe takes no new likes.</p>${button('likes', 'Take new likes again', 'plain')}` : button('nolikes', 'Stop new likes', 'plain'),
+  ];
   const main = [
     `<div class="top">${book(icons, color)}<div><h1>${e(name)}</h1><p class="muted">${status}</p></div></div>`,
     `<p><a href="/r/${id}">See the recipe</a></p>`,
     `<h2>What people said</h2>${reports.map((r) => `<p class="notes"><strong>${REASON_WORDS[r.reason] ?? 'Something else'}:</strong> ${r.note ? `“${e(r.note)}”` : 'no comment'} <span class="muted">${e(r.day)}</span></p>`).join('') || '<p>No reports.</p>'}`,
     (state === 'hidden' || state === 'off') && button('back', 'Put it back'),
     listing && state !== 'off' && button('off', 'Keep it off the list', 'plain'),
+    ...(listing ? aboutLikes : []),
     button('delete', 'Delete the link', 'danger'),
     '<p class="muted">Keep this page’s address to yourself: anyone who has it can use these buttons.</p>',
   ];

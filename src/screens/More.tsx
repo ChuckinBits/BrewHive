@@ -4,9 +4,9 @@
 import { ShoppingBadges } from '../components/ShoppingBadges.tsx';
 import { amazonHere } from '../components/AmazonLinks.tsx';
 import { AMAZON_DISCLOSURE } from '../lib/amazon.ts';
-import { useRef, useState } from 'react';
-import { BackupTooBigError, LARGE_BACKUP_BYTES, backupFile, backupSize, downloadFile, openBackup } from '../db/backup.ts';
-import { BackupRefusedSheet, RestoreSheet, type PickedBackup } from '../components/RestoreSheet.tsx';
+import { useState } from 'react';
+import { LARGE_BACKUP_BYTES, backupFile, backupSize, downloadFile } from '../db/backup.ts';
+import { useRestoreFile } from '../components/RestoreSheet.tsx';
 import { CollapsibleCard } from '../components/CollapsibleCard.tsx';
 import { LessonList } from '../components/Lessons.tsx';
 import { saveSettings, useQuery, useSettings } from '../db/store.ts';
@@ -47,7 +47,6 @@ export function MoreScreen({ sync, toSharing }: { sync?: { code?: string }; toSh
   const lessonsDone = lessons.filter((l) => settings.lessons?.done.includes(l.id)).length;
   const syncState = useSyncState();
   const syncs = !!syncState && !syncState.removed;
-  const fileInput = useRef<HTMLInputElement>(null);
 
   const size = useQuery(backupSize);
   const owners = useQuery(linkOwners) ?? [];
@@ -68,19 +67,7 @@ export function MoreScreen({ sync, toSharing }: { sync?: { code?: string }; toSh
     }
   };
 
-  const [restoring, setRestoring] = useState<PickedBackup | null>(null);
-  const [refused, setRefused] = useState<File | null>(null);
-  /** Reads the file picked and shows what's in it; nothing is saved until Restore is tapped there. */
-  const pickBackup = async (file: File | undefined) => {
-    if (!file) return;
-    try {
-      setRestoring({ name: file.name, size: file.size, backup: await openBackup(file) });
-    } catch (error) {
-      if (error instanceof BackupTooBigError) setRefused(file);
-      else toast(error instanceof Error ? error.message : 'The backup could not be read.');
-    }
-    if (fileInput.current) fileInput.current.value = '';
-  };
+  const restoring = useRestoreFile({ onSaveFirst: () => void exportBackup(true) });
 
   return (
     <>
@@ -154,8 +141,8 @@ export function MoreScreen({ sync, toSharing }: { sync?: { code?: string }; toSh
           <strong>Calculators</strong>
           <span className="muted">
             {features.calculators
-              ? `ABV, honey and sugar, ${features.nutrients ? 'TOSNA nutrients, ' : ''}backsweetening, priming sugar, fortification, hydrometer temperature and refractometer readings.`
-              : `ABV, honey and sugar${features.nutrients ? ', TOSNA nutrients' : ''} and backsweetening.`}
+              ? `ABV, honey and sugar, ${features.nutrients ? 'nutrients, ' : ''}backsweetening, sulfite, acid, priming sugar, fortification, hydrometer temperature and refractometer readings.`
+              : `ABV, honey and sugar${features.nutrients ? ', nutrients' : ''} and backsweetening.`}
           </span>
         </span>
         <Icon name="chevron" size={18} />
@@ -215,12 +202,12 @@ export function MoreScreen({ sync, toSharing }: { sync?: { code?: string }; toSh
             <span className="backup-size">about {formatBytes(size?.dataBytes ?? 0)}</span>
           </button>
         )}
-        <button type="button" className="btn" onClick={() => fileInput.current?.click()}>
+        <button type="button" className="btn" onClick={restoring.choose}>
           <Icon name="upload" size={20} />
           Restore from a backup file
         </button>
         <p className="field-hint">Restoring adds the backup to what's here; it doesn't wipe your batches and recipes. If the same one is in both, the newer copy is kept. You see every change before anything is saved.</p>
-        <input name="backup-file" ref={fileInput} type="file" accept="application/json,.json,application/zip,.zip" className="visually-hidden" tabIndex={-1} aria-label="Backup file" onChange={(e) => void pickBackup(e.target.files?.[0])} />
+        {restoring.sheets}
       </section>
 
       <section className="card" aria-label="Lessons">
@@ -282,18 +269,6 @@ export function MoreScreen({ sync, toSharing }: { sync?: { code?: string }; toSh
           </>
         )}
       </footer>
-
-      {restoring && <RestoreSheet picked={restoring} onSaveFirst={() => exportBackup(true)} onClose={() => setRestoring(null)} />}
-      {refused && (
-        <BackupRefusedSheet
-          file={refused}
-          onAnother={() => {
-            setRefused(null);
-            fileInput.current?.click();
-          }}
-          onClose={() => setRefused(null)}
-        />
-      )}
     </>
   );
 }

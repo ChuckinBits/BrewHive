@@ -193,8 +193,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await sheet().getByRole('group', { name: 'Kind of gear' }).getByRole('button', { name: 'Vessel' }).click();
   ok((await sheet().getByRole('combobox', { name: 'Gear' }).count()) === 0 && (await sheet().getByLabel('Type').count()) === 1, 'a vessel asks for its type and capacity, not your vessels');
   await sheet().getByLabel('Type').selectOption('carboy'); await sheet().getByRole('textbox', { name: 'Capacity' }).fill('5');
-  ok(await until(async () => (await sheet().getByRole('group', { name: 'Add more to' }).getByRole('button').allTextContents()).join() === '5 gal carboy'), 'names you use for 5 gal carboys are offered: 5 gal carboy');
-  await sheet().getByRole('group', { name: 'Add more to' }).getByRole('button', { name: '5 gal carboy' }).click();
+  ok(await until(async () => (await sheet().getByRole('group', { name: 'Add more to' }).getByRole('button').allTextContents()).sort().join() === '5 gal carboy,5 gal carboy B'), 'names you use for 5 gal carboys are offered');
+  await sheet().getByRole('group', { name: 'Add more to' }).getByRole('button', { name: '5 gal carboy', exact: true }).click();
   ok((await sheet().getByLabel('Name').inputValue()) === '5 gal carboy', 'picking one fills in the name');
   await sheet().getByLabel('How many (optional)').fill('2');
   await p.screenshot({ path: out + '/shopping-vessel.png' });

@@ -2,6 +2,7 @@
 // only a starting point: the amount logged is whatever is typed, and batches vary.
 
 import { fmtAmount } from './stock.ts';
+import { CAMPDEN_GRAMS } from './wine.ts';
 
 export type Stabilizer = 'campden' | 'kmeta' | 'sorbate';
 
@@ -15,11 +16,11 @@ export function stabilizerOf(name: string): Stabilizer | null {
 }
 
 /**
- * Doses per US gallon, in each unit they're measured in: 1 Campden tablet; K-meta by weight, about
- * 0.33 g (¼ tsp for 5 gallons, too little to measure in teaspoons for one); ½ tsp sorbate.
+ * Doses per US gallon, in each unit they're measured in: K-meta by weight, about
+ * 0.33 g (50 ppm of SO2, ¼ tsp for 5 gallons, too little to measure in teaspoons for one); the same in Campden tablets; ½ tsp sorbate.
  */
 const PER_GALLON: Record<Stabilizer, Record<string, number>> = {
-  campden: { '': 1 },
+  campden: { '': 0.33 / CAMPDEN_GRAMS },
   kmeta: { g: 0.33, tsp: 0.05 },
   sorbate: { tsp: 0.5 },
 };
@@ -47,7 +48,7 @@ export function usualQuantity(kind: Stabilizer, gallons: number | null, unit: st
 
 /** "Usual for 3 gal: 3 tablets" or "Usual for 1 gal: 0.3 g", in the unit picked when it's one it's measured in. */
 export function usualHint(kind: Stabilizer, gallons: number | null, volume: string, unit?: string): string {
-  if (gallons == null || !(gallons > 0)) return kind === 'campden' ? 'Usually 1 tablet a gallon.' : kind === 'kmeta' ? 'Usually about 0.3 g a gallon (¼ tsp for 5 gallons).' : 'Usually ½ tsp a gallon.';
+  if (gallons == null || !(gallons > 0)) return kind === 'campden' ? 'Usually 1 tablet for a gallon, 4 for 5 gallons.' : kind === 'kmeta' ? 'Usually about 0.3 g a gallon (¼ tsp for 5 gallons).' : 'Usually ½ tsp a gallon.';
   const dose = usualDose(kind, gallons, unit);
   const amount = dose.unit === '' ? `${dose.quantity} ${dose.quantity === 1 ? 'tablet' : 'tablets'}` : fmtAmount(dose.quantity, dose.unit);
   return `Usual for ${volume}: ${amount}.`;

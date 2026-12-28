@@ -35,10 +35,10 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => (await p.getByRole('heading', { name: 'Honey' }).count() === 1 && await p.getByRole('heading', { name: 'Yeast' }).count() === 1)), 'grouped by category');
   await p.screenshot({ path: out + '/31-list.png' });
   await p.getByRole('searchbox', { name: 'Search ingredients' }).fill('lalvin');
-  ok(await until(async () => (await p.locator('.library-row').count() === 6)), 'search finds the six Lalvin yeasts');
+  ok(await until(async () => (await p.locator('.library-row').count() === 7)), 'search finds the seven Lalvin yeasts');
   await p.getByRole('searchbox', { name: 'Search ingredients' }).fill('');
   await p.getByRole('group', { name: 'Category' }).getByRole('button', { name: /^Nutrients/ }).click();
-  ok(await until(async () => (await p.locator('.library-row').count() === 4 && await p.getByRole('heading', { name: 'Honey' }).count() === 0)), 'the Nutrients chip shows only nutrients');
+  ok(await until(async () => (await p.locator('.library-row').count() === 5 && await p.getByRole('heading', { name: 'Honey' }).count() === 0)), 'the Nutrients chip shows only nutrients');
 
   // Add one in the selected category
   await p.getByRole('link', { name: 'Add ingredient' }).click(); await p.waitForSelector('form');

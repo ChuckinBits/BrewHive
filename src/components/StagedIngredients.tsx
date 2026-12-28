@@ -15,7 +15,7 @@ import { groupRepeats, type LineGroup } from '../lib/groupLines.ts';
 import { groupByStage, ingredientStageLabel, joinAmount, splitAmount } from '../lib/stages.ts';
 import { CategoryChips, IngredientForm } from '../screens/Ingredients.tsx';
 import { averageCost, fmtAmount, needFor, type Ledger } from '../lib/stock.ts';
-import { doseWhen, type Dose as ScheduledDose } from '../lib/nutrients.ts';
+import { doseWhen, doseWith, type Dose as ScheduledDose } from '../lib/nutrients.ts';
 import { doseAmount, doseFromTotal, doseTotal } from '../lib/dose.ts';
 import { useStock } from '../lib/useStock.ts';
 import { StockCard } from './StockCard.tsx';
@@ -35,6 +35,8 @@ export interface DoseSchedule {
   going: boolean;
   /** Under the doses: which schedule it is, and Change or Remove it. */
   foot: ReactNode;
+  /** Fermaid O on the TOSNA schedule, which its row says. */
+  tosna: boolean;
 }
 
 /** A dosed ingredient's additions by dose number, then any that aren't part of the schedule. */
@@ -60,9 +62,9 @@ function StageRows({ lines, added, row, status, note, schedule }: {
 }) {
   // Rows tapped open or closed; the rest are closed, except nutrient doses still to give.
   const [tapped, setTapped] = useState<ReadonlyMap<string, boolean>>(new Map());
-  const doseOf = (line: IngredientLine) => schedule?.doses.find((d) => d.line.id === line.id);
+  const doseOf = (line: IngredientLine) => (schedule ? doseWith(schedule.doses, line.id) : undefined);
   // The schedule's own line goes under the row its last dose is in.
-  const lastDose = schedule?.doses.at(-1)?.line.id;
+  const lastDose = schedule?.doses.at(-1)?.parts.at(-1)?.line.id;
   const id = useId();
   return (
     <ul className="staged-list">
@@ -76,7 +78,7 @@ function StageRows({ lines, added, row, status, note, schedule }: {
             </li>
           );
         const doses = g.lines.flatMap((l) => doseOf(l) ?? []);
-        const isOpen = tapped.get(g.key) ?? (!!schedule?.going && doses.some((d) => !d.logged));
+        const isOpen = tapped.get(g.key) ?? (!!schedule?.going && doses.some((d) => d.parts.some((p) => !p.logged && g.lines.includes(p.line))));
         const done = added != null && g.lines.every((l) => added.has(l.id));
         return (
           <li key={g.key}>
@@ -88,7 +90,7 @@ function StageRows({ lines, added, row, status, note, schedule }: {
                 <span className="staged-name">{g.name}</span>
                 <span className="staged-group-count">
                   {g.lines.length} {doses.length === g.lines.length ? 'doses' : 'additions'}
-                  {isOpen && doses.length > 0 && schedule?.going && ' · TOSNA'}
+                  {isOpen && doses.length > 0 && schedule?.going && schedule.tosna && ' · TOSNA'}
                   {note?.(g)}
                 </span>
               </span>
@@ -235,7 +237,7 @@ const MOVE_LABEL: Record<IngredientStage, string> = { primary: 'Primary', second
  * them on the timeline. The next stage that has ingredients offers to move the batch on to it.
  */
 export function LoggableIngredients({ lines, current, logUpTo = current, added, onLog, onMoveTo, canAdd = true, stockFor, schedule }: LoggableProps) {
-  const doseOf = (line: IngredientLine) => (schedule?.going ? schedule.doses.find((d) => d.line.id === line.id) : undefined);
+  const doseOf = (line: IngredientLine) => (schedule?.going ? doseWith(schedule.doses, line.id) : undefined);
   const groups = groupByStage(lines);
   const reached = (stage: IngredientStage) => stageReached(stage, current);
   const next = onMoveTo ? groups.find((g) => !reached(g.stage))?.stage : undefined;

@@ -15,6 +15,7 @@ import { navigate } from '../lib/router.tsx';
 
 const SORTS = [
   { id: 'newest', label: 'Newest' },
+  { id: 'liked', label: 'Most liked' },
   { id: 'name', label: 'Name' },
 ];
 const TYPING_MS = 350;
@@ -73,8 +74,8 @@ export function PublicRecipesScreen({ q, type }: { q: string; type: string }) {
       visual: <Book icon={icon} extraIcons={r.icons.slice(1)} color={r.color || getFlavor(icon).color} />,
       icons: r.icons.length ? r.icons : [icon],
       title: r.name,
-      subtitle: [view === 'shelf' && r.abv != null && `${fmtPercent(r.abv)} ABV`, view === 'list' && r.style ? r.style : kind, r.by && `by ${r.by}`].filter(Boolean).join(' · '),
-      meta: r.abv != null ? fmtPercent(r.abv) : undefined,
+      subtitle: [r.abv != null && (view === 'shelf' ? `${fmtPercent(r.abv)} ABV` : fmtPercent(r.abv)), view === 'list' && r.style ? r.style : kind, r.by && `by ${r.by}`].filter(Boolean).join(' · '),
+      likes: r.likes || undefined,
       rating: null,
     };
   });

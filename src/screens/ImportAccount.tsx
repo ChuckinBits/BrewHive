@@ -2,12 +2,13 @@
 // else comes with them. Tapping one opens the same preview as a single batch's (see Import.tsx).
 
 import { useMemo, useState, type Dispatch, type SetStateAction } from 'react';
-import { batches, ingredients, useQuery } from '../db/store.ts';
+import { batches, ingredients, useFeature, useQuery, useSettings } from '../db/store.ts';
 import { saveImport, undoImport } from '../db/importBatch.ts';
 import { statusLabel, type LibraryIngredient } from '../db/types.ts';
 import { Switch, toast } from '../components/ui.tsx';
 import { FlavorIcons } from '../icons/FlavorIcon.tsx';
 import { Icon } from '../icons/Icon.tsx';
+import { splitsOffNote } from '../lib/features.ts';
 import { batchAbv } from '../lib/batch.ts';
 import { listNames } from '../lib/equipment.ts';
 import { fmtDate, fmtPercent, fmtVolume, newId, plural } from '../lib/format.ts';
@@ -52,6 +53,8 @@ const APART_MS = 5000;
 export function ImportAccount({ account, picks, chosen, onChosen, toCellar, onToCellar, addIngredients, onAddIngredients, onOtherFile }: Props) {
   const existing = useQuery(() => batches.list()) ?? [];
   const library = useQuery(() => ingredients.list());
+  const settings = useSettings();
+  const splittingOn = useFeature('splitting');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -66,6 +69,7 @@ export function ImportAccount({ account, picks, chosen, onChosen, toCellar, onTo
   const reminders = total((r) => r.reminders.length);
   const thinned = kept.reduce((sum, b) => sum + b.thinned, 0);
   const skipped = kept.reduce((sum, b) => sum + b.skipped, 0);
+  const splits = kept.filter((b) => b.split).length;
   const starts = account.batches.map((b) => b.startDate).sort();
 
   const toggle = (id: string) =>
@@ -115,6 +119,7 @@ export function ImportAccount({ account, picks, chosen, onChosen, toCellar, onTo
       </section>
 
       {photos > 0 && <p className="field-hint">MeadCorner keeps photos online, where BrewHive can't download them. You can add them to their entries afterwards.</p>}
+      {!splittingOn && splits > 0 && <p className="field-hint import-split-off">{splitsOffNote(settings, `${plural(splits, 'batch', 'batches')} ${splits === 1 ? 'looks' : 'look'} like ${splits === 1 ? 'it was' : 'they were'} split. ${splits === 1 ? 'It comes in' : 'Each comes in'}`)}</p>}
       {thinned > 0 && <p className="field-hint">Each hydrometer's first reading comes in, then its last one each day. {thinned.toLocaleString()} in between {thinned === 1 ? 'is' : 'are'} left out.</p>}
       {skipped > 0 && <p className="field-hint">{plural(skipped, 'entry', 'entries')} couldn't be read, such as a reading with no value, and {skipped === 1 ? 'is' : 'are'} left out.</p>}
 

@@ -233,11 +233,52 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 6000)) => {
   await p3.getByRole('button', { name: 'Start' }).click();
   ok(await until(async () => (await p3.getByRole('button', { name: 'Load sample data' }).count()) === 1), 'not shown around: an empty shelf');
   ok((await p3.getByRole('region', { name: /^Lesson: / }).count()) === 0, 'and no lesson');
+  ok((await p3.locator('.bring-in .bring-row strong').allInnerTexts()).join() === 'Restore a BrewHive backup,Sync with another device,Import from MeadCorner', 'the empty shelf has the ways to bring in a brew log');
+  await p3.screenshot({ path: out + '/empty-shelf.png' });
   await p3.getByRole('button', { name: 'Load sample data' }).click();
   await p3.getByText('Sample data added').waitFor();
   ok(await noCard(p3), 'with batches on the shelf, still no card about lessons');
   await p3.goto(BASE + '/#/settings');
   ok((await p3.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Advanced' }).getAttribute('aria-pressed')) === 'true', 'in the mode picked');
+
+  // Bringing in a brew log from the welcome
+  const newcomer = async () => {
+    const c = await b.newContext({ viewport: { width: 390, height: 844 } });
+    await c.addInitScript(() => { window.__brewhiveWelcome = true; });
+    const q = await c.newPage(); q.on('pageerror', (e) => errors.push(e.message));
+    await q.goto(BASE + '/'); await q.getByRole('heading', { name: 'Welcome to BrewHive' }).waitFor();
+    await q.getByRole('radio', { name: 'Cider', exact: true }).click();
+    await q.getByRole('radio', { name: /^Advanced/ }).click();
+    await q.getByRole('button', { name: /^Already have a brew log/ }).click();
+    return q;
+  };
+  const picked = async (q) => { await q.goto(BASE + '/#/more'); return text(q.locator('[data-tour="more-settings"]')); };
+  const at = '2026-01-02T00:00:00.000Z';
+  const base = { createdAt: at, updatedAt: at, deletedAt: null };
+  const recipe = { ...base, id: 'r1', name: 'Backed Up Mead', beverageType: 'mead', style: '', icon: 'traditional', batchVolumeL: 4, ingredients: [], steps: [], notes: '' };
+  const restore = async (settings) => {
+    const q = await newcomer();
+    const backup = { app: 'brewhive', formatVersion: 1, exportedAt: at, data: { recipes: [recipe], ...(settings ? { settings: [{ id: 'app', ...settings }] } : {}) } };
+    await q.locator('input[name=backup-file]').setInputFiles({ name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)) });
+    const sheet = q.getByRole('dialog', { name: 'Restore this backup?' }); await sheet.waitFor();
+    ok((await q.locator('.welcome').count()) === 1, 'a backup shows what is in it, still on the welcome');
+    await sheet.getByRole('button', { name: 'Restore', exact: true }).click();
+    ok(await until(async () => (await q.locator('.welcome').count()) === 0), 'restoring it ends the welcome');
+    ok(await until(async () => (await q.getByText(/^Backup restored/).count()) === 1), 'and says so');
+    await q.goto(BASE + '/#/recipes');
+    ok(await until(async () => (await q.getByText('Backed Up Mead').count()) > 0), 'its recipe is there');
+    return q;
+  };
+  let q = await restore({ units: 'metric', theme: 'system', currency: 'USD', mode: 'simple', brews: 'wine' });
+  ok(/Simple · Wine · Metric/.test(await picked(q)), 'with the settings from the backup, not the ones picked: ' + (await picked(q)));
+  await q.reload(); await q.getByRole('navigation', { name: 'Main' }).waitFor();
+  ok((await q.locator('.welcome').count()) === 0, 'and no welcome after a reload');
+  q = await restore(null);
+  ok(/Advanced · Cider/.test(await picked(q)), 'a backup with no settings keeps what was picked');
+  q = await newcomer();
+  await q.getByRole('button', { name: /^Import from MeadCorner/ }).click();
+  await q.getByRole('heading', { name: 'From MeadCorner' }).waitFor();
+  ok(/Advanced · Cider/.test(await picked(q)), 'MeadCorner goes straight to its file, with what was picked');
 
   ok(errors.length === 0, 'no page errors ' + errors.join(' | '));
   await b.close();

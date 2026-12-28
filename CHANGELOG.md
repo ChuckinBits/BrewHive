@@ -7,6 +7,61 @@ versions are releases within a milestone.
 
 ## Unreleased
 
+## v0.4.6 – 2026-12-27
+
+### Getting started
+
+- **Already have a brew log?** on the welcome screen, in place of "I already use BrewHive", which only
+  worked with sync. Restore a BrewHive backup file, sync with another device, or import from MeadCorner
+  (your whole account, or one batch).
+- A backup or sync brings your settings along. MeadCorner uses what you picked on the welcome screen.
+- **An empty Batches page** has the same three ways in, under Start a batch.
+- In Simple, importing a batch that was split says it comes in as one, and how to bring in its parts.
+
+### Wine and cider
+
+- **Fermaid K and DAP:** the Nutrients calculator plans them in two doses, at 24 hours and at the
+  1/3 sugar break, and takes off the nitrogen (YAN) your juice already has. Wine and cider start on
+  it; mead stays on Fermaid O. **Log it** on a dose logs both.
+- **Sulfite calculator:** the free SO₂ your pH needs, and the grams of K-meta or the Campden tablets
+  to get there.
+- **Acid calculator:** tartaric or malic acid to raise the acidity, potassium bicarbonate to lower it.
+- **pH and acid:** a pH entry can also have your acid (TA) and free SO₂, and the calculators start
+  from your last one.
+- **Malolactic,** started or finished, on wine and cider. While it's going, Stabilized and the Sulfite
+  calculator say to hold the sulfite, and once there's been one, to leave the sorbate out.
+- **Pressed,** on wine, for the day it comes off the skins.
+- **Daily reminders,** for punching down.
+- **23 more starter ingredients,** like Fermax, wine grapes, sweet cider, pears, elderflower, cider and red
+  wine yeasts, malolactic bacteria, kieselsol and oak chips. They're added to your list by themselves.
+- **A wine in the sample data:** Backyard Merlot, six weeks in. If you have the sample data already,
+  clear it and add it again to see it.
+- Campden in Stabilized now gives the same sulfite as K-meta: 4 tablets for 5 gallons, where it said 5.
+
+### Public recipes
+
+- **Like public recipes:** a heart on each recipe in Public Recipes, with how many like it. Tap
+  again to take it back. **Most liked** is a new way to sort, in the app and on
+  [the web page](https://cloud.brewhive.app/recipes), and Statistics shows the likes your own
+  recipes got. There's no account: your device makes a random code for each recipe you like, so
+  it counts once and nobody can see what else you liked.
+- In the list of public recipes, the ABV is under the name, so long names have more room.
+- A shared recipe's version is on the line under its book, so more of the recipe fits on the screen.
+- **For your own server:** one connection can give a recipe 10 likes in 30 days, and 30 likes in a
+  day send an alert. The private page shows where likes came from, and can leave some out, put them
+  back or stop new ones.
+
+### README
+
+- **A shorter README,** with moving pictures of the shelf, a batch and the cellar. Hosting a copy of
+  your own is now in [docs/hosting.md](docs/hosting.md), and how the code is organized is in
+  [CONTRIBUTING.md](CONTRIBUTING.md#how-the-code-is-organized).
+
+**Updating from v0.4.5:** nothing to do. Your brew log, recipes and photos carry over as they are,
+and the new starter ingredients join your list by themselves. If you have the sample data, clear it
+and add it again to see Backyard Merlot. On your own server, the tables for likes are made the first
+time the new version runs. Sync is still being tested on brewhive.app and takes a code there.
+
 ## v0.4.5 – 2026-12-26
 
 ### What you mostly brew

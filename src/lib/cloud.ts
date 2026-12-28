@@ -2,7 +2,7 @@
 // back and deleting it.
 // Nothing here runs until someone makes, opens or deletes a short link.
 
-import type { ShortLink } from '../db/types.ts';
+import type { Like, ShortLink } from '../db/types.ts';
 import { cloudConfig } from './cloudAddress.ts';
 import { isDemo } from './demo.ts';
 import { idOf, lock, newDeleteCode, newPublicId, newSecret, publicIdIn, sha256, unlock } from './shortLink.ts';
@@ -54,6 +54,9 @@ const MESSAGES: Record<string, string> = {
   big: 'This recipe is too big for a short link. Send the recipe file instead.',
   missing: 'This link doesn’t open a recipe.',
   code: 'This device can’t delete that link: its delete code doesn’t match.',
+  fastlikes: 'That’s a lot of taps at once. Wait a minute, then try again.',
+  manylikes: 'This recipe has had many likes from your network lately, so it can’t take another for now.',
+  nolikes: 'This recipe isn’t taking new likes right now.',
   listfull: 'Public Recipes has taken all the new recipes it can today. Try again tomorrow.',
   busy: 'BrewHive Cloud is having trouble right now. Try again in a little while.',
 };
@@ -98,12 +101,25 @@ export async function makePublicLink(code: string, about: { version?: number; co
 }
 
 /** The recipe's code from a public link. */
-export async function openPublicLink(id: string): Promise<string> {
+export const openPublicLink = async (id: string): Promise<string> => (await openPublic(id)).code;
+/** With how many like it, or null when it isn't in Public Recipes. */
+export async function openPublic(id: string): Promise<{ code: string; likes: number | null }> {
   const response = await ask(`/links/${id}`, {}, publicAddress);
-  const { data } = (await response.json().catch(() => ({}))) as { data?: string };
+  const { data, likes } = (await response.json().catch(() => ({}))) as { data?: string; likes?: number };
   if (typeof data !== 'string') throw new CloudError('busy');
-  return data;
+  return { code: data, likes: typeof likes === 'number' ? likes : null };
 }
+
+async function askLikes(id: string, options: RequestInit = {}): Promise<number> {
+  const response = await ask(`/links/${id}/like`, options, publicAddress);
+  const { likes } = (await response.json().catch(() => ({}))) as { likes?: number };
+  if (typeof likes !== 'number') throw new CloudError('busy');
+  return likes;
+}
+/** How many like a public recipe, or null when it isn't listed or there's no answer: nice to know, and no more. */
+export const likesOf = (id: string): Promise<number | null> => askLikes(id).catch(() => null);
+/** Likes it, or takes that back, and gives how many like it now. */
+export const sendLike = ({ id, code }: Like, on: boolean): Promise<number> => askLikes(id, { method: on ? 'POST' : 'DELETE', headers: { Authorization: `Bearer ${code}` } });
 
 /** The recipe's code from a short link. */
 export async function openShortLink(secret: string): Promise<string> {
@@ -134,12 +150,13 @@ export interface ListingStatus {
   /** How often it was opened and added while it was listed. */
   views: number;
   added: number;
+  likes: number;
 }
 
 async function askListing(link: ShortLink, method: string): Promise<ListingStatus> {
   const response = await ask(`/list/${link.secret}`, { method, headers: { Authorization: `Bearer ${link.deleteCode}` } }, publicAddress);
-  const { listed, state, views, added } = (await response.json().catch(() => ({}))) as Partial<ListingStatus>;
-  return { listed: listed === true, state: state ?? 'ok', views: views ?? 0, added: added ?? 0 };
+  const { listed, state, views, added, likes } = (await response.json().catch(() => ({}))) as Partial<ListingStatus>;
+  return { listed: listed === true, state: state ?? 'ok', views: views ?? 0, added: added ?? 0, likes: likes ?? 0 };
 }
 export const listingOf = (link: ShortLink): Promise<ListingStatus> => askListing(link, 'GET');
 export const setListed = (link: ShortLink, on: boolean): Promise<ListingStatus> => askListing(link, on ? 'POST' : 'DELETE');
@@ -154,6 +171,7 @@ export interface PublicRecipe {
   abv: number | null;
   icons: string[];
   color: string;
+  likes?: number;
 }
 
 export async function searchPublic(search: { q: string; type: string; sort: string; page: number }): Promise<{ recipes: PublicRecipe[]; more: boolean }> {

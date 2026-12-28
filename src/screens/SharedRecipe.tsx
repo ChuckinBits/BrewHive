@@ -6,6 +6,7 @@ import { batches, categoriesOf, ingredients, recipes, useFeature, useQuery, useS
 import { saveSharedRecipe, undoSharedRecipe, type SharedRecords } from '../db/importRecipe.ts';
 import { BEVERAGE_TYPES, type Recipe } from '../db/types.ts';
 import { ChangeList } from '../components/Versions.tsx';
+import { LikeButton, LikeCount } from '../components/Likes.tsx';
 import { Book } from '../components/Vessels.tsx';
 import { Field, Stat, TopBar, toast } from '../components/ui.tsx';
 import { DEFAULT_FLAVOR, getFlavor } from '../icons/FlavorIcon.tsx';
@@ -29,7 +30,7 @@ import {
   updateFromShared,
   type SharedRecipe,
 } from '../lib/recipeShare.ts';
-import { CloudError, countAdded, linkUrl, openPublicLink, openShortLink, publicLinkIn, reportUrl, shortLinkFor } from '../lib/cloud.ts';
+import { CloudError, countAdded, likesOf, linkUrl, openPublic, openPublicLink, openShortLink, publicLinkIn, reportUrl, shortLinkFor } from '../lib/cloud.ts';
 import { goBack, navigate, useFrom, withFrom } from '../lib/router.tsx';
 import { fmtAgeFor } from '../lib/share.ts';
 import { PUBLIC_ID, secretIn } from '../lib/shortLink.ts';
@@ -129,12 +130,21 @@ function inIosBrowser(): boolean {
   return ios && !(navigator as { standalone?: boolean }).standalone && !window.matchMedia('(display-mode: standalone)').matches;
 }
 
+interface Opened {
+  shared: SharedRecipe;
+  /** How many like it. Null when it isn't in Public Recipes, or that isn't known. */
+  likes: number | null;
+}
+
 /** The recipe from a short link. Every way of there being none says the same: nothing tells them apart from here. */
-async function fromShortLink(short: string): Promise<SharedRecipe> {
-  if (PUBLIC_ID.test(short)) return decodeShared(await openPublicLink(short));
+async function fromShortLink(short: string): Promise<Opened> {
+  if (PUBLIC_ID.test(short)) {
+    const { code, likes } = await openPublic(short);
+    return { shared: await decodeShared(code), likes };
+  }
   const secret = secretIn(`#/s/${short}`);
   if (!secret) throw new CloudError('missing');
-  return decodeShared(await openShortLink(secret));
+  return { shared: await decodeShared(await openShortLink(secret)), likes: null };
 }
 
 /** Why a short link didn't open, and whether trying again could help. */
@@ -149,24 +159,30 @@ function shortProblem(e: unknown): { title: string; text: string; again: boolean
 
 /** `from` is the public link a code came with, from its page or pasted into Import. */
 export function SharedRecipeScreen({ code = '', short, from, isNew }: { code?: string; short?: string; from?: string | null; isNew: boolean }) {
-  const [shared, setShared] = useState<SharedRecipe | null>(null);
+  const [opened, setOpened] = useState<Opened | null>(null);
   const [error, setError] = useState('');
   const [problem, setProblem] = useState<ReturnType<typeof shortProblem> | null>(null);
   const [tries, setTries] = useState(0);
   useEffect(() => {
     let live = true;
-    setShared(null);
+    setOpened(null);
     setError('');
     setProblem(null);
     // Only the code itself: a chat may have taken a full stop or a bracket into the link with it.
-    (short !== undefined ? fromShortLink(short) : decodeShared(codeIn(`#/r/${code}`) ?? code)).then(
-      (r) => live && setShared(r),
+    const inLink = async (): Promise<Opened> => ({ shared: await decodeShared(codeIn(`#/r/${code}`) ?? code), likes: null });
+    (short !== undefined ? fromShortLink(short) : inLink()).then(
+      (r) => {
+        if (!live) return;
+        setOpened(r);
+        // The recipe came in the link itself, so it shows without waiting for its likes.
+        if (short === undefined && from && PUBLIC_ID.test(from)) void likesOf(from).then((likes) => live && likes !== null && setOpened({ ...r, likes }));
+      },
       (e) => live && (short !== undefined ? setProblem(shortProblem(e)) : setError(messageOf(e, 'This link could not be read.'))),
     );
     return () => {
       live = false;
     };
-  }, [code, short, tries]);
+  }, [code, short, from, tries]);
 
   if (problem) {
     return (
@@ -194,7 +210,7 @@ export function SharedRecipeScreen({ code = '', short, from, isNew }: { code?: s
       </>
     );
   }
-  if (!shared) {
+  if (!opened) {
     return (
       <>
         <TopBar title="Shared recipe" back="/recipes" />
@@ -208,10 +224,10 @@ export function SharedRecipeScreen({ code = '', short, from, isNew }: { code?: s
   }
   const secret = short === undefined ? null : secretIn(`#/s/${short}`);
   const publicId = short !== undefined && PUBLIC_ID.test(short) ? short : undefined;
-  return <Preview key={short ?? code} shared={shared} shortLink={publicId ? linkUrl({ secret: publicId, public: true }) : secret ? shortLinkFor(secret) : undefined} publicId={publicId} countAs={publicId ?? (from && PUBLIC_ID.test(from) ? from : undefined)} isNew={isNew} />;
+  return <Preview key={short ?? code} shared={opened.shared} likes={opened.likes} shortLink={publicId ? linkUrl({ secret: publicId, public: true }) : secret ? shortLinkFor(secret) : undefined} publicId={publicId} countAs={publicId ?? (from && PUBLIC_ID.test(from) ? from : undefined)} isNew={isNew} />;
 }
 
-function Preview({ shared, shortLink, publicId, countAs, isNew }: { shared: SharedRecipe; shortLink?: string; publicId?: string; countAs?: string; isNew: boolean }) {
+function Preview({ shared, likes, shortLink, publicId, countAs, isNew }: { shared: SharedRecipe; likes: number | null; shortLink?: string; publicId?: string; countAs?: string; isNew: boolean }) {
   const settings = useSettings();
   const versionsOn = useFeature('versions');
   const pasted = useFrom() != null;
@@ -285,7 +301,9 @@ function Preview({ shared, shortLink, publicId, countAs, isNew }: { shared: Shar
 
   return (
     <>
-      <TopBar title={shared.name} back="/recipes" />
+      <TopBar title={shared.name} back="/recipes">
+        {countAs && likes !== null && (standing.is === 'yours' ? likes > 0 && <LikeCount likes={likes} /> : <LikeButton key={countAs} id={countAs} likes={likes} />)}
+      </TopBar>
       <section className="hero">
         <Book icon={icon} extraIcons={shared.extraIcons} color={color} size={120} />
         <p className="hero-sub">
@@ -297,9 +315,7 @@ function Preview({ shared, shortLink, publicId, countAs, isNew }: { shared: Shar
           {shared.style || BEVERAGE_TYPES.find((t) => t.id === shared.type)?.label}
           {shared.batchSizeL !== undefined && ` · ${fmtVolumeBoth(shared.batchSizeL, unit, volumeUnitOf(settings))}`}
           {shared.ageFor && ` · Age ${fmtAgeFor(shared.ageFor)}`}
-        </p>
-        <p className="hero-version">
-          <span className="version-tag">{label}</span>
+          {` · ${label}`}
         </p>
         {shared.basedOn && (
           <p className="hero-version">
