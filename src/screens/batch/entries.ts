@@ -45,7 +45,7 @@ export function eventValue(event: BatchEvent, settings: Settings): string {
     return parts.filter(Boolean).join(' · ');
   }
   if (event.value == null) return '';
-  if (event.type === 'gravity') return fmtSG(event.value);
+  if (event.type === 'gravity') return event.brix != null ? `${fmtSG(event.value)} · ${event.brix} °Brix` : fmtSG(event.value);
   if (event.type === 'feeding' || event.type === 'backsweeten') return `→ ${fmtSG(event.value)}`;
   if (event.type === 'temperature') return fmtTempBoth(event.value, event.tempUnit, settings.tempUnit);
   if (event.type === 'estimate') return `≈ ${fmtPercent(event.value)}`;

@@ -77,8 +77,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
 
     // Done opens the reading form on the batch; saving it ticks the reminder off
     await due.locator('.due-item').filter({ hasText: 'Take a reading' }).getByRole('button', { name: 'Done' }).click();
-    ok(await until(async () => p.url() === bramble && (await sheet().getByLabel('Specific gravity').count()) === 1), 'Done: the batch, with a reading ready to log');
-    await sheet().getByLabel('Specific gravity').fill('1.024');
+    ok(await until(async () => p.url() === bramble && (await sheet().getByRole('textbox', { name: 'Specific gravity' }).count()) === 1), 'Done: the batch, with a reading ready to log');
+    await sheet().getByRole('textbox', { name: 'Specific gravity' }).fill('1.024');
     await sheet().getByRole('button', { name: 'Save entry' }).click(); await sheet().waitFor({ state: 'detached' });
     ok(await until(async () => (await p.locator('.reminders-card').count()) === 0), 'saving it ticks the reminder off');
     await p.goto(BASE + '/#/');
@@ -88,7 +88,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     await openBatch('Bramble Melomel #2');
     await addDueReminder('Reading');
     await p.getByRole('button', { name: /Log entry|Add entry/ }).first().click();
-    await sheet().getByLabel('Specific gravity').fill('1.020');
+    await sheet().getByRole('textbox', { name: 'Specific gravity' }).fill('1.020');
     await sheet().getByRole('button', { name: 'Save entry' }).click(); await sheet().waitFor({ state: 'detached' });
     ok(await until(async () => (await p.locator('.reminders-card').count()) === 0), 'a reading logged the usual way ticks it off too');
 

@@ -28,8 +28,10 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     await p.waitForSelector('.calc'); await openAll();
     // Before opening them: tiles, each with its title and what it does
     await p.goto(BASE + '/#/more'); await p.getByRole('link', { name: /Calculators/ }).click(); await p.waitForSelector('.calc');
-    ok((await p.locator('.calc-toggle').count()) === 10 && (await p.locator('.calc-toggle[aria-expanded="true"]').count()) === 0, 'ten calculators, all closed');
-    await openAll(); ok(/honey/i.test(await p.locator('section[aria-labelledby="calc-honey"] select option').first().textContent()), 'honeys come first in its list, before Brown sugar');
+    ok((await p.locator('.calc-toggle').count()) === 11 && (await p.locator('.calc-toggle[aria-expanded="true"]').count()) === 0, 'eleven calculators, all closed');
+    await openAll(); ok((await p.locator('section[aria-labelledby="calc-honey"] select').first().locator('option').allTextContents()).join(', ') === 'Honey, Cane or table sugar, Corn sugar (dextrose), Maple syrup', 'from More, one honey and the other kinds of sugar');
+    ok((await p.locator('.calc-group').allTextContents()).join(', ') === 'Planning a must, Reading your gravity, Along the way, Finishing and bottling', 'under four headings');
+    ok((await p.locator('.calc-name > span:first-child').allTextContents()).join(', ') === 'ABV, Honey, sugar and fruit, Nutrients, Hydrometer temperature, Refractometer, Adding fruit or juice, Acid (TA), Sulfite (SO₂), Backsweetening, Fortification, Priming sugar', 'in the order a batch goes');
     await p.reload(); await p.waitForSelector('.calc');
     ok(/Priming sugar\s*Sugar to carbonate in the bottle/.test(await text(p.locator('.calc-toggle').filter({ hasText: 'Priming sugar' }))), 'each says what it does, like Priming sugar');
     await p.getByRole('button', { name: /^ABV/ }).click();
@@ -76,7 +78,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     await honey.getByRole('button', { name: 'From an amount' }).click();
     await honey.getByLabel('Amount (lb)').fill('3');
     ok(await until(async () => (await text(stat('honey', 'Gravity'))) === '1.105'), 'from an amount: 3 lb in 1 gal is 1.105');
-    await honey.getByLabel('Honey or sugar').selectOption({ label: 'Cane sugar' });
+    await honey.getByLabel('Honey or sugar').selectOption({ label: 'Cane or table sugar' });
     ok(await until(async () => (await text(stat('honey', 'Gravity'))) === '1.138'), 'cane sugar goes further: 1.138');
 
     // Backsweetening, from More
@@ -155,7 +157,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     const feed = p.locator('section[aria-labelledby="calc-honey"]');
     ok((await feed.getByRole('button', { name: 'Adjust', pressed: true }).count()) === 1 && (await feed.getByLabel('Gravity now').inputValue()) === '1.002', 'under way, it starts at Adjust, from its gravity now');
     ok((await feed.getByLabel('Volume now (gal)').inputValue()) === '1', "and the batch's volume");
-    ok(/honey/i.test(await feed.getByLabel('Honey or sugar').locator('option:checked').textContent()), "starting at the batch's own honey: " + (await feed.getByLabel('Honey or sugar').locator('option:checked').textContent()));
+    ok(/honey/i.test(await feed.getByLabel('Honey or sugar').locator('option:checked').textContent()), "starting at the batch's own honey, with your others there too: " + (await feed.getByLabel('Honey or sugar').locator('option:checked').textContent()));
     await feed.getByLabel('Target gravity').fill('1.020');
     const add = feed.getByRole('button', { name: /to the ingredients/ });
     ok(await until(async () => (await add.count()) === 1), 'a button adds it to the ingredients: ' + (await text(add)));
