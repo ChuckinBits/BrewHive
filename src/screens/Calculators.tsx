@@ -1,7 +1,7 @@
 // Calculators: quick brewing math. Opened from More they start empty; opened from a batch they start
 // with its OG and latest gravity, and a corrected reading can go on its timeline.
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { Field, Segmented, Stat, TopBar, toast } from '../components/ui.tsx';
 import { batches, events, ingredients, timelineFor, useFeatures, useQuery, useSettings } from '../db/store.ts';
 import { CARB_LEVELS, NITROGEN_NEEDS, PRIMING_SUGARS, type Batch, type CarbLevel, type BatchEvent, type IngredientLine, type IngredientStage, type LibraryIngredient, type NitrogenNeed } from '../db/types.ts';
@@ -10,8 +10,11 @@ import { CAMPDEN_GRAMS, MOLECULAR_SO2, SO2_BEFORE_YEAST, acidChange, campdenTabl
 import { goBack } from '../lib/router.tsx';
 import { currentCost } from '../components/CostCard.tsx';
 import { measuresFor, smallVolumeMeasures, smallWeightMeasures, volumeMeasures, weightMeasures, type Measure } from '../lib/measure.ts';
+import { FruitSum } from '../components/FruitSum.tsx';
+import { fruitAdds, fruitEffect, ingredientFor, sugarLabel, sugarOf } from '../lib/fruit.ts';
 import { HONEY, SUGARS, fermentableOf, gravityFromSugar, sugarForGravity, sugarToRaise, waterFor, waterToLower, type Fermentable } from '../lib/sugar.ts';
-import { joinAmount } from '../lib/stages.ts';
+import { joinAmount, splitAmount } from '../lib/stages.ts';
+import { CategoryIcon } from '../icons/CategoryIcon.tsx';
 import { Icon, type IconName } from '../icons/Icon.tsx';
 import { L_PER_GAL, abv, attenuation, brixToSg, cToF, fToC, hydrometerCorrection, ogForAbv, refractometerFG, sgToBrix } from '../lib/calc.ts';
 import { batchAbv, countsAsStabilized, currentGravity, originalGravity } from '../lib/batch.ts';
@@ -70,7 +73,7 @@ const OpenCalcs = createContext<{ isOpen: (id: string) => boolean; toggle: (id: 
  * A calculator as a tile: its title and what it does. Tapping the title opens it, and tapping it again
  * closes it. Closed, it keeps what was typed in it.
  */
-function CalcCard({ id, icon, title, summary, detail, children }: { id: string; icon: IconName; title: string; summary: string; detail?: string; children: ReactNode }) {
+function CalcCard({ id, icon, title, summary, detail, children }: { id: string; icon: IconName | ReactElement; title: string; summary: string; detail?: string; children: ReactNode }) {
   const { isOpen, toggle } = useContext(OpenCalcs);
   const open = isOpen(id);
   return (
@@ -78,7 +81,7 @@ function CalcCard({ id, icon, title, summary, detail, children }: { id: string; 
       <h2 id={`calc-${id}`} className="calc-title">
         <button type="button" className="calc-toggle" aria-expanded={open} aria-controls={`calc-${id}-body`} onClick={() => toggle(id)}>
           <span className="calc-icon" aria-hidden="true">
-            <Icon name={icon} size={20} />
+            {typeof icon === 'string' ? <Icon name={icon} size={20} /> : icon}
           </span>
           <span className="calc-name">
             <span>{title}</span>
@@ -138,6 +141,7 @@ export function CalculatorsScreen({ batchId, show }: { batchId?: string; /** A c
         {features.calculators && <HydrometerCalculator batch={batch} />}
         {features.calculators && <RefractometerCalculator batch={batch} timeline={data?.events ?? []} />}
         <HoneyCalculator batch={batch} timeline={data?.events ?? []} asked={honeyFor} />
+        {features.calculators && <FruitCalculator batch={batch} timeline={data?.events ?? []} />}
         {features.nutrients && <NutrientCalculator batch={batch} timeline={data?.events ?? []} />}
         {features.calculators && <SulfiteCalculator batch={batch} timeline={data?.events ?? []} />}
         {features.calculators && <AcidCalculator batch={batch} timeline={data?.events ?? []} />}
@@ -400,6 +404,46 @@ function stageNow(batch: Batch): IngredientStage {
   return batch.status === 'secondary' || batch.status === 'aging' ? batch.status : 'primary';
 }
 
+/** Fruit or juice in the honey calculator: a library ingredient, and how much. */
+interface FruitRow {
+  id: string;
+  quantity: string;
+  unit: string;
+}
+
+/** The fruit and juice with a known sugar, by name. */
+const fruitChoices = (library: LibraryIngredient[]) => library.filter((i) => sugarOf(i) != null).sort((a, b) => a.name.localeCompare(b.name));
+
+/** A new must's fruit to start with: the batch's Primary fruit and juice. */
+function batchFruit(batch: Batch | null, library: LibraryIngredient[]): FruitRow[] {
+  return (batch?.ingredients ?? []).flatMap((l) => {
+    const item = (l.stage ?? 'primary') === 'primary' ? ingredientFor(l, library) : undefined;
+    return item && sugarOf(item) ? [{ id: item.id, ...splitAmount(l) }] : [];
+  });
+}
+
+const FRUIT_UNITS = { fruit: ['lb', 'oz', 'kg', 'g'], juice: ['gal', 'fl oz', 'cup', 'L', 'mL', 'lb', 'kg'] };
+
+/** The unit asked for when it suits the fruit (weighed) or juice (poured), otherwise its usual one. */
+function unitFor(item: LibraryIngredient | undefined, wanted: string, us: boolean): string {
+  const juice = item?.category === 'juice';
+  if (FRUIT_UNITS[juice ? 'juice' : 'fruit'].includes(wanted)) return wanted;
+  return juice ? (us ? 'gal' : 'L') : us ? 'lb' : 'kg';
+}
+
+function FruitUnit({ kind = 'fruit', value, onChange }: { kind?: 'fruit' | 'juice'; value: string; onChange: (unit: string) => void }) {
+  const units = FRUIT_UNITS[kind];
+  return (
+    <select name="fruit-unit" aria-label="Unit of fruit" value={value} onChange={(e) => onChange(e.target.value)}>
+      {(units.includes(value) ? units : [value, ...units]).map((u) => (
+        <option key={u} value={u}>
+          {u || 'each'}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 function HoneyCalculator({ batch, timeline, asked }: { batch: Batch | null; timeline: BatchEvent[]; /** A gravity the ABV calculator asked for. */ asked: { og: number; asked: number } | null }) {
   const settings = useSettings();
   const us = settings.units !== 'metric';
@@ -417,6 +461,19 @@ function HoneyCalculator({ batch, timeline, asked }: { batch: Batch | null; time
   const [target, setTarget] = useState(() => gravityText(batch && mode === 'make' ? originalGravity(batch, timeline) : null));
   const [gravityNow, setGravityNow] = useState(() => gravityText(now));
   const [amount, setAmount] = useState('');
+  // Fruit and juice in a new must: the batch's own to start.
+  const fruitOn = useFeatures().calculators;
+  const fruits = fruitChoices(library ?? []);
+  const [rows, setRows] = useState<FruitRow[] | null>(null);
+  const fruitRows = !fruitOn || mode !== 'make' ? [] : (rows ?? batchFruit(batch, library ?? []));
+  const fruitParts = fruitRows.map((row) => {
+    const item = fruits.find((i) => i.id === row.id);
+    const s = item ? sugarOf(item) : null;
+    return { row, sugar: s, adds: s ? fruitAdds(parseNum(row.quantity) ?? 0, row.unit, s) : null };
+  });
+  const fruitPoints = fruitParts.reduce((n, f) => n + (f.adds?.points ?? 0), 0);
+  const fruitGallons = fruitParts.reduce((n, f) => n + (f.adds?.gallons ?? 0), 0);
+  const setRow = (n: number, patch: Partial<FruitRow>) => setRows(fruitRows.map((r, i) => (i === n ? { ...r, ...patch } : r)));
   // Asked from the ABV calculator: a new must of that gravity.
   useEffect(() => {
     if (!asked) return;
@@ -436,15 +493,19 @@ function HoneyCalculator({ batch, timeline, asked }: { batch: Batch | null; time
 
   // What to add, when there's something to add.
   let pounds: number | null = null;
+  let tooMuchFruit = false;
   // Each result, and for amounts the units it can be shown in: pounds, kilograms, cups and so on.
   let result: { label: string; value: string; id?: string; base?: number; measures?: Measure[] }[] = [];
   const asWeight = (id: string, lb: number) => ({ id, base: lb * 453.59237, measures: weightMeasures(us, sugar.label) });
   const asVolume = (id: string, gal: number) => ({ id, base: gal * L_PER_GAL, measures: volumeMeasures(us) });
   if (gallons != null && mode === 'make' && t != null) {
-    pounds = sugarForGravity(gallons, t, sugar);
+    // The fruit's sugar and juice come off the honey and the water.
+    pounds = sugarForGravity(gallons, 1 + Math.max(0, (t - 1) * 1000 * gallons - fruitPoints) / gallons / 1000, sugar);
+    const water = Math.max(0, waterFor(gallons, pounds, sugar) - fruitGallons);
+    tooMuchFruit = fruitPoints > (t - 1) * 1000 * gallons + 0.5 * gallons;
     result = [
       { label: choice.name, value: fmtW(pounds), ...asWeight('honey-amount', pounds) },
-      { label: 'Water, about', value: fmtV(waterFor(gallons, pounds, sugar)), ...asVolume('honey-volume', waterFor(gallons, pounds, sugar)) },
+      { label: 'Water, about', value: fmtV(water), ...asVolume('honey-volume', water) },
       { label: 'Potential ABV', value: fmtPercent(abv(t, 1)) },
     ];
   } else if (gallons != null && mode === 'adjust' && t != null && g != null) {
@@ -479,7 +540,7 @@ function HoneyCalculator({ batch, timeline, asked }: { batch: Batch | null; time
   };
 
   return (
-    <CalcCard id="honey" icon="honey" title="Honey and sugar" summary="How much for a gravity, to raise or lower one, or what an amount gives.">
+    <CalcCard id="honey" icon="honey" title={fruitOn ? 'Honey, sugar and fruit' : 'Honey and sugar'} summary="How much for a gravity, to raise or lower one, or what an amount gives.">
       <Segmented
         label="What to work out"
         value={mode}
@@ -542,6 +603,36 @@ function HoneyCalculator({ batch, timeline, asked }: { batch: Batch | null; time
           </div>
         );
       })()}
+      {mode === 'make' && fruitOn && fruits.length > 0 && (
+        <div className="field" role="group" aria-label="Fruit and juice in it">
+          <span className="field-label">Fruit and juice in it</span>
+          {fruitParts.map(({ row, sugar: s, adds }, n) => (
+            <div key={n} className="fruit-row">
+              <select name="fruit" aria-label="Fruit or juice" value={row.id} onChange={(e) => setRow(n, { id: e.target.value, unit: unitFor(fruits.find((i) => i.id === e.target.value), row.unit, us) })}>
+                {fruits.map((i) => (
+                  <option key={i.id} value={i.id}>
+                    {i.name}
+                  </option>
+                ))}
+              </select>
+              <input name="fruit-amount" aria-label="Amount of fruit" type="text" inputMode="decimal" placeholder="2" value={row.quantity} onChange={(e) => setRow(n, { quantity: e.target.value })} />
+              <FruitUnit kind={s?.kind} value={row.unit} onChange={(unit) => setRow(n, { unit })} />
+              <button type="button" className="icon-btn" aria-label="Remove" onClick={() => setRows(fruitRows.filter((_, i) => i !== n))}>
+                <Icon name="close" size={18} />
+              </button>
+              <span className="field-hint">
+                {s && sugarLabel(s)}
+                {gallons != null && adds && ` · adds about ${Math.round(adds.points / gallons)} points`}
+              </span>
+            </div>
+          ))}
+          <button type="button" className="btn btn-small" onClick={() => setRows([...fruitRows, { id: fruits[0].id, quantity: '', unit: unitFor(fruits[0], '', us) }])}>
+            <Icon name="plus" size={18} />
+            Add fruit or juice
+          </button>
+          {tooMuchFruit && <p className="field-hint">The fruit alone brings more sugar than this gravity needs.</p>}
+        </div>
+      )}
       <div className="stats stats-3" aria-live="polite">
         {(result.length ? result : [{ label: mode === 'amount' ? 'Gravity' : 'Amount', value: '–' }, { label: mode === 'make' ? 'Water, about' : 'Volume after', value: '–' }, { label: 'Potential ABV', value: '–' }]).map((r, i) => (
           r.measures && r.base != null && r.id ? (
@@ -553,12 +644,85 @@ function HoneyCalculator({ batch, timeline, asked }: { batch: Batch | null; time
       </div>
       {result.some((r) => r.measures) && <p className="field-hint">Tap an amount to see it in another unit.</p>}
       <p className="field-hint">
-        {sugar.label} adds about {us ? `${sugar.ppg} points per pound in a gallon` : `${Math.round((sugar.ppg / KG_PER_LB) * L_PER_GAL)} points per kilogram in a liter`}. Honeys vary, so check with a reading.
+        {sugar.label} adds about {us ? `${sugar.ppg} points per pound in a gallon` : `${Math.round((sugar.ppg / KG_PER_LB) * L_PER_GAL)} points per kilogram in a liter`}. {mode === 'make' && fruitPoints > 0 ? 'Fruit is an estimate, and its sugar takes a few days to come out, so an early reading can be low.' : 'Honeys vary, so check with a reading.'}
       </p>
       {batch && pounds != null && pounds > 0 && (
         <button type="button" className="btn btn-block" onClick={() => void addToBatch()}>
           <Icon name="plus" size={20} />
           Add {fmtW(pounds)} {choice.name} to the ingredients
+        </button>
+      )}
+    </CalcCard>
+  );
+}
+
+/** Fruit or juice added to a batch under way: how far its juice thins it, and what its sugar makes. */
+function FruitCalculator({ batch, timeline }: { batch: Batch | null; timeline: BatchEvent[] }) {
+  const us = useSettings().units !== 'metric';
+  const library = useQuery(() => ingredients.list()) ?? [];
+  const fruits = fruitChoices(library);
+  const [picked, setPicked] = useState<string | null>(null);
+  const item = fruits.find((i) => i.id === picked) ?? fruits.find((i) => i.name === 'Raspberries') ?? fruits[0];
+  const s = item ? sugarOf(item) : null;
+  const [quantity, setQuantity] = useState('');
+  const [unitPicked, setUnit] = useState('');
+  const unit = unitFor(item, unitPicked, us);
+  const [volume, setVolume] = useState(() => (batch?.volumeL ? String(Number((us ? batch.volumeL / L_PER_GAL : batch.volumeL).toFixed(2))) : ''));
+  const [strength, setStrength] = useState(() => (batch ? (batchAbv(batch, timeline)?.toFixed(1) ?? '') : ''));
+  const [ferments, setFerments] = useState(() => !batch || !timeline.some(countsAsStabilized));
+  const v = parseNum(volume);
+  const gallons = v == null || v <= 0 ? null : us ? v : v / L_PER_GAL;
+  const typed = parseNum(strength.replace('%', ''));
+  const before = typed != null && typed >= 0 && typed <= 25 ? typed : null;
+  const adds = s ? fruitAdds(parseNum(quantity) ?? 0, unit, s) : null;
+  const fruit = gallons != null && adds ? fruitEffect(gallons, adds, ferments) : null;
+  const vol = (gal: number) => `${Number((us ? gal : gal * L_PER_GAL).toFixed(2))} ${us ? 'gal' : 'L'}`;
+  // Fruit from your ingredients: none there (or not loaded yet), nothing to work out.
+  if (!item)
+    return (
+      <CalcCard id="fruit" icon={<CategoryIcon id="fruit" size={20} />} title="Adding fruit or juice" summary="Its sugar, and what it does to the ABV.">
+        <p className="muted">Add a fruit or juice to your ingredients first.</p>
+      </CalcCard>
+    );
+  return (
+    <CalcCard id="fruit" icon={<CategoryIcon id="fruit" size={20} />} title="Adding fruit or juice" summary="Its sugar, and what it does to the ABV." detail="For fruit or juice added after fermentation starts, such as in secondary.">
+      <Field label="Fruit or juice" hint={s ? `${sugarLabel(s)}, from its page in your ingredients.` : undefined}>
+        <select value={item.id} onChange={(e) => setPicked(e.target.value)}>
+          {fruits.map((i) => (
+            <option key={i.id} value={i.id}>
+              {i.name}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <div className="form-pair">
+        <Field label="Amount">
+          <input type="text" inputMode="decimal" placeholder="2" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
+        </Field>
+        <Field label="Unit">
+          <FruitUnit kind={s?.kind} value={unit} onChange={setUnit} />
+        </Field>
+      </div>
+      <div className="form-pair">
+        <Field label={`Volume now (${us ? 'gal' : 'L'})`}>
+          <input type="text" inputMode="decimal" placeholder={us ? '1' : '4'} value={volume} onChange={(e) => setVolume(e.target.value)} />
+        </Field>
+        <Field label="ABV now (%)">
+          <input type="text" inputMode="decimal" placeholder="12" value={strength} onChange={(e) => setStrength(e.target.value)} />
+        </Field>
+      </div>
+      <label className="check-field">
+        <input name="fruit-ferments" type="checkbox" checked={ferments} onChange={(e) => setFerments(e.target.checked)} />
+        Its sugar will ferment
+      </label>
+      <p className="field-hint">{ferments ? 'Untick this if the batch is stabilized.' : 'Its sugar stays, and sweetens the batch.'}</p>
+      {fruit && adds && gallons != null && before != null && (
+        <FruitSum before={before} fruit={fruit} note={`Its juice takes the batch from ${vol(gallons)} to about ${vol(gallons + adds.gallons)}. An estimate: ripeness varies.`} />
+      )}
+      {batch && adds && (
+        <button type="button" className="btn btn-block" onClick={() => void addLine(batch, library, item.name, item.id, quantity.trim(), unit)}>
+          <Icon name="plus" size={20} />
+          Add {quantity.trim()} {unit} to the ingredients
         </button>
       )}
     </CalcCard>

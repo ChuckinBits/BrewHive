@@ -28,7 +28,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     await p.waitForSelector('.calc'); await openAll();
     // Before opening them: tiles, each with its title and what it does
     await p.goto(BASE + '/#/more'); await p.getByRole('link', { name: /Calculators/ }).click(); await p.waitForSelector('.calc');
-    ok((await p.locator('.calc-toggle').count()) === 10 && (await p.locator('.calc-toggle[aria-expanded="true"]').count()) === 0, 'ten calculators, all closed');
+    ok((await p.locator('.calc-toggle').count()) === 11 && (await p.locator('.calc-toggle[aria-expanded="true"]').count()) === 0, 'eleven calculators, all closed');
     await openAll(); ok(/honey/i.test(await p.locator('section[aria-labelledby="calc-honey"] select option').first().textContent()), 'honeys come first in its list, before Brown sugar');
     await p.reload(); await p.waitForSelector('.calc');
     ok(/Priming sugar\s*Sugar to carbonate in the bottle/.test(await text(p.locator('.calc-toggle').filter({ hasText: 'Priming sugar' }))), 'each says what it does, like Priming sugar');
