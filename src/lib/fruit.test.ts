@@ -4,7 +4,7 @@ import type { Batch, BatchEvent, IngredientLine, LibraryIngredient } from '../db
 import { starterIngredients } from '../db/starterIngredients.ts';
 import { analyzeGravity, attenuation, batchAbv, daysToTarget, effectiveOG, finalReading, gravityNow, heldToYeast, projectedAbv } from './batch.ts';
 import { gravityFromBrix } from './calc.ts';
-import { abvWithFruit, estimatedOg, fruitAdds, fruitEffect, sugarOf, toleranceOf, usualSugar, yeastLimit, yeastStopsAt } from './fruit.ts';
+import { abvWithFruit, estimatedOg, fruitAdds, fruitEffect, fruitSum, sugarOf, toleranceOf, usualSugar, yeastLimit, yeastStopsAt } from './fruit.ts';
 
 const close = (a: number | null | undefined, b: number, by = 0.05) => assert.ok(a != null && Math.abs(a - b) <= by, `${a} is not near ${b}`);
 const LIBRARY = starterIngredients(true) as LibraryIngredient[];
@@ -38,6 +38,16 @@ test('2 lb of fruit in a gallon at 10% ABV', () => {
   const after = (name: string) => Math.round(abvWithFruit(10, effect(true, name)) * 10) / 10;
   assert.deepEqual(['Raspberries', 'Strawberries', 'Cherries, sweet', 'Grapes', 'Raisins'].map(after), [8.7, 8.6, 9.5, 9.8, 15.7]);
   close(abvWithFruit(10, effect(false)), 8.25);
+});
+
+test('the sum adds up, and the juice thins it the same whether or not the sugar ferments', () => {
+  const one = (n: number) => Math.round(n * 10) / 10;
+  for (let abv = 5; abv < 18; abv += 0.037) {
+    const [yes, no] = [fruitSum(abv, effect(true)), fruitSum(abv, effect(false))];
+    assert.equal(yes.thinned, no.thinned);
+    assert.equal(no.sugar, 0);
+    for (const s of [yes, no]) assert.equal(one(s.now - s.thinned + s.sugar), s.after);
+  }
 });
 
 test('fruit is weighed and juice is poured or weighed', () => {

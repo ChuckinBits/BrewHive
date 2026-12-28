@@ -151,6 +151,18 @@ export function abvWithFruit(before: number, fruit: FruitEffect): number {
   return before * fruit.dilution + (fruit.ferments ? fruit.sugar * 131.25 : 0);
 }
 
+/**
+ * That as a sum to show, to one decimal. Each line is the step between two rounded ABVs, so the lines
+ * add up as shown, and the juice thins it by the same amount whether or not the sugar ferments.
+ */
+export function fruitSum(before: number, fruit: FruitEffect): { now: number; thinned: number; sugar: number; after: number } {
+  const one = (n: number) => Math.round(n * 10) / 10;
+  const now = one(before);
+  const still = one(abvWithFruit(before, { ...fruit, ferments: false }));
+  const after = one(abvWithFruit(before, fruit));
+  return { now, thinned: one(now - still), sugar: one(after - still), after };
+}
+
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /** The library ingredient a line or entry names: by its link, or by name. */

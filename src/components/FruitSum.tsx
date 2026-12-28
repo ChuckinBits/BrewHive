@@ -7,15 +7,11 @@ import { useFeature } from '../db/store.ts';
 import { batchAbv, stabilizedBefore } from '../lib/batch.ts';
 import { L_PER_GAL } from '../lib/calc.ts';
 import { fmtPercent, parseNum } from '../lib/format.ts';
-import { abvWithFruit, fruitAdds, fruitEffect, ingredientFor, sugarOf } from '../lib/fruit.ts';
+import { fruitAdds, fruitEffect, fruitSum, ingredientFor, sugarOf } from '../lib/fruit.ts';
 
 /** ABV now, less what its juice thins, plus the alcohol its sugar makes. Rounded so the lines add up as shown. */
 export function FruitSum({ before, fruit, note }: { before: number; fruit: FruitEffect; note: ReactNode }) {
-  const one = (n: number) => Math.round(n * 10) / 10;
-  const now = one(before);
-  const after = one(abvWithFruit(before, fruit));
-  const sugar = fruit.ferments ? one(fruit.sugar * 131.25) : 0;
-  const thinned = one(now + sugar - after);
+  const { now, thinned, sugar, after } = fruitSum(before, fruit);
   return (
     <div className="fruit-sum" aria-live="polite">
       <dl>

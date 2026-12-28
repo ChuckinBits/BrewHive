@@ -80,6 +80,11 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     const sumText = await until(sum);
     ok(sumText.includes(`ABV now${before}`) && /BrewHive uses your reading instead/.test(sumText), 'logging raspberries shows what they do: ' + sumText);
     const after = /about ([\d.]+%)/.exec(sumText)[1];
+    const thinned = async () => /juice−([\d.]+%)/.exec(await sum())[1];
+    const thinnedBy = await thinned();
+    await sheet().getByLabel('Its sugar will ferment').uncheck();
+    ok(await until(async () => /only sweetens/.test(await sum())) && (await thinned()) === thinnedBy, 'its juice thins it the same whether or not the sugar ferments: ' + thinnedBy);
+    await sheet().getByLabel('Its sugar will ferment').check();
     await sheet().locator('.fruit-sum').scrollIntoViewIfNeeded(); await shot('fruit-entry');
     await sheet().getByLabel('Its sugar will ferment').check();
     await save();
