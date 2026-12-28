@@ -7096,3 +7096,8 @@ button.cloud-row {
 .fruit-row > .field-hint {
   grid-column: 1 / -1;
 }
+
+/* The calculators' headings, in the order a batch goes. */
+.calc-group {
+  margin: 22px 0 10px;
+}

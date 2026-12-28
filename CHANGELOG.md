@@ -28,6 +28,13 @@ versions are releases within a milestone.
   alcohol from your OG. It's saved as a gravity, with the Brix beside it.
 - Simple mode leaves out the fruit math; readings in Brix are there in both.
 
+### Calculators
+
+- **In brewing order,** under four headings: planning a must, reading your gravity, along the way, and
+  finishing and bottling. Calculators has its own icon now, in place of the test tube.
+- **One Honey** in the honey and backsweetening calculators when you open them from More, since every honey
+  counts the same. From a batch, your own honeys are still there to add to it.
+
 ## v0.4.6 – 2026-12-27
 
 ### Getting started

@@ -135,13 +135,13 @@ export function MoreScreen({ sync, toSharing }: { sync?: { code?: string }; toSh
 
       <Link to="/calculators" className="card more-link">
         <span className="timeline-icon">
-          <Icon name="flask" size={20} />
+          <Icon name="calculator" size={20} />
         </span>
         <span className="more-link-text">
           <strong>Calculators</strong>
           <span className="muted">
             {features.calculators
-              ? `ABV, honey and sugar, ${features.nutrients ? 'nutrients, ' : ''}backsweetening, sulfite, acid, priming sugar, fortification, hydrometer temperature and refractometer readings.`
+              ? `ABV, honey, sugar and fruit, ${features.nutrients ? 'nutrients, ' : ''}hydrometer temperature, refractometer, acid, sulfite, backsweetening, fortification and priming sugar.`
               : `ABV, honey and sugar${features.nutrients ? ', nutrients' : ''} and backsweetening.`}
           </span>
         </span>

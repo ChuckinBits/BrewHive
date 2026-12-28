@@ -132,22 +132,29 @@ export function CalculatorsScreen({ batchId, show }: { batchId?: string; /** A c
   }, [show, !!data]);
   if (batchId && !data) return <TopBar title="Calculators" back="/more" />;
   const batch = data?.batch ?? null;
+  const timeline = data?.events ?? [];
+  // Simple has only a few, so they need no headings.
+  const grouped = features.calculators;
   return (
     <>
       <TopBar title="Calculators" back={batch ? `/batches/${batch.id}` : '/more'} />
       {batch && <p className="muted calc-for">For {batch.name}: its gravity is filled in.</p>}
       <OpenCalcs.Provider value={{ isOpen: (id: string) => open.has(id), toggle }}>
-        <AbvCalculator batch={batch} timeline={data?.events ?? []} onHoney={openHoney} />
+        {grouped && <h2 className="stage-divider calc-group">Planning a must</h2>}
+        <AbvCalculator batch={batch} timeline={timeline} onHoney={openHoney} />
+        <HoneyCalculator batch={batch} timeline={timeline} asked={honeyFor} />
+        {features.nutrients && <NutrientCalculator batch={batch} timeline={timeline} />}
+        {grouped && <h2 className="stage-divider calc-group">Reading your gravity</h2>}
         {features.calculators && <HydrometerCalculator batch={batch} />}
-        {features.calculators && <RefractometerCalculator batch={batch} timeline={data?.events ?? []} />}
-        <HoneyCalculator batch={batch} timeline={data?.events ?? []} asked={honeyFor} />
-        {features.calculators && <FruitCalculator batch={batch} timeline={data?.events ?? []} />}
-        {features.nutrients && <NutrientCalculator batch={batch} timeline={data?.events ?? []} />}
-        {features.calculators && <SulfiteCalculator batch={batch} timeline={data?.events ?? []} />}
-        {features.calculators && <AcidCalculator batch={batch} timeline={data?.events ?? []} />}
-        <BacksweetenCalculator batch={batch} timeline={data?.events ?? []} />
+        {features.calculators && <RefractometerCalculator batch={batch} timeline={timeline} />}
+        {grouped && <h2 className="stage-divider calc-group">Along the way</h2>}
+        {features.calculators && <FruitCalculator batch={batch} timeline={timeline} />}
+        {features.calculators && <AcidCalculator batch={batch} timeline={timeline} />}
+        {features.calculators && <SulfiteCalculator batch={batch} timeline={timeline} />}
+        {grouped && <h2 className="stage-divider calc-group">Finishing and bottling</h2>}
+        <BacksweetenCalculator batch={batch} timeline={timeline} />
+        {features.calculators && <FortifyCalculator batch={batch} timeline={timeline} />}
         {features.calculators && <PrimingCalculator batch={batch} />}
-        {features.calculators && <FortifyCalculator batch={batch} timeline={data?.events ?? []} />}
       </OpenCalcs.Provider>
     </>
   );
@@ -372,7 +379,7 @@ async function addLine(batch: Batch, library: LibraryIngredient[], name: string,
   toast(`${joinAmount(quantity, unit)} ${name} added to ${batch.name}'s ingredients`);
 }
 
-/** What the honey and sugar calculator can work with: the batch's own, then your library's, then plain ones. */
+/** What the honey and sugar calculator can work with. For a batch: its own, then your library's, then plain ones. */
 interface SugarChoice {
   key: string;
   name: string;
@@ -381,9 +388,12 @@ interface SugarChoice {
 }
 
 function sugarChoices(batch: Batch | null, library: LibraryIngredient[]): SugarChoice[] {
+  const plain = Object.entries(SUGARS).map(([key, sugar]) => ({ key, name: sugar.label, sugar }));
+  // With no batch to add it to, which honey it is changes nothing: only the kinds of sugar do.
+  if (!batch) return plain;
   const out: SugarChoice[] = [];
   const add = (c: SugarChoice) => !out.some((o) => o.name.toLowerCase() === c.name.toLowerCase()) && out.push(c);
-  for (const line of batch?.ingredients ?? []) {
+  for (const line of batch.ingredients) {
     const item = library.find((i) => i.id === line.ingredientId);
     const sugar = fermentableOf({ name: line.name, category: item?.category ?? '' });
     if (sugar) add({ key: 'line-' + line.id, name: line.name, ingredientId: line.ingredientId, sugar });
@@ -393,7 +403,7 @@ function sugarChoices(batch: Batch | null, library: LibraryIngredient[]): SugarC
     const sugar = fermentableOf(item);
     if (sugar) add({ key: item.id, name: item.name, ingredientId: item.id, sugar });
   }
-  for (const [key, sugar] of Object.entries(SUGARS)) if (!out.some((o) => o.sugar === sugar)) add({ key, name: sugar.label, sugar });
+  for (const choice of plain) if (!out.some((o) => o.sugar === choice.sugar)) add(choice);
   return out;
 }
 

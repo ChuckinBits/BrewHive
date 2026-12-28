@@ -861,7 +861,7 @@ export function BatchDetailScreen({ id, openEntry }: { id: string; openEntry?: s
           Add reminder
         </button>
         <Link to={`/calculators?batch=${batch.id}`} className="btn">
-          <Icon name="flask" size={20} />
+          <Icon name="calculator" size={20} />
           Calculators
         </Link>
         <button type="button" className="btn" onClick={() => setSavingRecipe(true)}>
