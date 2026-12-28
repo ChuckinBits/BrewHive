@@ -7,6 +7,8 @@ versions are releases within a milestone.
 
 ## Unreleased
 
+## v0.4.6 – 2026-12-27
+
 ### Getting started
 
 - **Already have a brew log?** on the welcome screen, in place of "I already use BrewHive", which only
@@ -54,6 +56,11 @@ versions are releases within a milestone.
 - **A shorter README,** with moving pictures of the shelf, a batch and the cellar. Hosting a copy of
   your own is now in [docs/hosting.md](docs/hosting.md), and how the code is organized is in
   [CONTRIBUTING.md](CONTRIBUTING.md#how-the-code-is-organized).
+
+**Updating from v0.4.5:** nothing to do. Your brew log, recipes and photos carry over as they are,
+and the new starter ingredients join your list by themselves. If you have the sample data, clear it
+and add it again to see Backyard Merlot. On your own server, the tables for likes are made the first
+time the new version runs. Sync is still being tested on brewhive.app and takes a code there.
 
 ## v0.4.5 – 2026-12-26
 
