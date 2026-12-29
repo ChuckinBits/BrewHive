@@ -38,6 +38,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.goto(url + '#/more'); await p.waitForSelector('footer.about');
   ok(await p.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length === 0), 'it registers no service worker');
   // So does sync: a pretend computer to link, and a brew log to link to
+  await p.goto(url + '#/sync');
   const card = p.getByRole('region', { name: 'Sync and backup' });
   await card.getByRole('button', { name: 'I have a code' }).click();
   await p.getByLabel('Cloud code').fill('anything'); await p.getByRole('button', { name: 'Continue' }).click();
@@ -48,7 +49,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.getByRole('dialog', { name: 'Link a device' }).waitFor({ state: 'detached', timeout: 20000 });
   await p.goto(url + '#/'); await p.locator('.shelf-item', { hasText: 'Made on the computer' }).waitFor();
   ok(true, 'sync can be turned on in the preview, and a pretend computer links and sends a batch');
-  await p.goto(url + '#/more'); await card.getByRole('button', { name: 'Turn off' }).click(); await p.getByRole('button', { name: /^Turn off on this/ }).click();
+  await p.goto(url + '#/sync'); await card.getByRole('button', { name: 'Turn off sync' }).click(); await p.getByRole('button', { name: /^Turn off on this/ }).click();
   await card.getByRole('button', { name: 'I already use it on another device' }).click();
   await p.getByLabel('Code from your other device').fill('brew brew brew'); await p.getByRole('button', { name: 'Link', exact: true }).click();
   await p.getByRole('button', { name: 'Put them together' }).click();
@@ -58,7 +59,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.locator('.shelf-item', { hasText: 'Orchard Cyser' }).first().click();
   await p.locator('.photo-strip img').first().waitFor();
   ok(true, 'with a photo from the pretend phone');
-  await p.goto(url + '#/more');
+  await p.goto(url + '#/sync');
   await card.getByRole('button', { name: 'Look at earlier days' }).click();
   await p.getByRole('dialog', { name: 'Earlier days' }).getByRole('listitem').filter({ hasText: /^Yesterday.*Orange Blossom deleted/ }).getByRole('button').click();
   await p.getByRole('button', { name: 'Bring back what was deleted' }).click();

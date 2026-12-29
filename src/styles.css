@@ -6901,13 +6901,36 @@ button.cloud-row {
   margin: 0;
 }
 
+.sync-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sync-top .btn {
+  flex: none;
+}
+
+.sync-status small {
+  flex-basis: 100%;
+}
+
+.sync-part h2 {
+  margin: 0;
+}
+
+.sync-part .cloud-list li:first-child {
+  border-top: 0;
+}
+
 .sync-dot {
   width: 10px;
   height: 10px;
   border-radius: 50%;
 }
 
-.fold-summary .sync-dot {
+.more-link-text .sync-dot {
   display: inline-block;
   margin-right: 4px;
 }
@@ -6952,10 +6975,6 @@ button.cloud-row {
 }
 
 .sync-card .cloud-list {
-  margin: 0;
-}
-
-.sync-card > .button-row {
   margin: 0;
 }
 

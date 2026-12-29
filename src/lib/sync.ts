@@ -1,5 +1,5 @@
 // Keeps this device in sync while BrewHive is open: soon after something changes, when it's opened or
-// comes back online, and once a minute. Does nothing until sync is turned on (components/SyncCard.tsx).
+// comes back online, and once a minute. Does nothing until sync is turned on (screens/Sync.tsx).
 
 import { useSyncExternalStore } from 'react';
 import { notify, subscribe } from '../db/idb.ts';

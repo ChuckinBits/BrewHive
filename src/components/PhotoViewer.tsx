@@ -7,7 +7,7 @@ import { PHOTO_QUALITIES, type Photo } from '../db/types.ts';
 import { formatBytes } from '../lib/photos.ts';
 import { Icon } from '../icons/Icon.tsx';
 import { PhotoImg } from './PhotoImg.tsx';
-import { useSyncState } from './SyncCard.tsx';
+import { useSyncState } from './SyncRow.tsx';
 import { ConfirmSheet, toast } from './ui.tsx';
 
 interface Props {

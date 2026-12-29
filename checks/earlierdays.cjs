@@ -50,8 +50,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     p.named = async (name) => (await p.rows('batches')).find((x) => x.name === name);
     /** Whether everything here has gone: the card can say so just before it notices a change. */
     p.sent = async () => { const synced = new Map((await p.rows('synced')).map((x) => [x.id, x.record.updatedAt])); for (const store of ['batches', 'photos']) for (const x of await p.rows(store)) if (synced.get(`${store}/${x.id}`) !== x.updatedAt) return false; return true; };
-    p.sync = async () => { await p.go('/more'); await until(() => p.card.getByRole('button', { name: 'Sync now' }).isEnabled()); await p.card.getByRole('button', { name: 'Sync now' }).click(); await until(async () => (await p.sent()) && /Up to date/.test(await flat(p.card))); };
-    p.earlier = async () => { await p.go('/more'); await p.card.getByRole('button', { name: 'Look at earlier days' }).click(); };
+    p.sync = async () => { await p.go('/sync'); await until(() => p.card.getByRole('button', { name: 'Sync now' }).isEnabled()); await p.card.getByRole('button', { name: 'Sync now' }).click(); await until(async () => (await p.sent()) && /Up to date/.test(await flat(p.card))); };
+    p.earlier = async () => { await p.go('/sync'); await p.card.getByRole('button', { name: 'Look at earlier days' }).click(); };
     return p;
   };
   const flat = async (loc) => ((await loc.textContent().catch(() => '')) || '').replace(/\s+/g, ' ').trim();
@@ -87,7 +87,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
 
   // Two days ago one was changed, and yesterday the other was deleted
   daysAgo = 2; await notes(phone, cyser, 'Second'); await phone.sync();
-  daysAgo = 1; await pc.go('/more'); await pc.sync();
+  daysAgo = 1; await pc.go('/sync'); await pc.sync();
   await pc.go(orange); await pc.getByRole('button', { name: 'Delete', exact: true }).click(); await pc.getByRole('dialog').getByRole('button', { name: 'Delete batch' }).click(); await until(async () => (await pc.named('Orange Blossom')).deletedAt && new URL(pc.url()).hash === '#/');
   await pc.sync(); await phone.sync();
   ok(await until(async () => (await phone.named('Orange Blossom')).deletedAt && !(await phone.rows('photoFiles')).length), 'a batch deleted on one device goes from the other, with its photo');

@@ -198,7 +198,7 @@ All answers are JSON except a photo, and errors are `{ error }`. After the first
 | `src/lib/sync.ts` | When it runs, and what's said when it can't |
 | `src/lib/syncJoin.ts`, `syncClash.ts` | What linking would do, and picking between two changes |
 | `src/db/syncDevice.ts` | What's kept on the device |
-| `src/components/SyncCard.tsx`, `SyncSheets.tsx`, `SyncEarlier.tsx` | The screens |
+| `src/screens/Sync.tsx`, and `SyncRow.tsx`, `SyncSheets.tsx` and `SyncEarlier.tsx` in `src/components` | The screens |
 | `src/lib/syncDemo.ts` | The stand-in for hosted previews. The app is built without it |
 | `server/src/accounts.ts` | Looking up, pausing and holding an account |
 | `server/src/sync.ts`, `syncStore.ts`, `photoFiles.ts` | The server, its tables, and photos in a folder |
