@@ -12,16 +12,17 @@ import { formatBytes } from '../lib/photos.ts';
 import type { SyncDevice, SyncSpace } from '../lib/syncApi.ts';
 import { clashName, clashText, withOther } from '../lib/syncClash.ts';
 import { newRecoveryKey } from '../lib/syncKeys.ts';
+import { SOON_DAYS, daysLeft, keptUntil, timeLeftText } from '../lib/syncTime.ts';
 import type { Clash } from '../lib/syncMerge.ts';
 import { navigate } from '../lib/router.tsx';
-import { DeviceRows, JoinSheet, KeyStep, LinkCodeSheet, Problem, RemoveSheet, SyncProgress, TurnOnSheet, deviceKind, serverName, useTry } from './SyncSheets.tsx';
+import { AddCodeSheet, DeviceRows, JoinSheet, KeyStep, LinkCodeSheet, Problem, RemoveSheet, SyncProgress, TurnOnSheet, deviceKind, serverName, useTry } from './SyncSheets.tsx';
 import { EarlierSheet } from './SyncEarlier.tsx';
 import { CollapsibleCard } from './CollapsibleCard.tsx';
 import { Sheet, toast } from './ui.tsx';
 
 export const useSyncState = (): SyncState | null | undefined => useQuery(async () => (await readSyncState()) ?? null);
 
-type Open = 'on' | 'join' | 'link' | 'devices' | 'key' | 'clashes' | 'earlier' | 'off' | null;
+type Open = 'on' | 'code' | 'join' | 'link' | 'devices' | 'key' | 'clashes' | 'earlier' | 'off' | null;
 
 /** `scanned` is a link code from a QR code. `arrived` is whether the page was opened to get to this card. */
 export function SyncCard({ scanned, arrived, onSaveFirst }: { scanned?: string; arrived?: boolean; onSaveFirst: () => void }) {
@@ -42,6 +43,7 @@ export function SyncCard({ scanned, arrived, onSaveFirst }: { scanned?: string; 
     navigate('/more', { replace: true });
     setHere(true);
   }, [loaded, arrived, scanned]);
+  useTimeLeft(state);
   if (!loaded) return null;
   const close = () => setOpen(null);
   return (
@@ -71,6 +73,7 @@ export function SyncCard({ scanned, arrived, onSaveFirst }: { scanned?: string; 
       {ownServer && !state && <p className="field-hint">On your own server, {ownServer}.</p>}
       {open === 'on' && <TurnOnSheet onClose={close} />}
       {open === 'join' && <JoinSheet code={code} onSaveFirst={onSaveFirst} onClose={close} />}
+      {state && open === 'code' && <AddCodeSheet state={state} onClose={close} />}
       {state && open === 'link' && <LinkCodeSheet state={state} onClose={close} />}
       {state && open === 'devices' && <DevicesSheet state={state} onClose={close} />}
       {state && open === 'key' && <NewKeySheet state={state} onClose={close} />}
@@ -123,6 +126,20 @@ function FirstStatus({ state, activity }: { state: SyncState; activity: SyncActi
   );
 }
 
+/** Asks how long the account's time is, as another device may have added a code. Nothing to ask on your own server. */
+function useTimeLeft(state: SyncState | null | undefined): void {
+  const token = state && !state.removed && !ownServer ? state.token : null;
+  useEffect(() => {
+    if (!token) return;
+    // Offline it's as it last was.
+    void deviceApi({ token })
+      .devices()
+      .then(({ until }) => changeSyncState(token, () => ({ until })))
+      .catch(() => {});
+  }, [token]);
+}
+const isOver = ({ until }: SyncState) => !ownServer && !!until && daysLeft(until) < 0;
+
 /** Fewer than this are over too soon for a bar. */
 const MANY_PHOTOS = 4;
 
@@ -164,6 +181,8 @@ function statusOf(state: SyncState, { working, waiting, problem, photos }: SyncA
       ? ['wait', navigator.onLine === false ? 'Waiting for the internet' : `Waiting for ${serverName}`, `${kept ? `${kept}when ${navigator.onLine === false ? 'you’re back online' : 'it can be reached'}. ` : ''}${last}`]
       : problem === 'paused'
         ? ['wait', 'Sync is paused', `There was unusual activity on this account. Your brew log is safe on this ${deviceKind()} and works as before. Changes stay here, and sync when the pause ends. Please contact us.`]
+      : isOver(state)
+        ? ['wait', 'Your time has run out', `Changes stay on this ${deviceKind()} for now. Everything here is still yours. The copy in ${serverName} is kept until at least ${fmtDateShort(keptUntil(state.until!))}. A new code starts right away and picks up where you left off.`]
       : problem
         ? ['wait', 'Not syncing', `${whyText(problem)} ${last}`]
         : photos
@@ -184,7 +203,7 @@ function Summary({ state }: { state: SyncState | null }) {
   const { problem, photosHeld, working, done } = activity;
   const look = state.removed
     ? 'This device isn’t linked any more'
-    : problem && problem !== 'offline'
+    : (problem && problem !== 'offline') || isOver(state)
       ? title
       : state.clashes.length
         ? `${plural(state.clashes.length, 'thing')} changed on two devices`
@@ -193,7 +212,9 @@ function Summary({ state }: { state: SyncState | null }) {
           : photosHeld
             ? `${plural(photosHeld, 'photo')} not synced`
             : '';
-  const text = look ? `${look}. Open to see more.` : !state.syncedAt ? 'Syncing for the first time…' : tone === 'ok' ? `${title} · synced ${sinceText(state.syncedAt)}` : title;
+  const days = state.until && !ownServer ? daysLeft(state.until) : Infinity;
+  const left = days > SOON_DAYS ? null : days ? `${plural(days, 'day')} left` : 'last day';
+  const text = look ? `${look}. Open to see more.` : !state.syncedAt ? 'Syncing for the first time…' : tone === 'ok' ? `${title} · ${left ?? `synced ${sinceText(state.syncedAt)}`}` : title;
   return (
     <>
       <span className={`sync-dot sync-dot-${!look && state.syncedAt ? tone : 'wait'}`} aria-hidden="true" /> {text}
@@ -239,11 +260,17 @@ function Linked({ state, onOpen }: { state: SyncState; onOpen: (open: Open) => v
   useEveryHalfMinute();
   const clashes = state.clashes.length;
   const paused = activity.problem === 'paused';
+  const over = isOver(state) && !paused;
   const space = useSpace(state, !!activity.photos, paused);
   const number = ownServer ? undefined : space?.account;
   return (
     <>
       {state.syncedAt || paused ? <Status state={state} activity={activity} /> : <FirstStatus state={state} activity={activity} />}
+      {over && (
+        <button type="button" className="btn btn-primary btn-block" onClick={() => onOpen('code')}>
+          Add a code
+        </button>
+      )}
       {ownServer && (
         <p className="muted">
           On your own server, <strong>{ownServer}</strong>
@@ -255,6 +282,19 @@ function Linked({ state, onOpen }: { state: SyncState; onOpen: (open: Open) => v
         </button>
       )}
       <ul className="cloud-list">
+        {!ownServer && !over && state.until !== undefined && (
+          <li>
+            <span>
+              Time left
+              <small>{timeLeftText(state.until)}</small>
+            </span>
+            {state.until && !paused && (
+              <button type="button" className="btn btn-small" onClick={() => onOpen('code')}>
+                Add a code
+              </button>
+            )}
+          </li>
+        )}
         <li>
           <span>
             Devices
@@ -320,7 +360,7 @@ function Linked({ state, onOpen }: { state: SyncState; onOpen: (open: Open) => v
 }
 
 function DevicesSheet({ state, onClose }: { state: SyncState; onClose: () => void }) {
-  const [about, setAbout] = useState<{ devices: SyncDevice[]; until: string } | null>(null);
+  const [about, setAbout] = useState<{ devices: SyncDevice[] } | null>(null);
   const [removing, setRemoving] = useState<SyncDevice | null>(null);
   const { problem, run } = useTry();
   const load = () => run(async () => setAbout(await linkedDevices(deviceApi(state), state)));
@@ -333,7 +373,6 @@ function DevicesSheet({ state, onClose }: { state: SyncState; onClose: () => voi
         {!about && !problem && <p>Looking…</p>}
         <Problem text={problem?.text} />
         {about && <DeviceRows devices={about.devices} onRemove={setRemoving} />}
-        {about?.until && <p className="field-hint">Your code is good until {fmtDateShort(about.until)}.</p>}
       </div>
       {removing && <RemoveSheet account={state} device={removing} onRemoved={() => void load()} onClose={() => setRemoving(null)} />}
     </Sheet>

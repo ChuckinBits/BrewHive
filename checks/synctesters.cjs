@@ -12,12 +12,13 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 8000)) => {
 };
 const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok  ' + m); };
 // Sync while it's being tested on BrewHive Cloud, with the real server (see sync.cjs) and its limits: what turning
-// it on says, the account number, a paused account, too many devices linked, and too many photos in a day.
+// it on says, the account number, the time left and adding a code, a paused account, too many devices linked, and too many photos in a day.
 (async () => {
   const src = (f) => import(pathToFileURL(path.join(__dirname, '..', f)).href);
   const { handleSync } = await src('server/src/sync.ts');
   const { syncStore } = await src('server/src/syncStore.ts');
   const { sqlFor, idStart } = await src('server/src/accounts.ts');
+  const { newCodes } = await src('server/src/codes.ts');
   const { DatabaseSync } = require('node:sqlite');
   const { address: cloud } = (await src('src/lib/cloudAddress.ts')).cloudConfig(process.env);
   const db = new DatabaseSync(':memory:');
@@ -84,6 +85,33 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await fold(true);
   ok(/Being tested ?Up to date · synced /.test(await flat(phone.card)) && (await phone.card.getByRole('button').count()) === 1, 'folded, the card says it’s up to date and when it synced');
   await phone.card.scrollIntoViewIfNeeded(); await phone.shot('2-folded'); await fold(false);
+
+  // The time left, and a new code
+  const lastDay = (days) => { const day = new Date(Date.now() + days * 864e5).toISOString().slice(0, 10); db.prepare('UPDATE sync_accounts SET until = ?').run(day); return day; };
+  const shown = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  const plus = (day, days) => new Date(Date.parse(day) + days * 864e5).toISOString().slice(0, 10);
+  const codes = await newCodes(2, 365); db.exec(codes.sql);
+  ok(/Time leftNo end date/.test(await flat(phone.card)) && (await phone.card.getByRole('button', { name: 'Add a code' }).count()) === 0, 'a code without an end says so, with nothing to add to');
+  const day = lastDay(23); await phone.reload();
+  ok(await until(async () => (await flat(phone.card)).includes(`Time left23 days, until ${shown(day)}`)), 'the card shows the time left, and its last day');
+  await phone.card.scrollIntoViewIfNeeded(); await phone.shot('2-time-left');
+  await fold(true); ok(/Up to date · 23 days left/.test(await flat(phone.card)), 'and in the last 30 days when it’s folded'); await fold(false);
+  await phone.tap('Add a code', phone.card);
+  s = phone.getByRole('dialog', { name: 'Add a code' });
+  ok((await flat(s)).includes(`runs until ${shown(day)}. The new code’s time starts when that ends`), 'adding a code says when its time starts');
+  await s.getByLabel('Cloud code').fill('BREW-NOPE-NOPE'); await phone.tap('Add this code', s);
+  ok(await until(async () => /That code doesn’t work/.test(await flat(s))), 'one that isn’t a code is caught');
+  await s.getByLabel('Cloud code').fill(codes.codes[0].toLowerCase()); await phone.shot('2-add-code'); await phone.tap('Add this code', s);
+  ok(await until(async () => (await flat(phone.card)).includes(`Time left388 days, until ${shown(plus(day, 365))}`)) && (await phone.getByText('365 days added').count()) === 1, 'and a good one adds its days after the ones there are');
+  await fold(true); ok(/Up to date · synced /.test(await flat(phone.card)), 'with more than 30 left, the folded card says when it synced'); await fold(false);
+  const ended = lastDay(-1); await phone.batch('Late Mead'); await phone.go('/more'); await phone.reload();
+  ok(await until(async () => { const t = await flat(phone.card); return /Your time has run out/.test(t) && t.includes(`kept until at least ${shown(plus(ended, 90))}`) && !/Time left/.test(t); }), 'once the time is over, it says so, and how long the synced copy is kept');
+  await phone.card.scrollIntoViewIfNeeded(); await phone.shot('2-ended');
+  await fold(true); ok(/Your time has run out\. Open to see more/.test(await flat(phone.card)), 'folded too'); await fold(false);
+  const sent = () => db.prepare('SELECT COUNT(*) AS n FROM sync_records').get().n;
+  const waited = sent();
+  await phone.tap('Add a code', phone.card); await s.getByLabel('Cloud code').fill(codes.codes[1]); await phone.tap('Add this code', s);
+  ok(await until(async () => /Up to date.*Time left365 days/.test(await flat(phone.card)) && sent() > waited), 'a new code starts that day, and what waited is sent');
 
   // Paused, by the command in server/README.md
   const start = idStart(number);

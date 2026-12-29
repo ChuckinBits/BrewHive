@@ -10,6 +10,7 @@
 //   GET    /sync/earlier?at=<ms>&id=<name>            what records were before they changed, after that one
 //   POST   /sync/links      { code, wrapped }         a code that links another device, for ten minutes
 //   PUT    /sync/recovery   { recovery, wrapped }     a new recovery key
+//   POST   /sync/time       { code }                  adds a code's days to the ones there are
 //   GET    /sync/devices    PUT /sync/devices/me { name }    DELETE /sync/devices/:id
 //   GET    /sync/space                                how much is kept, and how much can be
 //   PUT    /sync/photos/:name                         a photo, locked. GET and DELETE too
@@ -213,6 +214,7 @@ async function answer(request: Request, server: SyncServer, visitor: string): Pr
     return done();
   }
 
+  if (asked === 'POST /time') return addTime(request, device, server, visitor, today);
   if (!['PUT /devices/me', 'POST /links', 'PUT /recovery'].includes(asked)) return no(404, 'missing');
   const body = await bodyOf(request);
   if (body instanceof Response) return body;
@@ -249,6 +251,19 @@ async function turnOn(body: Record<string, unknown>, device: string, server: Syn
   const account = await server.store.addAccount({ id: newId(), recovery, wrapped, until: days ? dayOf(new Date(now.getTime() + days * DAY)) : '', day: dayOf(now) });
   if ((await server.store.addDevice({ id: newId(), account: account.id, token: device, day: dayOf(now) }, server.limits?.devices ?? MAX_DEVICES)) === 'full') return no(409, 'devices');
   return json(201, { until: account.until });
+}
+
+/** A new code for an account that has one: its days start when the ones there are end. */
+async function addTime(request: Request, device: LinkedDevice, server: SyncServer, visitor: string, today: string): Promise<Response> {
+  if (server.allow && !(await server.allow(`sync ${visitor}`))) return no(429, 'fast');
+  const body = await bodyOf(request);
+  if (body instanceof Response) return body;
+  if (typeof body.code !== 'string') return no(400, 'bad');
+  const { id, until } = device.account;
+  const added = await server.store.addCode(await sha256(plainCode(body.code)), id, today);
+  // One without an end has nothing to add to, and the code stays good for someone else.
+  if (!added) return until ? no(403, 'code') : no(409, 'endless');
+  return json(200, added);
 }
 
 /** Links a device with the recovery key or a link code: gives it the data key, still locked. */

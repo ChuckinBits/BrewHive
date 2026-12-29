@@ -28,6 +28,15 @@ versions are releases within a milestone.
   alcohol from your OG. It's saved as a gravity, with the Brix beside it.
 - Simple mode leaves out the fruit math; readings in Brix are there in both.
 
+### Sync and backup
+
+- **Time left** is in the Sync and backup card, with its last day. In the last 30 days, it shows when the
+  card is folded too.
+- **Add a code** while sync is on: its days start when the ones you have end, so none are lost, and it
+  covers all your linked devices. Before, a new code could only start a second, separate synced copy.
+- **When your time runs out,** the card says so and what happens to the synced copy, and a new code picks
+  up where you left off.
+
 ### Calculators
 
 - **In brewing order,** under four headings: planning a must, reading your gravity, along the way, and

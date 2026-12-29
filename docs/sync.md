@@ -13,7 +13,7 @@ Everything from a brew log is encrypted on the device before it's sent. The serv
 - how many there are, how big each is, and when a device sends or asks for them
 - photos it can't look at, the same way
 - each device's name, encrypted, and the last day it was here
-- the last day the account can send changes, if its code had an end
+- the last day the account can send changes, if its code had an end, and the day each later code was added
 - hashes of the tokens and codes devices show it, never those themselves
 - the same about what records were before they changed, and photos you deleted, for about a month
 - on BrewHive Cloud, how many devices were linked each day and how much was downloaded, for about a month
@@ -175,6 +175,7 @@ All answers are JSON except a photo, and errors are `{ error }`. After the first
 | `PUT`, `GET` and `DELETE /sync/photos/<name>` | Keeps, gives back and deletes a photo's file, as it is |
 | `POST /sync/photos/<name>` | Brings a deleted one back |
 | `GET /sync/space` | What's kept: `{ records, bytes, photos, photoBytes, photoMost, account, paused }` |
+| `POST /sync/time` with `{ code }` | Adds a code's days after the ones there are, or from today if those are over: `{ days, until, again }` |
 | `POST /sync/links` with `{ code, wrapped }` | Makes a link code |
 | `PUT /sync/recovery` with `{ recovery, wrapped }` | Sets a new recovery key |
 | `GET /sync/devices`, `PUT /sync/devices/me`, `DELETE /sync/devices/:id` | Lists, names and removes devices |
@@ -192,6 +193,7 @@ All answers are JSON except a photo, and errors are `{ error }`. After the first
 | `src/lib/syncMerge.ts` | Merging a record changed on two devices |
 | `src/lib/syncEngine.ts` | One round of syncing |
 | `src/lib/syncPhotos.ts` | The photos themselves |
+| `src/lib/syncTime.ts` | How much time is left |
 | `src/lib/syncEarlier.ts` | Going back to an earlier day |
 | `src/lib/sync.ts` | When it runs, and what's said when it can't |
 | `src/lib/syncJoin.ts`, `syncClash.ts` | What linking would do, and picking between two changes |
