@@ -83,7 +83,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => /The first sync isn’t finished.*200 of 30\d/.test(await flat(phone.card))), 'it still knows how far it was after a reload');
   gate = async () => true;
   await phone.card.getByRole('button', { name: 'Sync now' }).click();
-  ok(await until(async () => /Up to date · synced just now/.test(await flat(phone.card))) && (await phone.bar.count()) === 0, 'it carries on, and then it’s up to date, without a bar');
+  ok(await until(async () => /Up to date\s*Synced just now/.test(await flat(phone.card))) && (await phone.bar.count()) === 0, 'it carries on, and then it’s up to date, without a bar');
   ok((await phone.evaluate(() => window.__said)).at(-1) === 'Up to date', 'and only then');
 
   // Linking another device

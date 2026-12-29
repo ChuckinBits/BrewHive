@@ -240,10 +240,11 @@ interface UnitFieldProps<T extends string> {
   placeholder?: string;
   hint?: ReactNode;
   autoFocus?: boolean;
+  name?: string;
 }
 
 /** A number with a small unit switch beside it, such as gal / L or °F / °C. */
-export function UnitField<T extends string>({ label, value, onChange, unit, units, onUnit, placeholder, hint, autoFocus }: UnitFieldProps<T>) {
+export function UnitField<T extends string>({ label, value, onChange, unit, units, onUnit, placeholder, hint, autoFocus, name }: UnitFieldProps<T>) {
   const id = useId();
   return (
     <div className="field">
@@ -251,7 +252,7 @@ export function UnitField<T extends string>({ label, value, onChange, unit, unit
         {label}
       </label>
       <div className="unit-input">
-        <input id={id} type="text" inputMode="decimal" value={value} placeholder={placeholder} autoFocus={autoFocus} onChange={(e) => onChange(e.target.value)} />
+        <input id={id} name={name} type="text" inputMode="decimal" value={value} placeholder={placeholder} autoFocus={autoFocus} onChange={(e) => onChange(e.target.value)} />
         <div className="unit-switch" role="group" aria-label={`${label} unit`}>
           {units.map((u) => (
             <button key={u.id} type="button" aria-pressed={u.id === unit} aria-label={u.name} className={u.id === unit ? 'unit-on' : undefined} onClick={() => onUnit(u.id)}>

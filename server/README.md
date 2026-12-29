@@ -245,7 +245,8 @@ how, and what the server can see. Without the settings below, every `/sync` requ
 - **On Cloudflare:** bind a second, empty D1 database as `SYNC_DB`, with its own Database ID in `wrangler.jsonc`, or take that line out
   for no sync. Each account then needs a code. In
   the repository's root, `node server/src/codes.ts 5 365` makes five that last a year each, and prints the SQL to
-  run in that database's **Console**. Keep the codes, since the database only has their hashes.
+  run in that database's **Console**. Keep the codes, since the database only has their hashes. A code turns sync on,
+  or adds its days to an account that has it on already.
 - **Photos on Cloudflare:** turn on R2 in the dashboard and make a bucket named `brewhive-photos`, with no public
   access. Deploying fails if the bucket isn't there. Take the `r2_buckets` line out to sync everything but photos.
 

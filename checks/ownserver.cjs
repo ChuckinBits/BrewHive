@@ -43,7 +43,7 @@ let server;
   const [chooser] = await Promise.all([p.waitForEvent('filechooser'), p.getByRole('button', { name: 'Add photos' }).click()]); await chooser.setFiles(pick);
   await p.getByRole('dialog').last().getByRole('button', { name: /^Add/ }).last().click(); await p.locator('.photo-strip img').first().waitFor();
   await p.goto(`${url}/#/recipes/new`); await p.getByLabel('Name', { exact: true }).fill('House Traditional'); await p.locator('form button[type="submit"]').click(); await until(() => !/new$/.test(p.url()));
-  await p.goto(`${url}/#/more`);
+  await p.goto(`${url}/#/sync`);
   ok(await until(async () => /with a copy on your server that only you can read.*On your own server, localhost:\d+/.test(await flat(p.card))), 'sync is offered there without opening its address first, and names the server');
   await p.card.getByRole('button', { name: 'Turn on' }).click();
   await p.getByLabel('Your server’s code').fill('My own code'); await p.getByRole('button', { name: 'Continue' }).click();
@@ -75,7 +75,7 @@ let server;
   ok(link.startsWith(`${url}/#`) && await until(async () => (await r.getByText('House Traditional').count()) > 0), 'a short link opens in this copy');
 
   // Kept for offline: the app, and nothing the server answered
-  await q.goto(`${url}/#/more`); await q.evaluate(async () => { await navigator.serviceWorker.ready; }); await q.reload(); await q.card.getByRole('button', { name: 'Sync now' }).click(); await until(async () => /just now/.test(await flat(q.card)));
+  await q.goto(`${url}/#/sync`); await q.evaluate(async () => { await navigator.serviceWorker.ready; }); await q.reload(); await q.card.getByRole('button', { name: 'Sync now' }).click(); await until(async () => /[Ss]ynced just now/.test(await flat(q.card)));
   await q.evaluate(() => fetch('/recipes').then((x) => x.text()));
   const kept = await q.evaluate(async () => { const all = []; for (const k of await caches.keys()) for (const x of await (await caches.open(k)).keys()) all.push(new URL(x.url).pathname); return all; });
   ok(kept.includes('/') && !kept.some((k) => /^\/(sync|links|public|r)(\/|$)/.test(k)), 'the app is kept for offline, and what the server says about your brew log isn’t');

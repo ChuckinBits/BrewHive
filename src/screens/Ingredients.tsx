@@ -1,6 +1,7 @@
 // The ingredient library (More → Ingredients): what you use, by category, with
 // a default unit for each. Picked from when adding ingredients to a recipe or batch.
 
+import { toleranceOf, usualSugar } from '../lib/fruit.ts';
 import { useEffect, useRef, useState } from 'react';
 import { ConfirmSheet, Fab, Field, Segmented, Sheet, TopBar, toast } from '../components/ui.tsx';
 import { batches, categoriesOf, currencyOf, findUnusedIngredients, ingredients, recipes, removeUnusedIngredients, restoreStarterIngredients, saveSettings, useFeature, useQuery, useSettings } from '../db/store.ts';
@@ -475,6 +476,13 @@ export function IngredientForm({ item, all, categories, startCategory, startName
   const [notes, setNotes] = useState(item?.notes ?? '');
   // Yeasts: how much nitrogen it needs, for nutrient schedules.
   const [nitrogenNeed, setNitrogenNeed] = useState<NitrogenNeed>(item?.nitrogenNeed ?? 'medium');
+  // Yeasts: where it usually stops. Empty follows what its notes say.
+  const [tolerance, setTolerance] = useState(() => String((item && toleranceOf(item)) ?? ''));
+  // Fruit and juice: its sugar, in % of its weight or in °Brix. The usual for its name until it's changed.
+  const [ownSugar, setOwnSugar] = useState<string | null>(item?.sugar != null ? String(item.sugar) : null);
+  const usual = usualSugar(name, category);
+  const sugary = category === 'fruit' || category === 'juice';
+  const sugarText = ownSugar ?? (usual ? String(usual.sugar) : '');
   // Cost, as bought: price for an amount. Optional.
   const [price, setPrice] = useState(item?.cost ? String(item.cost.price) : '');
   const [costQty, setCostQty] = useState(item?.cost ? String(item.cost.quantity) : '1');
@@ -509,14 +517,22 @@ export function IngredientForm({ item, all, categories, startCategory, startName
     if (!name.trim()) return setError('Enter the ingredient, such as Orange blossom honey.');
     if (duplicate) return setError(`${duplicate.name} is already in your ingredients.`);
     if (price.trim() && !cost) return setError('Enter the price and how much it was for, such as 24.99 for 12 lb.');
+    const toleranceTyped = parseNum(tolerance.replace('%', ''));
+    if (category === 'yeast' && tolerance.trim() && !(toleranceTyped != null && toleranceTyped > 0 && toleranceTyped <= 25)) return setError('Enter the alcohol tolerance as a percentage up to 25, such as 14.');
+    const sugarTyped = parseNum(sugarText.replace('%', ''));
+    if (sugary && sugarText.trim() && !(sugarTyped != null && sugarTyped >= 0 && sugarTyped <= 90)) return setError(category === 'fruit' ? 'Enter the sugar as a percentage up to 90, such as 10.' : 'Enter the °Brix, up to 90, such as 11.5.');
+    // Only what differs from the usual is kept, so better figures reach the ones you never changed.
+    const said = category === 'yeast' ? toleranceOf({ category, notes: notes.trim() }) : null;
+    const newTolerance = category === 'yeast' && toleranceTyped != null && toleranceTyped !== said ? toleranceTyped : undefined;
+    const newSugar = sugary && sugarTyped != null && sugarTyped !== usual?.sugar ? sugarTyped : undefined;
     // Saving with nothing changed leaves it as it was, so a starter still counts as never edited.
     const same = (a: IngredientCost | null | undefined, b: IngredientCost | null) =>
       (a ?? null) === b || (!!a && !!b && a.price === b.price && a.quantity === b.quantity && a.unit === b.unit);
-    if (item && item.name === name.trim() && item.category === category && item.defaultUnit === defaultUnit && item.notes === notes.trim() && same(item.cost, cost) && (category !== 'yeast' || (item.nitrogenNeed ?? 'medium') === nitrogenNeed)) {
+    if (item && item.name === name.trim() && item.category === category && item.defaultUnit === defaultUnit && item.notes === notes.trim() && same(item.cost, cost) && (category !== 'yeast' || (item.nitrogenNeed ?? 'medium') === nitrogenNeed) && item.tolerance === newTolerance && item.sugar === newSugar) {
       toast('Ingredient saved');
       return done(item);
     }
-    const saved = await ingredients.save({ ...(item ?? {}), name: name.trim(), category, defaultUnit, notes: notes.trim(), cost, nitrogenNeed: category === 'yeast' ? nitrogenNeed : undefined });
+    const saved = await ingredients.save({ ...(item ?? {}), name: name.trim(), category, defaultUnit, notes: notes.trim(), cost, nitrogenNeed: category === 'yeast' ? nitrogenNeed : undefined, tolerance: newTolerance, sugar: newSugar });
     toast(item ? 'Ingredient saved' : 'Added to your ingredients');
     done(saved);
   };
@@ -593,6 +609,25 @@ export function IngredientForm({ item, all, categories, startCategory, startName
               {per != null ? `= ${fmtMoney(per, currency)} per ${perUnit || 'one'}. Used for batch and recipe costs.` : 'What you paid and how much it was for. Used for batch and recipe costs.'}
             </p>
           </fieldset>
+        )}
+        {sugary && (
+          <Field
+            label={category === 'fruit' ? 'Sugar (% of its weight)' : 'Sugar (°Brix)'}
+            hint={
+              usual
+                ? `Used to work out gravity and ABV. ${usual.sugar}${category === 'fruit' ? '%' : ''} is usual for ${name.trim()}; riper fruit has more.`
+                : category === 'fruit'
+                  ? 'Used to work out gravity and ABV. Fresh fruit is mostly 4 to 15% sugar.'
+                  : "Used to work out gravity and ABV. It's often on the label; a concentrate is about 65 to 70."
+            }
+          >
+            <input name="sugar" type="text" inputMode="decimal" placeholder={category === 'fruit' ? '10' : '11.5'} value={sugarText} onChange={(e) => setOwnSugar(e.target.value)} />
+          </Field>
+        )}
+        {category === 'yeast' && (
+          <Field label="Alcohol tolerance (% ABV)" hint="Where it usually stops, from the maker's data sheet. Tells you whether a batch should finish dry or sweet.">
+            <input name="tolerance" type="text" inputMode="decimal" placeholder="14" value={tolerance} onChange={(e) => setTolerance(e.target.value)} />
+          </Field>
         )}
         {category === 'yeast' && (
           <div className="field">

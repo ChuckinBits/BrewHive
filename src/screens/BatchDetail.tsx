@@ -18,6 +18,7 @@ import { AddPhotoButton } from '../components/PhotoSheet.tsx';
 import { PhotoImg } from '../components/PhotoImg.tsx';
 import { PhotoViewer } from '../components/PhotoViewer.tsx';
 import { BATCH_STATUSES, eventTitle, statusLabel, styleOrType, type Batch, type BatchEvent, type Equipment, type BatchStatus, type Photo, type IngredientLine, type IngredientStage, type Reminder, type EventType, type VesselFill, type VolumeUnit } from '../db/types.ts';
+import { yeastLimit, yeastStopsAt } from '../lib/fruit.ts';
 import { DueList } from '../components/DueList.tsx';
 import { CollapsibleCard } from '../components/CollapsibleCard.tsx';
 import { ReminderSheet } from './ReminderSheet.tsx';
@@ -53,6 +54,9 @@ import {
   sweetnessOf,
   attenuation,
   daysToTarget,
+  effectiveOG,
+  heldToYeast,
+  stopsShort,
   fermentationRate,
   isFermenting,
   isActive,
@@ -291,7 +295,12 @@ export function BatchDetailScreen({ id, openEntry }: { id: string; openEntry?: s
   // Sugar added later by step feeding or backsweetening raises the potential.
   // Targets switched off: worked out as if none were set (what was set stays, for when they're back).
   const aimed = features.targets ? batch : { ...batch, targetFG: null, targetMode: undefined, targetAbv: null };
-  const projected = projectedAbv(og == null ? null : og + addedSugar, aimed);
+  const fullOg = effectiveOG(batch, data.events);
+  // The yeast's limit: past it, sugar stays as sweetness.
+  const yeast = features.targets ? yeastLimit([...batch.ingredients, ...data.events.filter((e) => e.type === 'ingredient' && !e.deletedAt && e.ingredient).map((e) => ({ name: e.ingredient!, ingredientId: e.ingredientId }))], library) : null;
+  const yeastStop = yeast && fullOg != null ? yeastStopsAt(fullOg, yeast) : null;
+  const unlimited = projectedAbv(fullOg, aimed);
+  const projected = heldToYeast(unlimited, fullOg, yeast?.tolerance ?? null, abv);
   // How sweet it is: under Gravity while fermenting (where it would stop), and in its own tile after,
   // where backsweetening can take it above the FG.
   const now = gravityNow(batch, data.events);
@@ -301,7 +310,7 @@ export function BatchDetailScreen({ id, openEntry }: { id: string; openEntry?: s
   // Progress, in Stats: how far it has fermented, how fast (while fermenting), and how long to go.
   const attenuationNow = attenuation(batch, data.events);
   const rate = isFermenting(batch.status) ? fermentationRate(batch, data.events) : null;
-  const toTarget = daysToTarget(aimed, data.events);
+  const toTarget = daysToTarget(aimed, data.events, yeastStop);
 
   const currentStage = currentIngredientStage(batch.status);
   // A planned batch can log its Primary ingredients already, as they go in before the yeast.
@@ -587,6 +596,8 @@ export function BatchDetailScreen({ id, openEntry }: { id: string; openEntry?: s
                 </>
               ) : projected.showTarget && projected.target != null ? (
                 `Target ${fmtPercent(projected.target)}`
+              ) : projected.potential < unlimited!.potential ? (
+                "The yeast's limit"
               ) : projected.potentialFG < 0.9995 ? (
                 // Worked out to a target FG below 1.000.
                 `at ${fmtSG(projected.potentialFG)}`
@@ -680,6 +691,24 @@ export function BatchDetailScreen({ id, openEntry }: { id: string; openEntry?: s
                   </>
                 )}
               </dd>
+            </>
+          )}
+          {yeast && (
+            <>
+              <dt>Yeast</dt>
+              <dd>
+                {yeast.name}
+                <span className="vessel-room">Up to about {fmtPercent(yeast.tolerance, Number.isInteger(yeast.tolerance) ? 0 : 1)}</span>
+              </dd>
+              {yeastStop != null && !complete && !final && (
+                <>
+                  <dt>Likely finish</dt>
+                  <dd>
+                    {stopsShort(yeastStop) ? `${sweetnessOf(yeastStop).label}, near ${fmtSG(yeastStop)}` : 'Can finish dry'}
+                    <span className="vessel-room">{stopsShort(yeastStop) ? 'The yeast stops before the sugar runs out' : 'The sugar runs out first'}</span>
+                  </dd>
+                </>
+              )}
             </>
           )}
           <CostFacts lines={batch.ingredients} volumeL={batch.volumeL} batchId={batch.id} />
@@ -832,7 +861,7 @@ export function BatchDetailScreen({ id, openEntry }: { id: string; openEntry?: s
           Add reminder
         </button>
         <Link to={`/calculators?batch=${batch.id}`} className="btn">
-          <Icon name="flask" size={20} />
+          <Icon name="calculator" size={20} />
           Calculators
         </Link>
         <button type="button" className="btn" onClick={() => setSavingRecipe(true)}>
@@ -908,7 +937,18 @@ export function BatchDetailScreen({ id, openEntry }: { id: string; openEntry?: s
           setEntryStage(null);
         }} onLogged={offerPrimary} onRestart={() => setRestarting(true)} onStabilized={() => setFinishing('stabilized')} onSecondary={() => hasVessels && setRacking(true)} onRacked={(stage, several, date) => void afterRack(stage, several, date)} />
       )}
-      {logging && <LogIngredientSheet batch={batch} line={logging} onClose={() => setLogging(null)} onLogged={offerPrimary} />}
+      {logging && (
+        <LogIngredientSheet
+          batch={batch}
+          line={logging}
+          onClose={() => setLogging(null)}
+          onLogged={(saved, before) => {
+            offerPrimary(saved, before);
+            // Fruit that ferments, in a batch past fermentation: offer to move it back, as for a feeding.
+            if (saved.fruit?.ferments && batch.status !== 'split' && isFermentationComplete(batch)) setRestarting(true);
+          }}
+        />
+      )}
       {loggingDose && <LogIngredientSheet batch={batch} line={loggingDose[0]} also={loggingDose.slice(1)} when={nowLocal()} onClose={() => setLoggingDose(null)} onLogged={offerPrimary} />}
       {racking && <RackSheet batch={batch} unit={batch.volumeUnit ?? volumeUnitOf(settings)} onClose={() => setRacking(false)} onSeveral={(fills, date) => setSplitting({ fills, date })} />}
       {splitting && <SplitSheet batch={batch} fills={splitting.fills} date={splitting.date} unit={batch.volumeUnit ?? volumeUnitOf(settings)} onClose={() => setSplitting(null)} />}

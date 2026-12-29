@@ -386,6 +386,10 @@ export interface LibraryIngredient extends Base {
   lowStock?: { quantity: number; unit: string } | null;
   /** Yeasts: how much nitrogen it needs, for nutrient schedules. Missing means medium. */
   nitrogenNeed?: NitrogenNeed;
+  /** Yeasts: the alcohol it usually stops at, in % ABV. Missing: what its notes say, if they do. */
+  tolerance?: number;
+  /** Fruit: its sugar in % of its weight. Juice: its °Brix. Missing: the usual for its name (see fruit.ts). */
+  sugar?: number;
 }
 
 /** A yeast's nitrogen need, from its maker's data: how much YAN it wants for the sugar it ferments. */
@@ -761,6 +765,16 @@ export interface StabilizerPlan {
   ingredientId?: string;
 }
 
+/** What fruit or juice added to a batch under way did to it, worked out when it was logged. */
+export interface FruitEffect {
+  /** The gravity its sugar adds to the batch, spread over the volume after: 0.0033 is 3.3 points. */
+  sugar: number;
+  /** How far it thins the batch: the volume before, divided by the volume after. */
+  dilution: number;
+  /** Whether that sugar ferments. If not, it only sweetens. */
+  ferments: boolean;
+}
+
 export interface BatchEvent extends Base {
   batchId: string;
   /** For temperature entries: the unit it was entered in. Missing means the default from settings. */
@@ -816,6 +830,11 @@ export interface BatchEvent extends Base {
   ingredientLineId?: string;
   /** For "ingredient" entries: dosed by concentration, as on an ingredient line. */
   dose?: Dose;
+  /** For "ingredient" entries: fruit or juice added after the start, counted in the ABV. Missing: not counted. */
+  fruit?: FruitEffect;
+  /** For gravity entries typed in °Brix: what was typed, and whether a refractometer read it. `value` is the gravity it comes to. */
+  brix?: number;
+  refractometer?: boolean;
   /** For "ingredient" entries: not taken off your stock, such as those of a batch imported from another app. */
   notFromStock?: boolean;
   /** Imported from another app that had a photo here, which wasn't brought over. Shows Add photo until one is added. */

@@ -209,6 +209,13 @@ const PATHS = {
       <circle cx="12" cy="10" r="2.3" />
     </>
   ),
+  calculator: (
+    <>
+      <rect x="5" y="2.5" width="14" height="19" rx="2.5" />
+      <rect x="8" y="5.5" width="8" height="4" rx="1" />
+      <path d="M8.5 13.5h.01M12 13.5h.01M15.5 13.5h.01M8.5 17.5h.01M12 17.5h.01M15.5 17.5h.01" />
+    </>
+  ),
   honey: (
     <>
       <rect x="7" y="3" width="10" height="3" rx="1" />
