@@ -25,6 +25,8 @@ export interface SyncState extends SyncAccount {
   firstTotal?: number;
   /** The day the recovery key was saved on this device, if it was here. */
   keySavedOn?: string;
+  /** The last day its code pays for, as the server last said, or '' for no end. */
+  until?: string;
   /** Changed on two devices, and not looked at yet. */
   clashes: Clash[];
   /** Whether it reads photos. BrewHive from before they synced skipped them, so it reads everything once more. */
@@ -45,7 +47,7 @@ export const readPending = (): Promise<PendingAccount | undefined> => getOne<Pen
 export const keepPending = (code: string, made: NewAccount): Promise<void> => putMany<PendingAccount>('sync', [{ id: 'pending', code, made }]);
 
 /** Links this device. Nothing counts as synced yet, so the first sync takes and sends everything. */
-export async function linkDevice(account: SyncAccount, about: { name: string; firstTotal: number; keySavedOn?: string }): Promise<void> {
+export async function linkDevice(account: SyncAccount, about: { name: string; firstTotal: number; keySavedOn?: string; until?: string }): Promise<void> {
   await unlinkDevice();
   await putMany<SyncState>('sync', [{ id: 'account', token: account.token, dataKey: account.dataKey, cursor: 0, syncedAt: null, clashes: [], photos: true, ...about }]);
 }

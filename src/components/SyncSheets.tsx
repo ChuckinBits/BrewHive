@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { downloadFile } from '../db/backup.ts';
-import { deviceStore, keepPending, linkDevice, readPending, type SyncState } from '../db/syncDevice.ts';
+import { changeSyncState, deviceStore, keepPending, linkDevice, readPending, type SyncState } from '../db/syncDevice.ts';
 import { saveSettings } from '../db/store.ts';
 import type { StoreName } from '../db/idb.ts';
 import { isDemo } from '../lib/demo.ts';
@@ -11,12 +11,13 @@ import { fmtDate, fmtDateShort, plural, today } from '../lib/format.ts';
 import { QR_QUIET, qrCode, qrPath } from '../lib/qr.ts';
 import { countOf, summarize } from '../lib/restorePlan.ts';
 import { fromBase64Url } from '../lib/shortLink.ts';
-import { api, countFirst, deviceApi, ownServer, syncPage, syncThisDevice, useSyncActivity, whyText } from '../lib/sync.ts';
+import { api, countFirst, deviceApi, ownServer, syncAgain, syncPage, syncThisDevice, useSyncActivity, whyText } from '../lib/sync.ts';
 import { join, linkedDevices, makeLinkCode, nameThisDevice, newAccount, recover, turnOn, type NewAccount, type SyncAccount } from '../lib/syncAccount.ts';
 import { SyncError, type SyncDevice } from '../lib/syncApi.ts';
 import { syncNow, type SyncWrite } from '../lib/syncEngine.ts';
 import { planJoin, type JoinPlan } from '../lib/syncJoin.ts';
 import { readRecoveryKey, recordKeys } from '../lib/syncKeys.ts';
+import { daysLeft } from '../lib/syncTime.ts';
 import { memoryDevice } from '../lib/syncMemory.ts';
 import { ALSO, Change } from './RestoreSheet.tsx';
 import { SITE_URL } from '../lib/version.ts';
@@ -176,9 +177,9 @@ export function TurnOnSheet({ onClose }: { onClose: () => void }) {
     run(async () => {
       await keepPending(code, made!);
       try {
-        const { account } = await turnOn(api, code, made!);
+        const { account, until } = await turnOn(api, code, made!);
         const name = deviceName();
-        await linkDevice(account, { name, firstTotal: await countFirst(), keySavedOn: today() });
+        await linkDevice(account, { name, firstTotal: await countFirst(), keySavedOn: today(), until });
         void nameThisDevice(api.as(account.token), account, name).catch(() => {});
       } catch (e) {
         if (e instanceof SyncError && e.why === 'code') setStep('about');
@@ -214,7 +215,7 @@ export function TurnOnSheet({ onClose }: { onClose: () => void }) {
             <strong>It’s still being tested.</strong> Keep saving backup files too.
           </p>
         )}
-        <Field label={ownServer ? 'Your server’s code' : 'Cloud code'} hint={isDemo() ? 'Any code works in this preview. With PAUSED, it’s paused after a few seconds.' : ownServer ? 'The SYNC_CODE it was started with.' : 'From your invitation. No email or password needed.'}>
+        <Field label={ownServer ? 'Your server’s code' : 'Cloud code'} hint={isDemo() ? 'Any code works in this preview. With PAUSED, it’s paused after a few seconds, and with ENDED its time has run out.' : ownServer ? 'The SYNC_CODE it was started with.' : 'From your invitation. No email or password needed.'}>
           <input type="text" className="sync-code-input" autoComplete="off" autoCapitalize={ownServer ? 'off' : 'characters'} spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)} />
         </Field>
         {!ownServer && (
@@ -233,6 +234,50 @@ export function TurnOnSheet({ onClose }: { onClose: () => void }) {
         <Problem text={problem?.text} />
         <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
           Continue
+        </button>
+      </form>
+    </Sheet>
+  );
+}
+
+// --- A new code while it's on
+
+export function AddCodeSheet({ state, onClose }: { state: SyncState; onClose: () => void }) {
+  const [code, setCode] = useState('');
+  const { busy, problem, setProblem, run } = useTry();
+  const add = () =>
+    run(async () => {
+      if (!code.trim()) return setProblem({ why: 'code', text: 'Type the code first.' });
+      const { days, until, again } = await deviceApi(state).addCode(code);
+      await changeSyncState(state.token, () => ({ until }));
+      onClose();
+      toast(again ? 'That code was added before' : days ? `${plural(days, 'day')} added` : 'Sync has no end date now');
+      // What waited while the time was over goes now.
+      void syncAgain();
+    });
+  const over = !!state.until && daysLeft(state.until) < 0;
+  return (
+    <Sheet title="Add a code" onClose={() => !busy && onClose()}>
+      <form
+        className="cloud-sheet"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void add();
+        }}
+      >
+        {over ? (
+          <p>The new code’s time starts today, and sync picks up where it left off.</p>
+        ) : (
+          <p>
+            Your current time runs until <strong>{fmtDateShort(state.until!)}</strong>. The new code’s time starts when that ends, so you don’t lose any days.
+          </p>
+        )}
+        <Field label="Cloud code" hint={isDemo() ? 'Any code adds a year in this preview.' : 'It covers all your linked devices. Your brew log and recovery key stay as they are.'}>
+          <input type="text" className="sync-code-input" autoComplete="off" autoCapitalize="characters" spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)} />
+        </Field>
+        <Problem text={problem?.text} />
+        <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
+          {busy ? 'One moment…' : 'Add this code'}
         </button>
       </form>
     </Sheet>

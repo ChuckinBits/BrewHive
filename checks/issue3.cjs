@@ -40,7 +40,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const add = async (type, sg, opts = {}) => {
     await p.getByRole('button', { name: 'Add entry' }).click();
     await p.getByRole('radiogroup', { name: 'What happened?' }).getByRole('radio', { name: entryLabel(type), exact: true }).click(); await sugarAs(p, type);
-    if (sg) await p.getByLabel(type === 'gravity' ? 'Specific gravity' : /^Gravity after adding/).fill(sg);
+    if (sg) await p.getByRole('textbox', { name: type === 'gravity' ? 'Specific gravity' : /^Gravity after adding/ }).fill(sg);
     if (opts.when) await p.getByLabel('When').fill(opts.when);
     if (opts.shot) await p.screenshot({ path: `${out}/${opts.shot}.png` });
     if (opts.check) await opts.check();

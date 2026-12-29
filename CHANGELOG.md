@@ -7,6 +7,43 @@ versions are releases within a milestone.
 
 ## Unreleased
 
+### Fruit, yeast and Brix
+
+- **Fruit added later:** log fruit or juice once a batch is under way, such as in secondary, and the entry
+  shows what it does to the ABV: thinned by its juice, plus the alcohol from its sugar. The batch's ABV
+  follows. It's an estimate: if you measure the gravity after mixing in the fruit and it has gone up,
+  BrewHive uses your reading instead. In a stabilized batch it only thins and sweetens. Fruit you
+  logged before stays as it was; open the entry to count it.
+- **Adding fruit or juice,** a new calculator, works out the same before you add it.
+- **A new must with fruit in it:** the honey calculator takes the sugar and juice of your fruit off the
+  honey and water.
+- **OG from your ingredients:** with no OG yet, a batch's form works one out from the honey, sugar, fruit
+  and juice on its list.
+- **Each fruit has its sugar,** in % of its weight (mostly USDA figures), and each juice its °Brix. Change
+  them on the ingredient's page. Concentrates vary, so add the figure from the label.
+- **Yeast tolerance:** each yeast has the alcohol it usually stops at. A batch says whether it can finish
+  dry or where it should stop, the potential ABV stops there too, and a target past it names stronger
+  yeasts.
+- **Gravity readings in Brix,** from a hydrometer or a refractometer. A refractometer's is corrected for
+  alcohol from your OG. It's saved as a gravity, with the Brix beside it.
+- Simple mode leaves out the fruit math; readings in Brix are there in both.
+
+### Sync and backup
+
+- **Time left** is in the Sync and backup card, with its last day. In the last 30 days, it shows when the
+  card is folded too.
+- **Add a code** while sync is on: its days start when the ones you have end, so none are lost, and it
+  covers all your linked devices. Before, a new code could only start a second, separate synced copy.
+- **When your time runs out,** the card says so and what happens to the synced copy, and a new code picks
+  up where you left off.
+
+### Calculators
+
+- **In brewing order,** under four headings: planning a must, reading your gravity, along the way, and
+  finishing and bottling. Calculators has its own icon now, in place of the test tube.
+- **One Honey** in the honey and backsweetening calculators when you open them from More, since every honey
+  counts the same. From a batch, your own honeys are still there to add to it.
+
 ## v0.4.6 – 2026-12-27
 
 ### Getting started
