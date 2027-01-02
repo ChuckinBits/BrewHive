@@ -10,7 +10,7 @@ import { BATCH_STATUSES, CARB_LEVELS, CARB_METHODS, EVENT_TYPES, PRIMING_SUGARS,
 import { useIngredientFields, type IngredientValue, type QuickGroup, type QuickItem } from '../../components/StagedIngredients.tsx';
 import { AdditionField, additionError, logAdditions, type AdditionHandle, type AdditionStart } from './Additions.tsx';
 import { currentCost } from '../../components/CostCard.tsx';
-import { ConfirmSheet, Field, RatingInput, Segmented, Sheet, TEMP_UNITS, UnitField, toast } from '../../components/ui.tsx';
+import { ConfirmSheet, Field, GRAVITY_UNITS, RatingInput, Segmented, Sheet, TEMP_UNITS, UnitField, toast } from '../../components/ui.tsx';
 import { Icon } from '../../icons/Icon.tsx';
 import { batchAbv, currentGravity, originalGravity, finalReading, markedFinals, pendingStabilizeStep, sweetnessOf, isFermentationComplete } from '../../lib/batch.ts';
 import { malolacticOf } from '../../lib/wine.ts';
@@ -206,7 +206,7 @@ export function EventSheet({ batch, settings, existing, startType, startStage, o
   // Readings come from the whole timeline: for a sub-batch, the batch it was split from up to the
   // split too, so its gravity now is the last reading before the split, not the OG it carried over.
   const timeline = allBatches && batch.parentId ? timelineOf(batch, allBatches, allEntries ?? []).events : batchEntries;
-  const inBrix = type === 'gravity' && !isOg && readingUnit === 'brix';
+  const inBrix = type === 'gravity' && readingUnit === 'brix';
   const typedNumber = parseNum(value);
   const ogNow = originalGravity(batch, timeline);
   // The gravity typed, whichever unit it's in. Dry wines and meads read a little below 0 °Brix.
@@ -822,18 +822,16 @@ export function EventSheet({ batch, settings, existing, startType, startStage, o
             )}
           </>
         )}
-        {kind === 'sg' && !isOg && type === 'gravity' && (
+        {kind === 'sg' && type === 'gravity' && (
           <>
             <UnitField
               name="gravity"
-              label={inBrix ? 'Reading (°Brix)' : 'Specific gravity'}
+              label={isOg ? (inBrix ? 'Original gravity (°Brix)' : 'Original gravity') : inBrix ? 'Reading (°Brix)' : 'Specific gravity'}
+              unitLabel={isOg ? 'SG or Brix' : undefined}
               value={value}
               onChange={setValue}
               unit={readingUnit}
-              units={[
-                { id: 'sg', label: 'SG', name: 'SG' },
-                { id: 'brix', label: '°Brix', name: 'Brix' },
-              ]}
+              units={GRAVITY_UNITS}
               onUnit={(unit) => {
                 // What was typed carries over, in the other unit.
                 if (unit !== readingUnit && gravityTyped != null) setValue(unit === 'sg' ? fmtSG(gravityTyped) : sgToBrix(gravityTyped).toFixed(1));
@@ -842,13 +840,16 @@ export function EventSheet({ batch, settings, existing, startType, startStage, o
               }}
               placeholder={inBrix ? '11.2' : '1.045'}
               autoFocus={!existing}
-              hint={inBrix ? undefined : 'Read it off your hydrometer, for example 1.045.'}
+              hint={isOg ? "The batch's OG: changing it here changes the OG. If you took it after starting the batch, set When to that day." : inBrix ? undefined : 'Read it off your hydrometer, for example 1.045.'}
             />
             {inBrix && (
               <>
-                <label className="check-field">
-                  <input name="refractometer" type="checkbox" checked={refractometer} onChange={(e) => setRefractometer(e.target.checked)} />I used a refractometer
-                </label>
+                {/* The OG has no alcohol in it yet, so there's nothing to correct. */}
+                {!isOg && (
+                  <label className="check-field">
+                    <input name="refractometer" type="checkbox" checked={refractometer} onChange={(e) => setRefractometer(e.target.checked)} />I used a refractometer
+                  </label>
+                )}
                 {gravityTyped != null && (
                   <p className="field-hint" aria-live="polite">
                     = <strong>{fmtSG(gravityTyped)}</strong>
@@ -865,10 +866,10 @@ export function EventSheet({ batch, settings, existing, startType, startStage, o
             )}
           </>
         )}
-        {kind === 'sg' && (isOg || type !== 'gravity') && (
+        {kind === 'sg' && type !== 'gravity' && (
           <Field
-            label={isOg ? 'Original gravity' : 'Specific gravity'}
-            hint={isOg ? "The batch's OG: changing it here changes the OG. If you took it after starting the batch, set When to that day." : 'Read it off your hydrometer, for example 1.045.'}
+            label="Specific gravity"
+            hint="Read it off your hydrometer, for example 1.045."
           >
             <input name="gravity" type="text" inputMode="decimal" value={value} placeholder="1.045" autoFocus={!existing} onChange={(e) => setValue(e.target.value)} />
           </Field>

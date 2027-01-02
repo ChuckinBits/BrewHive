@@ -26,6 +26,7 @@ versions are releases within a milestone.
   yeasts.
 - **Gravity readings in Brix,** from a hydrometer or a refractometer. A refractometer's is corrected for
   alcohol from your OG. It's saved as a gravity, with the Brix beside it.
+- **The OG takes Brix too,** on a batch's form and on its timeline entry.
 - Simple mode leaves out the fruit math; readings in Brix are there in both.
 
 ### Sync and backup

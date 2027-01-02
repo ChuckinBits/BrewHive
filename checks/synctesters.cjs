@@ -86,7 +86,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
 
   // The time left, and a new code
   const lastDay = (days) => { const day = new Date(Date.now() + days * 864e5).toISOString().slice(0, 10); db.prepare('UPDATE sync_accounts SET until = ?').run(day); return day; };
-  const shown = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  // With the year when it isn't this year, as the app writes it.
+  const shown = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: Number(day.slice(0, 4)) === new Date().getFullYear() ? undefined : 'numeric', timeZone: 'UTC' });
   const plus = (day, days) => new Date(Date.parse(day) + days * 864e5).toISOString().slice(0, 10);
   const codes = await newCodes(2, 365); db.exec(codes.sql);
   ok(/Time leftNo end date/.test(await flat(phone.card)) && (await phone.card.getByRole('button', { name: 'Add a code' }).count()) === 0, 'a code without an end says so, with nothing to add to');

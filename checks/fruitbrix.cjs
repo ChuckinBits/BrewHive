@@ -132,6 +132,32 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     await use.click();
     ok((await p.getByLabel('Original gravity').inputValue()) === og && (await use.count()) === 0, 'and Use fills it in');
 
+    // The OG in Brix: on the form, and on its timeline entry
+    const ogField = () => p.getByRole('textbox', { name: /^Original gravity/ });
+    await p.getByRole('button', { name: 'Brix', exact: true }).click();
+    ok((await ogField().inputValue()) === '24.9', 'the OG in Brix: 1.105 is 24.9');
+    await ogField().fill('60'); await p.getByRole('button', { name: /^Save/ }).click();
+    ok(await until(async () => /between 0 and 45 °Brix/.test(await text(p.locator('main')))), '60 °Brix is refused');
+    await ogField().fill('26');
+    ok(await until(async () => /= 1\.110\. Saved as a gravity/.test(await text(p.locator('main')))), '26 °Brix is 1.110');
+    await ogField().evaluate((el) => { document.activeElement.blur(); el.scrollIntoView({ block: 'center' }); }); await shot('og-brix');
+    await p.getByRole('button', { name: /^Save/ }).click(); await p.waitForSelector('.hero');
+    ok(await until(async () => /1\.110 · 26 °Brix/.test(await text(p.locator('.timeline')))), 'the OG on the timeline shows both');
+    const ogSaved = (await all('events')).find((e) => e.og && e.batchId === trad);
+    ok(ogSaved.value === 1.11 && ogSaved.brix === 26 && (await all('batches')).find((x) => x.id === trad).og === 1.11, 'and the batch has it as a gravity');
+    await go(`/batches/${trad}/edit`); await ogField().waitFor();
+    ok((await ogField().inputValue()) === '26', 'its form opens in Brix again');
+    await open(trad);
+    await p.getByRole('button', { name: /^Edit Original gravity/ }).click();
+    ok((await sheet().getByRole('textbox', { name: 'Original gravity (°Brix)' }).inputValue()) === '26' && (await sheet().getByLabel('I used a refractometer').count()) === 0, 'so does its entry, with no alcohol to correct for');
+    await p.waitForTimeout(500); await shot('og-entry');
+    await sheet().getByRole('textbox', { name: /^Original gravity/ }).fill('25'); await sheet().getByRole('button', { name: 'Save changes' }).click(); await p.waitForSelector('.sheet', { state: 'detached' });
+    ok(await until(async () => { const e = (await all('events')).find((x) => x.og && x.batchId === trad); const b = (await all('batches')).find((x) => x.id === trad); return e.brix === 25 && e.value === b.og && b.og.toFixed(3) === '1.106'; }), 'changed there, the batch\'s OG follows');
+    await p.getByRole('button', { name: /^Edit Original gravity/ }).click();
+    await sheet().getByRole('button', { name: 'SG', exact: true }).click(); await sheet().getByRole('textbox', { name: 'Original gravity' }).fill('1.108');
+    await sheet().getByRole('button', { name: 'Save changes' }).click(); await p.waitForSelector('.sheet', { state: 'detached' });
+    ok(await until(async () => { const e = (await all('events')).find((x) => x.og && x.batchId === trad); return e.value === 1.108 && e.brix === undefined; }), 'typed as a gravity again, the Brix goes');
+
     ok(errors.length === 0, 'no page errors: ' + errors.join(' | '));
   } finally {
     await b.close();

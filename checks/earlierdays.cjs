@@ -57,7 +57,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const flat = async (loc) => ((await loc.textContent().catch(() => '')) || '').replace(/\s+/g, ' ').trim();
   const start = async (p, name) => { await p.go('/batches/new'); await p.getByLabel('Name', { exact: true }).fill(name); await p.getByRole('button', { name: 'Start batch' }).click(); await until(() => !/new$/.test(p.url())); return new URL(p.url()).hash.slice(1); };
   const notes = async (p, page, text) => { await p.go(`${page}/edit`); await p.getByLabel('Notes').fill(text); await p.getByRole('button', { name: 'Save changes' }).click(); await until(() => !/edit$/.test(p.url())); };
-  const label = (p, days) => p.evaluate((n) => { const d = new Date(); d.setDate(d.getDate() - n); return [d.toLocaleDateString('en-US', { weekday: 'long' }), d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })]; }, days);
+  // With the year when it isn't this year, as the app writes it.
+  const label = (p, days) => p.evaluate((n) => { const d = new Date(); d.setDate(d.getDate() - n); return [d.toLocaleDateString('en-US', { weekday: 'long' }), d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' })]; }, days);
 
   // Three days ago: two batches, one with a photo, on two devices
   const phone = await device();
