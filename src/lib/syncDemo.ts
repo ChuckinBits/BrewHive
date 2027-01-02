@@ -15,6 +15,7 @@ import { keyOf } from './syncScope.ts';
 
 export const DEMO_LINK = 'BREW BREW BREW';
 const KEY = 'brewhive-demo-sync';
+const DEMO_DAYS = 23;
 
 interface Kept {
   accounts: (Account & { recovery: string; wrapped: string; pausedFrom?: number })[];
@@ -62,8 +63,17 @@ const PHOTOS_EACH = 1_000_000_000;
 
 const recordsOf = (account: string) => all().records.filter((r) => r.account === account);
 const store: SyncStore = {
-  // Any code turns it on here.
-  useCode: async () => 0,
+  // Any code turns it on here, with few enough days left to see how that looks.
+  useCode: async () => DEMO_DAYS,
+  // And any other adds a year.
+  async addCode(_, account, day) {
+    const a = all().accounts.find((x) => x.id === account)!;
+    if (!a.until) return null;
+    const until = new Date(a.until > day ? a.until : day);
+    until.setUTCDate(until.getUTCDate() + 365);
+    a.until = until.toISOString().slice(0, 10);
+    return { days: 365, until: a.until, again: false };
+  },
   async addAccount(a) {
     if (!all().accounts.some((x) => x.recovery === a.recovery)) all().accounts.push({ id: a.id, until: a.until, recovery: a.recovery, wrapped: a.wrapped });
     return all().accounts.find((x) => x.recovery === a.recovery)!;
@@ -190,6 +200,13 @@ export async function demoSync(url: string, options: RequestInit): Promise<Respo
   if (url.endsWith('/accounts') && response.ok && /"code":"\s*paused/i.test(String(options.body))) {
     all().accounts.at(-1)!.pausedFrom ??= Date.now() + 8000;
     save();
+  }
+  // And with ENDED, its time ran out yesterday.
+  if (url.endsWith('/accounts') && response.ok && /"code":"\s*ended/i.test(String(options.body))) {
+    const until = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    all().accounts.at(-1)!.until = until;
+    save();
+    return Response.json({ until }, { status: 201 });
   }
   return response;
 }

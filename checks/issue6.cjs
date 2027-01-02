@@ -41,7 +41,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(JSON.stringify(opts) === JSON.stringify(['Gravity reading', 'Ingredient', 'Tasting', 'Note', 'Stage change', 'Racked', 'Sugar added', 'Stabilized', 'Carbonated', 'Temperature', 'pH and acid', 'Relocate']), '6: the grid starts with the most used: ' + opts.join(', '));
   ok(await until(async () => (await grid.getByRole('radio', { name: 'Gravity reading' }).getAttribute('aria-checked') === 'true')), '6: Gravity reading is the default');
   ok(await until(async () => (await grid.getByRole('radio', { name: /Fining|Nutrients|Yeast pitched/ }).count() === 0)), '6: Fining, Nutrients and Yeast pitched are Ingredient entries now');
-  await p.getByLabel('Specific gravity').fill('1.020'); await p.getByRole('button', { name: 'Save entry' }).click(); await p.waitForTimeout(300);
+  await p.getByRole('textbox', { name: 'Specific gravity' }).fill('1.020'); await p.getByRole('button', { name: 'Save entry' }).click(); await p.waitForTimeout(300);
 
   const open = async (type) => { await p.getByRole('button', { name: 'Add entry' }).click(); await p.getByRole('radiogroup', { name: 'What happened?' }).getByRole('radio', { name: entryLabel(type), exact: true }).click(); await sugarAs(p, type); };
   const save = async () => { await p.getByRole('button', { name: /Save entry|Save changes/ }).click(); await p.waitForTimeout(300); };

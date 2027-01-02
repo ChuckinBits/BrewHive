@@ -97,7 +97,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await card.scrollIntoViewIfNeeded(); await p.screenshot({ path: `${out}/cloudlinks-more.png` });
   await toggle.click();
   ok(await until(async () => /On ?Links you copy.*Only a recipe you copy or share a link for is sent\. Everything else stays on this device/.test(await flat(card))), 'on, it says only recipes you copy or share a link for are sent');
-  ok(await has(p, /short links don’t back it up/), 'and Backups says links aren’t a backup');
+  ok(await has(p, /short links don’t back it up/), 'and Backup files says links aren’t a backup');
   await p.goto(BASE + '/#/settings'); await p.getByRole('button', { name: 'Simple' }).click(); await more();
   ok((await toggle.count()) === 1, 'it’s in Simple too');
   await p.goto(BASE + '/#/settings'); await p.getByRole('button', { name: 'Advanced' }).click(); await more();

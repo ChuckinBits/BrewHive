@@ -31,8 +31,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await go('/statistics', 'Statistics');
   ok(await until(async () => (await p.getByText('Nothing to count yet.').count()) === 1), 'with no batches, Statistics says so');
   await p.goto(BASE + '/'); await p.getByRole('button', { name: 'Load sample data' }).click(); await p.waitForSelector('.shelf-item');
-  await p.goto(BASE + '/#/more'); await row('Statistics').waitFor();
-  ok((await p.locator('a.more-link[href^="#/"] strong').allTextContents()).join() === 'Settings,Shopping list,Ingredients,Equipment,Reminders,Calculators,Statistics', 'in More, Settings comes first and Statistics comes last, after what you brew with');
+  await p.goto(BASE + '/#/more'); await row('Statistics').waitFor(); await p.locator('a.more-link[href="#/sync"]').waitFor();
+  ok((await p.locator('a.more-link[href^="#/"] strong').allTextContents()).join() === 'Settings,Shopping list,Ingredients,Equipment,Reminders,Calculators,Statistics,Sync and backup', 'in More, Settings comes first, and Statistics comes after what you brew with');
   await p.screenshot({ path: out + '/statistics-more.png', fullPage: true });
   await row('Statistics').click(); await title('Statistics');
   ok(await until(async () => (await stats()) === '9|19.5 gal|13'), 'the totals: a planned batch is left out, and a split one counts once');

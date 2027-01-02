@@ -11,23 +11,31 @@ import { batches, events, ingredients, loadSettings, recipes, syncOgEntry, useFe
 import { BATCH_STATUSES, type Batch, type BatchEvent, type BatchStatus, type BeverageType, type IngredientLine, type Settings, type TargetMode, type VesselFill, type VolumeUnit } from '../db/types.ts';
 import { IconPicker } from '../components/IconPicker.tsx';
 import { EditableIngredients, IngredientSheet } from '../components/StagedIngredients.tsx';
+import { L_PER_GAL, brixToSg, sgToBrix } from '../lib/calc.ts';
+import { estimatedOg, toleranceOf, yeastLimit, yeastStopsAt } from '../lib/fruit.ts';
 import { Icon } from '../icons/Icon.tsx';
 import { StyleField, useNameAndStyle } from '../components/StyleField.tsx';
 import { TypeField } from '../components/TypeField.tsx';
-import { Field, TopBar, UnitField, VOLUME_UNITS, toast } from '../components/ui.tsx';
+import { Field, TopBar, GRAVITY_UNITS, UnitField, VOLUME_UNITS, toast } from '../components/ui.tsx';
 import { startingType } from '../lib/brews.ts';
 import { NAME_EXAMPLES, defaultIcon } from '../lib/suggest.ts';
 import { getFlavor } from '../icons/FlavorIcon.tsx';
 import { cleanIngredients, entryFromLine } from '../lib/stages.ts';
 import { currentCost } from '../components/CostCard.tsx';
 import { TargetField, ogSuggestion, suggestedOg, targetError, targetValues } from '../components/TargetField.tsx';
-import { DEFAULT_TARGET_FG, analyzeGravity, batchAbv, finalReading, isFermentationComplete, projectedAbv, targetFinalGravity } from '../lib/batch.ts';
+import { DEFAULT_TARGET_FG, batchAbv, ogEntry, effectiveOG, finalReading, heldToYeast, stopsShort, isFermentationComplete, projectedAbv, targetFinalGravity, sweetnessOf } from '../lib/batch.ts';
 import { fmtFed, fmtPercent, fmtSG, fmtVolume, newId, nowLocal, parseNum, today, volumeFromInput, volumeToInput } from '../lib/format.ts';
 import { FinalReadingFields, NO_FINAL_READING, finalReadingEntry, finalReadingError, saveFinalReading, type FinalReading } from '../components/FinalReading.tsx';
 import { Link, goBack, navigate } from '../lib/router.tsx';
 import { VesselField } from '../components/VesselField.tsx';
 import { fillsOf, normalizeFills } from '../lib/equipment.ts';
 import { fmtFactor, isYeast, scaleForVolume } from '../lib/scale.ts';
+
+/** The OG a Brix reading comes to, before any alcohol: a hydrometer's or a refractometer's. Null when it isn't one. */
+function brixOg(text: string): number | null {
+  const brix = parseNum(text);
+  return brix != null && brix >= 0 && brix <= 45 ? brixToSg(brix) : null;
+}
 
 interface Draft {
   name: string;
@@ -38,7 +46,10 @@ interface Draft {
   startDate: string;
   volumeUnit: VolumeUnit;
   volume: string;
+  /** The OG as a gravity, whichever unit it's typed in. */
   og: string;
+  /** The Brix it's typed as; null when it's typed as a gravity. */
+  ogBrix: string | null;
   /** Asked for when the batch is past fermentation and wasn't before. */
   final: FinalReading;
   targetMode: TargetMode;
@@ -80,6 +91,7 @@ export function BatchFormScreen({ id, recipeId, version, section }: { id?: strin
       const allBatches = await batches.list();
       const { events: history, inherited } = timelineOf(batch, allBatches, await events.list());
       const parent = parentOf(batch, allBatches);
+      const ogTyped = ogEntry(history);
       return {
         existing: batch,
         targetOG: null,
@@ -104,6 +116,7 @@ export function BatchFormScreen({ id, recipeId, version, section }: { id?: strin
           volume: volumeToInput(batch.volumeL, batch.volumeUnit ?? volumeUnit),
           volumeUnit: batch.volumeUnit ?? volumeUnit,
           og: batch.og != null ? fmtSG(batch.og) : '',
+          ogBrix: ogTyped?.brix != null && ogTyped.value === batch.og ? String(ogTyped.brix) : null,
           final: NO_FINAL_READING,
           targetMode: batch.targetMode ?? 'fg',
           targetFG: fmtSG(targetFinalGravity(batch)),
@@ -138,6 +151,7 @@ export function BatchFormScreen({ id, recipeId, version, section }: { id?: strin
         volume: volumeToInput(recipe?.batchSizeL ?? null, recipe?.volumeUnit ?? volumeUnit),
         volumeUnit: recipe?.volumeUnit ?? volumeUnit,
         og: '',
+        ogBrix: null,
         final: NO_FINAL_READING,
         targetMode: recipe?.targetMode ?? 'fg',
         targetFG: fmtSG(recipe?.targetFG ?? DEFAULT_TARGET_FG),
@@ -243,13 +257,16 @@ function BatchForm({ loaded, settings, back, title, section }: { loaded: Loaded;
   // Work the numbers out from the draft as typed, with the batch's timeline, so step feedings count.
   const preview = { ...(loaded.existing ?? loaded.draft), og: validOg, startDate: draft.startDate } as Batch;
   const previewEvents = finalEntry ? [...loaded.history, { ...finalEntry, id: 'final', createdAt: '\uffff', updatedAt: '', deletedAt: null } as BatchEvent] : loaded.history;
-  const { addedSugar } = analyzeGravity(preview, previewEvents);
-  const effectiveOg = validOg == null ? null : validOg + addedSugar;
-  const projected = projectedAbv(effectiveOg, targetValues(draft, DEFAULT_TARGET_FG));
+  const effectiveOg = validOg == null ? null : effectiveOG(preview, previewEvents);
+  // The yeast's limit: past it, sugar stays as sweetness.
+  const targetsOn = useFeature('targets');
+  const yeast = targetsOn ? yeastLimit(draft.ingredients, library) : null;
+  const unlimited = projectedAbv(effectiveOg, targetValues(draft, DEFAULT_TARGET_FG));
+  const projected = heldToYeast(unlimited, effectiveOg, yeast?.tolerance ?? null);
   const abvParts: string[] = [];
   const finalAbv = validOg != null && asksFinal ? batchAbv(preview, previewEvents) : null;
   if (finalAbv != null) abvParts.push(`ABV ${draft.final.mode === 'estimate' ? '≈ ' : ''}${fmtPercent(finalAbv)}`);
-  if (projected) abvParts.push(`Potential ${fmtPercent(projected.potential)}${projected.potentialFG < 0.9995 ? ` (at ${fmtSG(projected.potentialFG)})` : ''}`);
+  if (projected) abvParts.push(`Potential ${fmtPercent(projected.potential)}${projected.potential < unlimited!.potential ? ` (${yeast!.name}'s limit)` : projected.potentialFG < 0.9995 ? ` (at ${fmtSG(projected.potentialFG)})` : ''}`);
   if (projected?.showTarget && projected.target != null) abvParts.push(`Target ${fmtPercent(projected.target)}`);
   const abvLine = abvParts.join(' · ');
 
@@ -262,6 +279,22 @@ function BatchForm({ loaded, settings, back, title, section }: { loaded: Loaded;
   const ogSuggested = loaded.targetOG == null && draft.og.trim() === '' ? suggestedOg(draft) : null;
   const ogHint = loaded.targetOG != null ? `Recipe target: ${fmtSG(loaded.targetOG)}${loaded.targetFed ? `, then ${fmtFed(loaded.targetFed)} fed` : ''}` : ogSuggested != null ? ogSuggestion(draft) ?? '' : 'Optional. You can add it later.';
 
+  // No OG yet: what the honey, fruit and juice on the list should start it at.
+  const calculatorsOn = useFeature('calculators');
+  const fromIngredients = calculatorsOn && draft.og.trim() === '' && !shared?.og ? estimatedOg(draft.ingredients, volumeNow == null ? null : volumeNow / L_PER_GAL, library) : null;
+  const aimAbv = draft.targetMode === 'abv' ? parseNum(draft.targetAbv.replace('%', '')) : null;
+  const startsAt = effectiveOg ?? fromIngredients?.og ?? null;
+  const stopsAt = yeast && startsAt != null ? yeastStopsAt(startsAt, yeast) : null;
+  const pct = (n: number) => fmtPercent(n, Number.isInteger(n) ? 0 : 1);
+  const tooStrong = yeast && aimAbv != null && aimAbv <= 25 && aimAbv > yeast.tolerance;
+  // The gentlest two in your library that reach it.
+  const stronger = tooStrong
+    ? library
+        .flatMap((i) => (toleranceOf(i) ?? 0) >= aimAbv! ? [{ name: i.name, tolerance: toleranceOf(i)! }] : [])
+        .sort((a, b) => a.tolerance - b.tolerance || a.name.localeCompare(b.name))
+        .slice(0, 2)
+    : [];
+
   const save = async () => {
     const library = await ingredients.list();
     const name = draft.name.trim();
@@ -271,6 +304,7 @@ function BatchForm({ loaded, settings, back, title, section }: { loaded: Loaded;
     const targetProblem = targetError(draft);
     if (targetProblem) return setError(targetProblem);
     for (const [label, value, text] of [['Original gravity', og, draft.og]] as const) {
+      if (text.trim() !== '' && draft.ogBrix != null && brixOg(draft.ogBrix) == null) return setError('The original gravity should be between 0 and 45 °Brix, such as 24.');
       if (text.trim() !== '' && (value == null || value < 0.98 || value > 1.2)) {
         return setError(`${label} should be a gravity between 0.980 and 1.200, such as 1.100.`);
       }
@@ -329,7 +363,7 @@ function BatchForm({ loaded, settings, back, title, section }: { loaded: Loaded;
       await recordStatusEntry(saved.id, loaded.existing.status, saved.status);
     }
     // The OG's timeline entry follows the OG (and the start date, if it was on it).
-    await syncOgEntry(saved, loaded.existing?.startDate);
+    await syncOgEntry(saved, loaded.existing?.startDate, shared?.og ? undefined : draft.ogBrix != null ? parseNum(draft.ogBrix) : null);
     // The final gravity or the estimate goes on the timeline.
     if (asksFinal) await saveFinalReading(saved.id, draft.final, finishedAt);
     // Timeline entries of edited ingredients follow them; entries of removed ingredients stay, unlinked.
@@ -392,10 +426,55 @@ function BatchForm({ loaded, settings, back, title, section }: { loaded: Loaded;
             units={VOLUME_UNITS}
             onUnit={(volumeUnit) => set({ volumeUnit })}
           />
-          <Field label="Original gravity" hint={shared?.og ? undefined : ogHint}>
-            <input type="text" inputMode="decimal" value={draft.og} readOnly={shared?.og} placeholder={ogSuggested != null ? fmtSG(ogSuggested) : '1.100'} onChange={(e) => set({ og: e.target.value })} />
-          </Field>
+          {shared?.og && (
+            <Field label="Original gravity">
+              <input type="text" inputMode="decimal" value={draft.og} readOnly />
+            </Field>
+          )}
         </div>
+        {!shared?.og && (
+          <UnitField
+            name="og"
+            label={draft.ogBrix == null ? 'Original gravity' : 'Original gravity (°Brix)'}
+            unitLabel="SG or Brix"
+            value={draft.ogBrix ?? draft.og}
+            placeholder={draft.ogBrix == null ? fmtSG(ogSuggested ?? 1.1) : sgToBrix(ogSuggested ?? 1.1).toFixed(1)}
+            onChange={(text) => {
+              if (draft.ogBrix == null) return set({ og: text });
+              // What can't be read stays as typed, so saving says so.
+              const sg = brixOg(text);
+              set({ ogBrix: text, og: sg != null ? fmtSG(sg) : text });
+            }}
+            unit={draft.ogBrix == null ? 'sg' : 'brix'}
+            units={GRAVITY_UNITS}
+            // What was typed carries over, in the other unit.
+            onUnit={(unit) => {
+              if (unit === 'sg') set({ ogBrix: null });
+              else if (draft.ogBrix == null) set({ ogBrix: validOg != null ? sgToBrix(validOg).toFixed(1) : '', og: validOg != null ? draft.og : '' });
+            }}
+            hint={
+              draft.ogBrix != null && validOg != null ? (
+                <>
+                  = <strong>{fmtSG(validOg)}</strong>. Saved as a gravity, with the Brix beside it.
+                </>
+              ) : (
+                ogHint
+              )
+            }
+          />
+        )}
+        {fromIngredients && (
+          <div className="og-note" role="status">
+            <p>
+              About <strong>{fmtSG(fromIngredients.og)}</strong> from your ingredients: {fromIngredients.from.join(', ')}.{fromIngredients.missing.length > 0 && ` Not counting ${fromIngredients.missing.join(', ')}.`}
+            </p>
+            <div className="scale-actions">
+              <button type="button" className="btn btn-small" onClick={() => set({ og: fmtSG(fromIngredients.og), ogBrix: draft.ogBrix == null ? null : sgToBrix(fromIngredients.og).toFixed(1) })}>
+                Use {fmtSG(fromIngredients.og)}
+              </button>
+            </div>
+          </div>
+        )}
         {shared && (shared.og || shared.startDate || draft.ingredients.some((l) => shared.lines.has(l.id))) && (
           <p className="field-hint shared-note">
             What came before the split, like {[shared.startDate && 'the start date', shared.og && 'the OG'].filter(Boolean).join(', ') || 'the first ingredients'}{shared.lines.size > 0 && (shared.og || shared.startDate) ? ' and ingredients already added' : ''}, is shared. Change it on{' '}
@@ -441,6 +520,17 @@ function BatchForm({ loaded, settings, back, title, section }: { loaded: Loaded;
         {(targets || asksFinal || abvLine) && (
         <div className="gravity-group">
           <TargetField value={draft} onChange={set} og={effectiveOg} />
+          {yeast && tooStrong ? (
+            <p className="warning" role="note">
+              {yeast.name} usually stops around {pct(yeast.tolerance)}. For {pct(aimAbv!)}, pick a stronger yeast{stronger.length > 0 && `, like ${stronger.map((y) => `${y.name} (${pct(y.tolerance)})`).join(' or ')}`}.
+            </p>
+          ) : yeast && stopsAt != null ? (
+            <p className="field-hint">
+              {stopsShort(stopsAt)
+                ? `${yeast.name} usually stops around ${pct(yeast.tolerance)}, so expect it to finish near ${fmtSG(stopsAt)}, ${sweetnessOf(stopsAt).label.toLowerCase()}.`
+                : `${yeast.name} can go to about ${pct(yeast.tolerance)}, so this can finish dry.`}
+            </p>
+          ) : null}
           {asksFinal && (
             <>
               <h3 className="stage-divider">Final reading</h3>

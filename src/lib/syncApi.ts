@@ -95,6 +95,8 @@ export function syncApi(address: string, ask: Fetch = (url, options) => fetch(ur
       addLink: (code: string, wrapped: string) => send<{ expires: number }>('POST', '/links', token, { code, wrapped }),
       setRecovery: (recovery: string, wrapped: string) => send<null>('PUT', '/recovery', token, { recovery, wrapped }),
       devices: () => send<{ devices: SyncDevice[]; until: string }>('GET', '/devices', token),
+      /** Adds a code's days (0: no end). `again` is when it was added before, which changes nothing. */
+      addCode: (code: string) => send<{ days: number; until: string; again: boolean }>('POST', '/time', token, { code }),
       nameMe: (name: string) => send<null>('PUT', '/devices/me', token, { name }),
       /** 'me' for this one. */
       removeDevice: (id: string) => send<null>('DELETE', `/devices/${id}`, token),

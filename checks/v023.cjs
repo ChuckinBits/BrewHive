@@ -71,8 +71,9 @@ const day = (offset) => { const d = new Date(); d.setDate(d.getDate() + offset);
   await d.getByRole('button', { name: 'Add to timeline' }).click(); await d.waitFor({ state: 'detached' });
   await p.locator('.timeline-entry', { hasText: 'Fermaid O' }).waitFor();
   const honeyAdded = await p.getByLabel(/^Added /).first().getAttribute('aria-label');
-  const startShort = new Date(day(-10) + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  const todayShort = new Date(day(0) + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  // With the year when it isn't this year, as the app writes it.
+  const short = (iso) => { const d = new Date(iso + 'T12:00'); return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }); };
+  const startShort = short(day(-10)); const todayShort = short(day(0));
   const added = await p.getByLabel(/^Added /).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
   ok(added.includes('Added ' + startShort), 'honey added on the start date: ' + added.join(', '));
   ok(added.includes('Added ' + todayShort), 'nutrient added today: ' + added.join(', '));

@@ -1,5 +1,5 @@
 // Keeps this device in sync while BrewHive is open: soon after something changes, when it's opened or
-// comes back online, and once a minute. Does nothing until sync is turned on (components/SyncCard.tsx).
+// comes back online, and once a minute. Does nothing until sync is turned on (screens/Sync.tsx).
 
 import { useSyncExternalStore } from 'react';
 import { notify, subscribe } from '../db/idb.ts';
@@ -373,7 +373,8 @@ export function whyText(why: string, server = ownServer ? 'Your server' : 'BrewH
     recovery: 'No synced brew log has this key. If you made a new one later, only that one works.',
     space: 'Your synced brew log is full, so new changes stay on this device.',
     storage: 'There isn’t enough space on this device for the rest of your photos. Free some up, and they come by themselves.',
-    ended: 'Your code has run out, so changes stay on this device. Everything here is still yours.',
+    ended: 'Your time has run out, so changes stay on this device. Everything here is still yours.',
+    endless: 'Your sync has no end date, so there’s nothing to add to. The code is still good.',
     update: 'Another device has a newer BrewHive. Close this one and open it again to update it.',
     removed: 'This device isn’t linked any more.',
     window: 'Another BrewHive window on this device is still syncing, or paused in the background. Close it, then try again.',

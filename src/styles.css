@@ -5368,7 +5368,8 @@ body.coaching .app {
 }
 
 /* Scaling ingredients to a new volume (the batch form) */
-.scale-note {
+.scale-note,
+.og-note {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 12px;
@@ -5381,7 +5382,8 @@ body.coaching .app {
   background: var(--surface-2);
 }
 
-.scale-note p {
+.scale-note p,
+.og-note p {
   flex: 1 1 220px;
   min-width: 0;
   margin: 0;
@@ -6899,13 +6901,36 @@ button.cloud-row {
   margin: 0;
 }
 
+.sync-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sync-top .btn {
+  flex: none;
+}
+
+.sync-status small {
+  flex-basis: 100%;
+}
+
+.sync-part h2 {
+  margin: 0;
+}
+
+.sync-part .cloud-list li:first-child {
+  border-top: 0;
+}
+
 .sync-dot {
   width: 10px;
   height: 10px;
   border-radius: 50%;
 }
 
-.fold-summary .sync-dot {
+.more-link-text .sync-dot {
   display: inline-block;
   margin-right: 4px;
 }
@@ -6950,10 +6975,6 @@ button.cloud-row {
 }
 
 .sync-card .cloud-list {
-  margin: 0;
-}
-
-.sync-card > .button-row {
   margin: 0;
 }
 
@@ -7042,3 +7063,60 @@ button.cloud-row {
 .bring-card { width: 100%; text-align: left; padding-bottom: 4px; margin: 8px 0; }
 .bring-card h3 { margin: 0 0 2px; }
 .empty .link-button { display: inline; padding: 0; font-size: inherit; }
+
+/* --- Fruit and juice: what they do to a gravity and an ABV --------------- */
+
+.fruit-sum {
+  margin: 4px 0 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.fruit-sum dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  row-gap: 8px;
+  margin: 0;
+}
+
+.fruit-sum dt {
+  color: var(--muted);
+}
+
+.fruit-sum dd {
+  margin: 0;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.fruit-sum .fruit-after {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.fruit-sum dl + .field-hint {
+  margin: 10px 0 0;
+}
+
+.fruit-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 44px;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.fruit-row > :first-child,
+.fruit-row > .field-hint {
+  grid-column: 1 / -1;
+}
+
+/* The calculators' headings, in the order a batch goes. */
+.calc-group {
+  margin: 22px 0 10px;
+}

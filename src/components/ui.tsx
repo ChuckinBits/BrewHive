@@ -240,10 +240,13 @@ interface UnitFieldProps<T extends string> {
   placeholder?: string;
   hint?: ReactNode;
   autoFocus?: boolean;
+  name?: string;
+  /** What the unit switch is called, when "Volume unit" and the like won't do. */
+  unitLabel?: string;
 }
 
 /** A number with a small unit switch beside it, such as gal / L or °F / °C. */
-export function UnitField<T extends string>({ label, value, onChange, unit, units, onUnit, placeholder, hint, autoFocus }: UnitFieldProps<T>) {
+export function UnitField<T extends string>({ label, value, onChange, unit, units, onUnit, placeholder, hint, autoFocus, name, unitLabel = `${label} unit` }: UnitFieldProps<T>) {
   const id = useId();
   return (
     <div className="field">
@@ -251,8 +254,8 @@ export function UnitField<T extends string>({ label, value, onChange, unit, unit
         {label}
       </label>
       <div className="unit-input">
-        <input id={id} type="text" inputMode="decimal" value={value} placeholder={placeholder} autoFocus={autoFocus} onChange={(e) => onChange(e.target.value)} />
-        <div className="unit-switch" role="group" aria-label={`${label} unit`}>
+        <input id={id} name={name} type="text" inputMode="decimal" value={value} placeholder={placeholder} autoFocus={autoFocus} onChange={(e) => onChange(e.target.value)} />
+        <div className="unit-switch" role="group" aria-label={unitLabel}>
           {units.map((u) => (
             <button key={u.id} type="button" aria-pressed={u.id === unit} aria-label={u.name} className={u.id === unit ? 'unit-on' : undefined} onClick={() => onUnit(u.id)}>
               {u.label}
@@ -268,6 +271,12 @@ export function UnitField<T extends string>({ label, value, onChange, unit, unit
 export const VOLUME_UNITS = [
   { id: 'gal' as const, label: 'gal', name: 'Gallons' },
   { id: 'L' as const, label: 'L', name: 'Liters' },
+];
+
+/** What a gravity is typed in. Brix is turned into a gravity, which is what's saved. */
+export const GRAVITY_UNITS = [
+  { id: 'sg' as const, label: 'SG', name: 'SG' },
+  { id: 'brix' as const, label: '°Brix', name: 'Brix' },
 ];
 
 export const TEMP_UNITS = [

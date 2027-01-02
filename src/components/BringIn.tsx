@@ -6,7 +6,7 @@ import { backupFile, downloadFile } from '../db/backup.ts';
 import { Icon, type IconName } from '../icons/Icon.tsx';
 import { isDemo } from '../lib/demo.ts';
 import { useRestoreFile } from './RestoreSheet.tsx';
-import { useSyncState } from './SyncCard.tsx';
+import { useSyncState } from './SyncRow.tsx';
 import { JoinSheet } from './SyncSheets.tsx';
 
 interface Props {

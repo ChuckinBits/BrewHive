@@ -48,7 +48,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     p.card = p.getByRole('region', { name: 'Sync and backup' });
     p.go = (to) => p.goto(`${BASE}/#${to}`);
     p.rows = (store) => p.evaluate((s) => new Promise((res) => { const o = indexedDB.open('brewhive'); o.onsuccess = () => { const q = o.result.transaction(s).objectStore(s).getAll(); q.onsuccess = () => { o.result.close(); res(q.result.map((x) => (x.full ? { id: x.id, size: x.full.byteLength, thumb: x.thumb?.byteLength ?? 0 } : x))); }; }; }), store);
-    p.sync = async () => { await p.go('/more'); await until(() => p.card.getByRole('button', { name: 'Sync now' }).isEnabled()); await p.card.getByRole('button', { name: 'Sync now' }).click(); };
+    p.sync = async () => { await p.go('/sync'); await until(() => p.card.getByRole('button', { name: 'Sync now' }).isEnabled()); await p.card.getByRole('button', { name: 'Sync now' }).click(); };
     p.hide = (hidden) => p.evaluate((h) => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (h ? 'hidden' : 'visible') }); document.dispatchEvent(new Event('visibilitychange')); }, hidden);
     // Photos as the app keeps them, without going through the sheet for each
     p.addPhotos = (from, count, w = 300) => p.evaluate(async ([from, count, w]) => {
@@ -88,7 +88,9 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => /Space used\s*\d+ KB, 1 photo/.test(await flat(phone.card))), 'and the card says what’s kept');
   const [mine] = await phone.rows('photoFiles'); const [sent] = [...kept.values()];
   ok(sent.length === mine.size + 29 && !sent.includes(Buffer.from('JFIF')), `it’s locked: ${mine.size} bytes here, ${sent.length} there`);
-  ok(/syncs, with its photos/.test(await flat(phone.locator('section', { has: phone.getByRole('heading', { name: 'Backups' }) }))), 'Backups says photos sync');
+  await phone.go('/more');
+  ok(await until(async () => /syncs, with its photos/.test(await flat(phone.locator('section', { has: phone.getByRole('heading', { name: 'Backup files' }) })))), 'Backup files says photos sync');
+  await phone.go('/sync');
 
   // On another device
   await phone.card.getByRole('button', { name: 'Link a device' }).click();
@@ -103,7 +105,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(() => pc.evaluate(() => { const i = document.querySelector('.photo-strip img'); return !!i && i.complete && i.naturalWidth > 0; })), 'and the batch shows it');
 
   // A long line of them. The third has to wait.
-  await phone.go('/more');
+  await phone.go('/sync');
   let puts = 0; let open; let opened = new Promise((r) => { open = r; });
   gate = async (method) => { if (method === 'PUT' && ++puts > 14) await opened; };
   await phone.addPhotos(0, 20); await phone.sync();
@@ -115,7 +117,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => { await pc.waitForTimeout(400); if ((await pc.rows('batches'))[0].notes === 'Written meanwhile') return true; await pc.sync(); return false; }), 'what’s written meanwhile gets to the other device without waiting for them');
   ok(await until(async () => (await pc.rows('photoFiles')).length === 15 && (await pc.rows('photos')).length === 15), 'which has the ones that are there already, and hears of no others');
   open(); gate = async () => {};
-  await phone.go('/more');
+  await phone.go('/sync');
   ok(await until(async () => /Up to date/.test(await status(phone)) && kept.size === 21), 'then the rest go, and it’s up to date');
 
   // Nothing is saved in the background, and a backup says what's not here yet
@@ -125,6 +127,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await pc.hide(true); open();
   await pc.waitForTimeout(700);
   ok((await pc.rows('photoFiles')).length === 17, 'a photo that comes while BrewHive is in the background isn’t saved then');
+  await pc.go('/more');
   const [download] = await Promise.all([pc.waitForEvent('download'), pc.getByRole('button', { name: /^Save a backup file/ }).click()]);
   ok(/\.zip$/.test(download.suggestedFilename()) && await until(async () => /Backup saved, without 4 photos that haven’t come to this device yet/.test(await flat(pc.locator('body')))), 'a backup made now says which photos aren’t in it');
   gate = async () => {};

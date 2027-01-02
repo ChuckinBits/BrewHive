@@ -1,5 +1,7 @@
 // Adding or editing a timeline entry: the Add entry grid and every kind of entry's fields.
 
+import { useFruitEntry } from '../../components/FruitSum.tsx';
+import { gravityFromBrix, sgToBrix } from '../../lib/calc.ts';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { batches, cellar, events, ingredients, photos as photoStore, pours, reminders, syncOgEntry, useFeature, useQuery } from '../../db/store.ts';
 import { AddPhotoButton, savePhotos, type ReadyPhoto } from '../../components/PhotoSheet.tsx';
@@ -8,9 +10,9 @@ import { BATCH_STATUSES, CARB_LEVELS, CARB_METHODS, EVENT_TYPES, PRIMING_SUGARS,
 import { useIngredientFields, type IngredientValue, type QuickGroup, type QuickItem } from '../../components/StagedIngredients.tsx';
 import { AdditionField, additionError, logAdditions, type AdditionHandle, type AdditionStart } from './Additions.tsx';
 import { currentCost } from '../../components/CostCard.tsx';
-import { ConfirmSheet, Field, RatingInput, Segmented, Sheet, TEMP_UNITS, UnitField, toast } from '../../components/ui.tsx';
+import { ConfirmSheet, Field, GRAVITY_UNITS, RatingInput, Segmented, Sheet, TEMP_UNITS, UnitField, toast } from '../../components/ui.tsx';
 import { Icon } from '../../icons/Icon.tsx';
-import { batchAbv, currentGravity, finalReading, markedFinals, pendingStabilizeStep, sweetnessOf, isFermentationComplete } from '../../lib/batch.ts';
+import { batchAbv, currentGravity, originalGravity, finalReading, markedFinals, pendingStabilizeStep, sweetnessOf, isFermentationComplete } from '../../lib/batch.ts';
 import { malolacticOf } from '../../lib/wine.ts';
 import { USUAL_UNIT, stabilizerOf, usualHint, usualQuantity, type Stabilizer } from '../../lib/stabilizers.ts';
 import { fermentableOf, gravityAfterAddingAll, poundsOf } from '../../lib/sugar.ts';
@@ -37,6 +39,7 @@ import { volumeUnitOf } from '../../lib/units.ts';
 /** The text a value input starts with when editing an entry. */
 function valueToInput(event: BatchEvent, settings: Settings): string {
   if (event.value == null) return '';
+  if (event.brix != null) return String(event.brix);
   if (event.type === 'gravity' || event.type === 'feeding' || event.type === 'backsweeten') return fmtSG(event.value);
   if (event.type === 'temperature') return tempToInput(event.value, event.tempUnit ?? settings.tempUnit);
   return String(event.value);
@@ -119,6 +122,9 @@ export function EventSheet({ batch, settings, existing, startType, startStage, o
   const isReview = existing?.type === 'review';
   // The OG's entry: its value is the batch's OG, so it stays a gravity reading and is never the final one.
   const isOg = existing?.type === 'gravity' && existing.og === true;
+  // A gravity reading can be typed in Brix: it's saved as the gravity it comes to, with the Brix beside it.
+  const [readingUnit, setReadingUnit] = useState<'sg' | 'brix'>(existing?.brix != null ? 'brix' : 'sg');
+  const [refractometer, setRefractometer] = useState(existing?.refractometer === true);
   const [type, setType] = useState<EventType>(existing?.type ?? startType ?? 'gravity');
   const [mlf, setMlf] = useState<'started' | 'finished'>(existing?.mlf ?? 'started');
   // A pH entry's other two: titratable acidity and free SO2.
@@ -200,6 +206,11 @@ export function EventSheet({ batch, settings, existing, startType, startStage, o
   // Readings come from the whole timeline: for a sub-batch, the batch it was split from up to the
   // split too, so its gravity now is the last reading before the split, not the OG it carried over.
   const timeline = allBatches && batch.parentId ? timelineOf(batch, allBatches, allEntries ?? []).events : batchEntries;
+  const inBrix = type === 'gravity' && readingUnit === 'brix';
+  const typedNumber = parseNum(value);
+  const ogNow = originalGravity(batch, timeline);
+  // The gravity typed, whichever unit it's in. Dry wines and meads read a little below 0 °Brix.
+  const gravityTyped = typedNumber == null || (inBrix && (typedNumber < -6 || typedNumber > 45)) ? null : inBrix ? gravityFromBrix(typedNumber, refractometer, ogNow) : typedNumber;
   const stageEntries = batchEntries.filter((e) => e.type === 'status' && e.toStatus && e.id !== existing?.id);
   const mlfNow = malolacticOf(timeline);
   // The timeline's latest stage: its newest stage change, or Primary (where its first entries are)
@@ -249,10 +260,13 @@ export function EventSheet({ batch, settings, existing, startType, startStage, o
   const stageAsksFinal = newStage && stageMovesBatch && (stage === 'aging' || stage === 'bottled') && !isFermentationComplete(batch) && !finalReading(timeline);
   const kind = isStage ? undefined : isReview ? 'rating' : EVENT_TYPES.find((t) => t.id === type)?.value;
   const pasteurizing = kind === 'method' && method === 'Pasteurization';
+  const library = useQuery(() => ingredients.list());
+  // Fruit or juice added once it's under way: what it does to the ABV.
+  const fruitEntry = useFruitEntry({ batch, timeline, library: library ?? [], line: ingredient, date: date || nowLocal(), existing: existing?.type === 'ingredient' ? existing : null });
   // The batch's current final gravity reading, other than this one.
   const otherFinal = finalReading((allEntries ?? []).filter((e) => e.batchId === batch.id && e.id !== existing?.id));
   // A step feeding, or a backsweetening ticked to ferment, logged after the final reading.
-  const fermentingSugar = type === 'feeding' || (type === 'backsweeten' && ferments);
+  const fermentingSugar = type === 'feeding' || (type === 'backsweeten' && ferments) || (kind === 'ingredient' && !!fruitEntry.fruit?.ferments);
   // Only shown: the final reading keeps its mark, and counts again if this sugar is unticked or removed.
   const pausesFinal = !!otherFinal && fermentingSugar && (date || nowLocal()) >= otherFinal.date.slice(0, 16);
 
@@ -263,7 +277,6 @@ export function EventSheet({ batch, settings, existing, startType, startStage, o
   const [deletingPhoto, setDeletingPhoto] = useState<Photo | null>(null);
 
   // What went in with a Stabilized (chemical) or Sugar added entry: picked ingredients, any amount.
-  const library = useQuery(() => ingredients.list());
   const stockView = useStock();
   const gallons = batch.volumeL != null && batch.volumeL > 0 ? batch.volumeL / 3.785411784 : null;
   const volumeLabel = batch.volumeL != null ? fmtVolume(batch.volumeL, batch.volumeUnit ?? volumeUnitOf(settings)) : '';
@@ -458,8 +471,8 @@ export function EventSheet({ batch, settings, existing, startType, startStage, o
     if (misplaced) return setError(misplaced);
     let parsed: number | null = null;
     if (kind === 'sg') {
-      parsed = parseNum(value);
-      if (parsed == null || parsed < 0.98 || parsed > 1.2) return setError('Enter a gravity between 0.980 and 1.200, such as 1.045.');
+      parsed = inBrix && gravityTyped != null ? Number(gravityTyped.toFixed(3)) : gravityTyped;
+      if (parsed == null || parsed < 0.98 || parsed > 1.2) return setError(inBrix ? 'Enter the °Brix, such as 11.2.' : 'Enter a gravity between 0.980 and 1.200, such as 1.045.');
     } else if (kind === 'temp') {
       parsed = tempFromInput(value, tempUnit);
       if (parsed == null) return setError('Enter a temperature.');
@@ -563,6 +576,9 @@ export function EventSheet({ batch, settings, existing, startType, startStage, o
       unit: picked?.unit,
       ingredientId: picked?.ingredientId,
       dose: picked?.dose,
+      fruit: kind === 'ingredient' ? fruitEntry.fruit : undefined,
+      brix: inBrix ? typedNumber! : undefined,
+      refractometer: inBrix && refractometer ? true : undefined,
       method: kind === 'method' ? method : undefined,
       stabilizeStep: chemical && steps === 'two' ? (1 as const) : chemical && steps === 'second' ? (2 as const) : existing?.stabilizeStep,
       later: chemical && steps === 'two' ? laterPlan : existing?.later,
@@ -698,7 +714,7 @@ export function EventSheet({ batch, settings, existing, startType, startStage, o
     onClose();
     onLogged?.({ ...(existing ?? {}), ...fields, type }, existing);
     // Sugar that ferments, added to a batch past fermentation: offer to move it back to Secondary.
-    const fermentedBefore = existing?.type === 'feeding' || existing?.ferments === true;
+    const fermentedBefore = existing?.type === 'feeding' || existing?.ferments === true || existing?.fruit?.ferments === true;
     if (fermentingSugar && !fermentedBefore && batch.status !== 'split' && isFermentationComplete(batch)) onRestart();
     // Stabilizing stops fermentation, so offer to finish it: the final reading and the move to Aging.
     // Stabilizing ends fermentation: asked once, at the first step (or all at once), not at the second.
@@ -806,10 +822,54 @@ export function EventSheet({ batch, settings, existing, startType, startStage, o
             )}
           </>
         )}
-        {kind === 'sg' && (
+        {kind === 'sg' && type === 'gravity' && (
+          <>
+            <UnitField
+              name="gravity"
+              label={isOg ? (inBrix ? 'Original gravity (°Brix)' : 'Original gravity') : inBrix ? 'Reading (°Brix)' : 'Specific gravity'}
+              unitLabel={isOg ? 'SG or Brix' : undefined}
+              value={value}
+              onChange={setValue}
+              unit={readingUnit}
+              units={GRAVITY_UNITS}
+              onUnit={(unit) => {
+                // What was typed carries over, in the other unit.
+                if (unit !== readingUnit && gravityTyped != null) setValue(unit === 'sg' ? fmtSG(gravityTyped) : sgToBrix(gravityTyped).toFixed(1));
+                if (unit === 'brix' && gravityTyped != null) setRefractometer(false);
+                setReadingUnit(unit);
+              }}
+              placeholder={inBrix ? '11.2' : '1.045'}
+              autoFocus={!existing}
+              hint={isOg ? "The batch's OG: changing it here changes the OG. If you took it after starting the batch, set When to that day." : inBrix ? undefined : 'Read it off your hydrometer, for example 1.045.'}
+            />
+            {inBrix && (
+              <>
+                {/* The OG has no alcohol in it yet, so there's nothing to correct. */}
+                {!isOg && (
+                  <label className="check-field">
+                    <input name="refractometer" type="checkbox" checked={refractometer} onChange={(e) => setRefractometer(e.target.checked)} />I used a refractometer
+                  </label>
+                )}
+                {gravityTyped != null && (
+                  <p className="field-hint" aria-live="polite">
+                    = <strong>{fmtSG(gravityTyped)}</strong>
+                    {!refractometer
+                      ? '. Saved as a gravity, with the Brix beside it.'
+                      : ogNow == null
+                        ? ". Alcohol makes a refractometer read high, and there's no OG to correct it from."
+                        : typedNumber! < sgToBrix(ogNow) - 0.05
+                          ? `, corrected for the alcohol using your OG of ${fmtSG(ogNow)}.`
+                          : '. Nothing to correct: it reads no lower than your OG.'}
+                  </p>
+                )}
+              </>
+            )}
+          </>
+        )}
+        {kind === 'sg' && type !== 'gravity' && (
           <Field
-            label={isOg ? 'Original gravity' : 'Specific gravity'}
-            hint={isOg ? "The batch's OG: changing it here changes the OG. If you took it after starting the batch, set When to that day." : 'Read it off your hydrometer, for example 1.045.'}
+            label="Specific gravity"
+            hint="Read it off your hydrometer, for example 1.045."
           >
             <input name="gravity" type="text" inputMode="decimal" value={value} placeholder="1.045" autoFocus={!existing} onChange={(e) => setValue(e.target.value)} />
           </Field>
@@ -971,6 +1031,7 @@ export function EventSheet({ batch, settings, existing, startType, startStage, o
           </>
         )}
         {kind === 'ingredient' && ingredient.fields}
+        {kind === 'ingredient' && fruitEntry.fields}
         {kind === 'ingredient' && ingredient.stockWarning}
         {kind === 'ingredient' && whenField}
         {kind === 'ingredient' && linkedLine && (
@@ -1231,7 +1292,7 @@ export function EventSheet({ batch, settings, existing, startType, startStage, o
         )}
         {pausesFinal && otherFinal && (
           <p className="warning" role="note">
-            Fermentation isn't over while this sugar ferments, so the {fmtSG(otherFinal.value)} reading on {fmtDateShort(otherFinal.date)} won't count as the final gravity. Untick "This will ferment" and it counts again.
+            Fermentation isn't over while this sugar ferments, so the {fmtSG(otherFinal.value)} reading on {fmtDateShort(otherFinal.date)} won't count as the final gravity. Untick "{kind === 'ingredient' ? 'Its sugar will ferment' : 'This will ferment'}" and it counts again.
           </p>
         )}
         {kind === 'place' && (

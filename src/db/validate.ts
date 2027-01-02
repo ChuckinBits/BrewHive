@@ -209,6 +209,15 @@ const CHECKS: Record<string, (r: Rec) => boolean> = {
       if (Array.isArray(r.cellarEntryIds)) r.cellarEntryIds = r.cellarEntryIds.filter((id): id is string => isText(id) && id !== '');
       else delete r.cellarEntryIds;
     }
+    // Fruit counted in the ABV, and a gravity typed in Brix: dropped when they make no sense.
+    if ('fruit' in r) {
+      const f = r.fruit;
+      if (r.type === 'ingredient' && isObject(f) && isNumber(f.sugar) && f.sugar >= 0 && f.sugar < 1 && isNumber(f.dilution) && f.dilution > 0 && f.dilution <= 1)
+        r.fruit = { sugar: f.sugar, dilution: f.dilution, ferments: f.ferments === true };
+      else delete r.fruit;
+    }
+    if ('brix' in r && !(r.type === 'gravity' && isNumber(r.brix))) delete r.brix;
+    if ('refractometer' in r && !(r.refractometer === true && 'brix' in r)) delete r.refractometer;
     // Two-step stabilizing and additions logged with another entry: anything unusable is dropped.
     if ('stabilizeStep' in r && r.stabilizeStep !== 1 && r.stabilizeStep !== 2) delete r.stabilizeStep;
     for (const key of ['followUpId', 'firstStepId', 'partOf']) if (key in r && !(isText(r[key]) && r[key] !== '')) delete r[key];
@@ -265,6 +274,8 @@ const CHECKS: Record<string, (r: Rec) => boolean> = {
       if (!isObject(c) || !isNumber(c.price) || !isNumber(c.quantity) || !isText(c.unit)) r.cost = null;
     }
     if ('nitrogenNeed' in r && !oneOf(r.nitrogenNeed, ['low', 'medium', 'high'])) delete r.nitrogenNeed;
+    if ('tolerance' in r && !(isNumber(r.tolerance) && r.tolerance > 0 && r.tolerance <= 25)) delete r.tolerance;
+    if ('sugar' in r && !(isNumber(r.sugar) && r.sugar >= 0 && r.sugar <= 90)) delete r.sugar;
     if ('lowStock' in r && r.lowStock !== null) {
       const l = r.lowStock;
       if (!isObject(l) || !isNumber(l.quantity) || l.quantity < 0 || !isText(l.unit)) r.lowStock = null;

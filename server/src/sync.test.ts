@@ -58,6 +58,53 @@ test('a Cloud code works for one account, for its days, and then the log can sti
   assert.deepEqual([(await write(server, 'a', ['z', 0, 'three'])).status, (await read(server, 'a')).records.length], [402, 2]);
 });
 
+test('a new code adds its days after the ones there are, once', async () => {
+  const codes = await newCodes(3, 30);
+  const [first, second, third] = codes.codes;
+  const endless = await newCodes(1, 0);
+  let now = '2026-12-24T10:00:00Z';
+  const server = setUp({ store: sqliteSync(':memory:', `${codes.sql}${endless.sql}`), now: () => new Date(now) });
+  const add = async (code: unknown, device = 'a') => { const { status, body } = await ask(server, 'POST', '/time', token(device), { code }); return [status, body]; };
+  await turnOn(server, 'a', 'r', first);
+  await turnOn(server, 'b', 's', second);
+  assert.deepEqual(await add(second), [403, { error: 'code' }], 'one that turned on another account');
+  assert.deepEqual(await add(first), [403, { error: 'code' }], 'or this one');
+  assert.deepEqual([(await add('nope'))[0], (await add(5))[0], (await add(third, 'z'))[0]], [403, 400, 401]);
+  now = '2027-01-10T10:00:00Z';
+  assert.deepEqual(await add(third.toLowerCase()), [200, { days: 30, until: '2027-02-22', again: false }], '30 days after January 23');
+  assert.deepEqual(await add(third), [200, { days: 30, until: '2027-02-22', again: true }], 'sent twice, it counts once');
+  assert.deepEqual(await add(third, 'b'), [403, { error: 'code' }]);
+  assert.equal((await ask(server, 'GET', '/devices', token('a'))).body.until, '2027-02-22');
+  assert.equal((await ask(server, 'GET', '/devices', token('b'))).body.until, '2027-01-23', 'only its own account');
+  // One without an end takes the end away, and then there's nothing to add to.
+  assert.deepEqual((await add(endless.codes[0]))[1], { days: 0, until: '', again: false });
+  const more = await newCodes(1, 30);
+  const other = setUp({ store: sqliteSync(':memory:', more.sql) });
+  await turnOn(other);
+  assert.deepEqual((await ask(other, 'POST', '/time', token('a'), { code: more.codes[0] })).body, { error: 'endless' });
+  assert.equal((await turnOn(other, 'b', 's', more.codes[0])).status, 201, 'and the code is still good');
+});
+
+test('a code added after the time ran out starts that day, and changes go again', async () => {
+  const codes = await newCodes(2, 30);
+  let now = '2026-12-24T10:00:00Z';
+  let allowed = true;
+  const db = new DatabaseSync(':memory:');
+  db.exec(codes.sql);
+  const server = setUp({ store: syncStore(async (sql, ...args) => db.prepare(sql).all(...args)), now: () => new Date(now), allow: async () => allowed });
+  await turnOn(server, 'a', 'r', codes.codes[0]);
+  now = '2027-03-01T10:00:00Z';
+  assert.equal((await write(server, 'a', ['x', 0, 'one'])).status, 402);
+  allowed = false;
+  assert.equal((await ask(server, 'POST', '/time', token('a'), { code: codes.codes[1] })).status, 429, 'guessing is slowed down');
+  allowed = true;
+  assert.deepEqual((await ask(server, 'POST', '/time', token('a'), { code: codes.codes[1] })).body, { days: 30, until: '2027-03-31', again: false });
+  assert.equal((await write(server, 'a', ['x', 0, 'one'])).status, 200);
+  // Deleting the account leaves only that the code was used.
+  await ask(server, 'DELETE', '/account', token('a'));
+  assert.deepEqual(db.prepare("SELECT used_by FROM sync_codes WHERE used_by LIKE 'added%'").all().map((r) => r.used_by), ['added']);
+});
+
 test('records come back in the order they changed, each once', async () => {
   const server = setUp();
   await turnOn(server);
