@@ -7,6 +7,8 @@ versions are releases within a milestone.
 
 ## Unreleased
 
+## v0.4.7 – 2027-01-01
+
 ### Fruit, yeast and Brix
 
 - **Fruit added later:** log fruit or juice once a batch is under way, such as in secondary, and the entry
@@ -46,6 +48,11 @@ versions are releases within a milestone.
   finishing and bottling. Calculators has its own icon now, in place of the test tube.
 - **One Honey** in the honey and backsweetening calculators when you open them from More, since every honey
   counts the same. From a batch, your own honeys are still there to add to it.
+
+**Updating from v0.4.6:** nothing to do. Your brew log, recipes and photos carry over as they are. Fruit you
+logged before isn't counted in the ABV until you open its entry and turn that on. On your own server, update
+the app and the server together; your synced data stays as it is. Sync is still being tested on brewhive.app
+and takes a code there.
 
 ## v0.4.6 – 2026-12-27
 

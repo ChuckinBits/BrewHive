@@ -19,7 +19,7 @@ It runs in any modern browser, works offline, and installs like an app on your p
 ## What you can do
 
 **🍯 Brew**
-- Follow each batch from planned to bottled, with gravity readings, additions, tastings and photos on one timeline.
+- Follow each batch from planned to bottled, with gravity readings (SG or Brix), additions, tastings and photos on one timeline.
 - Watch the ABV and gravity graph as it ferments, and see what to do next.
 - Get reminders to feed, rack, stabilize, bottle or taste.
 - Rack into several vessels, or split a batch and take each part its own way.
@@ -27,7 +27,7 @@ It runs in any modern browser, works offline, and installs like an app on your p
 **📖 Plan**
 - Save recipes, brew them again in one tap, and keep versions as you improve them.
 - Turn a batch you loved into a recipe. BrewHive can write the steps for you from its timeline, which saves you the typing.
-- Work out ABV, honey, backsweetening, priming sugar, nutrients, sulfite and acid with built-in calculators.
+- Work out ABV, honey, fruit, backsweetening, priming sugar, nutrients, sulfite and acid with built-in calculators.
 - Keep track of ingredients, bottles and gear, what each batch costs, and what to buy next.
 
 **🍾 Enjoy**
