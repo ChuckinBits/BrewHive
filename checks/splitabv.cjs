@@ -27,7 +27,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await p.getByRole('button', { name: 'Start batch' }).click(); await p.waitForSelector('.hero');
   await p.getByRole('button', { name: 'Add entry' }).click();
   await p.getByRole('radiogroup', { name: 'What happened?' }).getByRole('radio', { name: 'Gravity reading', exact: true }).click();
-  await p.getByLabel('Specific gravity').fill('1.000');
+  await p.getByRole('textbox', { name: 'Specific gravity' }).fill('1.000');
   await p.getByLabel(/final/i).first().check();
   await p.getByRole('button', { name: 'Save entry' }).click(); await p.waitForTimeout(400);
   const keep = p.getByRole('button', { name: /^Keep it in / }); if (await keep.count()) await keep.click();

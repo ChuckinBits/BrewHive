@@ -28,6 +28,7 @@ import { CellarStatsScreen, CompetitionsScreen, DrankScreen, GiftedScreen, Gifte
 import { startSync } from './lib/sync.ts';
 import { SettingsScreen } from './screens/Settings.tsx';
 import { MoreScreen } from './screens/More.tsx';
+import { SyncScreen } from './screens/Sync.tsx';
 import { ImportScreen } from './screens/Import.tsx';
 import { EquipmentScreen } from './screens/Equipment.tsx';
 import { ImportRecipeScreen, SharedRecipeScreen } from './screens/SharedRecipe.tsx';
@@ -42,7 +43,7 @@ const TABS: { to: string; label: string; icon: IconName }[] = [
   { to: '/more', label: 'More', icon: 'more' },
 ];
 
-/** Sync and backup, in More. A QR code that links a device adds its code. */
+/** Sync and backup. A QR code that links a device adds its code. */
 const isSyncPage = (path: string) => /^\/sync(\/|$)/.test(path);
 const syncCode = (path: string) => path.split('/')[2] || undefined;
 
@@ -87,8 +88,8 @@ function pickScreen(path: string, query: URLSearchParams, isNew: boolean): React
   if ((m = matchPath('/cellar/:id/edit', path))) return <CellarFormScreen id={m.id} />;
   if ((m = matchPath('/cellar/:id', path))) return <CellarDetailScreen id={m.id} />;
   if (path === '/settings') return <SettingsScreen />;
-  if (path === '/more') return <MoreScreen toSharing={query.get('open') === 'sharing'} />;
-  if (isSyncPage(path)) return <MoreScreen sync={{ code: syncCode(path) }} />;
+  if (path === '/more') return <MoreScreen to={query.get('open')} />;
+  if (isSyncPage(path)) return <SyncScreen scanned={syncCode(path)} />;
   // One screen for both, so an account's choices stay while you look at a batch.
   if (path === '/import' || path.startsWith('/import/')) return <ImportScreen batch={path.split('/')[2]} />;
   if (path === '/equipment') return <EquipmentScreen />;

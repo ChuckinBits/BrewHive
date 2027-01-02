@@ -6,7 +6,7 @@ import { amazonHere } from '../components/AmazonLinks.tsx';
 import { BrewsPicker } from '../components/BrewsPicker.tsx';
 import { linkOwners, linksStayText } from '../components/CloudLinks.tsx';
 import { ClearSampleSheet } from '../components/Lessons.tsx';
-import { useSyncState } from '../components/SyncCard.tsx';
+import { useSyncState } from '../components/SyncRow.tsx';
 import { ConfirmSheet, Segmented, Switch, TopBar, toast } from '../components/ui.tsx';
 import { backupSize } from '../db/backup.ts';
 import { clearAll } from '../db/idb.ts';

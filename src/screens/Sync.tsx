@@ -1,9 +1,9 @@
-// The Sync and backup card in More: turning it on, how it's doing, and the linked devices.
+// Sync and backup, opened from More: turning it on, how it's doing, the linked devices, getting things back and the account.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { getOne } from '../db/idb.ts';
 import { saveSettled, useQuery } from '../db/store.ts';
-import { changeSyncState, readSyncState, unlinkDevice, type SyncState } from '../db/syncDevice.ts';
+import { changeSyncState, unlinkDevice, type SyncState } from '../db/syncDevice.ts';
 import type { Base } from '../db/types.ts';
 import { fmtDateShort, fmtDateTime, plural, toLocalMinute, today } from '../lib/format.ts';
 import { SUPPORT, deviceApi, ownServer, stopSync, syncAgain, useSyncActivity, whyText, type SyncActivity } from '../lib/sync.ts';
@@ -12,72 +12,77 @@ import { formatBytes } from '../lib/photos.ts';
 import type { SyncDevice, SyncSpace } from '../lib/syncApi.ts';
 import { clashName, clashText, withOther } from '../lib/syncClash.ts';
 import { newRecoveryKey } from '../lib/syncKeys.ts';
+import { timeLeftText } from '../lib/syncTime.ts';
 import type { Clash } from '../lib/syncMerge.ts';
-import { navigate } from '../lib/router.tsx';
-import { DeviceRows, JoinSheet, KeyStep, LinkCodeSheet, Problem, RemoveSheet, SyncProgress, TurnOnSheet, deviceKind, serverName, useTry } from './SyncSheets.tsx';
-import { EarlierSheet } from './SyncEarlier.tsx';
-import { CollapsibleCard } from './CollapsibleCard.tsx';
-import { Sheet, toast } from './ui.tsx';
+import { Link, navigate } from '../lib/router.tsx';
+import { AddCodeSheet, DeviceRows, JoinSheet, KeyStep, LinkCodeSheet, Problem, RemoveSheet, SyncProgress, TurnOnSheet, deviceKind, serverName, useTry } from '../components/SyncSheets.tsx';
+import { EarlierSheet } from '../components/SyncEarlier.tsx';
+import { MANY_PHOTOS, SyncTag, isOver, sinceText, statusOf, useEveryHalfMinute, useSyncState } from '../components/SyncRow.tsx';
+import { saveBackup } from '../components/saveBackup.ts';
+import { Sheet, TopBar, toast } from '../components/ui.tsx';
 
-export const useSyncState = (): SyncState | null | undefined => useQuery(async () => (await readSyncState()) ?? null);
+type Open = 'on' | 'code' | 'join' | 'link' | 'key' | 'clashes' | 'earlier' | 'off' | null;
 
-type Open = 'on' | 'join' | 'link' | 'devices' | 'key' | 'clashes' | 'earlier' | 'off' | null;
-
-/** `scanned` is a link code from a QR code. `arrived` is whether the page was opened to get to this card. */
-export function SyncCard({ scanned, arrived, onSaveFirst }: { scanned?: string; arrived?: boolean; onSaveFirst: () => void }) {
+/** `scanned` is a link code from a QR code. */
+export function SyncScreen({ scanned }: { scanned?: string }) {
   const state = useSyncState();
   const [open, setOpen] = useState<Open>(null);
   const [code, setCode] = useState('');
-  const [here, setHere] = useState(false);
   const loaded = state !== undefined;
   useEffect(() => {
-    if (!arrived) setHere(false);
-    if (!loaded || !arrived) return;
-    if (scanned && state && !state.removed) toast('This device is linked already');
-    else if (scanned) {
+    if (!loaded || !scanned) return;
+    if (state && !state.removed) toast('This device is linked already');
+    else {
       setCode(scanned);
       setOpen('join');
     }
     // So that a used code isn't tried again on a reload.
-    navigate('/more', { replace: true });
-    setHere(true);
-  }, [loaded, arrived, scanned]);
-  if (!loaded) return null;
+    navigate('/sync', { replace: true });
+  }, [loaded, scanned]);
   const close = () => setOpen(null);
   return (
-    <CollapsibleCard id="sync" title="Sync and backup" badge={!ownServer && <span className="sync-tag">Being tested</span>} summary={<Summary state={state} />} startsFolded goTo={here} className="sync-card">
-      {!state || state.removed ? (
-        <>
-          <p className="muted">
-            {state?.removed
-              ? 'This device isn’t linked any more: it was removed, or the synced copy was deleted. Your brew log is still here, and changes stay on this device.'
-              : `${ownServer ? 'Off. ' : ''}Keep the same brew log on your phone and computer, with a copy ${ownServer ? 'on your server' : 'in BrewHive Cloud'} that only you can read.${ownServer ? '' : ' For now it takes a code from us.'}`}
-          </p>
-          <button type="button" className={ownServer ? 'btn btn-primary btn-block' : 'btn btn-block'} onClick={() => setOpen('on')}>
-            {ownServer ? 'Turn on' : 'I have a code'}
-          </button>
-          <button type="button" className="btn btn-block" onClick={() => setOpen('join')}>
-            I already use it on another device
-          </button>
-          {state?.removed && (
-            <button type="button" className="btn btn-quiet btn-block" onClick={() => void unlinkDevice()}>
-              OK, leave it off
-            </button>
-          )}
-        </>
-      ) : (
-        <Linked state={state} onOpen={setOpen} />
+    <>
+      <TopBar title="Sync and backup" back="/more">
+        <SyncTag />
+      </TopBar>
+      {loaded && (
+        <section className="sync-page" aria-label="Sync and backup">
+          {!state || state.removed ? <NotLinked state={state} onOpen={setOpen} /> : <Linked state={state} sheet={open} onOpen={setOpen} />}
+        </section>
       )}
-      {ownServer && !state && <p className="field-hint">On your own server, {ownServer}.</p>}
       {open === 'on' && <TurnOnSheet onClose={close} />}
-      {open === 'join' && <JoinSheet code={code} onSaveFirst={onSaveFirst} onClose={close} />}
+      {open === 'join' && <JoinSheet code={code} onSaveFirst={() => void saveBackup(true)} onClose={close} />}
+      {state && open === 'code' && <AddCodeSheet state={state} onClose={close} />}
       {state && open === 'link' && <LinkCodeSheet state={state} onClose={close} />}
-      {state && open === 'devices' && <DevicesSheet state={state} onClose={close} />}
       {state && open === 'key' && <NewKeySheet state={state} onClose={close} />}
       {state && open === 'clashes' && <ClashSheet state={state} onClose={close} />}
       {state && open === 'earlier' && <EarlierSheet state={state} onClose={close} />}
       {state && open === 'off' && <OffSheet state={state} onClose={close} />}
-    </CollapsibleCard>
+    </>
+  );
+}
+
+function NotLinked({ state, onOpen }: { state: SyncState | null; onOpen: (open: Open) => void }) {
+  return (
+    <section className="card sync-card">
+      <p className="muted">
+        {state?.removed
+          ? 'This device isn’t linked any more: it was removed, or the synced copy was deleted. Your brew log is still here, and changes stay on this device.'
+          : `${ownServer ? 'Off. ' : ''}Keep the same brew log on your phone and computer, with a copy ${ownServer ? 'on your server' : 'in BrewHive Cloud'} that only you can read.${ownServer ? '' : ' For now it takes a code from us.'}`}
+      </p>
+      <button type="button" className={ownServer ? 'btn btn-primary btn-block' : 'btn btn-block'} onClick={() => onOpen('on')}>
+        {ownServer ? 'Turn on' : 'I have a code'}
+      </button>
+      <button type="button" className="btn btn-block" onClick={() => onOpen('join')}>
+        I already use it on another device
+      </button>
+      {state?.removed && (
+        <button type="button" className="btn btn-quiet btn-block" onClick={() => void unlinkDevice()}>
+          OK, leave it off
+        </button>
+      )}
+      {ownServer && !state && <p className="field-hint">On your own server, {ownServer}.</p>}
+    </section>
   );
 }
 
@@ -90,16 +95,8 @@ async function copy(text: string): Promise<void> {
   }
 }
 
-function sinceText(iso: string): string {
-  const minutes = Math.floor((Date.now() - Date.parse(iso)) / 60_000);
-  if (minutes < 1) return 'just now';
-  if (minutes < 60) return `${plural(minutes, 'minute')} ago`;
-  if (minutes < 24 * 60) return `${plural(Math.floor(minutes / 60), 'hour')} ago`;
-  return fmtDateTime(toLocalMinute(iso));
-}
-
 /** Until the first sync is over: how far it is, and why if it stopped. */
-function FirstStatus({ state, activity }: { state: SyncState; activity: SyncActivity }) {
+function FirstStatus({ state, activity, action }: { state: SyncState; activity: SyncActivity; action: ReactNode }) {
   const { working, problem, done } = activity;
   const offline = navigator.onLine === false;
   const carriesOn = 'It carries on from here by itself, and nothing is lost.';
@@ -113,18 +110,18 @@ function FirstStatus({ state, activity }: { state: SyncState; activity: SyncActi
           : '';
   return (
     <>
-      <p className="sync-status" role="status">
-        <span className="sync-dot sync-dot-wait" aria-hidden="true" />
-        <strong>{stopped ? 'The first sync isn’t finished' : working && done !== null ? 'Syncing for the first time…' : 'Getting ready to sync…'}</strong>
-      </p>
+      <div className="sync-top">
+        <p className="sync-status" role="status">
+          <span className="sync-dot sync-dot-wait" aria-hidden="true" />
+          <strong>{stopped ? 'The first sync isn’t finished' : working && done !== null ? 'Syncing for the first time…' : 'Getting ready to sync…'}</strong>
+        </p>
+        {action}
+      </div>
       {done !== null && <SyncProgress done={done} total={state.firstTotal ?? 0} />}
       {stopped ? <p className="muted">{stopped}</p> : done !== null && <p className="muted">You can use BrewHive meanwhile. Keep it open until this is done.</p>}
     </>
   );
 }
-
-/** Fewer than this are over too soon for a bar. */
-const MANY_PHOTOS = 4;
 
 /** What the server keeps for this account. Asked for when the card opens, and again after photos or when it's paused. */
 function useSpace(state: SyncState, photos: boolean, paused: boolean): SyncSpace | null {
@@ -156,70 +153,19 @@ function SpaceUsed({ space }: { space: SyncSpace }) {
   );
 }
 
-/** How sync is doing after the first one: a tone for the dot, a title, and more about it. */
-function statusOf(state: SyncState, { working, waiting, problem, photos }: SyncActivity): [tone: 'ok' | 'wait', title: string, detail: string] {
-  const last = state.syncedAt ? `Last synced ${sinceText(state.syncedAt)}.` : '';
-  const kept = waiting ? `${plural(waiting, 'change')} ${waiting === 1 ? 'is' : 'are'} saved on this ${deviceKind()} and will sync ` : '';
-  return problem === 'offline'
-      ? ['wait', navigator.onLine === false ? 'Waiting for the internet' : `Waiting for ${serverName}`, `${kept ? `${kept}when ${navigator.onLine === false ? 'you’re back online' : 'it can be reached'}. ` : ''}${last}`]
-      : problem === 'paused'
-        ? ['wait', 'Sync is paused', `There was unusual activity on this account. Your brew log is safe on this ${deviceKind()} and works as before. Changes stay here, and sync when the pause ends. Please contact us.`]
-      : problem
-        ? ['wait', 'Not syncing', `${whyText(problem)} ${last}`]
-        : photos
-          ? ['wait', 'Syncing photos…', photos.total >= MANY_PHOTOS ? 'You can use BrewHive meanwhile. Photos carry on whenever it’s open.' : '']
-        : working && waiting
-          ? ['wait', 'Syncing…', '']
-          : waiting
-            ? ['wait', plural(waiting, 'change') + ' to sync', '']
-            : ['ok', 'Up to date', ''];
-}
-
-/** What the folded card says: how sync is doing, and whether something needs a look. */
-function Summary({ state }: { state: SyncState | null }) {
-  const activity = useSyncActivity();
-  useEveryHalfMinute();
-  if (!state) return 'Off';
-  const [tone, title] = statusOf(state, activity);
-  const { problem, photosHeld, working, done } = activity;
-  const look = state.removed
-    ? 'This device isn’t linked any more'
-    : problem && problem !== 'offline'
-      ? title
-      : state.clashes.length
-        ? `${plural(state.clashes.length, 'thing')} changed on two devices`
-        : !state.syncedAt
-          ? !working && done !== null ? 'The first sync isn’t finished' : ''
-          : photosHeld
-            ? `${plural(photosHeld, 'photo')} not synced`
-            : '';
-  const text = look ? `${look}. Open to see more.` : !state.syncedAt ? 'Syncing for the first time…' : tone === 'ok' ? `${title} · synced ${sinceText(state.syncedAt)}` : title;
-  return (
-    <>
-      <span className={`sync-dot sync-dot-${!look && state.syncedAt ? tone : 'wait'}`} aria-hidden="true" /> {text}
-    </>
-  );
-}
-
-/** "Just now" gets old while the page is open. */
-function useEveryHalfMinute(): void {
-  const [, again] = useState(0);
-  useEffect(() => {
-    const timer = setInterval(() => again((n) => n + 1), 30_000);
-    return () => clearInterval(timer);
-  }, []);
-}
-
-function Status({ state, activity }: { state: SyncState; activity: SyncActivity }) {
+function Status({ state, activity, action }: { state: SyncState; activity: SyncActivity; action: ReactNode }) {
   const { problem, tooBig, photos, photosHeld, photosWhy, photosLater } = activity;
   const [tone, title, detail] = statusOf(state, activity);
   return (
     <>
-      <p className="sync-status" role="status">
-        <span className={`sync-dot sync-dot-${tone}`} aria-hidden="true" />
-        <strong>{title}</strong>
-        {tone === 'ok' && state.syncedAt && <span className="muted"> · synced {sinceText(state.syncedAt)}</span>}
-      </p>
+      <div className="sync-top">
+        <p className="sync-status" role="status">
+          <span className={`sync-dot sync-dot-${tone}`} aria-hidden="true" />
+          <strong>{title}</strong>
+          {tone === 'ok' && state.syncedAt && <small className="muted">Synced {sinceText(state.syncedAt)}</small>}
+        </p>
+        {action}
+      </div>
       {!problem && photos && photos.total >= MANY_PHOTOS && <SyncProgress done={photos.done} total={photos.total} photos />}
       {detail && <p className="muted">{detail}</p>}
       {tooBig > 0 && <p className="muted">{plural(tooBig, 'thing')} {tooBig === 1 ? 'is' : 'are'} too big to sync and {tooBig === 1 ? 'stays' : 'stay'} on this {deviceKind()}.</p>}
@@ -234,109 +180,166 @@ function Status({ state, activity }: { state: SyncState; activity: SyncActivity 
   );
 }
 
-function Linked({ state, onOpen }: { state: SyncState; onOpen: (open: Open) => void }) {
-  const activity = useSyncActivity();
-  useEveryHalfMinute();
-  const clashes = state.clashes.length;
-  const paused = activity.problem === 'paused';
-  const space = useSpace(state, !!activity.photos, paused);
-  const number = ownServer ? undefined : space?.account;
-  return (
-    <>
-      {state.syncedAt || paused ? <Status state={state} activity={activity} /> : <FirstStatus state={state} activity={activity} />}
-      {ownServer && (
-        <p className="muted">
-          On your own server, <strong>{ownServer}</strong>
-        </p>
-      )}
-      {clashes > 0 && (
-        <button type="button" className="btn btn-block" onClick={() => onOpen('clashes')}>
-          {plural(clashes, 'thing')} changed on two devices
-        </button>
-      )}
-      <ul className="cloud-list">
-        <li>
-          <span>
-            Devices
-            <small>This one is “{state.name}”</small>
-          </span>
-          <button type="button" className="btn btn-small" onClick={() => onOpen('devices')}>
-            See all
-          </button>
-          {!paused && (
-            <button type="button" className="btn btn-small" onClick={() => onOpen('link')}>
-              Link a device
-            </button>
-          )}
-        </li>
-        {state.syncedAt && !paused && (
-          <li>
-            <span>
-              Earlier days
-              <small>Go back up to 30 days</small>
-            </span>
-            <button type="button" className="btn btn-small" aria-label="Look at earlier days" onClick={() => onOpen('earlier')}>
-              Look
-            </button>
-          </li>
-        )}
-        <li>
-          <span>
-            Recovery key
-            <small>{state.keySavedOn ? `Saved ${fmtDateShort(state.keySavedOn)}` : 'The way back if you lose every device'}</small>
-          </span>
-          <button type="button" className="btn btn-small" onClick={() => onOpen('key')}>
-            Make a new one
-          </button>
-        </li>
-        {space && !paused && <SpaceUsed space={space} />}
-        {number && (
-          <li>
-            <span>
-              Account number
-              <small>{number}. For when you write to us</small>
-            </span>
-            <button type="button" className="btn btn-small" aria-label="Copy the account number" onClick={() => void copy(number)}>
-              Copy
-            </button>
-          </li>
-        )}
-      </ul>
-      {paused && !ownServer && (
-        <a className="btn btn-primary btn-block" href={`mailto:${SUPPORT}?subject=${encodeURIComponent(`Paused account${number ? ` ${number}` : ''}`)}`}>
-          Write to us
-        </a>
-      )}
-      <div className="button-row">
-        <button type="button" className="btn btn-small" disabled={activity.working} onClick={() => void syncAgain()}>
-          {paused ? 'Check again' : 'Sync now'}
-        </button>
-        <button type="button" className="btn btn-small btn-quiet" onClick={() => onOpen('off')}>
-          Turn off
-        </button>
-      </div>
-    </>
-  );
+/** The linked devices, asked for again once a sheet closes, as it may have linked or removed one. Null until they're here. */
+function useDevices(state: SyncState, asked: unknown): { devices: SyncDevice[] | null; problem?: string; reload: () => void } {
+  const [devices, setDevices] = useState<SyncDevice[] | null>(null);
+  const [times, setTimes] = useState(0);
+  const { problem, run } = useTry();
+  useEffect(() => {
+    let live = true;
+    void run(async () => {
+      const { devices: found, until } = await linkedDevices(deviceApi(state), state);
+      if (!live) return;
+      setDevices(found);
+      // Another device may have added a code.
+      if (until !== state.until) await changeSyncState(state.token, () => ({ until }));
+    });
+    return () => {
+      live = false;
+    };
+  }, [state.token, asked, times]);
+  return { devices, problem: problem?.text, reload: () => setTimes((n) => n + 1) };
 }
 
-function DevicesSheet({ state, onClose }: { state: SyncState; onClose: () => void }) {
-  const [about, setAbout] = useState<{ devices: SyncDevice[]; until: string } | null>(null);
+/** `sheet` is the one that's open. */
+function Linked({ state, sheet, onOpen }: { state: SyncState; sheet: Open; onOpen: (open: Open) => void }) {
+  const activity = useSyncActivity();
+  useEveryHalfMinute();
   const [removing, setRemoving] = useState<SyncDevice | null>(null);
-  const { problem, run } = useTry();
-  const load = () => run(async () => setAbout(await linkedDevices(deviceApi(state), state)));
-  useEffect(() => {
-    void load();
-  }, []);
+  const clashes = state.clashes.length;
+  const paused = activity.problem === 'paused';
+  const over = isOver(state) && !paused;
+  const { devices, problem, reload } = useDevices(state, sheet === null);
+  const space = useSpace(state, !!activity.photos, paused);
+  const number = ownServer ? undefined : space?.account;
+  const again = (
+    <button type="button" className="btn btn-small" disabled={activity.working} onClick={() => void syncAgain()}>
+      {paused ? 'Check again' : 'Sync now'}
+    </button>
+  );
   return (
-    <Sheet title="Linked devices" onClose={onClose}>
-      <div className="cloud-sheet">
-        {!about && !problem && <p>Looking…</p>}
-        <Problem text={problem?.text} />
-        {about && <DeviceRows devices={about.devices} onRemove={setRemoving} />}
-        {about?.until && <p className="field-hint">Your code is good until {fmtDateShort(about.until)}.</p>}
-      </div>
-      {removing && <RemoveSheet account={state} device={removing} onRemoved={() => void load()} onClose={() => setRemoving(null)} />}
-    </Sheet>
+    <>
+      <section className="card sync-card" aria-label="How it’s doing">
+        {state.syncedAt || paused ? <Status state={state} activity={activity} action={again} /> : <FirstStatus state={state} activity={activity} action={again} />}
+        {paused && !ownServer && (
+          <a className="btn btn-primary btn-block" href={`mailto:${SUPPORT}?subject=${encodeURIComponent(`Paused account${number ? ` ${number}` : ''}`)}`}>
+            Write to us
+          </a>
+        )}
+        {over && (
+          <button type="button" className="btn btn-primary btn-block" onClick={() => onOpen('code')}>
+            Add a code
+          </button>
+        )}
+        {ownServer && (
+          <p className="muted">
+            On your own server, <strong>{ownServer}</strong>
+          </p>
+        )}
+        {clashes > 0 && (
+          <button type="button" className="btn btn-block" onClick={() => onOpen('clashes')}>
+            {plural(clashes, 'thing')} changed on two devices
+          </button>
+        )}
+        {!ownServer && !over && state.until !== undefined && (
+          <ul className="cloud-list">
+            <li>
+              <span>
+                Time left
+                <small>{timeLeftText(state.until)}</small>
+              </span>
+              {state.until && !paused && (
+                <button type="button" className="btn btn-small" onClick={() => onOpen('code')}>
+                  Add a code
+                </button>
+              )}
+            </li>
+          </ul>
+        )}
+      </section>
+
+      <section className="card sync-card sync-part" aria-labelledby="sync-devices">
+        <h2 id="sync-devices">Devices</h2>
+        {devices ? (
+          <DeviceRows devices={devices} onRemove={setRemoving} />
+        ) : (
+          <ul className="cloud-list">
+            <li>
+              <span>
+                {state.name}
+                <small>This {deviceKind()}</small>
+              </span>
+            </li>
+          </ul>
+        )}
+        {!devices && problem && <p className="field-hint">Your other devices can’t be shown right now. {problem}</p>}
+        {!paused && (
+          <button type="button" className="btn btn-block" onClick={() => onOpen('link')}>
+            Link a device
+          </button>
+        )}
+      </section>
+
+      <section className="card sync-card sync-part" aria-labelledby="sync-back">
+        <h2 id="sync-back">Getting things back</h2>
+        <ul className="cloud-list">
+          {state.syncedAt && !paused && (
+            <li>
+              <span>
+                Earlier days
+                <small>Go back up to 30 days</small>
+              </span>
+              <button type="button" className="btn btn-small" aria-label="Look at earlier days" onClick={() => onOpen('earlier')}>
+                Look
+              </button>
+            </li>
+          )}
+          <li>
+            <span>
+              Recovery key
+              <small>{state.keySavedOn ? `Saved ${fmtDateShort(state.keySavedOn)}` : 'The way back if you lose every device'}</small>
+            </span>
+            <button type="button" className="btn btn-small" onClick={() => onOpen('key')}>
+              Make a new one
+            </button>
+          </li>
+          <li>
+            <span>
+              Backup files
+              <small>Copies you keep yourself</small>
+            </span>
+            <Link to="/more?open=backups" className="btn btn-small" aria-label="Open backup files, in More">
+              Open
+            </Link>
+          </li>
+        </ul>
+      </section>
+
+      {((space && !paused) || number) && (
+        <section className="card sync-card sync-part" aria-labelledby="sync-account">
+          <h2 id="sync-account">Your account</h2>
+          <ul className="cloud-list">
+            {space && !paused && <SpaceUsed space={space} />}
+            {number && (
+              <li>
+                <span>
+                  Account number
+                  <small>{number}. For when you write to us</small>
+                </span>
+                <button type="button" className="btn btn-small" aria-label="Copy the account number" onClick={() => void copy(number)}>
+                  Copy
+                </button>
+              </li>
+            )}
+          </ul>
+        </section>
+      )}
+
+      <button type="button" className="btn btn-quiet btn-block" onClick={() => onOpen('off')}>
+        Turn off sync
+      </button>
+      {removing && <RemoveSheet account={state} device={removing} onRemoved={reload} onClose={() => setRemoving(null)} />}
+    </>
   );
 }
 

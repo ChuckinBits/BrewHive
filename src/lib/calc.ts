@@ -34,6 +34,15 @@ export function brixToSg(brix: number): number {
   return 1 + brix / (258.6 - (brix / 258.2) * 227.1);
 }
 
+/**
+ * The gravity a Brix reading comes to. A hydrometer's converts as it is; a refractometer's is corrected
+ * for alcohol from the OG, once it reads below it. Without an OG there's nothing to correct it from.
+ */
+export function gravityFromBrix(brix: number, refractometer: boolean, og: number | null): number {
+  const original = og == null ? null : sgToBrix(og);
+  return refractometer && original != null && brix < original - 0.05 ? refractometerFG(original, brix) : brixToSg(brix);
+}
+
 /** Liters in a US gallon. */
 export const L_PER_GAL = 3.785411784;
 

@@ -4,8 +4,8 @@
 import { ShoppingBadges } from '../components/ShoppingBadges.tsx';
 import { amazonHere } from '../components/AmazonLinks.tsx';
 import { AMAZON_DISCLOSURE } from '../lib/amazon.ts';
-import { useState } from 'react';
-import { LARGE_BACKUP_BYTES, backupFile, backupSize, downloadFile } from '../db/backup.ts';
+import { useEffect, useRef, useState } from 'react';
+import { LARGE_BACKUP_BYTES, backupSize } from '../db/backup.ts';
 import { useRestoreFile } from '../components/RestoreSheet.tsx';
 import { CollapsibleCard } from '../components/CollapsibleCard.tsx';
 import { LessonList } from '../components/Lessons.tsx';
@@ -13,13 +13,13 @@ import { saveSettings, useQuery, useSettings } from '../db/store.ts';
 import { formatBytes } from '../lib/photos.ts';
 import { typeLabel } from '../db/types.ts';
 import { useStartingType } from '../lib/brews.ts';
-import { SyncCard, useSyncState } from '../components/SyncCard.tsx';
+import { SyncRow, useSyncState } from '../components/SyncRow.tsx';
+import { saveBackup } from '../components/saveBackup.ts';
 import { AllLinks, linkOwners } from '../components/CloudLinks.tsx';
-import { Switch, TopBar, toast } from '../components/ui.tsx';
+import { Switch, TopBar } from '../components/ui.tsx';
 import { FEATURES, hasFeature, modeOf, type FeatureId } from '../lib/features.ts';
 import { lessonsFor } from '../lib/lessons.ts';
 import { Icon, type IconName } from '../icons/Icon.tsx';
-import { isDemo } from '../lib/demo.ts';
 import { plural } from '../lib/format.ts';
 import { APP_VERSION, REPO_URL, SITE_URL } from '../lib/version.ts';
 import { Link } from '../lib/router.tsx';
@@ -35,16 +35,20 @@ const ROADMAP: { icon: IconName; title: string; text: string }[] = [
 ];
 
 /**
- * `sync` is when it was opened to get to Sync and backup, with the code from a QR code if there was one, and
- * `toSharing` when it was to get to BrewHive Cloud Sharing.
+ * `to` is what it was opened to get to: BrewHive Cloud Sharing or Backup files.
  */
-export function MoreScreen({ sync, toSharing }: { sync?: { code?: string }; toSharing?: boolean }) {
+export function MoreScreen({ to }: { to?: string | null }) {
   const settings = useSettings();
   const features = Object.fromEntries(FEATURES.map((f) => [f.id, hasFeature(settings, f.id)])) as Record<FeatureId, boolean>;
   const starts = useStartingType();
   const [lessonsOpen, setLessonsOpen] = useState(false);
   const lessons = lessonsFor(features);
   const lessonsDone = lessons.filter((l) => settings.lessons?.done.includes(l.id)).length;
+  const backups = useRef<HTMLElement>(null);
+  useEffect(() => {
+    // After the page has gone to its top.
+    if (to === 'backups') setTimeout(() => backups.current?.scrollIntoView({ block: 'center' }), 50);
+  }, [to]);
   const syncState = useSyncState();
   const syncs = !!syncState && !syncState.removed;
 
@@ -54,20 +58,7 @@ export function MoreScreen({ sync, toSharing }: { sync?: { code?: string }; toSh
   const withPhotos = (size?.photos ?? 0) > 0;
   const fullSize = size ? size.photoBytes + size.dataBytes : 0;
 
-  const exportBackup = async (photos: boolean) => {
-    // Hosted previews cannot save files to the device.
-    if (isDemo()) return toast('Backups are switched off in this preview');
-    try {
-      const file = await backupFile(photos);
-      downloadFile(file);
-      toast(file.missing ? `Backup saved, without ${plural(file.missing, 'photo')} that ${file.missing === 1 ? 'hasn’t' : 'haven’t'} come to this device yet` : 'Backup saved to your downloads');
-    } catch (error) {
-      console.error(error);
-      toast('The backup could not be saved');
-    }
-  };
-
-  const restoring = useRestoreFile({ onSaveFirst: () => void exportBackup(true) });
+  const restoring = useRestoreFile({ onSaveFirst: () => void saveBackup(true) });
 
   return (
     <>
@@ -135,13 +126,13 @@ export function MoreScreen({ sync, toSharing }: { sync?: { code?: string }; toSh
 
       <Link to="/calculators" className="card more-link">
         <span className="timeline-icon">
-          <Icon name="flask" size={20} />
+          <Icon name="calculator" size={20} />
         </span>
         <span className="more-link-text">
           <strong>Calculators</strong>
           <span className="muted">
             {features.calculators
-              ? `ABV, honey and sugar, ${features.nutrients ? 'nutrients, ' : ''}backsweetening, sulfite, acid, priming sugar, fortification, hydrometer temperature and refractometer readings.`
+              ? `ABV, honey, sugar and fruit, ${features.nutrients ? 'nutrients, ' : ''}hydrometer temperature, refractometer, acid, sulfite, backsweetening, fortification and priming sugar.`
               : `ABV, honey and sugar${features.nutrients ? ', nutrients' : ''} and backsweetening.`}
           </span>
         </span>
@@ -159,7 +150,7 @@ export function MoreScreen({ sync, toSharing }: { sync?: { code?: string }; toSh
         <Icon name="chevron" size={18} />
       </Link>
 
-      <CollapsibleCard id="cloud-sharing" title="BrewHive Cloud Sharing" badge={<span className="muted">Free</span>} summary={[settings.cloudSharing ? 'On' : 'Off', links && plural(links, 'short link')].filter(Boolean).join(' · ')} startsFolded goTo={toSharing} className="cloud-card">
+      <CollapsibleCard id="cloud-sharing" title="BrewHive Cloud Sharing" badge={<span className="muted">Free</span>} summary={[settings.cloudSharing ? 'On' : 'Off', links && plural(links, 'short link')].filter(Boolean).join(' · ')} startsFolded goTo={to === 'sharing'} className="cloud-card">
         <Switch
           label={settings.cloudSharing ? 'On' : 'Off'}
           name="BrewHive Cloud Sharing"
@@ -176,16 +167,16 @@ export function MoreScreen({ sync, toSharing }: { sync?: { code?: string }; toSh
         <AllLinks owners={owners} canList={settings.cloudSharing === true} />
       </CollapsibleCard>
 
-      <SyncCard scanned={sync?.code} arrived={!!sync} onSaveFirst={() => void exportBackup(true)} />
+      <SyncRow />
 
-      <section className="card">
-        <h2>Backups</h2>
+      <section className="card" ref={backups}>
+        <h2>Backup files</h2>
         <p className="muted">
           {syncs ? 'Your brew log syncs, with its photos. A backup file is a copy you keep yourself, and it works without sync.' : settings.cloudSharing || links
             ? 'Your brew log is stored on this device only, and short links don’t back it up. Save a backup now and then, especially before clearing your browser data.'
             : 'Your brew log is stored on this device only. None of it is sent anywhere. Save a backup now and then, especially before clearing your browser data.'}
         </p>
-        <button type="button" className="btn backup-btn" data-tour="backup" onClick={() => exportBackup(true)}>
+        <button type="button" className="btn backup-btn" data-tour="backup" onClick={() => saveBackup(true)}>
           <Icon name="download" size={20} />
           Save a backup file
           {withPhotos && <span className="backup-size">about {formatBytes(fullSize)} · {plural(size?.photos ?? 0, 'photo')}</span>}
@@ -196,7 +187,7 @@ export function MoreScreen({ sync, toSharing }: { sync?: { code?: string }; toSh
           </p>
         )}
         {withPhotos && (
-          <button type="button" className="btn backup-btn" onClick={() => exportBackup(false)}>
+          <button type="button" className="btn backup-btn" onClick={() => saveBackup(false)}>
             <Icon name="download" size={20} />
             Save a backup without photos
             <span className="backup-size">about {formatBytes(size?.dataBytes ?? 0)}</span>

@@ -7,10 +7,11 @@ import { entryFromLine, ingredientStageLabel, splitAmount } from '../../lib/stag
 import { parentOf, splitDateProblem } from '../../lib/split.ts';
 import { loggedMatches, matchEntry, type LoggedMatch } from '../../lib/additions.ts';
 import { fmtDateShort, nowLocal, parseNum, today } from '../../lib/format.ts';
-import { batches, currencyOf, events, useFeature, useQuery, useSettings } from '../../db/store.ts';
+import { batches, currencyOf, events, ingredients, timelineFor, useFeature, useQuery, useSettings } from '../../db/store.ts';
 import { costOf, fmtMoney } from '../../lib/cost.ts';
 import { fmtAmount, needFor } from '../../lib/stock.ts';
 import { useStock } from '../../lib/useStock.ts';
+import { useFruitEntry } from '../../components/FruitSum.tsx';
 import { Icon } from '../../icons/Icon.tsx';
 
 /**
@@ -45,6 +46,10 @@ export function LogIngredientSheet({ batch, line, also = [], when, onClose, onLo
   const names = all.map((x) => x.line.name).join(' and ');
   // Already on the timeline, perhaps, and not matched to this line: it can be ticked off with that entry.
   const entries = useQuery(() => events.list());
+  // Fruit or juice added once it's under way: what it does to the ABV.
+  const library = useQuery(() => ingredients.list());
+  const timeline = useQuery(() => timelineFor(batch), [batch.id]);
+  const fruitEntry = useFruitEntry({ batch, timeline: timeline ?? [], library: library ?? [], line: { name: line.name, ingredientId: line.ingredientId, ...splitAmount(line) }, date: date || nowLocal() });
   const matches = also.length ? [] : loggedMatches(line, batch.ingredients, (entries ?? []).filter((e) => e.batchId === batch.id)).slice(0, 3);
   const matchTo = async (m: LoggedMatch) => {
     const change = matchEntry(line, m, batch.ingredients);
@@ -57,7 +62,7 @@ export function LogIngredientSheet({ batch, line, also = [], when, onClose, onLo
     if (!date) return setError('Enter when it went in.');
     const misplaced = splitDateProblem(batch, allBatches ? parentOf(batch, allBatches) : undefined, date);
     if (misplaced) return setError(misplaced);
-    const logged = all.map((x) => ({ batchId: batch.id, type: 'ingredient' as const, date, value: null, note: '', ...entryFromLine(x.line), ingredientLineId: x.line.id }));
+    const logged = all.map((x) => ({ batchId: batch.id, type: 'ingredient' as const, date, value: null, note: '', ...entryFromLine(x.line), ingredientLineId: x.line.id, ...(x.line === line && fruitEntry.fruit ? { fruit: fruitEntry.fruit } : {}) }));
     for (const entry of logged) await events.save(entry);
     toast(`${names} logged on the timeline`);
     onClose();
@@ -112,6 +117,7 @@ export function LogIngredientSheet({ batch, line, also = [], when, onClose, onLo
         <Field label="When" hint={!when && !batch.parentId && (line.stage ?? 'primary') === 'primary' ? 'Starts at the batch start date.' : undefined}>
           <input type="datetime-local" value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
+        {fruitEntry.fields}
         {error && (
           <p className="form-error" role="alert">
             {error}

@@ -25,7 +25,7 @@ const FILE = path.join(__dirname, '..', 'src', 'lib', 'fixtures', 'meadcorner-jo
   // From a new batch; More doesn't have it.
   await p.goto(BASE + '/#/batches/new');
   ok(await until(async () => (await p.getByRole('link', { name: 'Import from MeadCorner' }).count()) === 1), 'a new batch offers Import from MeadCorner');
-  await p.goto(BASE + '/#/more'); await p.getByRole('heading', { name: 'Backups' }).waitFor();
+  await p.goto(BASE + '/#/more'); await p.getByRole('heading', { name: 'Backup files' }).waitFor();
   ok((await p.getByText(/Import/).count()) === 0, 'More has no import of its own');
   await p.goto(BASE + '/#/batches/new');
   await p.getByRole('link', { name: 'Import from MeadCorner' }).click();

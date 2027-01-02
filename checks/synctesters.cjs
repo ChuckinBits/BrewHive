@@ -12,12 +12,13 @@ const until = async (read, ms = Number(process.env.CHECK_WAIT || 8000)) => {
 };
 const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok  ' + m); };
 // Sync while it's being tested on BrewHive Cloud, with the real server (see sync.cjs) and its limits: what turning
-// it on says, the account number, a paused account, too many devices linked, and too many photos in a day.
+// it on says, the account number, the time left and adding a code, a paused account, too many devices linked, and too many photos in a day.
 (async () => {
   const src = (f) => import(pathToFileURL(path.join(__dirname, '..', f)).href);
   const { handleSync } = await src('server/src/sync.ts');
   const { syncStore } = await src('server/src/syncStore.ts');
   const { sqlFor, idStart } = await src('server/src/accounts.ts');
+  const { newCodes } = await src('server/src/codes.ts');
   const { DatabaseSync } = require('node:sqlite');
   const { address: cloud } = (await src('src/lib/cloudAddress.ts')).cloudConfig(process.env);
   const db = new DatabaseSync(':memory:');
@@ -52,9 +53,9 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     return p;
   };
   const flat = async (loc) => ((await loc.textContent().catch(() => '')) || '').replace(/\s+/g, ' ').trim();
-  const linkCode = async (p) => { await p.go('/more'); await p.tap('Link a device', p.card); const text = p.getByLabel('Link code'); await text.waitFor(); return flat(text); };
+  const linkCode = async (p) => { await p.go('/sync'); await p.tap('Link a device', p.card); const text = p.getByLabel('Link code'); await text.waitFor(); return flat(text); };
   const typeCode = async (p, code) => {
-    await p.go('/more'); await p.tap('I already use it on another device', p.card);
+    await p.go('/sync'); await p.tap('I already use it on another device', p.card);
     const s = p.getByRole('dialog', { name: 'Link this device' });
     await s.getByLabel('Code from your other device').fill(code); await p.tap('Link', s);
     return s;
@@ -63,7 +64,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   // What turning it on says
   const phone = await device();
   await phone.batch('Orchard Cyser');
-  await phone.go('/more'); await phone.tap('I have a code', phone.card);
+  await phone.go('/sync'); await phone.tap('I have a code', phone.card);
   let s = phone.getByRole('dialog', { name: 'Turn on sync and backup' });
   ok(/30 days to change your mind/.test(await flat(s)) && /It’s still being tested\. Keep saving backup files too/.test(await flat(s)), 'turning it on says you can go back a day, and to keep saving backup files');
   ok(/For your own brew log only\. By turning it on you agree to the terms/.test(await flat(s)) && !/illegal/.test(await flat(s)), 'and what it’s for, and that you agree to the terms');
@@ -80,25 +81,48 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   await phone.tap('Copy the account number', phone.card);
   ok(await until(async () => (await phone.evaluate(() => navigator.clipboard.readText())) === number), 'which copies');
   await phone.card.scrollIntoViewIfNeeded(); await phone.shot('2-on');
-  const fold = (open) => phone.card.getByRole('button', { name: 'Sync and backup', expanded: open }).click();
-  await fold(true);
-  ok(/Being tested ?Up to date · synced /.test(await flat(phone.card)) && (await phone.card.getByRole('button').count()) === 1, 'folded, the card says it’s up to date and when it synced');
-  await phone.card.scrollIntoViewIfNeeded(); await phone.shot('2-folded'); await fold(false);
+  const row = async () => { await phone.go('/more'); const link = phone.getByRole('link', { name: /^Sync and backup/ }); await link.waitFor(); const text = await until(async () => { const t = await flat(link); return /synced|left|Open to see/.test(t) && t; }); await link.scrollIntoViewIfNeeded(); await phone.shot('2-row'); await phone.go('/sync'); await phone.card.waitFor(); return text; };
+  ok(/Being tested ?Up to date · synced /.test(await row()), 'its row in More says it’s up to date and when it synced');
+
+  // The time left, and a new code
+  const lastDay = (days) => { const day = new Date(Date.now() + days * 864e5).toISOString().slice(0, 10); db.prepare('UPDATE sync_accounts SET until = ?').run(day); return day; };
+  // With the year when it isn't this year, as the app writes it.
+  const shown = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: Number(day.slice(0, 4)) === new Date().getFullYear() ? undefined : 'numeric', timeZone: 'UTC' });
+  const plus = (day, days) => new Date(Date.parse(day) + days * 864e5).toISOString().slice(0, 10);
+  const codes = await newCodes(2, 365); db.exec(codes.sql);
+  ok(/Time leftNo end date/.test(await flat(phone.card)) && (await phone.card.getByRole('button', { name: 'Add a code' }).count()) === 0, 'a code without an end says so, with nothing to add to');
+  const day = lastDay(23); await phone.reload();
+  ok(await until(async () => (await flat(phone.card)).includes(`Time left23 days, until ${shown(day)}`)), 'the card shows the time left, and its last day');
+  await phone.card.scrollIntoViewIfNeeded(); await phone.shot('2-time-left');
+  ok(/Up to date · 23 days left/.test(await row()), 'and in the last 30 days, so does the row in More');
+  await phone.tap('Add a code', phone.card);
+  s = phone.getByRole('dialog', { name: 'Add a code' });
+  ok((await flat(s)).includes(`runs until ${shown(day)}. The new code’s time starts when that ends`), 'adding a code says when its time starts');
+  await s.getByLabel('Cloud code').fill('BREW-NOPE-NOPE'); await phone.tap('Add this code', s);
+  ok(await until(async () => /That code doesn’t work/.test(await flat(s))), 'one that isn’t a code is caught');
+  await s.getByLabel('Cloud code').fill(codes.codes[0].toLowerCase()); await phone.shot('2-add-code'); await phone.tap('Add this code', s);
+  ok(await until(async () => (await flat(phone.card)).includes(`Time left388 days, until ${shown(plus(day, 365))}`)) && (await phone.getByText('365 days added').count()) === 1, 'and a good one adds its days after the ones there are');
+  ok(/Up to date · synced /.test(await row()), 'with more than 30 left, the row says when it synced');
+  const ended = lastDay(-1); await phone.batch('Late Mead'); await phone.go('/sync'); await phone.reload();
+  ok(await until(async () => { const t = await flat(phone.card); return /Your time has run out/.test(t) && t.includes(`kept until at least ${shown(plus(ended, 90))}`) && !/Time left/.test(t); }), 'once the time is over, it says so, and how long the synced copy is kept');
+  await phone.card.scrollIntoViewIfNeeded(); await phone.shot('2-ended');
+  ok(/Your time has run out\. Open to see more/.test(await row()), 'and so does the row');
+  const sent = () => db.prepare('SELECT COUNT(*) AS n FROM sync_records').get().n;
+  const waited = sent();
+  await phone.tap('Add a code', phone.card); await s.getByLabel('Cloud code').fill(codes.codes[1]); await phone.tap('Add this code', s);
+  ok(await until(async () => /Up to date.*Time left365 days/.test(await flat(phone.card)) && sent() > waited), 'a new code starts that day, and what waited is sent');
 
   // Paused, by the command in server/README.md
   const start = idStart(number);
   db.prepare(sqlFor.pause(start, new Date())).all();
-  await phone.batch('Winter Mead'); await phone.go('/more'); await phone.tap('Sync now', phone.card);
+  await phone.batch('Winter Mead'); await phone.go('/sync'); await phone.tap('Sync now', phone.card);
   ok(await until(async () => /Sync is paused.*unusual activity on this account\. Your brew log is safe on this (phone|computer).*Please contact us/.test(await flat(phone.card))), 'a paused account says so, that the brew log is safe, and to contact us');
   const write = phone.card.getByRole('link', { name: 'Write to us' });
   ok((await write.getAttribute('href')) === `mailto:support@brewhive.app?subject=${encodeURIComponent(`Paused account ${number}`)}`, 'with a way to write to us about that account');
-  ok((await phone.card.getByRole('button', { name: 'Link a device' }).count()) === 0 && (await phone.card.getByRole('button', { name: 'Turn off' }).count()) === 1, 'no device can be linked, and sync can be turned off here');
+  ok((await phone.card.getByRole('button', { name: 'Link a device' }).count()) === 0 && (await phone.card.getByRole('button', { name: 'Turn off sync' }).count()) === 1, 'no device can be linked, and sync can be turned off here');
   await phone.card.scrollIntoViewIfNeeded(); await phone.shot('3-paused');
-  await fold(true);
-  ok(/Sync is paused\. Open to see more\./.test(await flat(phone.card)), 'folded, it still says it’s paused');
-  await phone.go('/sync');
-  ok(await until(async () => /unusual activity/.test(await flat(phone.card)) && /#\/more$/.test(phone.url())), 'and opening BrewHive to get to it opens it');
-  await phone.reload(); await fold(false);
+  ok(/Sync is paused\. Open to see more\./.test(await row()), 'and so does the row in More');
+  await phone.reload();
   ok((await until(async () => (await flat(phone.card)).includes(number) && /Sync is paused/.test(await flat(phone.card)))) && (await phone.rows('batches')).filter((x) => /Orchard Cyser|Winter Mead/.test(x.name)).length === 2, 'it still says so after a reload, with every batch there');
   db.prepare(sqlFor.resume(start)).all();
   await phone.tap('Check again', phone.card);

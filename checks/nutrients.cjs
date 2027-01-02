@@ -135,7 +135,9 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     const plannedPitch = await calc.getByLabel('Pitched').inputValue();
     // The sample plans it a week out
     const plannedStart = await p.evaluate(() => new Promise((res) => { const r = indexedDB.open('brewhive'); r.onsuccess = () => { const q = r.result.transaction('batches').objectStore('batches').getAll(); q.onsuccess = () => { res(q.result.find((x) => x.name === 'Strawberry Sunrise').startDate); r.result.close(); }; }; }));
-    const plannedDay = new Date(plannedStart + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    // With the year when it isn't this year, as the app writes it.
+    const short = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+    const plannedDay = short(new Date(plannedStart + 'T12:00'));
     ok(plannedPitch.startsWith(plannedStart), 'pitched on the planned start date: ' + plannedPitch);
     ok(/^Go-Ferm: at pitching/.test(await text(calc.getByRole('list', { name: 'Doses' }).locator('li').first())), 'Go-Ferm listed first, at pitching');
     await calc.getByRole('button', { name: /Add this schedule|Update the nutrient schedule/ }).click();
@@ -147,7 +149,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     const stored = await p.evaluate(() => new Promise((res) => { const r = indexedDB.open('brewhive'); r.onsuccess = () => { const q = r.result.transaction('batches').objectStore('batches').getAll(); q.onsuccess = () => { const bt = q.result.find((x) => x.name === 'Strawberry Sunrise'); res({ start: bt.startDate, pitched: bt.nutrientPlan.pitchedAt }); r.result.close(); }; }; }));
     ok(stored.start === today && stored.pitched.startsWith(today), `its start date and pitch time move to today (${stored.start}, ${stored.pitched})`);
     // Dose 1 is a day after pitching: tomorrow now, not the day after the planned start.
-    const dayAfter = (iso) => { const d = new Date(iso.slice(0, 10) + 'T12:00'); d.setDate(d.getDate() + 1); return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
+    const dayAfter = (iso) => { const d = new Date(iso.slice(0, 10) + 'T12:00'); d.setDate(d.getDate() + 1); return short(d); };
     const row1 = await text(doseRow(1));
     ok(row1.includes(dayAfter(today)) && !row1.includes(dayAfter(plannedStart)), 'and the doses count from now: ' + row1);
 

@@ -58,7 +58,7 @@ const PAGE_BYTES = 2_000_000;
 const PAGE_ROWS = 500;
 
 export const SYNC_TABLES = [
-  // `used_by` is the hash of the recovery key it was used with, so sending the same request twice is fine.
+  // `used_by` is the hash of the recovery key it was used with, so sending the same request twice is fine, or what addCode says.
   "CREATE TABLE IF NOT EXISTS sync_codes (hash TEXT PRIMARY KEY, days INTEGER NOT NULL, used_by TEXT NOT NULL DEFAULT '') WITHOUT ROWID",
   // `wrapped` is the data key, locked with the recovery key.
   'CREATE TABLE IF NOT EXISTS sync_accounts (id TEXT PRIMARY KEY, recovery TEXT NOT NULL UNIQUE, wrapped TEXT NOT NULL, until TEXT NOT NULL, made TEXT NOT NULL)',
@@ -109,6 +109,13 @@ export const MARK_TABLES = [
   // Each day's numbers for an account: devices linked, and bytes downloaded.
   'CREATE TABLE IF NOT EXISTS sync_usage (account TEXT NOT NULL, day TEXT NOT NULL, links INTEGER NOT NULL, bytes INTEGER NOT NULL, PRIMARY KEY (account, day)) WITHOUT ROWID',
 ];
+/**
+ * Adds a code's days to an account when addCode marks it as used, so that both happen or neither does. The mark is
+ * 'added', the day it was added and the account. The new days start after the ones it has, or that day if those are over.
+ */
+const ADDS_DAYS = `CREATE TRIGGER IF NOT EXISTS sync_codes_added AFTER UPDATE OF used_by ON sync_codes WHEN OLD.used_by = '' AND NEW.used_by LIKE 'added %' BEGIN
+    UPDATE sync_accounts SET until = CASE NEW.days WHEN 0 THEN '' ELSE DATE(MAX(until, SUBSTR(NEW.used_by, 7, 10)), '+' || NEW.days || ' days') END WHERE id = SUBSTR(NEW.used_by, 18);
+  END`;
 const HELD = "(SELECT account FROM sync_marks WHERE held <> '')";
 
 /** What an account's photos can take, and what everyone's can. */
@@ -129,6 +136,19 @@ export function syncStore(run: Sql) {
     async useCode(hash: string, by: string): Promise<number | null> {
       const [row] = await sql("UPDATE sync_codes SET used_by = ? WHERE hash = ? AND used_by IN ('', ?) RETURNING days", by, hash, by);
       return row ? Number(row.days) : null;
+    },
+    /**
+     * Adds a code's days (0: no end) to an account that has an end. `again` is when this account added it before, which
+     * changes nothing, so sending the same request twice is fine. Null when it isn't a code or was used otherwise.
+     */
+    async addCode(hash: string, account: string, day: string): Promise<{ days: number; until: string; again: boolean } | null> {
+      // Every time, as the tables are there from before it was.
+      await sql(ADDS_DAYS);
+      const [added] = await sql("UPDATE sync_codes SET used_by = ? WHERE hash = ? AND used_by = '' AND EXISTS (SELECT 1 FROM sync_accounts WHERE id = ? AND until <> '') RETURNING days", `added ${day} ${account}`, hash, account);
+      const [code] = added ? [added] : await sql("SELECT days FROM sync_codes WHERE hash = ? AND used_by LIKE 'added %' AND SUBSTR(used_by, 18) = ?", hash, account);
+      if (!code) return null;
+      const [row] = await sql('SELECT until FROM sync_accounts WHERE id = ?', account);
+      return { days: Number(code.days), until: String(row.until), again: !added };
     },
     /** Makes the account unless there's one with this recovery key, and gives back whichever it is. */
     async addAccount(a: { id: string; recovery: string; wrapped: string; until: string; day: string }): Promise<Account> {
@@ -158,6 +178,7 @@ export function syncStore(run: Sql) {
       // Devices first: from then on nothing can add to what's being deleted.
       for (const table of ['sync_devices', 'sync_links', 'sync_records']) await sql(`DELETE FROM ${table} WHERE account = ?`, account);
       for (const table of ['sync_earlier', 'sync_earlier_cut']) await earlierSql(`DELETE FROM ${table} WHERE account = ?`, account);
+      await sql("UPDATE sync_codes SET used_by = 'added' WHERE used_by LIKE 'added %' AND SUBSTR(used_by, 18) = ?", account);
       await sql('DELETE FROM sync_accounts WHERE id = ?', account);
       // The mark last: with it, the daily tidying finishes what stopped halfway.
       for (const table of ['sync_usage', 'sync_marks']) await sql(`DELETE FROM ${table} WHERE account = ?`, account);

@@ -293,7 +293,7 @@ const ogDate = (startDate: string) => `${startDate}T00:00`;
  * OG, its value following the OG, removed when the OG is cleared. When the start date changes, an
  * entry still on the old start date moves with it; one moved to another day stays put.
  */
-export async function syncOgEntry(batch: Batch, previousStartDate?: string): Promise<void> {
+export async function syncOgEntry(batch: Batch, previousStartDate?: string, /** The Brix the OG was typed as; null when it was typed as a gravity. Left out: what the entry has stands, as long as the OG does. */ typed?: number | null): Promise<void> {
   const entry = (await getAll<BatchEvent>('events')).find((e) => e.batchId === batch.id && e.og && !e.deletedAt);
   // A sub-batch reads its OG from the batch it was split from, whose entry is on its timeline already.
   if (sharedOg(batch, await batches.list()) != null) {
@@ -305,11 +305,12 @@ export async function syncOgEntry(batch: Batch, previousStartDate?: string): Pro
     return;
   }
   if (!entry) {
-    await events.save({ id: ogEntryId(batch.id), batchId: batch.id, type: 'gravity', date: ogDate(batch.startDate), value: batch.og, note: '', og: true });
+    await events.save({ id: ogEntryId(batch.id), batchId: batch.id, type: 'gravity', date: ogDate(batch.startDate), value: batch.og, note: '', og: true, ...(typed != null ? { brix: typed } : {}) });
     return;
   }
   const date = previousStartDate && previousStartDate !== batch.startDate && entry.date.startsWith(previousStartDate) ? batch.startDate + entry.date.slice(previousStartDate.length) : entry.date;
-  if (entry.value !== batch.og || date !== entry.date) await events.save({ ...entry, value: batch.og, date });
+  const brix = typed === undefined ? (entry.value === batch.og ? entry.brix : undefined) : (typed ?? undefined);
+  if (entry.value !== batch.og || date !== entry.date || brix !== entry.brix) await events.save({ ...entry, value: batch.og, date, brix });
 }
 
 /**

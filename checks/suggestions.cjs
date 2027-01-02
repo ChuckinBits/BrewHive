@@ -21,7 +21,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const openBatch = async (name) => { await p.goto(BASE + '/#/'); await p.getByRole('link', { name: new RegExp(name) }).first().click(); await p.waitForSelector('.hero'); };
   const logReading = async (sg) => {
     await p.getByRole('button', { name: 'Add entry' }).click();
-    await sheet().getByLabel('Specific gravity').fill(sg);
+    await sheet().getByRole('textbox', { name: 'Specific gravity' }).fill(sg);
     await sheet().getByRole('button', { name: 'Save entry' }).click(); await sheet().waitFor({ state: 'detached' });
   };
   const logType = async (label) => {

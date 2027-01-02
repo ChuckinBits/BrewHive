@@ -1,6 +1,6 @@
 // Numbers derived from a batch and its timeline.
 
-import type { Batch, BatchEvent, BatchStatus, TargetMode } from '../db/types.ts';
+import type { Batch, BatchEvent, BatchStatus, FruitEffect, TargetMode } from '../db/types.ts';
 import { abv } from './calc.ts';
 import { toDateInput } from './format.ts';
 
@@ -74,7 +74,7 @@ export function markedFinals(events: BatchEvent[]): BatchEvent[] {
 
 /**
  * The batch's final gravity reading: the latest one marked final, as long as no sugar that is
- * expected to ferment comes after it (a step feeding, or backsweetening with "This will ferment").
+ * expected to ferment comes after it (a step feeding, backsweetening with "This will ferment", or fruit).
  * While such sugar follows it, fermentation isn't over and there is no final reading. The mark
  * itself is kept, so unticking "This will ferment" or deleting the entry brings it back.
  */
@@ -84,7 +84,7 @@ export function finalReading(events: BatchEvent[]): BatchEvent | null {
   if (!last) return null;
   const live = events.filter((e) => !e.deletedAt).sort(byTime);
   const after = live.slice(live.indexOf(last) + 1);
-  return after.some((e) => isSugar(e) && sugarFerments(e)) ? null : last;
+  return after.some((e) => (isSugar(e) && sugarFerments(e)) || (isFruit(e) && e.fruit.ferments)) ? null : last;
 }
 
 /** The latest gravity reading on the timeline (not the OG), or null when there is none. */
@@ -129,11 +129,16 @@ export interface GravityAnalysis {
   fermented: number;
   /** Points of gravity added by step feeding or backsweetening that are expected to ferment. */
   addedSugar: number;
+  /** All the sugar there was to ferment, as gravity over 1.000 in the batch's volume now: the OG, sugar added, and fruit, thinned by its juice. */
+  sugar: number;
   /** Whether any reading came after the OG, so there is something to measure. */
   hasReadings: boolean;
 }
 
 const isSugar = (e: BatchEvent): e is BatchEvent & { type: 'feeding' | 'backsweeten' } => e.type === 'feeding' || e.type === 'backsweeten';
+
+/** Fruit or juice added to the batch under way, with what it does to the ABV. */
+export const isFruit = (e: BatchEvent): e is BatchEvent & { fruit: FruitEffect } => e.type === 'ingredient' && e.fruit != null && !e.deletedAt;
 
 /**
  * Whether sugar added by a feeding or backsweetening entry is expected to ferment.
@@ -158,6 +163,8 @@ export function sugarFerments(entry: BatchEvent): boolean {
  *     was not stabilized before it. A smaller rise is wobble and is ignored.
  *   A final reading (logged when fermentation ends) never counts as added sugar, and the walk
  *   stops there: readings after it don't change the ABV.
+ * - Fruit thins what was there, and its sugar is estimated: counted as fermented until a reading says
+ *   otherwise. A reading that shows the gravity went up replaces the estimate.
  * Every gravity is a timeline entry, so its place is its date: nothing is guessed.
  */
 type Step = BatchEvent;
@@ -167,32 +174,61 @@ export function gravitySteps(batch: Batch, events: BatchEvent[]): Step[] {
   const live = events.filter((e) => !e.deletedAt && !e.og).sort(byTime);
   // When there is no OG, the first reading stands in for it.
   const skip = batch.og == null ? readings(live)[0] : undefined;
-  return live.filter((e) => e !== skip && ((READING_TYPES.has(e.type) && e.value != null) || isSugar(e)));
+  return live.filter((e) => e !== skip && ((READING_TYPES.has(e.type) && e.value != null) || isSugar(e) || isFruit(e)));
 }
 
 export function analyzeGravity(batch: Batch, events: BatchEvent[]): GravityAnalysis {
   const og = originalGravity(batch, events);
-  const result: GravityAnalysis = { fermented: 0, addedSugar: 0, hasReadings: false };
+  const result: GravityAnalysis = { fermented: 0, addedSugar: 0, sugar: 0, hasReadings: false };
   if (og == null) return result;
 
   const steps = gravitySteps(batch, events);
   const final = finalReading(events);
 
+  result.sugar = og - 1;
   let level = og;
   // A feeding or backsweetening entry logged without a gravity, waiting for the next reading.
   let pending: (BatchEvent & { type: 'feeding' | 'backsweeten' }) | null = null;
+  // Fruit waiting for the next reading: the gravity read before it, and the sugar estimated from it.
+  let fruit = null as { before: number; sugar: number; ferments: boolean } | null;
+  let done = false;
   for (const event of steps) {
+    if (isFruit(event)) {
+      const { sugar, dilution, ferments } = event.fruit;
+      const adds = ferments ? sugar : 0;
+      result.fermented *= dilution;
+      result.sugar = result.sugar * dilution + adds;
+      if (done) continue;
+      const was: typeof fruit = fruit;
+      fruit = { before: was?.before ?? level, sugar: (was?.sugar ?? 0) * dilution + adds, ferments: ferments || !!was?.ferments };
+      level = 1 + (level - 1) * dilution + adds;
+      continue;
+    }
+    // The final reading settles the ABV: later readings, up or down, no longer change it. Only fruit does, by thinning it.
+    if (done) continue;
     const sg = event.value;
     if (sg == null) {
-      if (event && isSugar(event)) pending = event;
+      if (isSugar(event)) pending = event;
       continue;
     }
     result.hasReadings = true;
+    if (fruit) {
+      // The gravity went up: the reading counts in place of the estimate.
+      if (sg > level || sg - fruit.before >= NOISE_RISE - 1e-9) {
+        level -= fruit.sugar;
+        result.sugar -= fruit.sugar;
+        if (fruit.ferments && !isSugar(event) && !pending && sg > level) {
+          result.sugar += sg - level;
+          level = sg;
+        }
+      }
+      fruit = null;
+    }
     const source = isSugar(event) ? event : pending;
     if (event === final) {
-      // The final reading settles the ABV: later readings, up or down, no longer change it.
       if (sg <= level) result.fermented += level - sg;
-      break;
+      done = true;
+      continue;
     }
     pending = null;
     if (sg <= level) {
@@ -201,18 +237,24 @@ export function analyzeGravity(batch: Batch, events: BatchEvent[]): GravityAnaly
       continue;
     }
     const rise = sg - level;
+    const add = () => {
+      result.addedSugar += rise;
+      result.sugar += rise;
+    };
     if (source) {
-      if (sugarFerments(source)) result.addedSugar += rise;
+      if (sugarFerments(source)) add();
       level = sg;
     } else if (rise >= NOISE_RISE - 1e-9) {
       // A real rise on a plain reading, such as sugar added without logging it. A final reading
       // is a measurement of where fermentation ended, never added sugar, so it only moves the level.
       // (A reading that was the final gravity once, final: false, is still a measurement.)
-      if (event.final == null && !stabilizedBefore(events, event.date, event.createdAt)) result.addedSugar += rise;
+      if (event.final == null && !stabilizedBefore(events, event.date, event.createdAt)) add();
       level = sg;
     }
     // Otherwise: wobble. The level stays where it was.
   }
+  // No reading since the fruit: its sugar is taken to ferment, as the estimate says.
+  if (fruit) result.fermented += fruit.sugar;
   return result;
 }
 
@@ -226,7 +268,10 @@ export function abvEstimate(_batch: Batch, events: BatchEvent[]): number | null 
   const latest = estimates[estimates.length - 1];
   if (!latest) return null;
   const after = live.slice(live.indexOf(latest) + 1);
-  return after.some((e) => READING_TYPES.has(e.type) && e.value != null && !e.og) ? null : latest.value;
+  return after.some((e) => READING_TYPES.has(e.type) && e.value != null && !e.og)
+    ? null
+    : // Fruit added since thins it, and adds its own.
+      after.filter(isFruit).reduce((abv, e) => abv * e.fruit.dilution + (e.fruit.ferments ? e.fruit.sugar * 131.25 : 0), latest.value as number);
 }
 
 /** ABV so far, or the estimate. Null until there is a reading after the OG, so a new batch shows a dash, not 0%. */
@@ -237,10 +282,9 @@ export function batchAbv(batch: Batch, events: BatchEvent[]): number | null {
   return analysis.hasReadings ? Math.max(0, analysis.fermented * 131.25) : null;
 }
 
-/** The OG plus any added sugar expected to ferment: what the potential ABV is worked out from. */
+/** The OG plus any added sugar expected to ferment, thinned by any fruit: what the potential ABV is worked out from. */
 export function effectiveOG(batch: Batch, events: BatchEvent[]): number | null {
-  const og = originalGravity(batch, events);
-  return og == null ? null : og + analyzeGravity(batch, events).addedSugar;
+  return originalGravity(batch, events) == null ? null : 1 + analyzeGravity(batch, events).sugar;
 }
 
 /**
@@ -324,14 +368,23 @@ export function projectedAbv(og: number | null, setting: TargetSetting | number)
   };
 }
 
+/** How close to its tolerance (in % ABV) a yeast counts as reaching: nobody knows it to a tenth. */
+export const TOLERANCE_SLACK = 0.5;
+
+/** The projection, held to what the yeast can make: past its tolerance, sugar stays as sweetness. Never below the ABV already measured. */
+export function heldToYeast(projected: ProjectedAbv | null, og: number | null, tolerance: number | null, abvNow: number | null = null): ProjectedAbv | null {
+  if (!projected || og == null || tolerance == null) return projected;
+  const most = Math.max(tolerance, abvNow ?? 0);
+  return projected.potential <= most + TOLERANCE_SLACK ? projected : { ...projected, potential: most, potentialFG: og - most / 131.25 };
+}
+
 /**
  * True while fermenting once the measured ABV has reached the target ABV: a cue to stabilize.
  * Needs a target other than fully dry, and a measured ABV (not an estimate).
  */
 export function targetReached(batch: Batch, events: BatchEvent[]): boolean {
   if (!isFermenting(batch.status) || abvEstimate(batch, events) != null) return false;
-  const og = originalGravity(batch, events);
-  const projected = projectedAbv(og == null ? null : og + analyzeGravity(batch, events).addedSugar, batch);
+  const projected = projectedAbv(effectiveOG(batch, events), batch);
   const abvNow = batchAbv(batch, events);
   return projected?.target != null && abvNow != null && abvNow >= projected.target - 0.05;
 }
@@ -433,7 +486,7 @@ export function chartLine(batch: Batch, events: BatchEvent[]): ChartVertex[] {
   const points = chartPoints(batch, events);
   // Sugar entries logged without a gravity: the next rise happened on their date.
   const sugarDates = events
-    .filter((e) => !e.deletedAt && isSugar(e) && sugarFerments(e) && e.value == null)
+    .filter((e) => !e.deletedAt && ((isSugar(e) && sugarFerments(e) && e.value == null) || isFruit(e)))
     .map((e) => e.date)
     .sort();
   const line: ChartVertex[] = [];
@@ -474,18 +527,23 @@ export function attenuation(batch: Batch, events: BatchEvent[]): number | null {
   return Math.max(0, ((og - sg) / (og - 1)) * 100);
 }
 
+/** Whether a yeast stops with real sweetness left above where it's meant to finish, rather than a point or two. */
+export function stopsShort(stopsAt: number | null, targetFG = DEFAULT_TARGET_FG): stopsAt is number {
+  return stopsAt != null && stopsAt > targetFG + TOLERANCE_SLACK / 131.25;
+}
+
 /**
  * About how many days until the target FG (1.000 without one) at the current rate, counted from the
  * last reading, and the day (yyyy-mm-dd) that lands on. Fermentation slows, so it's optimistic. Null
  * unless fermenting with a rate, or once the target is reached.
  */
-export function daysToTarget(batch: Batch, events: BatchEvent[]): { days: number; targetFG: number; date: string } | null {
+export function daysToTarget(batch: Batch, events: BatchEvent[], /** Where the yeast is likely to stop, if that's sweeter than the target. */ stopsAt: number | null = null): { days: number; targetFG: number; date: string } | null {
   if (!isFermenting(batch.status) || finalReading(events)) return null;
   const rate = fermentationRate(batch, events);
   const sg = currentGravity(batch, events);
   const og = effectiveOG(batch, events);
   if (rate == null || rate < 0.1 || sg == null || og == null) return null;
-  const targetFG = projectedAbv(og, batch)?.targetFG ?? DEFAULT_TARGET_FG;
+  const targetFG = stopsShort(stopsAt, projectedAbv(og, batch)?.targetFG) ? stopsAt : (projectedAbv(og, batch)?.targetFG ?? DEFAULT_TARGET_FG);
   const points = (sg - targetFG) * 1000;
   if (points <= 0.5) return null;
   const days = points / rate;
@@ -498,13 +556,13 @@ export function daysToTarget(batch: Batch, events: BatchEvent[]): { days: number
 
 /**
  * The gravity in the batch now: the latest reading of any kind, backsweetening included, or the OG
- * before any. Null when a backsweetening entry without a gravity came after the latest reading, since
+ * before any. Null when a backsweetening entry without a gravity, or fruit that only sweetens, came after the latest reading, since
  * then nobody knows it yet.
  */
 export function gravityNow(batch: Batch, events: BatchEvent[]): number | null {
   const live = events.filter((e) => !e.deletedAt && !e.og).sort(byTime);
   const lastReading = readings(live).pop();
-  const unknown = live.some((e) => e.type === 'backsweeten' && e.value == null && (!lastReading || byTime(e, lastReading) > 0));
+  const unknown = live.some((e) => ((e.type === 'backsweeten' && e.value == null) || (isFruit(e) && !e.fruit.ferments)) && (!lastReading || byTime(e, lastReading) > 0));
   if (unknown) return null;
   return lastReading ? (lastReading.value as number) : originalGravity(batch, events);
 }

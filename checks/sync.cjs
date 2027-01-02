@@ -50,7 +50,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
     p.tap = (name, where = p) => where.getByRole('button', { name, exact: typeof name === 'string' }).click();
     p.go = async (to) => { await p.goto(`${BASE}/#${to}`); };
     // Changes go a couple of seconds later by themselves. The button doesn't wait.
-    p.sync = async () => { await p.go('/more'); const at = async () => (await p.rows('sync'))[0]?.syncedAt; const before = await at(); await p.tap('Sync now', p.card); await until(async () => (await at()) !== before); };
+    p.sync = async () => { await p.go('/sync'); const at = async () => (await p.rows('sync'))[0]?.syncedAt; const before = await at(); await p.tap('Sync now', p.card); await until(async () => (await at()) !== before); };
     p.rows = (store) => p.evaluate((s) => new Promise((res, rej) => { const o = indexedDB.open('brewhive'); o.onerror = () => rej(o.error); o.onsuccess = () => { const q = o.result.transaction(s).objectStore(s).getAll(); q.onsuccess = () => { o.result.close(); res(q.result); }; }; }), store);
     p.batch = async (name) => (await p.rows('batches')).find((x) => x.name === name && !x.deletedAt);
     p.edit = async (name, fill) => { await p.go('/'); await p.go(`/batches/${(await p.batch(name)).id}/edit`); await fill(); await p.tap('Save changes'); await until(() => !/edit$/.test(p.url())); };
@@ -63,10 +63,11 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   const phone = await device();
   await newBatch(phone, 'Orchard Cyser');
   await phone.go('/more');
-  ok(await until(async () => /Being tested.*Keep the same brew log on your phone and computer, with a copy in BrewHive Cloud that only you can read\. For now it takes a code from us/.test(await flat(phone.card))), 'More shows it, off, and says what it does and that it’s being tested');
-  await phone.go('/sync');
-  await until(() => /#\/more$/.test(phone.url())); await phone.waitForTimeout(200); await phone.shot('1-off');
-  ok(true, 'its own address opens it in More');
+  const row = (p) => p.getByRole('link', { name: /^Sync and backup/ });
+  ok(await until(async () => /^Sync and backup Being testedOff\. The same brew log on your phone and computer/.test(await flat(row(phone)))), 'More has a row for it, off and being tested');
+  await phone.shot('1-more'); await row(phone).click();
+  ok(await until(async () => /Keep the same brew log on your phone and computer, with a copy in BrewHive Cloud that only you can read\. For now it takes a code from us/.test(await flat(phone.card)) && /#\/sync$/.test(phone.url())), 'which opens its page, saying what it does');
+  await phone.shot('1-off');
   ok(seen.length === 0, 'with nothing sent anywhere');
 
   // Turning it on
@@ -98,15 +99,17 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   s = phone.sheet('Save your recovery key');
   ok((await flat(s.locator('.sync-key'))) === key, 'with the same recovery key as before');
   await s.getByLabel('Type its last 4 characters').fill(key.slice(-4)); await phone.tap('I saved it, turn on', s);
-  ok(await until(async () => /Up to date · synced just now/.test(await flat(phone.card))), 'with a good code it’s on, and up to date');
-  ok(/This one is “Phone”/.test(await flat(phone.card)) && /Saved [A-Z][a-z]+ \d/.test(await flat(phone.card)), 'it says what this device is called and when the key was saved');
-  ok(await until(async () => (await phone.getByText(/Your brew log syncs, with its photos\. A backup file is a copy you keep yourself/).count()) === 1), 'Backups says what a file is still for');
-  await phone.waitForTimeout(300); await phone.card.scrollIntoViewIfNeeded(); await phone.shot('4-on');
+  ok(await until(async () => /Up to date\s*Synced just now/.test(await flat(phone.card))), 'with a good code it’s on, and up to date');
+  ok(await until(async () => /DevicesPhoneThis phone/.test(await flat(phone.card))) && /Saved [A-Z][a-z]+ \d/.test(await flat(phone.card)), 'it says what this device is called and when the key was saved');
+  await phone.waitForTimeout(300); await phone.shot('4-on');
+  await phone.getByRole('link', { name: 'Open backup files, in More' }).click();
+  ok(await until(async () => (await phone.getByText(/Your brew log syncs, with its photos\. A backup file is a copy you keep yourself/).count()) === 1), 'and it leads to Backup files, which says what a file is still for');
+  ok(await until(() => phone.evaluate(() => { const r = [...document.querySelectorAll('h2')].find((h) => h.textContent === 'Backup files').getBoundingClientRect(); return r.top > 0 && r.bottom < window.innerHeight; })), 'on screen');
   const everything = () => seen.map((r) => r.body).join('\n');
   ok(seen.some((r) => r.path === '/sync/records' && r.method === 'POST') && !/Orchard|Cyser|Phone/.test(everything()) && !everything().includes(key) && !everything().includes(key.replaceAll(' ', '')), 'nothing readable was sent, and never the key');
 
   // A second device, with a brew log of its own
-  const code = async (p) => { await p.go('/more'); await p.tap('Link a device', p.card); const at = p.sheet('Link a device'); const text = at.getByLabel('Link code'); await text.waitFor(); return flat(text); };
+  const code = async (p) => { await p.go('/sync'); await p.tap('Link a device', p.card); const at = p.sheet('Link a device'); const text = at.getByLabel('Link code'); await text.waitFor(); return flat(text); };
   let link = await code(phone);
   s = phone.sheet('Link a device');
   ok(/^([0-9A-Z]{4} ){2}[0-9A-Z]{4}$/.test(link) && (await s.getByRole('img', { name: /QR code/ }).count()) === 1 && /Works once, for the next (10:00|9:5\d)/.test(await flat(s)), 'Link a device shows a code, its QR code and how long it works');
@@ -162,7 +165,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
 
   // In the background, where a phone can pause it at any moment
   const show = (p, state) => p.evaluate((v) => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v }); document.dispatchEvent(new Event('visibilitychange')); }, state);
-  await phone.go('/more'); await show(phone, 'hidden');
+  await phone.go('/sync'); await show(phone, 'hidden');
   await pc.edit('From the computer', () => pc.getByLabel('Notes').fill('While the phone was away')); await pc.sync();
   const asked = seen.length;
   await phone.tap('Sync now', phone.card);
@@ -183,7 +186,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   // Offline
   phone.ctx.down = true; await phone.ctx.setOffline(true);
   await phone.evaluate(() => { window.location.hash = '#/'; });
-  const off = async (p, name, fill) => { const { id } = await p.batch(name); await p.evaluate((h) => { window.location.hash = h; }, `#/batches/${id}/edit`); await fill(); await p.tap('Save changes'); await until(() => !/edit$/.test(p.url())); await p.evaluate(() => { window.location.hash = '#/more'; }); };
+  const off = async (p, name, fill) => { const { id } = await p.batch(name); await p.evaluate((h) => { window.location.hash = h; }, `#/batches/${id}/edit`); await fill(); await p.tap('Save changes'); await until(() => !/edit$/.test(p.url())); await p.evaluate(() => { window.location.hash = '#/sync'; }); };
   await off(phone, 'Orchard Cyser', () => phone.getByLabel('Notes').fill('Sweet on the phone'));
   ok(await until(async () => /Waiting for the internet.*1 change is saved on this phone and will sync when you’re back online\. Last synced/.test(await flat(phone.card))), 'offline, it says what’s waiting and when it last synced');
   await phone.card.scrollIntoViewIfNeeded(); await phone.shot('7-offline');
@@ -205,8 +208,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok((await pc.card.getByRole('button', { name: /changed on two devices/ }).count()) === 0, 'and doesn’t ask again');
 
   // The devices
-  await phone.tap('See all', phone.card);
-  s = phone.sheet('Linked devices'); await s.getByRole('listitem').nth(1).waitFor();
+  s = phone.getByRole('region', { name: 'Devices' }); await s.getByRole('listitem').nth(1).waitFor();
   ok(/Phone.*This phone/.test(await flat(s)) && /Computer.*Last here today/.test(await flat(s)) && (await s.getByRole('listitem').count()) === 2, 'the devices are listed, without the one that was cancelled');
   await phone.shot('9-devices');
   await phone.tap('Remove Computer', s);
@@ -214,12 +216,11 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(/What’s already on it stays on it/.test(await flat(sure)), 'removing one says what’s on it stays');
   await phone.tap('Remove', sure); await sure.waitFor({ state: 'detached' });
   ok(await until(async () => (await s.getByRole('listitem').count()) === 1), 'it’s off the list');
-  await pc.go('/more'); await pc.tap('Sync now', pc.card);
+  await pc.go('/sync'); await pc.tap('Sync now', pc.card);
   ok(await until(async () => /This device isn’t linked any more/.test(await flat(pc.card))) && (await pc.batch('Orchard Cyser 2')), 'the removed one says so, and keeps its brew log');
   await pc.shot('10-removed');
   await pc.tap('OK, leave it off', pc.card);
   ok(await until(async () => /Keep the same brew log/.test(await flat(pc.card))), 'and can leave it off');
-  await phone.tap('Close', s);
 
   // By QR code, on a device that's never had BrewHive
   link = await code(phone);
@@ -235,7 +236,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok(await until(async () => (await phone.sheet('Link a device').count()) === 0), 'the code closes on the first');
 
   // A new recovery key
-  await third.go('/more'); await third.tap('Make a new one', third.card);
+  await third.go('/sync'); await third.tap('Make a new one', third.card);
   s = third.sheet('Make a new recovery key?'); await third.tap('Make a new one', s);
   s = third.sheet('Save your new key');
   const key2 = await flat(s.locator('.sync-key'));
@@ -273,7 +274,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
   ok((await third.rows('batches')).filter((x) => !x.deletedAt).length === 3, 'and the other still has all of its batches');
 
   // Off, and off everywhere
-  await third.tap('Turn off', third.card); s = third.sheet('Turn off sync?');
+  await third.tap('Turn off sync', third.card); s = third.sheet('Turn off sync?');
   await third.shot('14-off');
   await third.tap('Delete the synced copy', s); s = third.sheet('Delete the synced copy?');
   ok(/Each one keeps the brew log it has/.test(await flat(s)), 'deleting the synced copy says what happens');
@@ -283,7 +284,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAILED: ' + m); console.log('ok 
 
   // Simple mode has it too
   await third.go('/settings'); await third.tap('Simple'); await third.go('/more');
-  ok(await until(async () => (await third.card.count()) === 1), 'it’s in Simple too');
+  ok(await until(async () => (await row(third).count()) === 1), 'it’s in Simple too');
 
   ok(errors.length === 0, 'no errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await b.close();
